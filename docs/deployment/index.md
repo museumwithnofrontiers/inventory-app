@@ -82,3 +82,4 @@ The Filament `/admin` panel is the primary production UI.
 - [Testing Troubleshooting](testing-troubleshooting) - Common testing issues
 - [Release and Propagation](release-and-propagation) - How a change travels from this repository to the public websites
 - [New Website Recipe](new-website) - Ordered procedure for creating and publishing a new gallery or exhibition website
+- [New Exhibition Site from Inventory Data](new-collection-site) - Role-based guide for an exhibition built from panel-made records only, and what is still missing for it
