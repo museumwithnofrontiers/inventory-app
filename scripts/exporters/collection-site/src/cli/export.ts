@@ -5,7 +5,8 @@
  *   npm run export -- --instance examples/the-hijaz-railway.json --base-url https://inventory.metanull.eu
  *
  * Reads the inventory database named by DB_* (read-only) and writes the
- * package into --output (default: output/<slug>). It doesn't publish:
+ * package into --output (default: output/<slug>), then the exhibition
+ * contract made from it into `<output>-exhibition`. It doesn't publish:
  * publishing a collection site's package is a later step of the story.
  */
 import 'dotenv/config'
@@ -15,6 +16,8 @@ import mysql from 'mysql2/promise'
 import { exportCollectionSite } from '../core/export.js'
 import type { Query } from '../core/export.js'
 import { loadInstance } from '../core/instance.js'
+import { writeExhibition } from '../core/exhibition.js'
+import { loadPackage } from '../core/package.js'
 
 const program = new Command()
   .name('collection-site-export')
@@ -57,6 +60,10 @@ async function main(): Promise<void> {
         `${summary.placements} placements, ${summary.members} members, ${summary.items} items, ` +
         `${summary.partners} partners; languages ${summary.languages.join(', ')}`
     )
+    // The writer stage: the exhibition contract, from the package just written.
+    const contractDir = `${outputDir}-exhibition`
+    const contract = writeExhibition(loadPackage(outputDir), contractDir, { log: line => console.log(`  ${line}`) })
+    console.log(`${instance.slug}: exhibition contract, ${contract.files} files in ${contractDir}`)
   } finally {
     await connection.end()
   }

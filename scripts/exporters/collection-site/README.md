@@ -10,8 +10,9 @@ home picture, palette, chrome, sponsor logos, which language builds and pages
 exist, partners it hides, its facets, its welcome popup.
 
 > **Status: a try.** It is not in `instances/`, so `docker-entrypoint.sh all`
-> neither runs nor publishes it. The rules below are #2727's recommendations
-> (D1–D9), taken as working assumptions until they are decided.
+> neither runs nor publishes it (plan step 5). The rules below are #2727's
+> recommendations, taken as working assumptions. Its D1, a model-shaped
+> package read by the viewer, is replaced by the writer stage below.
 >
 > It was tested on a brand-new exhibition, made through the app's models on a
 > throwaway copy of the database, with new collections, items, partners, a
@@ -25,7 +26,9 @@ DB_HOST=… DB_USERNAME=… DB_PASSWORD=… DB_DATABASE=inventory \
   npm run export -- --instance examples/the-hijaz-railway.json --base-url https://inventory.metanull.eu
 ```
 
-The package is written to `output/<slug>/`. The instance file holds exactly
+The package is written to `output/<slug>/`, and the exhibition contract made
+from it to `output/<slug>-exhibition/` (see [Writer stage](#writer-stage)).
+The instance file holds exactly
 `kind` (`"collection"`), `slug`, `name`, `collection_id` and `package_name`.
 Any other field is refused, because it would be a site setting.
 
@@ -66,6 +69,43 @@ ids), or else the languages its root collection has a title in. English
 (`eng`) is always checked: it is the platform's base language, and the
 exhibition viewer hides a record with no English text. `--languages` without
 `eng` is an error.
+
+## Writer stage
+
+```bash
+npm run exhibition -- output/<slug> [--output <dir>]
+```
+
+`npm run export` runs it after the export. It reads the package below, never
+the database, and writes the **exhibition contract** that the exhibition
+viewer reads, as specified in
+[`../docs/dxa-exhibition-data-package.md`](../docs/dxa-exhibition-data-package.md#legacy-free-producer-collection-site)
+(decision of 2026-11-30, #2727: one contract, two producers).
+
+- **Codes.** Every selection works on the inventory's three-letter ids.
+  Languages are written as ISO 639-1 (`eng` → `en`) and `countries.code` as
+  ISO 3166-1 alpha-2 (`jor` → `jo`), through
+  [`../shared/iso-codes.mjs`](../shared/iso-codes.mjs). No legacy code is read.
+- **English** is the viewer's base language: a root with no English title is
+  refused.
+- **The tree.** The About node is the root (`display_order` 1), with the items
+  placed on the root as its pictures; the root's children are the themes
+  (2, 3…), their children the sub-themes (1, 2…). Pictures are numbered by
+  placement order. A placed picture or detail links to its object; a placed
+  object or monument stands for itself; a placement that names its picture
+  shows that picture. Collections below a sub-theme are left out and logged.
+- **Links.** Audio and video links become `media` (of the item, theme or
+  root); the root's other links become `related_content.json`, with
+  `category` the link type. Item links become `related_items` and the related
+  pictures of each placement, in a stable order (type, then English name)
+  until links have an order (#2791).
+- **Left out:** every `backward_compatibility`, and the site's runtime
+  (banner and home picture, popup, timeline pages, hidden partners, sibling
+  sites), which the site sets in its `exhibitionConfig`.
+
+Until the viewer reads `source: 'site'`, a tag's `id` and the related-content
+`category` (plan step 4), the site's timeline, the tag facets and the related
+content groups don't show.
 
 ## Package
 

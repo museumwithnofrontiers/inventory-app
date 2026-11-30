@@ -472,9 +472,44 @@ fills and the curators can extend. Until then, a legacy-free site ships
 without the country timeline (`has_country_timeline` off); its own timeline
 is unaffected.
 
+### The writer, as built (2026-11-30)
+
+`collection-site/src/core/exhibition.ts` and `exhibition-tree.ts`; its
+README's *Writer stage* section. Choices the table above leaves open:
+
+- **Items.** `images[]` are the item's own images, then its pictures'; the
+  per-language `photographers` / `copyrights` maps ship only when a language
+  has one. Credits come from the text's credited authors, else its author
+  column, else its credit text. The model's `region` is written as
+  `province`. `gallery_references` and `exhibition_references` are `[]`.
+- **Related records** follow item links whose source is the member or one of
+  its pictures, one entry per target, in a stable order (target type, then
+  English name) until #2791 orders links.
+- **Media.** Audio and video links are the `media` of their item, theme or
+  root, not related content.
+- **Partners.** `level` and `parent_id` come from the root's partner link
+  (else the first in the tree); the English name falls back to the partner's
+  `internal_name`, since the viewer prints the id otherwise. The address is
+  its lines and postal code joined.
+- **Related content** leaves out `entity_country`: the link's `country_code`
+  holds a legacy code, not an inventory id.
+
+Proven on staging (2026-11-30): the pilot (4 nodes, 4 pictures, 4 items) and
+The Hijaz Railway's tree (5 nodes and 11 sub-themes, 621 pictures, 320
+items, 46 partners) write every file the routes require, with no legacy key,
+only two-letter ISO language codes, and every picture's parent and related
+target resolved.
+
 ### To verify on the pilot
 
 - A placed object standing for itself (`picture_item_id` equal to
   `parent_item_id`) renders on a theme page and links to its sheet.
 - The viewer-layout shared tests (`src/dxa/testing.js`) pass on a package
-  exported from the pilot exhibition.
+  exported from the pilot exhibition. Today they don't: they expect some item
+  and some museum to carry a `backward_compatibility` of four or more
+  segments (l.802–810), a museum with coordinates (l.624) and a
+  `projectColors` entry for every project (l.576–586). Plan step 4 makes
+  them hold without a legacy key.
+- An item placed twice (on the root and in a theme, as in The Hijaz
+  Railway's legacy tree) collapses into one entry of the viewer's picture
+  index, for related pictures only.
