@@ -1,0 +1,661 @@
+---
+layout: default
+title: New Exhibition Site from Inventory Data
+parent: Deployment Guide
+nav_order: 13
+---
+
+# New exhibition site from the inventory's own data
+{: .no_toc }
+
+How a **new** exhibition, in the family of The Hijaz Railway, is made from
+records created in the admin panel, with no legacy record behind it and no
+`backward_compatibility` key: from preparing the data to a site deployed on
+GitHub Pages.
+
+This guide follows the platform's core principle:
+
+- the **inventory** holds the curatorial data;
+- each **site** holds its own non-curatorial assets and texts (palette, logos,
+  banner, credits, UI texts, which pages and languages it offers);
+- sites share common features through the `viewer-*` packages, but the
+  sharing stays balanced: no site factory, and each site may redefine or
+  extend what it shares.
+
+It builds on the analysis and the try in
+[#2727](https://github.com/museumwithnofrontiers/inventory-app/issues/2727)
+and on the [New Website Recipe](new-website), which covers sites made
+from legacy collections. Where a step is the same as in that recipe, this guide
+says so instead of repeating it.
+
+> **Status (2026-11-30): not possible end to end yet.** The inventory side
+> works today: the panel can hold a whole new exhibition, and the
+> `collection-site` exporter reads it with the model's concepts only. A
+> pilot on staging confirmed it (2026-11-29). Two things are missing before a
+> site can go live: the exporter must write the **exhibition package
+> contract** that the existing exhibition viewer reads, and the package must
+> go through the publishing pipeline. Part 1 lists every gap; Part 4 is the
+> agreed plan to close them. Steps that depend on a gap are marked
+> **🚧 blocked**.
+
+## Table of Contents
+{: .no_toc .text-delta }
+
+1. TOC
+{:toc}
+
+---
+
+# Part 1 — Is it possible today?
+
+## Short answer
+
+| Layer | Today | Verdict |
+|---|---|---|
+| **Data model and panel** | Every concept an exhibition needs has a home and a panel form: a top-level collection, themes and sub-themes, ordered placements with their own texts, new items with pictures, partners and their level, contributors, links, a timeline tied to the collection, item links in a context, tags. None needs a legacy key. | ✅ Ready |
+| **Exporter** | `scripts/exporters/collection-site/` exports one collection tree using the model's concepts only (rules R1–R8, no legacy key, no `extra`), plus a readiness check. It was tested on a brand-new exhibition built on a throwaway database (#2727, 2026-11-24). It was re-run on 2026-11-29 on the fresh staging import for The Hijaz Railway: 16 collections, 621 placements, 320 members, 46 partners, texts in 5 languages. | ✅ Works, still flagged "a try" |
+| **Where the data is made** | Today every environment is rebuilt from legacy by each re-import: the local staging copy and the OVH validation server, which is not production. Panel-made data lives there until the next re-import, which is enough to build and validate a site. | ✅ Working note (A) |
+| **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…). The exhibition viewer reads the exhibition contract (`exhibition.json`, nested `themes.json`, `en`…) and fails at the first navigation without it. | ❌ Blocker (gap B) |
+| **Pipeline** | No instance kind `collection`, no batch entry, no `--publish`. The site template and `new-website.mjs --class exhibition` already fit. | ❌ Blocker (gap C) |
+| **Site texts** | `scripts/site-i18n` extracts texts from legacy only. A new site writes its texts by hand, which is fine and simple. | ✅ By hand |
+
+## What is missing, and why
+
+### A. Where the data is made (a working note, not a gap)
+
+During the migration, the data flows one way: legacy → importer → staging →
+`ship` → the OVH server. The OVH server is a private server for validating in
+real conditions, **not production**; `ship` wiping and rebuilding it is
+expected (`scripts/import-tool/README.md`, step 6). Staging is reset by
+`migrate:fresh` before every `stage` in the same way.
+
+So panel-made exhibition data lasts until the next re-import. That is enough
+to build and validate a site:
+
+- **Local loop (recommended for a pilot).** Enter the data in the staging
+  panel (<http://localhost:8020/admin>). The `exporter` service in
+  `compose.yml` already reads `staging-mysql`, so export and readiness check
+  read the same database with no extra setup.
+- **On the OVH server.** Enter the data there after a ship, to validate in
+  real conditions. To export it, read that database (over the SSH tunnel) or
+  a dump of it restored into staging.
+
+Plan pilots between re-imports, or keep the entry short enough to redo. In
+the future production, the panel is the source of truth, and none of this
+applies.
+
+### B. The exporter doesn't write the exhibition contract yet
+
+**The principle.** An exporter packages the data in the shape its viewer
+reads; a viewer knows nothing of how the inventory stores it. #2727 D1 had
+chosen the opposite (a model-shaped package plus a viewer that rebuilds the
+tree, the placements and the text fallback). That would push inventory
+knowledge into the viewer, so it is dropped.
+
+**Decision (2026-11-30): one exhibition contract, two producers.** The
+exhibition viewer reads one contract, specified in
+`scripts/exporters/docs/dxa-exhibition-data-package.md`. `dxa-exhibition`
+writes it from legacy-keyed data, as today. `collection-site` writes the
+same contract from model data only. Its rules R1–R8 stay as they are; a new
+**writer stage** turns their result into the contract's files. No new viewer
+family, no new site template.
+
+**Why the model-shaped package can't be read today.** Checked at viewer-core
+2.23.1 and viewer-layout 3.79.0:
+
+- **Files.** Each route's entities are required; a missing one throws
+  `Unknown entity` (`useDataPackage.js` l.44). Every route needs
+  `exhibition.json` (an object), `items`, `partners` and `countries`
+  (`viewer-layout/src/dxa/routes.js` l.144); theme pages need a nested
+  `themes.json`; the related page needs `related_content.json`.
+  `collection-site` writes none of `exhibition`, `themes` or
+  `related_content`.
+- **Languages.** English, as `en`, is the platform's base language. It is
+  hard-coded as the default (`useExhibitionData.js` l.38), and an item with
+  texts but none in `en` is hidden (l.78). With `eng` the whole catalogue
+  comes out empty. viewer-i18n and right-to-left detection use two-letter
+  codes too.
+- **Field names.** The model package uses the M16 names (`scribe`,
+  `catalogue_references`, `image_rights`, credits as `authors[]`, image
+  captions in `translations/item_images`, links in `item_links`). The viewer
+  reads the contract's (`scriber`, `linkcatalogs`, `copyright`, `author`,
+  `images[].captions`, `related_items[]`).
+
+**What the writer stage produces** (from the model, nothing legacy):
+
+| Contract file | Built from |
+|---|---|
+| `manifest.json` | `site.languages` and `site.names` from the root's titles; `projects[uuid]` (name, `site_url`) from the Projects of the members |
+| `exhibition.json` | the root collection: `titles`, `subtitles`, `headlines` (quote), `banner_captions` (cover caption) |
+| `themes.json` | the collection tree and its placements, nested. The About entry comes first, from the root's introduction; themes and sub-themes follow in `display_order`. `pictures[]` come from placements, their texts (`image_caption`, `contextual_description`) from the placement texts, `related[]` from item links |
+| `items.json` + `translations/items.<lang>.json` | the members, under the contract's field names; `images[]` with captions, photographers and copyrights; `related_items[]` from item links |
+| `partners.json`, `countries.json`, `tags.json`, `dynasties.json`, `glossary.json` | the same model rows, under the contract's names |
+| `timelines.json`, `timeline_events.json` | the timeline tied to the root (R6) |
+| `related_content.json` | the links (R7), and later further reading (D1) |
+
+Languages map from the inventory's ids to ISO 639-1 (`eng` → `en`) through a
+fixed table in the writer: a property of the language, not a legacy key.
+English becomes required: a member or collection without an English text is
+an `error` in the readiness check.
+
+**Where the viewer still derives behaviour from a legacy value**, and what the
+contract carries instead. Each viewer change is additive: it reads the
+explicit field when present and keeps today's derivation otherwise, so the
+six legacy sites and their packages don't change.
+
+| Today | Where | Explicit field, and the viewer change |
+|---|---|---|
+| Tag facets keyed on `legacy_tag_id` | `useExhibitionCollection.js` l.42, l.64 | facet on the tag `id` when `legacy_tag_id` is absent |
+| The country facet needs `countries.code` (a legacy two-letter code) | `useExhibitionCollection.js` l.53 | facet on `country_id` when `code` is absent; `countryIdForCode` already passes ids through. To verify on the pilot |
+| The site's own timeline is the row with `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | `scope: 'site'`, or `thg_local` |
+| Related-content categories are hard-coded legacy ids 1–4 | `RelatedContent.vue` l.17 | a `category` key, mapped from the link's type |
+| The About theme is the one with `display_order` 1 | `useExhibitionThemes.js` l.133 | none needed: the writer follows the convention |
+| The Explore chip reads `mwnf3_explore:` in `backward_compatibility` | `useExhibitionData.js` l.194 | none needed: false for model items |
+| Legacy redirects, always added by `exhibitionConfig` | `viewer-layout/src/dxa/config.js` l.281 | an `exhibitionConfig` option to leave them out (the gallery-family sites baroqueart and islamicart already set `legacyRoutes: []`) |
+
+**The site's runtime moves to the site.** Today the Shell reads the banner
+and home picture (`banner_item_id`, `homepage_item_id`, their image paths),
+the welcome popup, `has_timeline`, `hidden_partner_ids` and the sibling sites
+from `exhibition.json` (`Shell.vue` l.44–126, `useExhibitionData.js` l.57).
+They are the site's choices, not curatorial data. They become new
+`exhibitionConfig` keys, read first, with `exhibition.json` as the fallback
+for the legacy sites. The `collection-site` writer doesn't write them.
+
+**How it is proven.** The viewer-layout tests (`src/dxa/testing.js`) run
+on each legacy package, as today, and on a fixture exported from the pilot.
+The parity gate stays green on the six legacy sites.
+
+### C. The package and the site have no pipeline yet
+
+| Missing | Where | Why it matters |
+|---|---|---|
+| Instance kind `collection` in `scripts/exporters/instances/`, `plan.mjs`, `shared/sites.mjs`, `scripts/org-site/list-sites.mjs` | inventory-app | Without it, `docker-entrypoint.sh all` doesn't export the site, global search doesn't index its items, and the org site doesn't list it (#2727 G6). The example instance sits in `collection-site/examples/` on purpose. |
+| `--publish` in the `collection-site` CLI | `collection-site/src/cli/export.ts` | Today it only writes `output/<slug>/` ("publishing … is a later step of the story"). Without it the package can't be staged into data-packages. |
+| An `exporter` service entry for `collection-site` | `compose.yml`, `scripts/exporters/docker-entrypoint.sh` | It forces the database to the right environment, as for the other exporters. |
+| A legacy-free section in the contract `scripts/exporters/docs/dxa-exhibition-data-package.md` | inventory-app | It says which fields a model-only producer writes, which it leaves out, and the explicit fields of gap B (#2727 epic step 1). |
+
+The site repository needs nothing new: the producer writes the contract the
+`exhibition` template already reads, so `new-website.mjs --class exhibition`
+creates it.
+
+### D. Smaller gaps that affect what the site shows
+
+| # | Gap | Issue | Effect if left |
+|---|---|---|---|
+| D1 | A bibliography line without a URL has no home. It is to become a child collection of type `further-reading`. | [#2792](https://github.com/museumwithnofrontiers/inventory-app/issues/2792) (its blocker #2794 is merged) | No "Related content / Further reading" list |
+| D2 | Item links have no order | [#2791](https://github.com/museumwithnofrontiers/inventory-app/issues/2791) | Related pictures and records show in arbitrary order |
+| D3 | A Project has no short name, only `internal_name` and its translated long name | #2727 M2 | Partner badges print the long name |
+| D4 | Tag facets can't be limited to "this site's tags" without a legacy key | #2727 T7 | Facets offer every tag of a category; a site-side facet rule can trim them |
+| D5 | Which picture is the home picture: the site names it in its code | [#2793](https://github.com/museumwithnofrontiers/inventory-app/issues/2793) | Readiness check and README still to be updated |
+| D6 | Sites listing each other ("Also on display in", siblings) | #2727 D7 | Later, through `sites.mjs` |
+| D7 | `npm run check -- output/<slug>` ignores the path unless `--languages` is given: `check.ts` l.19 skips argument 0 when there is no `--languages` flag | — | Always pass `--languages` until fixed |
+| D8 | The exhibition bundle of `viewer-i18n` covers `en` only (`namespaces.json`) | — | A site in another language needs every shared section translated first |
+| D9 | Sibling collections can't be ordered in the panel: the **Child collections** tab sorts by name and the form has no order field (`ChildCollectionsRelationManager.php`). The API accepts `display_order`. Found by the pilot. | — | Themes can't be ordered without the API, and unordered siblings are a readiness `error` |
+| D10 | A panel-made record shows a "legacy links unavailable" diagnostic, because it has no `backward_compatibility`. Found by the pilot. | — | Noise on every new record |
+
+D9 blocks a curator working in the panel alone. D1 and D2 are worth closing
+before a first real site.
+
+---
+
+# Part 2 — Roles
+
+| Role | Who, in MWNF terms | Access needed |
+|---|---|---|
+| **Curator** (business) | Builds the exhibition: tree, items, texts, partners, pictures | Panel account with the **Manager of Data** role (ADR 007) |
+| **Reviewer** (business) | Reads the drafts and signs off | Panel **Visitor** role is enough |
+| **Translator** (business) | Writes the site's own UI texts and credits in each language | A GitHub account; edits `locales/*.json` on GitHub ("Propose changes") |
+| **Inventory developer** | Runs the export and readiness check, writes the instance file, prepares the package | inventory-app checkout, Docker; read access to the source database |
+| **Frontend developer** | Owns the site repository: palette, logo, chrome images, sponsor logos, site runtime, smoke-test picks | Write access to the site repository |
+| **Operator** | First npm publish (2FA), repository creation with org settings | npmjs session with 2FA on `@museumwnf`; `gh` admin on `museumwithnofrontiers` |
+| **Platform maintainer** | Viewer packages, templates, releases and propagation | Maintainer on `viewer-*`, `viewer-workflows`, data-packages |
+
+---
+
+# Part 3 — The steps
+
+The order is fixed: data, check, package, repository, site values, texts,
+review, registration. Each step says who does it, where, and what proves it
+worked.
+
+## Step 0 — Decide (Curator + Inventory developer + Frontend developer)
+
+Agree on these before anyone starts:
+
+- **Title** in each language, e.g. *Rails and Routes*.
+- **Slug**: kebab-case. It is also the repository name
+  (`museumwithnofrontiers/<slug>`) and the package name
+  (`@museumwnf/<slug>-data`). Check that neither exists:
+  `gh repo view museumwithnofrontiers/<slug>` and
+  `npm view @museumwnf/<slug>-data` must both fail.
+- **Namespace**: one word, camelCase allowed (`railsAndRoutes`). It prefixes
+  every site text key.
+- **Site languages**: the languages the site is built in. **English is
+  always one of them**: it is the platform's base language, and the viewer
+  hides a record with no English text. Every language needs a title on the
+  root collection and texts for the members. The shared UI texts exist in
+  English only today (gap D8).
+- **Pages**: timeline page or not; which partners the partner list hides;
+  welcome popup or not; which tag categories are facets.
+- **Context for site texts.** Either reuse the Default Context, or create a
+  context of the site's own (step 1.1). A context of its own lets the curator
+  write texts that differ from an item's usual text, for this site only.
+- **Home and banner picture**: which item, or which image file of the site's
+  own (#2793: the site names it in its code).
+
+**Proof:** a short note, kept as the issue that tracks the site, with the
+answers above.
+
+## Step 1 — Prepare the data in the panel (Curator)
+
+Where: the staging panel (<http://localhost:8020/admin>) or the OVH server's
+panel. The data lasts until the next re-import (working note A).
+
+Everything below is in the admin panel. Leave **`backward_compatibility`
+empty** on every new record: that field exists only for imported rows.
+
+Keep every new record in **Draft** until review (step 7). A draft collection
+is left out together with everything below it; a draft item or text never
+ships (`scripts/exporters/shared/drafts.mjs`). The export fails if a draft id
+leaks into any file.
+
+### 1.1 The context (optional)
+
+*Contexts* → *New*: `internal_name` such as `rails_and_routes`. Don't make it
+the default context.
+
+### 1.2 The root collection
+
+*Collections* → *New*:
+
+| Field | Value |
+|---|---|
+| Internal name | e.g. `exhibition_rails_and_routes` |
+| Type | `exhibition` |
+| Parent | **empty**: the root is a top-level collection (#2727 D9) |
+| Context | the context of step 1.1, or the Default Context |
+| Project | optional: the Project that owns the exhibition's own items |
+| Cover item | optional, see step 0 |
+| Draft | on |
+
+Then the **Translations** tab, one row per site language: *title* (required),
+*subtitle*, *description*, *introduction*, *quote*, *cover caption*. A
+collection's texts carry a context too: write them in the site's context
+(step 1.1), or in the Default Context. The site's
+languages are those in which the root has a title. The introduction becomes
+the site's About page. Write the subtitle in
+*subtitle*, never inside the description (the defect #2787 fixes for imported
+data).
+
+### 1.3 Themes and sub-themes
+
+From the root: **Child collections** → *New*, type `theme`, one per theme; then
+from each theme, type `subtheme`. Each needs a title in every site language,
+and preferably a description or introduction.
+
+**Order** the siblings. Two siblings with the same order, or no order, are
+an error in the readiness check. 🚧 The panel can't set this order yet
+(gap D9); until it can, the Inventory developer sets `display_order` through
+the API.
+
+### 1.4 New items
+
+*Items* → *New*, for each object or monument that isn't in the inventory yet:
+
+| Field | Value |
+|---|---|
+| Type | `object` or `monument` |
+| Project | the item's Project: it owns the copyright chain, and its context is where the item's own texts are looked up |
+| Holder (partner) | the museum or institution that holds it; create it first (1.6) if new |
+| Country, dates, location | as known; dates feed the catalogue's date facet |
+| Draft | on |
+
+- **Translations** tab: one text per language, *name* (required),
+  *description*, and the sheet fields (dates text, location, holder line,
+  dimensions, materials, inscriptions, credits …). Write it in the Project's
+  context for the item's usual text, or in the site's context for a text
+  meant for this site only.
+- **Pictures:** upload the files under *Available Images* (credit,
+  photographer, copyright), then attach them to the item from its **Images**
+  tab, in order. A picture shown on a theme page is usually a **picture item**,
+  a child item of type `picture` under the object, with its own images and
+  caption text. The renditions burn the copyright in from the image → Project
+  chain.
+- **Tags, dynasties, artists:** from the item's tabs. Create missing ones
+  under *Tags*, *Dynasties*, *Artists*.
+
+### 1.5 Existing items borrowed into the exhibition
+
+Find them under *Items* and place them (1.7). Nothing is copied. An item
+borrowed from another Project prints, per language, the first text it finds
+in this order (rule R3):
+
+1. the site's context;
+2. its Project's context;
+3. the Default Context.
+
+To give a borrowed item a text of its own for this site, add a translation in
+the **site's context**. Its usual text stays untouched.
+
+### 1.6 Partners
+
+- New partner: *Partners* → *New*, with *Translations* (name required in every
+  site language), country, address, website, contacts, and a logo under
+  **Logos**.
+- Partners that hold members ship automatically.
+- Partners **of the exhibition itself** (organiser, sponsor, material
+  provider): root collection → **Partners** → *Attach*, with *level*
+  (`partner`, `associated_partner`, `minor_contributor`, `material_provider`),
+  *visible*, and *parent partner* where one partner belongs to another.
+  Hiding one from the partner list is the site's choice (step 5), not the
+  data's.
+
+### 1.7 Placements: what each page shows
+
+From each theme or sub-theme: **Items** → *Attach* the objects, monuments or
+picture items, then **reorder** them.
+
+A placement can carry its own texts per language (title, caption, description,
+justification), shown on that theme page only. Edit them from the placement's
+row; they are kept apart from the item's own texts.
+
+A picture placed on a theme stands for its parent object. The object becomes
+a member of the site and ships with all its pictures (rule R2).
+
+### 1.8 Timeline (if the site has a timeline page)
+
+*Timelines* → *New*, with **Collection** set to the root collection (rule R6).
+Then the **Events** tab: start year (required), end year, a name or
+description per language, images, and the items an event shows.
+
+### 1.9 Related pictures and records
+
+On an item: **Outgoing links** → *New*, the target item and the **context**.
+Use the site's context for links meant for this site. A link ships when its
+source ships and its context is one that R3 reads (rule R8). A target outside
+the site ships as a reference only.
+
+Today these links have no order (gap D2).
+
+### 1.10 Links, contributors, further reading
+
+- **Links** (videos, documents, websites, catalogues, virtual visits): from the
+  root or a theme, **Links** tab, with type, title, language and order.
+- **Contributors** (credits, sponsors as named people or bodies): root →
+  **Contributors**, with category and translations.
+- **Further reading without a URL**: no home yet (gap D1, #2792).
+
+**Proof:** step 2 runs with no `error`.
+
+## Step 2 — Check readiness (Inventory developer)
+
+Run the exporter against the database that holds the data, then the readiness
+check. Run them in a container, never on the host (the repository's rule).
+
+Read the database the Curator worked in: `staging-mysql` (local port 3316)
+for the local loop, or the OVH server's database over the SSH tunnel.
+
+1. Write a local instance file, e.g. `collection-site/examples/<slug>.json`.
+   It holds exactly these five fields; any other field is refused:
+
+   ```json
+   {
+     "kind": "collection",
+     "slug": "<slug>",
+     "name": "<Title>",
+     "collection_id": "<root collection uuid>",
+     "package_name": "@museumwnf/<slug>-data"
+   }
+   ```
+
+2. Export, then check. The example below reads the local staging database on
+   port 3316; adapt `DB_*` to the database that holds the data:
+
+   ```powershell
+   docker run --rm -v "${PWD}\scripts\exporters:/x" -w /x/collection-site `
+     -e DB_HOST=host.docker.internal -e DB_PORT=3316 -e DB_USERNAME=inventory -e DB_PASSWORD=secret -e DB_DATABASE=inventory `
+     node:24-alpine sh -c "npm ci --no-audit --no-fund && npx tsx src/cli/export.ts --instance examples/<slug>.json --base-url https://inventory.metanull.eu && npx tsx src/cli/check.ts output/<slug> --languages eng"
+   ```
+
+   Pass `--languages` with the site's language ids (`eng,fra`); without it
+   the check ignores the path (gap D7).
+
+3. Read `output/<slug>.readiness.json`, or the printed summary, and hand the
+   findings back to the Curator:
+   - **`error`**: a page can't be built. Examples: a collection without a
+     title, siblings without order, a member with no text in a site language,
+     a placement whose item has no image, a partner without a name.
+   - **`warning`**: the page is visibly lacking. Examples: no description, no
+     holder, no Project, no cover on the root.
+   - **`info`**: worth knowing. Examples: no dates, no country, no cover on a
+     theme.
+
+   *Member texts by context* shows where the texts came from (site, Project,
+   default). It is a quick way to confirm that site-specific texts were
+   written in the right context.
+
+**Proof:** no `error`; every `warning` is fixed or accepted by the Curator.
+
+## Step 3 — Instance file and data package (Inventory developer, then Operator)
+
+**🚧 blocked by gap C.** Once the pipeline exists, this follows the
+[New Website Recipe](new-website) steps 2 and 3 with `collection-site`
+in place of `dxa-exhibition`:
+
+1. **Instance file** in an inventory-app PR:
+   `scripts/exporters/instances/<slug>.json` (the five fields above) and a site
+   note `<slug>.md`. The site note records the root collection, the context,
+   and the decisions of step 0.
+2. **Proof run on the exporter service:**
+   `docker compose --profile jobs run --rm exporter collection-site --instance <slug> --force`.
+3. **First publish** (Operator, npm 2FA): stage it into a data-packages branch
+   with `--publish --base-url https://inventory.metanull.eu`, commit
+   `packages/<slug>-data/`, then:
+
+   ```bash
+   node scripts/publish.mjs --first <slug>-data
+   npm trust github @museumwnf/<slug>-data --repository museumwithnofrontiers/data-packages --file release.yml --allow-publish
+   ```
+
+   Merge the data-packages PR. Every later version goes out through
+   `release.yml` (trusted publishing, no token).
+
+**Proof:** `npm view @museumwnf/<slug>-data version` answers. Registry lag is
+real: wait a few minutes before concluding otherwise.
+
+## Step 4 — Create the repository (Operator)
+
+**🚧 blocked by step 3** (the tool installs the published package).
+
+The step is the recipe's
+[step 4](new-website#4-create-and-configure-the-repository), with
+`--class exhibition`: the package follows the exhibition contract (gap B),
+so the exhibition template fits. Run it from a `viewer-workflows` checkout,
+in a container, with `GH_TOKEN=$(gh auth token)`:
+
+```bash
+node tools/new-website.mjs --slug <slug> --class exhibition --namespace <ns> --title '<Title>' --palette <slug>.json --dry-run
+# then the same without --dry-run
+```
+
+The tool:
+
+- creates the public repository from the template;
+- turns on Pages with **GitHub Actions** as the source;
+- sets the `main-requires-pr` ruleset and branch protection, with the four
+  required checks `ci / Build (blocking)`, `ci / Test (blocking)`,
+  `ci / Texts (blocking)` and `locales / Validate locale files`;
+- turns on auto-merge, delete-branch-on-merge, CodeQL and Dependabot security
+  fixes;
+- opens and auto-merges the scaffold PR, with the placeholders and palette
+  replaced and the data package installed.
+
+No secrets are needed: the packages are public.
+
+The **palette file** comes from the Frontend developer. For the exhibition
+family it has six colours, one per `__PALETTE_<NAME>__` placeholder of the
+template's `theme/tokens.css`:
+
+```json
+{ "MAIN": "#1f3a5f", "MAIN_TEXT": "#ffffff", "SECONDARY": "#ffffff",
+  "SECONDARY_TEXT": "#1f3a5f", "CONTRAST": "#e8d8b8", "CONTRAST_TEXT": "#000000" }
+```
+
+**Proof:** the scaffold PR is merged; the `deploy.yml` run on `main` is
+green; `https://museumwithnofrontiers.github.io/<slug>/` answers in its own
+colours.
+
+## Step 5 — The site's own values (Frontend developer)
+
+All of this is site code, in the site repository, through pull requests. It
+is the part each site is free to make its own.
+
+The files below are those of The Hijaz Railway today, from the same
+exhibition template. The site's runtime, which legacy sites take from the
+package, goes in `src/dataset.config.js` under new `exhibitionConfig` keys
+(gap B). Set `legacyRoutes` off there: a new site has no legacy URLs.
+
+| What | Where | Notes |
+|---|---|---|
+| Palette | `theme/tokens.css` | Six colours; full token list in `@museumwnf/viewer-layout/src/tokens.reference.css` |
+| Anything beyond the palette | `theme/overrides.css` | The escape hatch; keep it small |
+| Logo | `theme/assets/logo_*.png` | |
+| Banner and home picture | `src/dataset.config.js` (new keys, 🚧 gap B) | An item id from the package, or an image file under `theme/assets/` |
+| Chrome images | `theme/assets/chrome/…` | Any image the pages show that isn't curatorial |
+| Sponsor logos | `src/sponsor-logos.json` + files under `theme/assets/` | `image`, `alt` (a locale key), `href`, `category`, `visible`, `display_order`; `tests/sponsor-logos.test.js` checks each has a file and a caption |
+| Timeline page, hidden partners, welcome popup, facet categories, sibling sites | `src/dataset.config.js` (new keys, 🚧 gap B) | Today's legacy-shaped sites take these from the package; a collection site takes them from its code |
+| Source chip colours | `src/dataset.config.js` `projectColors` | Optional |
+| Own pages or overrides | `src/views/` + config | A site may add or replace a page |
+| Favicon, page title | `public/favicon.ico`, `index.html` | |
+| Smoke-test picks | `tests/smoke.test.js` | The curatorial picks the template leaves as `TODO(dataset)`: number of tiles, paginations, a known item |
+
+Run it locally with `docker compose up` (dev server on port 5173). Never run
+Node on the host.
+
+**Proof:** `npm run test` and `npm run build` pass in CI on the PR.
+
+## Step 6 — Site texts (Translator, Frontend developer)
+
+Two kinds of UI text:
+
+- **Shared texts** (menus, buttons, labels) come from `@museumwnf/viewer-i18n`.
+  A site doesn't edit them, but may override any key locally.
+- **Site texts** live in the site repository, `locales/<lang>.json`, every key
+  prefixed with the namespace: `<ns>.credits.body`, `<ns>.sponsors.logo1` …
+
+A new site has no legacy texts to extract (`scripts/site-i18n` reads legacy
+only), so the Translator writes them:
+
+1. On GitHub, open `locales/en.json` in the site repository → ✏️ *Edit* →
+   change the values → *Propose changes*. Markdown is allowed; HTML and
+   `{` `}` are not.
+2. For another language, add `locales/<lang>.json` with the same keys.
+3. The `locales / Validate locale files` check runs; a green PR that changes
+   only texts merges itself and redeploys the site.
+
+The **Credits** page body is `<ns>.credits.body`. The exhibition's own
+curatorial texts (introduction, theme texts, captions) are **not** site texts:
+they are data, written in the panel (step 1).
+
+**Proof:** `ci / Texts (blocking)` is green; the deployed Credits page shows
+the text.
+
+## Step 7 — Review and go live (Reviewer, Curator, Inventory developer)
+
+1. **Preview:** the Inventory developer exports the package with the drafts
+   still in (🚧 a preview mode doesn't exist; until then, review in the panel
+   and on a local build of the site against a local export).
+2. **Sign-off:** the Reviewer checks the pages in each language. Use the
+   readiness report as the checklist of known lacks.
+3. **Publish the data:** the Curator switches **Draft off** on the root, the
+   themes, the new items and their texts.
+4. **Release the package:** the Inventory developer runs the export with
+   `--publish` and opens the data-packages PR. Its merge publishes the new
+   version. The site picks it up through propagation:
+
+   ```bash
+   node tools/propagate.mjs --expect <slug>-data@<version> --repo museumwithnofrontiers/<slug>
+   ```
+
+   This opens a PR on the site with auto-merge armed. The merge deploys.
+
+**Proof:** the site's `package-lock.json` on `main` pins the new
+`@museumwnf/<slug>-data` version, its `deploy.yml` run is green, and the live
+pages show no draft content.
+
+## Step 8 — Register the site (Inventory developer)
+
+The same as the recipe's steps
+[7 to 9](new-website#7-record-the-site-in-inventory-app):
+
+1. **Submodule** in inventory-app, in its own PR:
+   `git submodule add https://github.com/museumwithnofrontiers/<slug> .new-architecture/<slug>`
+   (no `shallow = true`).
+2. **Discovery check:**
+   `node tools/propagate.mjs --dry-run --expect <slug>-data@<version> --repo museumwithnofrontiers/<slug>`.
+   Sites are found from their `template_repository` link.
+3. **Org site:** regenerate `sites.json` with `scripts/org-site/list-sites.mjs`
+   (🚧 kind `collection`, gap C) and open a PR on
+   `museumwithnofrontiers.github.io`.
+4. **Global search:** nothing by hand. `shared/sites.mjs` reads the instance
+   files (🚧 kind `collection`, gap C), so the next search-data export
+   indexes the site's items.
+
+**Proof:** the site appears on <https://museumwithnofrontiers.github.io>, and
+its items are found by the global search.
+
+## Step 9 — Living with the site
+
+| Change | Who | Path |
+|---|---|---|
+| Curatorial data (a text, a new item, a reordered theme) | Curator | Panel → export → data-packages PR → `release.yml` → `propagate.mjs` → site redeploys |
+| Site texts | Translator | `locales/*.json` PR, merges and deploys itself |
+| Look, logos, runtime switches | Frontend developer | Site PR |
+| Shared features | Platform maintainer | `viewer-*` release → `propagate.mjs` raises every site's range |
+| A feature only this site needs | Frontend developer | In the site (`src/views/`, config), not in `viewer-*`. It moves to `viewer-*` only when a second site needs the same thing. |
+
+---
+
+# Part 4 — Closing the gaps, in order
+
+The plan follows the decision of gap B: one exhibition contract, two
+producers. Each step is its own PR; none changes what a legacy site shows.
+
+1. **Contract** (inventory-app): add the legacy-free section to
+   `scripts/exporters/docs/dxa-exhibition-data-package.md`: the fields a
+   model-only producer writes, those it leaves to the site, and the explicit
+   fields of gap B (`scope`, a related-content `category`, tag `id` and
+   `country_id` facets). Record in #2727 that D1 is replaced by this
+   decision.
+2. **Panel and check** (inventory-app):
+   - make child collections orderable on `display_order`, with the field on
+     the form (D9);
+   - hide the legacy-links diagnostic on a record with no
+     `backward_compatibility` (D10);
+   - fix the `check.ts` argument bug (D7);
+   - make English a required language in the readiness check.
+3. **Writer stage** (inventory-app, `collection-site`): from the R1–R8
+   result, write the contract's files as in the table of gap B, with the
+   ISO 639-1 language table. Prove it on the pilot data: every file the
+   routes require is there, and no `backward_compatibility` or `mwnf3` value
+   is in it.
+4. **Viewer** (viewer-core, viewer-layout, one minor release each):
+   - the additive readings of gap B: tag `id`, `country_id`, `scope`,
+     `category`;
+   - the new `exhibitionConfig` keys for the site's runtime, with
+     `exhibition.json` as the fallback;
+   - an option to leave out `legacyRoutes`;
+   - the shared tests run on a fixture exported from the pilot.
+
+   Released through the platform flow. The parity gate on the six legacy
+   sites must stay green.
+5. **Pipeline** (gap C): instance kind `collection` in `instances/`,
+   `plan.mjs`, `shared/sites.mjs` and `org-site/list-sites.mjs`; the
+   exporter service entry; `--publish`.
+6. **Pilot site:** the pilot exhibition, re-entered in the staging panel
+   (D9 closed), exported, published as a test package, rendered by a site
+   made with `--class exhibition`, then validated on the OVH server.
+7. **First real site.** Close D1 (#2792) and D2 (#2791) first.
+
+Steps 2 and 3 can run in parallel; step 4 needs the contract of step 1 and
+a package from step 3 to test against.
