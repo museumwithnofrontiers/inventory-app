@@ -47,7 +47,7 @@ fails if a draft item's id appears in any file it wrote.
 ## Readiness check
 
 ```bash
-npm run check -- output/<slug>
+npm run check -- output/<slug> [--languages eng,fra]
 ```
 
 The check reads an exported package and lists what an exhibition website
@@ -61,7 +61,11 @@ would lack, using the model's facts only. It writes the list to
   description, no holder, no Project.
 - `info`: worth knowing. Examples: no dates, no country, no cover.
 
-A site's languages are the languages its root collection has a title in.
+A site's languages are those given with `--languages` (inventory language
+ids), or else the languages its root collection has a title in. English
+(`eng`) is always checked: it is the platform's base language, and the
+exhibition viewer hides a record with no English text. `--languages` without
+`eng` is an error.
 
 ## Package
 

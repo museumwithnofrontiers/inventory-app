@@ -188,6 +188,13 @@ class CollectionResource extends Resource
                                 ? RecordSelect::excludingDescendantsOf($query, $record)
                                 : $query,
                         ),
+                        TextInput::make('display_order')
+                            ->label('Order among its siblings')
+                            ->helperText('Its place under the parent collection. The parent\'s Child collections tab can also reorder them by dragging.')
+                            ->numeric()
+                            ->integer()
+                            ->minValue(0)
+                            ->nullable(),
                         Select::make('country_id')
                             ->label('Country')
                             ->relationship('country', 'internal_name')

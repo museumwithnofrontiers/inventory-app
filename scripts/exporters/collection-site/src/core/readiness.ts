@@ -41,8 +41,16 @@ export interface PackageData {
 const has = (v: unknown) => v !== null && v !== undefined && v !== ''
 
 /**
+ * The platform's base language. The exhibition viewer reads every list, label
+ * and fallback in it, and hides a record with no text in it, so every site is
+ * checked in it whatever else it offers.
+ */
+export const BASE_LANGUAGE = 'eng'
+
+/**
  * `siteLanguages` are the language builds the site offers (its own choice);
- * without them, the languages the root collection has a title in.
+ * without them, the languages the root collection has a title in. English
+ * ({@link BASE_LANGUAGE}) is always checked.
  */
 export function checkReadiness(pkg: PackageData, siteLanguages?: string[]): Readiness {
   const grouped = new Map<string, Finding>()
@@ -60,12 +68,15 @@ export function checkReadiness(pkg: PackageData, siteLanguages?: string[]): Read
   const titled = Object.keys(pkg.texts['collections'] ?? {})
     .filter(language => has(text('collections', language, rootId)?.['title']))
     .sort()
-  const languages = siteLanguages && siteLanguages.length > 0 ? [...siteLanguages].sort() : titled
+  const chosen = siteLanguages && siteLanguages.length > 0 ? siteLanguages : titled
+  if (siteLanguages && siteLanguages.length > 0 && !siteLanguages.includes(BASE_LANGUAGE)) {
+    add('SITE_LANGUAGES', 'error', `the site's languages leave out ${BASE_LANGUAGE}, the platform's base language`, [rootId])
+  }
+  const languages = [...new Set([...chosen, BASE_LANGUAGE])].sort()
   if (!root) add('ROOT_MISSING', 'error', 'the root collection is not in the package', [rootId])
   for (const language of languages) {
     if (!titled.includes(language)) add('ROOT_TITLE', 'error', `the root collection has no title in ${language}`, [rootId])
   }
-  if (languages.length === 0) add('ROOT_TITLE', 'error', 'the root collection has no title in any language', [rootId])
 
   // --- The root and the tree ---------------------------------------------------------------
   for (const language of languages) {

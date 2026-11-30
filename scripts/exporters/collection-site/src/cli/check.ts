@@ -7,16 +7,20 @@
  *
  * --languages names the site's language builds (inventory language ids).
  * Without it, the site's languages are those its root collection has a title in.
+ * English is always checked (readiness.ts BASE_LANGUAGE).
  */
 import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { loadPackage } from '../core/package.js'
 import { checkReadiness } from '../core/readiness.js'
+import { parseCheckArgs } from './check-args.js'
 
-const args = process.argv.slice(2)
-const flag = args.indexOf('--languages')
-const languages = flag >= 0 ? (args[flag + 1] ?? '').split(',').filter(Boolean) : undefined
-const dir = resolve(args.find((a, i) => !a.startsWith('--') && i !== flag + 1) ?? '')
+const { dir: given, languages } = parseCheckArgs(process.argv.slice(2))
+if (!given) {
+  console.error('usage: npm run check -- output/<slug> [--languages eng,fra]')
+  process.exit(2)
+}
+const dir = resolve(given)
 const readiness = checkReadiness(loadPackage(dir), languages)
 writeFileSync(`${dir}.readiness.json`, JSON.stringify(readiness, null, 2) + '\n')
 

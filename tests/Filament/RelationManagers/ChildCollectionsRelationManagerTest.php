@@ -187,6 +187,51 @@ class ChildCollectionsRelationManagerTest extends TestCase
             ->assertTableBulkActionVisible('dissociate');
     }
 
+    // ── Sibling order (#2727 D9) ───────────────────────────────────────────
+
+    public function test_children_are_listed_in_their_order_with_unordered_ones_last(): void
+    {
+        $collection = Collection::factory()->create(['internal_name' => 'exhibition']);
+        $unordered = Collection::factory()->create(['internal_name' => 'a-unordered', 'parent_id' => $collection->id, 'display_order' => null]);
+        $second = Collection::factory()->create(['internal_name' => 'b-second', 'parent_id' => $collection->id, 'display_order' => 2]);
+        $first = Collection::factory()->create(['internal_name' => 'c-first', 'parent_id' => $collection->id, 'display_order' => 1]);
+
+        $this->setCurrentPanel();
+
+        Livewire::actingAs($this->createCrudUser())
+            ->test(ChildCollectionsRelationManager::class, [
+                'ownerRecord' => $collection,
+                'pageClass' => ViewCollection::class,
+            ])
+            ->assertCanSeeTableRecords([$first, $second, $unordered], inOrder: true);
+    }
+
+    public function test_crud_user_can_reorder_children_and_view_only_user_cannot(): void
+    {
+        $collection = Collection::factory()->create(['internal_name' => 'exhibition']);
+        $first = Collection::factory()->create(['internal_name' => 'theme-1', 'parent_id' => $collection->id, 'display_order' => 1]);
+        $second = Collection::factory()->create(['internal_name' => 'theme-2', 'parent_id' => $collection->id, 'display_order' => 2]);
+
+        $this->setCurrentPanel();
+
+        Livewire::actingAs($this->createCrudUser())
+            ->test(ChildCollectionsRelationManager::class, [
+                'ownerRecord' => $collection,
+                'pageClass' => ViewCollection::class,
+            ])
+            ->call('reorderTable', [$second->id, $first->id]);
+
+        $this->assertSame(1, $second->fresh()->display_order);
+        $this->assertSame(2, $first->fresh()->display_order);
+
+        Livewire::actingAs($this->createViewOnlyUser())
+            ->test(ChildCollectionsRelationManager::class, [
+                'ownerRecord' => $collection,
+                'pageClass' => ViewCollection::class,
+            ])
+            ->assertDontSeeHtml('wire:click="toggleTableReordering"');
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────
 
     private function headerAction(Testable $component, string $name): Action

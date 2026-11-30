@@ -44,6 +44,7 @@ class CollectionResourceTest extends TestCase
             'type' => 'collection',
             'context_id' => $context->id,
             'language_id' => $language->id,
+            'backward_compatibility' => 'mwnf3_travels:trail:IAM:pt:1',
         ]);
 
         $this->actingAs($user)->get('/admin/collections')
@@ -130,6 +131,7 @@ class CollectionResourceTest extends TestCase
                 'backward_compatibility' => 'col-11',
                 'context_id' => $context->id,
                 'language_id' => $language->id,
+                'display_order' => 3,
             ])
             ->call('save')
             ->assertHasNoFormErrors();
@@ -140,6 +142,7 @@ class CollectionResourceTest extends TestCase
             'type' => 'gallery',
             'purpose' => 'galleries-root',
             'backward_compatibility' => 'col-11',
+            'display_order' => 3,
         ]);
 
         Livewire::actingAs($user)

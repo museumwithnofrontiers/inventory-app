@@ -77,10 +77,19 @@ class ChildCollectionsRelationManager extends RelationManager
                         'language:id,internal_name',
                     ])
                 ))
-                ->defaultSort('internal_name', 'asc')
+                // The siblings' order is curatorial: a site shows its themes in
+                // it, and the readiness check refuses unordered siblings
+                // (#2727 D9). Unordered rows last, then by name.
+                ->defaultSort(fn (Builder $query): Builder => $query
+                    ->orderByRaw('collections.display_order IS NULL, collections.display_order ASC')
+                    ->orderBy('collections.internal_name'))
+                ->reorderable('display_order')
                 ->paginated([25, 50, 100])
                 ->defaultPaginationPageOption(25)
                 ->columns([
+                    TextColumn::make('display_order')
+                        ->label('Order')
+                        ->sortable(),
                     CollectionDisplayLabel::displayLabelColumn()
                         ->url(fn (Collection $record): ?string => auth()->user()?->can('view', $record)
                             ? CollectionResource::getUrl('view', ['record' => $record])

@@ -11,9 +11,15 @@ use Illuminate\Support\HtmlString;
 
 trait HasLegacyLinksInfolistSection
 {
+    /**
+     * Shown only for a record that has a legacy key. A record made in the
+     * panel has none, and the section would only say so on every page
+     * (#2727 D10). A key that doesn't parse still shows, with its diagnostic.
+     */
     protected static function legacyLinksSection(): Section
     {
         return Section::make('Legacy links')
+            ->visible(fn (?Model $record): bool => filled($record?->getAttribute('backward_compatibility')))
             ->schema([
                 TextEntry::make('legacy_links')
                     ->label('Resolved links')
