@@ -6,6 +6,12 @@ gallery 56/GalEx6 en; generalizes to all 6 exhibitions). Package/folder names
 are the kebab-cased legacy slugs (decision Q4); data values keep the
 underscore slugs. Requirements source: `dxa-legacy-analysis.md`.
 
+> **Two producers (decided 2026-11-30, #2727).** `dxa-exhibition` writes this
+> contract from imported, legacy-keyed data. `collection-site` will write the
+> same contract for a new exhibition made in the panel, from model data only.
+> What changes for that producer is in
+> [Legacy-free producer](#legacy-free-producer-collection-site) at the end.
+
 An Exhibition package is a **superset of the Gallery package**: everything in
 `dxa-gallery-data-package.md` applies unchanged (items = membership union,
 tags, partners, glossary, countries, languages, translations layout,
@@ -328,3 +334,147 @@ per-language translation files). Per decision Q2 the websites ship as
 **per-language builds** (strict legacy parity): Colours deploys separately for
 de and en, Water in Islam for en. The split happens at viewer build/deploy
 time — one package feeds all language builds of its exhibition.
+
+## Legacy-free producer (collection-site)
+
+Decision 2026-11-30 (#2727, guide
+[`docs/deployment/new-collection-site.md`](../../../docs/deployment/new-collection-site.md)
+§B): an exporter packages the data in the shape its viewer reads, and the
+viewer knows nothing of how the inventory stores it. So a new exhibition made
+in the panel ships **this** contract, not a model-shaped package. The
+`collection-site` exporter keeps its selection rules R1–R8 (its README) and
+adds a writer stage that turns their result into the files below. Nothing it
+writes is read from `backward_compatibility` or `extra`, and no legacy key
+appears in the package.
+
+### Codes: three-letter ISO ids are the basis
+
+The inventory identifies a language by its three-letter ISO 639 code
+(`eng`, `fra`, `deu`) and a country by its ISO 3166-1 alpha-3 code (`jor`,
+`sau`). Every selection, join and fallback in the exporter works on those ids.
+
+Where the viewer needs a two-letter code, the writer converts the id **at
+output**, through a fixed ISO table: ISO 639 three-letter → ISO 639-1
+(`eng` → `en`), ISO 3166-1 alpha-3 → alpha-2 (`jor` → `JO`, written lower
+case, `jo`). The conversion is a property of the standard, one to one, and
+needs no database. It **never** reads the legacy two-letter codes kept in
+`languages.backward_compatibility` and `countries.backward_compatibility`:
+they are not ISO, and some are another country's or language's ISO code.
+
+| Inventory id | Legacy code | ISO two-letter |
+|---|---|---|
+| `swe` | `se` (ISO: Northern Sami) | `sv` |
+| `slv` | `si` (ISO: Sinhala) | `sl` |
+| `zho` | `ch` (ISO: Chamorro) | `zh` |
+| `aus` | `al` (ISO: Albania) | `au` |
+| `gbr` | `uk` (not ISO) | `gb` |
+
+The tables live with the exporters (`scripts/exporters/shared/`), next to
+`country-codes.mjs`, which stays the legacy ↔ ISO3 map for the legacy
+producers. Where a code is written:
+
+- **Languages**: the `<lang>` of `translations/<entity>.<lang>.json`, the
+  keys of every per-language map, `site.languages`, an item's `languages`.
+  The viewer needs two-letter codes there: English as `en` is its base
+  language (`useExhibitionData.js` l.38), and it hides an item whose texts
+  don't include `en` (l.78).
+- **Countries**: `countries.json` `code`, the value of the country facet and
+  of `?country=`. Every reference to a country (`country_id` on items,
+  partners, timelines) stays the ISO3 id.
+
+Two consequences:
+
+- **English is required.** A member or collection with no English text is a
+  readiness `error`, not a `warning`.
+- **viewer-i18n's exhibition catalogue is keyed on legacy codes** (`se` for
+  Swedish). A legacy-free site in Swedish, Slovenian or Chinese needs that
+  catalogue keyed `sv`, `sl`, `zh` first. English, French, German, Arabic,
+  Spanish, Italian, Portuguese, Greek, Czech and Turkish are the same in
+  both.
+
+### What the writer produces
+
+| File | Built from (model only) | Left out (legacy or site) |
+|---|---|---|
+| `manifest.json` | The Gallery manifest. `site.languages`: the languages in which the root has a title. `site.names`: the root's titles. `projects[uuid]`: name, the three URLs and `home_site` for each Project a member or the root refers to. | the project's `backward_compatibility` |
+| `exhibition.json` | `id`, `slug` (the instance's), `kind`, `languages` and `languages_enabled` (both the site languages), `titles`, `subtitles`, `headlines` (the root's quote), `abouts` (its introduction), `banner_captions` (its cover caption) | `backward_compatibility`, `legacy_host`, `mwnf3_project_id`; and the site's runtime (below) |
+| `themes.json` + `translations/themes.<lang>.json` | See *The tree* below | |
+| `items.json` + `translations/items.<lang>.json` | The members (R2), under this contract's field names (`scriber`, `linkcatalogs`, `copyright`, `author`…, not the M16 column names). `images[]` with `captions`, `photographers`, `copyrights`. `related_items[]` from the item links R8 ships, in link order (#2791), with the link texts as `justifications`. | `backward_compatibility`; `gallery_references` (legacy hosts) |
+| `partners.json` | The holders and the root's partners (R5), `type` as stored (`museum`, `institution`…), `item_count` counted from the members | |
+| `countries.json` | The countries referred to, with `code` the ISO 3166-1 alpha-2 | the legacy code |
+| `tags.json` | `id`, `category`, `label` | `legacy_tag_id` |
+| `dynasties.json`, `glossary.json`, `languages.json` | As in the Gallery spec | |
+| `timelines.json` + `timeline_events.json` | The timeline tied to the root (R6), `source: 'site'`. The worldwide country timeline: open, see below | the legacy keyspace patterns |
+| `related_content.json` | The root's links (R7): `category` from the link's type, `url`, `titles`, `display_order`. Later, further reading (#2792). | `category_id`, `document_path` |
+
+**The tree.** The viewer finds the About page as the node with
+`display_order` 1, routes `/theme/:id` on `display_order - 1`, and
+`/:image` on a picture's `display_order` (`useExhibitionThemes.js`
+l.133–146). The writer builds:
+
+- **The About node** from the root collection: its id, its title, quote and
+  introduction (as `presentation`), and the items placed directly on the root
+  as its pictures. `display_order` 1.
+- **Each theme**, the root's children in their order, `display_order` 2, 3…
+  Sub-themes nest under their theme, numbered 1, 2… among themselves.
+- **Each picture**, a placement in its order, numbered 1, 2… A placed
+  `picture` item gives `picture_item_id` and its parent as `parent_item_id`;
+  a placed object or monument stands for itself (both ids its own) and shows
+  its first image. Placement texts give `image_caption` and
+  `contextual_description`; related pictures come from item links.
+
+The numbers are positions, recomputed on each export, so a reorder in the
+panel changes the URLs of what moved. Like legacy, a picture URL is not a
+permanent link.
+
+**The site's runtime is not in the package.** These are the site's choices,
+set in its `exhibitionConfig`. The viewer reads the config first, and
+`exhibition.json` only for the legacy packages that carry them:
+
+- the banner and home picture (`banner_item_id`, `homepage_item_id`, or an
+  image of the site's own);
+- the welcome popup (`popup_logo`);
+- the timeline page and the country timeline (`has_timeline`,
+  `has_country_timeline`);
+- the partners the lists hide (`hidden_partner_ids`);
+- the sibling sites;
+- the logo strip (already the site's `sponsorLogos`).
+
+### Viewer changes this needs
+
+Each is additive: the explicit field is read when present, today's behaviour
+otherwise, so the legacy packages render as before.
+
+| Reads today | Where | Also reads |
+|---|---|---|
+| tag facets on `legacy_tag_id` | `useExhibitionCollection.js` l.42, l.64 | the tag `id` |
+| the site's timeline as `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | `source: 'site'` |
+| related-content categories as legacy ids 1–4 | `RelatedContent.vue` l.17 | `category` |
+| the site's runtime from `exhibition.json` | `Shell.vue` l.44–126, `useExhibitionData.js` l.57, `useExhibitionTimeline.js` l.43 | the new `exhibitionConfig` keys first |
+| legacy redirects, always added | `viewer-layout/src/dxa/config.js` l.281 | an `exhibitionConfig` option to leave them out |
+
+The country facet needs no change: it keys on `countries.code`, which is now
+the ISO alpha-2 code, and `countryCodes.js` already reads that code as ISO.
+
+### Open: the worldwide country timeline
+
+The legacy producers pick the worldwide chronology (37 timelines, 26
+countries) by keyspace: `mwnf3:hcr:country:%` and the Sharing History rows
+of `…:exhibition:2`. The model has no name for that set. On staging
+(2026-11-30) the 185 timelines with a country are 18 with no collection and
+167 tied to the eleven Sharing History exhibitions; the worldwide set is the
+18 plus the 19 of `sh_exhibition_2`. No model-only rule finds it without
+naming that collection.
+
+Recommended: name the set in the data, not in exporter code. For example, a
+collection that holds the worldwide chronology, which the legacy importer
+fills and the curators can extend. Until then, a legacy-free site ships
+without the country timeline (`has_country_timeline` off); its own timeline
+is unaffected.
+
+### To verify on the pilot
+
+- A placed object standing for itself (`picture_item_id` equal to
+  `parent_item_id`) renders on a theme page and links to its sheet.
+- The viewer-layout shared tests (`src/dxa/testing.js`) pass on a package
+  exported from the pilot exhibition.

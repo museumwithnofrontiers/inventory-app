@@ -130,13 +130,19 @@ family, no new site template.
 | `themes.json` | the collection tree and its placements, nested. The About entry comes first, from the root's introduction; themes and sub-themes follow in `display_order`. `pictures[]` come from placements, their texts (`image_caption`, `contextual_description`) from the placement texts, `related[]` from item links |
 | `items.json` + `translations/items.<lang>.json` | the members, under the contract's field names; `images[]` with captions, photographers and copyrights; `related_items[]` from item links |
 | `partners.json`, `countries.json`, `tags.json`, `dynasties.json`, `glossary.json` | the same model rows, under the contract's names |
-| `timelines.json`, `timeline_events.json` | the timeline tied to the root (R6) |
+| `timelines.json`, `timeline_events.json` | the timeline tied to the root (R6). The worldwide country timeline has no model rule yet (gap D11) |
 | `related_content.json` | the links (R7), and later further reading (D1) |
 
-Languages map from the inventory's ids to ISO 639-1 (`eng` → `en`) through a
-fixed table in the writer: a property of the language, not a legacy key.
+**Codes.** The exporter works on the inventory's three-letter ISO ids
+(`eng`, `jor`) for every selection and fallback. Where the viewer needs a
+two-letter code, the writer converts at output through a fixed ISO table:
+`eng` → `en` (ISO 639-1), `jor` → `jo` (ISO 3166-1 alpha-2). It never reads
+the legacy two-letter codes in `backward_compatibility`, which are not ISO
+(`swe` is `se` in legacy, `sv` in ISO; `aus` is `al`, Albania's ISO code).
 English becomes required: a member or collection without an English text is
-an `error` in the readiness check.
+an `error` in the readiness check. The spec's
+[Legacy-free producer](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/docs/dxa-exhibition-data-package.md#legacy-free-producer-collection-site)
+section holds the details, file by file.
 
 **Where the viewer still derives behaviour from a legacy value**, and what the
 contract carries instead. Each viewer change is additive: it reads the
@@ -146,8 +152,8 @@ six legacy sites and their packages don't change.
 | Today | Where | Explicit field, and the viewer change |
 |---|---|---|
 | Tag facets keyed on `legacy_tag_id` | `useExhibitionCollection.js` l.42, l.64 | facet on the tag `id` when `legacy_tag_id` is absent |
-| The country facet needs `countries.code` (a legacy two-letter code) | `useExhibitionCollection.js` l.53 | facet on `country_id` when `code` is absent; `countryIdForCode` already passes ids through. To verify on the pilot |
-| The site's own timeline is the row with `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | `scope: 'site'`, or `thg_local` |
+| The country facet keys on `countries.code`, the legacy code in legacy packages | `useExhibitionCollection.js` l.53 | none needed: the writer ships the ISO alpha-2 code there, which `countryCodes.js` already reads as ISO |
+| The site's own timeline is the row with `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | `source: 'site'` too |
 | Related-content categories are hard-coded legacy ids 1–4 | `RelatedContent.vue` l.17 | a `category` key, mapped from the link's type |
 | The About theme is the one with `display_order` 1 | `useExhibitionThemes.js` l.133 | none needed: the writer follows the convention |
 | The Explore chip reads `mwnf3_explore:` in `backward_compatibility` | `useExhibitionData.js` l.194 | none needed: false for model items |
@@ -192,6 +198,8 @@ creates it.
 | D8 | The exhibition bundle of `viewer-i18n` covers `en` only (`namespaces.json`) | — | A site in another language needs every shared section translated first |
 | D9 | Sibling collections can't be ordered in the panel: the **Child collections** tab sorts by name and the form has no order field (`ChildCollectionsRelationManager.php`). The API accepts `display_order`. Found by the pilot. | — | Themes can't be ordered without the API, and unordered siblings are a readiness `error` |
 | D10 | A panel-made record shows a "legacy links unavailable" diagnostic, because it has no `backward_compatibility`. Found by the pilot. | — | Noise on every new record |
+| D11 | The worldwide country timeline has no name in the model: legacy exporters pick it by keyspace (the `mwnf3:hcr` rows and those of `sh_exhibition_2`) | — | The site ships without the country timeline page; its own timeline is unaffected |
+| D12 | viewer-i18n's exhibition catalogue is keyed on legacy language codes (`se` for Swedish) | — | A site in Swedish, Slovenian or Chinese needs it keyed `sv`, `sl`, `zh` first |
 
 D9 blocks a curator working in the panel alone. D1 and D2 are worth closing
 before a first real site.
@@ -353,7 +361,8 @@ the **site's context**. Its usual text stays untouched.
 ### 1.7 Placements: what each page shows
 
 From each theme or sub-theme: **Items** → *Attach* the objects, monuments or
-picture items, then **reorder** them.
+picture items, then **reorder** them. Items placed on the root collection
+itself are the pictures of the About page.
 
 A placement can carry its own texts per language (title, caption, description,
 justification), shown on that theme page only. Edit them from the placement's
@@ -621,12 +630,12 @@ its items are found by the global search.
 The plan follows the decision of gap B: one exhibition contract, two
 producers. Each step is its own PR; none changes what a legacy site shows.
 
-1. **Contract** (inventory-app): add the legacy-free section to
-   `scripts/exporters/docs/dxa-exhibition-data-package.md`: the fields a
-   model-only producer writes, those it leaves to the site, and the explicit
-   fields of gap B (`scope`, a related-content `category`, tag `id` and
-   `country_id` facets). Record in #2727 that D1 is replaced by this
-   decision.
+1. **Contract** (inventory-app) ✅: the
+   [Legacy-free producer](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/docs/dxa-exhibition-data-package.md#legacy-free-producer-collection-site)
+   section of `scripts/exporters/docs/dxa-exhibition-data-package.md`: the
+   ISO code rule, what the writer produces file by file, what it leaves to
+   the site, and the viewer changes it needs. Record in #2727 that D1 is
+   replaced by this decision.
 2. **Panel and check** (inventory-app):
    - make child collections orderable on `display_order`, with the field on
      the form (D9);
@@ -636,12 +645,13 @@ producers. Each step is its own PR; none changes what a legacy site shows.
    - make English a required language in the readiness check.
 3. **Writer stage** (inventory-app, `collection-site`): from the R1–R8
    result, write the contract's files as in the table of gap B, with the
-   ISO 639-1 language table. Prove it on the pilot data: every file the
+   ISO tables (three-letter ids → two-letter codes) in
+   `scripts/exporters/shared/`. Prove it on the pilot data: every file the
    routes require is there, and no `backward_compatibility` or `mwnf3` value
    is in it.
 4. **Viewer** (viewer-core, viewer-layout, one minor release each):
-   - the additive readings of gap B: tag `id`, `country_id`, `scope`,
-     `category`;
+   - the additive readings of gap B: tag `id`, `source: 'site'`,
+     related-content `category`;
    - the new `exhibitionConfig` keys for the site's runtime, with
      `exhibition.json` as the fallback;
    - an option to leave out `legacyRoutes`;

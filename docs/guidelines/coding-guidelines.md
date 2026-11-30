@@ -31,8 +31,9 @@ This page covers conventions specific to this project. For general Laravel or PH
 ## Model Conventions
 
 - All models use **UUID primary keys** via the `HasUuids` trait, except:
-  - `Language` — uses ISO 639-1 code (e.g., `en`)
-  - `Country` — uses ISO 3166-1 alpha-3 code (e.g., `EGY`)
+  - `Language` — uses its three-letter ISO 639-3 code (e.g., `eng`)
+  - `Country` — uses its ISO 3166-1 alpha-3 code (e.g., `egy`)
+  - Code that needs a two-letter code derives it from these ids through an ISO table; the legacy two-letter codes in `backward_compatibility` are not ISO and are never used for it.
   - `User` — uses Laravel default integer keys
 - Every model has an `internal_name` field for use in the management interface (not the public-facing name — that lives in translations).
 - Relationships use standard Eloquent methods (`belongsTo`, `hasMany`, `belongsToMany`).

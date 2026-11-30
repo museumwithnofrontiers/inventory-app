@@ -248,7 +248,7 @@ One context is marked as the **default context** (`is_default = true`). The defa
 
 ### Language
 
-A **Language** identifies a supported language in the system using its [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes) code (e.g., `en`, `fr`, `ar`). Languages use their ISO code as their primary key rather than a UUID.
+A **Language** identifies a supported language in the system using its three-letter [ISO 639-3](https://en.wikipedia.org/wiki/ISO_639-3) code, in lower case (e.g., `eng`, `fra`, `ara`). Languages use their ISO code as their primary key rather than a UUID. Where a two-letter ISO 639-1 code is needed (a website's URLs, for instance), it is derived from this code; the legacy two-letter codes kept in `backward_compatibility` are not ISO and are not used for that.
 
 One language is designated as the **default language** (`is_default = true` / `english()` scope). The default language participates in translation fallback logic.
 
@@ -258,7 +258,7 @@ One language is designated as the **default language** (`is_default = true` / `e
 
 ### Country
 
-A **Country** identifies a geographic country using its [ISO 3166-1 alpha-3](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-3) code (e.g., `EGY`, `FRA`, `MAR`). Countries use their ISO code as their primary key rather than a UUID.
+A **Country** identifies a geographic country using its [ISO 3166-1 alpha-3](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-3) code, in lower case (e.g., `egy`, `fra`, `mar`). Countries use their ISO code as their primary key rather than a UUID. As for languages, a two-letter code is derived from it (ISO 3166-1 alpha-2), never taken from the legacy code in `backward_compatibility`.
 
 Countries are used to associate items and partners with a geographic origin or location. They are reference data and do not carry complex business logic.
 
@@ -431,7 +431,7 @@ A user never holds a permission directly: each user holds one role, or none, and
 
 ### UUID primary keys
 
-All entities use UUIDs as primary keys, with two exceptions: `Language` uses its ISO 639-1 code as the primary key, and `Country` uses its ISO 3166-1 alpha-3 code. This makes IDs self-describing and stable across systems.
+All entities use UUIDs as primary keys, with two exceptions: `Language` uses its three-letter ISO 639-3 code as the primary key, and `Country` uses its ISO 3166-1 alpha-3 code. This makes IDs self-describing and stable across systems.
 
 The `User` model uses the Laravel default integer key for compatibility with the authentication framework.
 
