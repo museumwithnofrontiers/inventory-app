@@ -73,6 +73,32 @@ class LegacyLinksInfolistTest extends TestCase
             ->assertSee('virtual-office.museumwnf.org');
     }
 
+    public function test_a_record_made_in_the_panel_has_no_legacy_links_section(): void
+    {
+        $user = $this->createCrudUser();
+        $item = Item::factory()->create([
+            'type' => ItemType::OBJECT,
+            'internal_name' => 'Station clock',
+            'backward_compatibility' => null,
+        ]);
+        $collection = Collection::factory()->create([
+            'internal_name' => 'New exhibition',
+            'backward_compatibility' => null,
+        ]);
+        $partner = Partner::factory()->Museum()->create([
+            'internal_name' => 'New museum',
+            'backward_compatibility' => null,
+        ]);
+
+        foreach (["/admin/items/{$item->getRouteKey()}", "/admin/collections/{$collection->getRouteKey()}", "/admin/partners/{$partner->getRouteKey()}"] as $url) {
+            $this->actingAs($user)
+                ->get($url)
+                ->assertOk()
+                ->assertDontSee('Legacy links')
+                ->assertDontSee('Legacy links unavailable');
+        }
+    }
+
     public function test_unresolved_mapping_shows_diagnostic(): void
     {
         $user = $this->createCrudUser();

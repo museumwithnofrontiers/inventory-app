@@ -80,4 +80,27 @@ describe('checkReadiness', () => {
     pkg.texts['collections']!['eng']!['root'] = { description: 'no title' }
     expect(codes(pkg)).toContain('ROOT_TITLE')
   })
+
+  it('English is always checked, even on a site titled in another language only', () => {
+    const pkg = site()
+    pkg.texts['collections'] = { fra: { root: { title: 'Site' }, theme: { title: 'Thème', description: 'Texte' } } }
+    pkg.texts['items'] = { fra: { obj: { context_id: 'site-ctx', name: 'Objet', description: 'Fiche' } } }
+    pkg.texts['partners'] = { fra: { museum: { name: 'Musée' } } }
+    const result = checkReadiness(pkg)
+    expect(result.languages).toEqual(['eng', 'fra'])
+    const english = result.findings.filter(f => f.severity === 'error').map(f => f.message)
+    expect(english).toEqual(expect.arrayContaining([
+      'the root collection has no title in eng',
+      'collections without a title in eng',
+      "members with no text in eng in the site's, their Project's or the Default Context",
+      'partners without a name in eng',
+    ]))
+  })
+
+  it('site languages that leave out English are an error', () => {
+    const result = checkReadiness(site(), ['fra'])
+    expect(result.languages).toEqual(['eng', 'fra'])
+    expect(result.findings.find(f => f.code === 'SITE_LANGUAGES')?.severity).toBe('error')
+    expect(checkReadiness(site(), ['eng']).findings).toEqual([])
+  })
 })
