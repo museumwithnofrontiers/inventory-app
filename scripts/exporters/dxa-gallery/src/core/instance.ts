@@ -65,7 +65,7 @@ export function loadSiteCollectionIds(
     const collectionId = (data as Record<string, unknown> | null)?.['collection_id']
     // A site made in the panel (kind "collection", #2727) has no legacy host
     // to link to from a legacy site's lists: left out until sites list each
-    // other (gap D6 of docs/deployment/new-collection-site.md).
+    // other (#2727 D7).
     if ((data as Record<string, unknown> | null)?.['kind'] === 'collection') continue
     if (typeof collectionId === 'string') ids.add(collectionId)
   }

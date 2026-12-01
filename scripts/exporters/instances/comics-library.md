@@ -40,7 +40,7 @@ in `extra` (price, purchase date, condition) was left behind.
   `comicsLibrary`.
 - **Languages:** English only. The French texts are in the inventory and
   ride along in the package, but a French site needs the shared texts in
-  French first (gap D8).
+  French first: viewer-i18n's exhibition bundle covers `en` only.
 - **Root** `01a2320a-8121-7cb0-adb4-d37aac9dfe87` (`comics-library`, type
   `exhibition`), context `comics_library`. Its introduction is the About page.
 - **Tree:** seven themes, one per family of genres; under each, one
@@ -61,8 +61,7 @@ The readiness check has no error. It lists what the source lacks:
 
 ## Where its data lives
 
-The records are on the OVH server's database only (working note A of the
-recipe), and so are their pictures. The next re-import from legacy (`ship`)
+The records are on the OVH server's database only, and so are their pictures. The next re-import from legacy (`ship`)
 removes both: from then on the published package's picture URLs answer 404
 and the site shows empty frames, until the records are made again. The copy
 is scripted with the app's own models and image pipeline; the script, its
