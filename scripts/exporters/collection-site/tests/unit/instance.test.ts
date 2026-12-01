@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { validateInstance } from '../../src/core/instance.js'
+import { instancePath, validateInstance } from '../../src/core/instance.js'
 
 const valid = {
   kind: 'collection',
@@ -40,5 +40,14 @@ describe('validateInstance', () => {
     expect(message).toMatch(/name/)
     expect(message).toMatch(/collection_id/)
     expect(message).toMatch(/package_name/)
+  })
+})
+
+describe('instancePath', () => {
+  it('reads a bare name from the instances directory, as the batch passes it, and a path as it is', () => {
+    const slashes = (path: string) => path.split('\\').join('/')
+    expect(slashes(instancePath('pilot', '/repo/instances'))).toMatch(/\/repo\/instances\/pilot\.json$/)
+    expect(slashes(instancePath('examples/x.json', '/repo/instances'))).toMatch(/examples\/x\.json$/)
+    expect(slashes(instancePath('x.json', '/repo/instances'))).not.toContain('/repo/instances/')
   })
 })

@@ -56,7 +56,7 @@ says so instead of repeating it.
 | **Exporter** | `scripts/exporters/collection-site/` exports one collection tree using the model's concepts only (rules R1–R8, no legacy key, no `extra`), plus a readiness check. It was tested on a brand-new exhibition built on a throwaway database (#2727, 2026-11-24). It was re-run on 2026-11-29 on the fresh staging import for The Hijaz Railway: 16 collections, 621 placements, 320 members, 46 partners, texts in 5 languages. | ✅ Works, still flagged "a try" |
 | **Where the data is made** | Today every environment is rebuilt from legacy by each re-import: the local staging copy and the OVH validation server, which is not production. Panel-made data lives there until the next re-import, which is enough to build and validate a site. | ✅ Working note (A) |
 | **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…), and its writer stage turns it into the exhibition contract the viewer reads (`exhibition.json`, nested `themes.json`, `en`…). viewer-core 2.24.0 and viewer-layout 3.80.0 read it, and take the site's own choices from its config (gap B). | ✅ Done |
-| **Pipeline** | No instance kind `collection`, no batch entry, no `--publish`. The site template and `new-website.mjs --class exhibition` already fit. | ❌ Blocker (gap C) |
+| **Pipeline** | Instance kind `collection`: the batch exports it, `--publish` stages it into data-packages, the sites rule and the org site read it (gap C). The site template and `new-website.mjs --class exhibition` fit. | ✅ Done |
 | **Site texts** | `scripts/site-i18n` extracts texts from legacy only. A new site writes its texts by hand, which is fine and simple. | ✅ By hand |
 
 ## What is missing, and why
@@ -193,9 +193,19 @@ skipped because the site sets `legacyRoutes: false`. viewer-core's PR ran
 every downstream site's tests (95 checks, green). The Hijaz Railway's own
 tests pass on both new versions.
 
-### C. The package and the site have no pipeline yet
+### C. The package and the site had no pipeline ✅
 
-| Missing | Where | Why it matters |
+✅ Done with step 5:
+
+- `collection` → `collection-site` in `plan.mjs`;
+- `shared/sites.mjs` shows on it the objects and monuments placed in its tree (rule `placed`, R2);
+- `list-sites.mjs` lists it as an exhibition;
+- the DXA exporters leave it out of a legacy site's sibling lists until D6;
+- `--publish` and `--instance <slug>` in the CLI.
+
+The `exporter` service needed nothing: it runs any exporter directory.
+
+| Was missing | Where | Why it matters |
 |---|---|---|
 | Instance kind `collection` in `scripts/exporters/instances/`, `plan.mjs`, `shared/sites.mjs`, `scripts/org-site/list-sites.mjs` | inventory-app | Without it, `docker-entrypoint.sh all` doesn't export the site, global search doesn't index its items, and the org site doesn't list it (#2727 G6). The example instance sits in `collection-site/examples/` on purpose. |
 | `--publish` in the `collection-site` CLI | `collection-site/src/cli/export.ts` | Today it only writes `output/<slug>/` ("publishing … is a later step of the story"). Without it the package can't be staged into data-packages. |
@@ -469,7 +479,7 @@ for the local loop, or the OVH server's database over the SSH tunnel.
 
 ## Step 3 — Instance file and data package (Inventory developer, then Operator)
 
-**🚧 blocked by gap C.** Once the pipeline exists, this follows the
+This follows the
 [New Website Recipe](new-website) steps 2 and 3 with `collection-site`
 in place of `dxa-exhibition`:
 
@@ -683,7 +693,7 @@ producers. Each step is its own PR; none changes what a legacy site shows.
 
    Released through the platform flow. The parity gate on the six legacy
    sites must stay green.
-5. **Pipeline** (gap C): instance kind `collection` in `instances/`,
+5. **Pipeline** (gap C) ✅: instance kind `collection` in `instances/`,
    `plan.mjs`, `shared/sites.mjs` and `org-site/list-sites.mjs`; the
    exporter service entry; `--publish`.
 6. **Pilot site:** the pilot exhibition, re-entered in the staging panel

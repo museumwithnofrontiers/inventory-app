@@ -92,3 +92,16 @@ test('lists the search site alone, in a group of its own, before the others', ()
   const sites = buildSiteList(OWNER, repos, withSearch)
   assert.deepEqual(sites.map((s) => [s.slug, s.kind]), [['search', 'search'], ['islamicart', 'standalone'], ['carpets', 'gallery']])
 })
+
+test('lists an exhibition made in the panel (kind collection) as an exhibition', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const dir = mkdtempSync(join(tmpdir(), 'instances-'))
+  try {
+    writeFileSync(join(dir, 'pilot.json'), JSON.stringify({ kind: 'collection', slug: 'pilot', name: 'Pilot' }))
+    assert.deepEqual(readInstances(dir).get('pilot'), { title: 'Pilot', kind: 'exhibition' })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

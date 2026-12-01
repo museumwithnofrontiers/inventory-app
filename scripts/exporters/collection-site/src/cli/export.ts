@@ -2,37 +2,65 @@
 /**
  * Exports one collection site's package (inventory-app#2727).
  *
+ *   npm run export -- --instance <slug> --base-url https://inventory.metanull.eu
  *   npm run export -- --instance examples/the-hijaz-railway.json --base-url https://inventory.metanull.eu
+ *
+ *   # stages the exhibition contract into a data-packages checkout, whose
+ *   # release workflow publishes it once the pull request carrying it is merged
+ *   npm run export -- --instance <slug> --base-url https://inventory.metanull.eu --publish --data-packages ../data-packages
  *
  * Reads the inventory database named by DB_* (read-only) and writes the
  * package into --output (default: output/<slug>), then the exhibition
- * contract made from it into `<output>-exhibition`. It doesn't publish:
- * publishing a collection site's package is a later step of the story.
+ * contract made from it into `<output>-exhibition`. `--instance` takes a name
+ * of `scripts/exporters/instances/` (as `docker-entrypoint.sh all` passes it)
+ * or a path.
  */
 import 'dotenv/config'
 import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { Command } from 'commander'
 import mysql from 'mysql2/promise'
 import { exportCollectionSite } from '../core/export.js'
 import type { Query } from '../core/export.js'
-import { loadInstance } from '../core/instance.js'
+import { instancePath, loadInstance } from '../core/instance.js'
 import { writeExhibition } from '../core/exhibition.js'
 import { loadPackage } from '../core/package.js'
+import { assertDataPackagesCheckout, assertPublishableBaseUrl, stagePackage } from '../core/publish.js'
+
+const INSTANCES_DIR = fileURLToPath(new URL('../../../instances/', import.meta.url))
 
 const program = new Command()
   .name('collection-site-export')
-  .requiredOption('--instance <path>', 'the instance file (kind "collection")')
+  .requiredOption('--instance <name|path>', 'the instance file (kind "collection"): a name of ../instances/, or a path')
   .option('--output <dir>', 'where the package is written (default: output/<slug>)')
   .option('--base-url <url>', 'the inventory address image URLs start with', process.env['BASE_URL'])
-  .option('--package-version <version>', 'the version written into the manifest', '0.0.0-local')
+  .option('--package-version <version>', 'the version staged by --publish (default: one patch above the latest)')
+  .option('--force', 'accepted for the batch: the output is always replaced', false)
+  .option('--publish', 'stage the exhibition contract, with a new version, into the data-packages checkout', false)
+  .option('--data-packages <path>', 'checkout of museumwithnofrontiers/data-packages (default: DATA_PACKAGES_DIR)', process.env['DATA_PACKAGES_DIR'] ?? '')
+  .option('--npm-registry <url>', 'registry asked for the latest published version', process.env['NPM_REGISTRY'] ?? 'https://registry.npmjs.org')
   .parse()
 
-const options = program.opts<{ instance: string; output?: string; baseUrl?: string; packageVersion: string }>()
+const options = program.opts<{
+  instance: string
+  output?: string
+  baseUrl?: string
+  packageVersion?: string
+  publish: boolean
+  dataPackages: string
+  npmRegistry: string
+}>()
 
 async function main(): Promise<void> {
-  const instance = loadInstance(resolve(options.instance))
+  const instance = loadInstance(instancePath(options.instance, INSTANCES_DIR))
   if (!options.baseUrl || !/^https?:\/\/[^/]+$/.test(options.baseUrl)) {
     throw new Error('--base-url (or BASE_URL) must be an http(s) origin with no trailing slash')
+  }
+  // Refused before the export, not after it.
+  const dataPackagesDir = resolve(options.dataPackages || '.')
+  if (options.publish) {
+    assertPublishableBaseUrl(options.baseUrl)
+    assertDataPackagesCheckout(dataPackagesDir)
   }
   const connection = await mysql.createConnection({
     host: process.env['DB_HOST'] ?? 'localhost',
@@ -52,7 +80,7 @@ async function main(): Promise<void> {
     const summary = await exportCollectionSite(query, instance, {
       outputDir,
       baseUrl: options.baseUrl,
-      version: options.packageVersion,
+      version: options.packageVersion ?? '0.0.0-local',
       log: line => console.log(`  ${line}`),
     })
     console.log(
@@ -64,6 +92,30 @@ async function main(): Promise<void> {
     const contractDir = `${outputDir}-exhibition`
     const contract = writeExhibition(loadPackage(outputDir), contractDir, { log: line => console.log(`  ${line}`) })
     console.log(`${instance.slug}: exhibition contract, ${contract.files} files in ${contractDir}`)
+
+    if (options.publish) {
+      const staged = stagePackage({
+        contractDir,
+        dataPackagesDir,
+        packageName: instance.package_name,
+        slug: instance.slug,
+        version: options.packageVersion,
+        registry: options.npmRegistry,
+        log: line => console.log(`  ${line}`),
+      })
+      if (!staged.changed) {
+        console.log(`${instance.package_name}@${staged.version}: unchanged, nothing to publish`)
+      } else {
+        console.log(`${instance.package_name}@${staged.version}: staged in ${staged.packageDir}`)
+        console.log('  Commit it on a branch of data-packages and open a pull request: merging it publishes the version.')
+        if (staged.first) {
+          console.log(
+            `  ${instance.package_name} is new: its first version is published by hand, from that branch, by someone ` +
+              `logged in to npm (data-packages: node scripts/publish.mjs --first ${instance.package_name.replace(/^@[^/]+\//, '')})`
+          )
+        }
+      }
+    }
   } finally {
     await connection.end()
   }

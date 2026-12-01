@@ -22,6 +22,10 @@
  *   the collection (the membership union the importer materialises).
  * - `minisite`: the items its collection and the collections below it place;
  *   a placement of a picture counts as the picture's item.
+ * - `collection` (a site built from the inventory's own data, the
+ *   `collection-site` exporter, inventory-app#2727): the objects and
+ *   monuments placed in its collection or any collection below it, a placed
+ *   picture counting as its object (that exporter's rule R2).
  * - any other `standalone` (the galleries hub, Publications): no item.
  * - `search` (the global search site, M15): no item. It is the site that
  *   links to the others, never one an item lives on.
@@ -82,6 +86,12 @@ function ruleOf(path, data) {
       throw new Error(`Instance file ${path}: "collection_id" must be a lowercase UUID.`)
     }
     return kind === 'minisite' ? { type: 'subtree', collectionId } : { type: 'collection', collectionId }
+  }
+  if (kind === 'collection') {
+    if (typeof collectionId !== 'string' || !UUID.test(collectionId)) {
+      throw new Error(`Instance file ${path}: "collection_id" must be a lowercase UUID.`)
+    }
+    return { type: 'placed', collectionId }
   }
   if (kind === 'search') return null
   if (kind !== 'standalone') throw new Error(`Instance file ${path}: unknown "kind" ${JSON.stringify(kind)}.`)
@@ -227,6 +237,11 @@ function shows(rule, item, collections) {
       )
     case 'subtree':
       return item.memberships.some(m => isWithin(m.collection_id, rule.collectionId, collections))
+    case 'placed':
+      return (
+        SHEET_TYPES.includes(item.type) &&
+        item.memberships.some(m => isWithin(m.collection_id, rule.collectionId, collections))
+      )
     case 'tree':
       return (
         TREE_TYPES.includes(item.type) &&

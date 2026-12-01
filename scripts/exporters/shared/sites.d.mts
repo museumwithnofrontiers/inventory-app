@@ -7,6 +7,7 @@ export type SiteRule =
   | { type: 'project'; projectIds: string[] }
   | { type: 'collection'; collectionId: string }
   | { type: 'subtree'; collectionId: string }
+  | { type: 'placed'; collectionId: string }
   | { type: 'tree'; rootPurpose: string; memberOf: string[] | null }
 
 export interface Site {

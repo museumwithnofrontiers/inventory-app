@@ -43,6 +43,14 @@ specification doc. It is prose for humans, read by nothing at export time.
   that should be used instead — a copy-pasted instance file must fail loudly,
   not export the wrong shape.
 
+  `"collection"` is an exhibition made in the inventory's panel, with no
+  legacy record behind it (#2727): read by `collection-site`, which writes
+  the same exhibition contract as `dxa-exhibition` from the model's own
+  data. Its file holds exactly `kind`, `slug`, `name`, `collection_id` and
+  `package_name`; the site's own choices are the site's code. The sites rule
+  (`shared/sites.mjs`) shows on it the objects and monuments placed in its
+  tree, and the org site lists it as an exhibition.
+
   `"search"` is the global search site (`search.json`, M15, ADR 005): like a
   standalone file it names its `exporter` (`search`, which writes
   `@museumwnf/search-data` from every other site's items). It shows no item

@@ -9,10 +9,11 @@ The site's runtime is the site's own code, never the package's: banner and
 home picture, palette, chrome, sponsor logos, which language builds and pages
 exist, partners it hides, its facets, its welcome popup.
 
-> **Status: a try.** It is not in `instances/`, so `docker-entrypoint.sh all`
-> neither runs nor publishes it (plan step 5). The rules below are #2727's
-> recommendations, taken as working assumptions. Its D1, a model-shaped
-> package read by the viewer, is replaced by the writer stage below.
+> **Status.** An instance file of kind `collection` in `../instances/` is
+> exported, and with `--publish` staged, by `docker-entrypoint.sh all` like
+> any other site (plan step 5). The rules below are #2727's recommendations,
+> taken as working assumptions. Its D1, a model-shaped package read by the
+> viewer, is replaced by the writer stage below.
 >
 > It was tested on a brand-new exhibition, made through the app's models on a
 > throwaway copy of the database, with new collections, items, partners, a
@@ -21,10 +22,19 @@ exist, partners it hides, its facets, its welcome popup.
 ## Run
 
 ```bash
-npm ci
-DB_HOST=… DB_USERNAME=… DB_PASSWORD=… DB_DATABASE=inventory \
-  npm run export -- --instance examples/the-hijaz-railway.json --base-url https://inventory.metanull.eu
+# on the exporter service, which reads the staging database
+docker compose --profile jobs run --rm exporter collection-site --instance <slug> --base-url https://inventory.metanull.eu
+# … and stage the package into ../data-packages for its release workflow
+docker compose --profile jobs run --rm exporter collection-site --instance <slug> --base-url https://inventory.metanull.eu --publish
 ```
+
+`--instance` takes a name of `../instances/` or a path
+(`examples/the-hijaz-railway.json`). `--publish` stages the exhibition
+contract (not the model package) into the data-packages checkout
+(`--data-packages`, default `DATA_PACKAGES_DIR`), one patch above the later
+of what data-packages and npm hold, or nothing when it is unchanged. A package
+npm has never seen is published the first time by hand, by someone logged in
+to npm (data-packages' `scripts/publish.mjs --first`); the export says so.
 
 The package is written to `output/<slug>/`, and the exhibition contract made
 from it to `output/<slug>-exhibition/` (see [Writer stage](#writer-stage)).

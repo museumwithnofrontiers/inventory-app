@@ -45,7 +45,10 @@ export function readInstances(dir = INSTANCES_DIR) {
   const instances = new Map()
   for (const file of readdirSync(dir).filter((f) => f.endsWith('.json'))) {
     const data = JSON.parse(readFileSync(join(dir, file), 'utf8'))
-    if (data.slug) instances.set(data.slug, { title: data.name, kind: data.kind })
+    // An exhibition made in the panel (`collection`, #2727) is an exhibition
+    // on the page, beside those re-created from legacy.
+    const kind = data.kind === 'collection' ? 'exhibition' : data.kind
+    if (data.slug) instances.set(data.slug, { title: data.name, kind })
   }
   return instances
 }
