@@ -55,7 +55,7 @@ says so instead of repeating it.
 | **Data model and panel** | Every concept an exhibition needs has a home and a panel form: a top-level collection, themes and sub-themes, ordered placements with their own texts, new items with pictures, partners and their level, contributors, links, a timeline tied to the collection, item links in a context, tags. None needs a legacy key. | ✅ Ready |
 | **Exporter** | `scripts/exporters/collection-site/` exports one collection tree using the model's concepts only (rules R1–R8, no legacy key, no `extra`), plus a readiness check. It was tested on a brand-new exhibition built on a throwaway database (#2727, 2026-11-24). It was re-run on 2026-11-29 on the fresh staging import for The Hijaz Railway: 16 collections, 621 placements, 320 members, 46 partners, texts in 5 languages. | ✅ Works, still flagged "a try" |
 | **Where the data is made** | Today every environment is rebuilt from legacy by each re-import: the local staging copy and the OVH validation server, which is not production. Panel-made data lives there until the next re-import, which is enough to build and validate a site. | ✅ Working note (A) |
-| **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…). The exhibition viewer reads the exhibition contract (`exhibition.json`, nested `themes.json`, `en`…) and fails at the first navigation without it. | ❌ Blocker (gap B) |
+| **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…), and its writer stage turns it into the exhibition contract the viewer reads (`exhibition.json`, nested `themes.json`, `en`…). The viewer still needs the additive changes of gap B to show the site's timeline, tag facets and related content. | 🟡 Writer done, viewer to do (gap B) |
 | **Pipeline** | No instance kind `collection`, no batch entry, no `--publish`. The site template and `new-website.mjs --class exhibition` already fit. | ❌ Blocker (gap C) |
 | **Site texts** | `scripts/site-i18n` extracts texts from legacy only. A new site writes its texts by hand, which is fine and simple. | ✅ By hand |
 
@@ -194,15 +194,14 @@ creates it.
 | D4 | Tag facets can't be limited to "this site's tags" without a legacy key | #2727 T7 | Facets offer every tag of a category; a site-side facet rule can trim them |
 | D5 | Which picture is the home picture: the site names it in its code | [#2793](https://github.com/museumwithnofrontiers/inventory-app/issues/2793) | Readiness check and README still to be updated |
 | D6 | Sites listing each other ("Also on display in", siblings) | #2727 D7 | Later, through `sites.mjs` |
-| D7 | `npm run check -- output/<slug>` ignores the path unless `--languages` is given: `check.ts` l.19 skips argument 0 when there is no `--languages` flag | — | Always pass `--languages` until fixed |
+| D7 | ✅ Fixed in [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806): `npm run check -- output/<slug>` read the path only when `--languages` was given | — | — |
 | D8 | The exhibition bundle of `viewer-i18n` covers `en` only (`namespaces.json`) | — | A site in another language needs every shared section translated first |
-| D9 | Sibling collections can't be ordered in the panel: the **Child collections** tab sorts by name and the form has no order field (`ChildCollectionsRelationManager.php`). The API accepts `display_order`. Found by the pilot. | — | Themes can't be ordered without the API, and unordered siblings are a readiness `error` |
-| D10 | A panel-made record shows a "legacy links unavailable" diagnostic, because it has no `backward_compatibility`. Found by the pilot. | — | Noise on every new record |
+| D9 | ✅ Fixed in [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806): the **Child collections** tab lists children in their order and reorders them by dragging, and the collection form has the order field. Found by the pilot. | — | — |
+| D10 | ✅ Fixed in [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806): the Legacy links section shows only on a record that has a legacy key. Found by the pilot. | — | — |
 | D11 | The worldwide country timeline has no name in the model: legacy exporters pick it by keyspace (the `mwnf3:hcr` rows and those of `sh_exhibition_2`) | — | The site ships without the country timeline page; its own timeline is unaffected |
 | D12 | viewer-i18n's exhibition catalogue is keyed on legacy language codes (`se` for Swedish) | — | A site in Swedish, Slovenian or Chinese needs it keyed `sv`, `sl`, `zh` first |
 
-D9 blocks a curator working in the panel alone. D1 and D2 are worth closing
-before a first real site.
+D1 and D2 are worth closing before a first real site.
 
 ---
 
@@ -302,9 +301,9 @@ from each theme, type `subtheme`. Each needs a title in every site language,
 and preferably a description or introduction.
 
 **Order** the siblings. Two siblings with the same order, or no order, are
-an error in the readiness check. 🚧 The panel can't set this order yet
-(gap D9); until it can, the Inventory developer sets `display_order` through
-the API.
+an error in the readiness check. The **Child collections** tab shows the
+order and reorders the children by dragging (*Reorder records*); the
+collection form has the field too (*Order among its siblings*).
 
 ### 1.4 New items
 
@@ -426,8 +425,9 @@ for the local loop, or the OVH server's database over the SSH tunnel.
      node:24-alpine sh -c "npm ci --no-audit --no-fund && npx tsx src/cli/export.ts --instance examples/<slug>.json --base-url https://inventory.metanull.eu && npx tsx src/cli/check.ts output/<slug> --languages eng"
    ```
 
-   Pass `--languages` with the site's language ids (`eng,fra`); without it
-   the check ignores the path (gap D7).
+   `--languages` takes the site's language ids (`eng,fra`); without it, the
+   check uses the languages the root has a title in. English (`eng`) is
+   always checked, and a list without it is an error.
 
 3. Read `output/<slug>.readiness.json`, or the printed summary, and hand the
    findings back to the Curator:
@@ -634,16 +634,17 @@ producers. Each step is its own PR; none changes what a legacy site shows.
    [Legacy-free producer](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/docs/dxa-exhibition-data-package.md#legacy-free-producer-collection-site)
    section of `scripts/exporters/docs/dxa-exhibition-data-package.md`: the
    ISO code rule, what the writer produces file by file, what it leaves to
-   the site, and the viewer changes it needs. Record in #2727 that D1 is
+   the site, and the viewer changes it needs. #2727 records that its D1 is
    replaced by this decision.
-2. **Panel and check** (inventory-app):
+2. **Panel and check** (inventory-app) ✅
+   [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806):
    - make child collections orderable on `display_order`, with the field on
      the form (D9);
    - hide the legacy-links diagnostic on a record with no
      `backward_compatibility` (D10);
    - fix the `check.ts` argument bug (D7);
    - make English a required language in the readiness check.
-3. **Writer stage** (inventory-app, `collection-site`): from the R1–R8
+3. **Writer stage** (inventory-app, `collection-site`) ✅: from the R1–R8
    result, write the contract's files as in the table of gap B, with the
    ISO tables (three-letter ids → two-letter codes) in
    `scripts/exporters/shared/`. Prove it on the pilot data: every file the

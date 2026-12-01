@@ -197,7 +197,7 @@ export async function exportCollectionSite(
 
   // --- R1: the collection tree ---------------------------------------------------------
   const allCollections = await query<Row & { id: string; parent_id: string | null }>(
-    `SELECT id, parent_id, type, display_order, context_id, language_id, cover_item_id,
+    `SELECT id, parent_id, internal_name, type, display_order, context_id, language_id, cover_item_id,
             latitude, longitude, map_zoom, country_id, days
        FROM collections ORDER BY parent_id, display_order, id`
   )
@@ -236,7 +236,7 @@ export async function exportCollectionSite(
 
   // --- Items: the members and everything under them (their pictures and details) --------
   const items = await query<Row & { id: string; parent_id: string | null; project_id: string | null }>(
-    `SELECT i.id, i.type, i.parent_id, i.display_order, i.project_id, i.collection_id, i.partner_id,
+    `SELECT i.id, i.internal_name, i.type, i.parent_id, i.display_order, i.project_id, i.collection_id, i.partner_id,
             i.country_id, i.owner_reference, i.mwnf_reference, i.start_date, i.end_date,
             i.latitude, i.longitude, i.map_zoom
        FROM items i
@@ -341,6 +341,7 @@ export async function exportCollectionSite(
     items.map(item =>
       compact({
         id: item.id,
+        internal_name: item['internal_name'],
         type: item['type'],
         parent_id: item.parent_id,
         member: memberSet.has(item.id) || undefined,
@@ -412,6 +413,7 @@ export async function exportCollectionSite(
       compact({
         id: c.id,
         parent_id: c.id === root.id ? null : c.parent_id,
+        internal_name: c['internal_name'],
         type: c['type'],
         display_order: c['display_order'],
         context_id: c['context_id'],
@@ -509,7 +511,7 @@ export async function exportCollectionSite(
     ]),
   ].sort()
   const partners = await query<Row & { id: string; project_id: string | null }>(
-    `SELECT p.id, p.type, p.category, p.country_id, p.city, p.latitude, p.longitude, p.map_zoom, p.project_id,
+    `SELECT p.id, p.internal_name, p.type, p.category, p.country_id, p.city, p.latitude, p.longitude, p.map_zoom, p.project_id,
             CASE WHEN p.monument_item_id IS NOT NULL AND NOT EXISTS (
                    SELECT 1 FROM items mi WHERE mi.id = p.monument_item_id AND NOT ${itemShipped('mi')})
                  THEN p.monument_item_id END AS monument_item_id
@@ -552,6 +554,7 @@ export async function exportCollectionSite(
     partners.map(p =>
       compact({
         id: p.id,
+        internal_name: p['internal_name'],
         type: p['type'],
         category: p['category'],
         country_id: p['country_id'],
