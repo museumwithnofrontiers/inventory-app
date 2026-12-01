@@ -422,6 +422,10 @@ l.133–146). The writer builds:
   a placed object or monument stands for itself (both ids its own) and shows
   its first image. Placement texts give `image_caption` and
   `contextual_description`; related pictures come from item links.
+- **Each cover** (`cover_picture_item_id`), the collection's cover item.
+  When the panel sets none, the node's first picture that has an image,
+  else its sub-themes' first such picture: the themes page shows a theme by
+  its cover, and every legacy theme has one.
 
 The numbers are positions, recomputed on each export, so a reorder in the
 panel changes the URLs of what moved. Like legacy, a picture URL is not a

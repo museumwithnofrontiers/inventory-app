@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildExhibition } from '../../src/core/exhibition.js'
+import { buildExhibition, fallbackCover } from '../../src/core/exhibition.js'
 import type { ModelPackage } from '../../src/core/package.js'
 
 type Rec = Record<string, unknown> & { id: string }
@@ -134,6 +134,25 @@ describe('buildExhibition', () => {
     expect(en['root']).toEqual({ title: 'Pilot', presentation: 'About it', quote: 'A quote' })
     expect(en['t1']).toEqual({ title: 'One', presentation: 'Body' })
     expect(en['t1/pic']).toEqual({ contextual_description: 'Why it is here', image_caption: 'The clock' })
+  })
+
+  it('gives a theme with no cover its first picture that has an image, and none to a theme without pictures', () => {
+    const themes = json(files, 'themes.json') as unknown as Record<string, unknown>[]
+    expect(themes.map(t => t['cover_picture_item_id'])).toEqual([null, 'pic', 'obj2'])
+  })
+
+  it("keeps the panel's cover, and otherwise looks in the sub-themes, skipping pictures with no image", () => {
+    const shown = (id: string) => ({ picture_item_id: id, image_url: `https://x/${id}.jpg` })
+    const blank = (id: string) => ({ picture_item_id: id, image_url: null })
+    expect(fallbackCover([blank('a'), shown('b')])).toBe('b')
+    expect(fallbackCover([blank('a')], [{ pictures: [blank('c')] }, { pictures: [shown('d')] }])).toBe('d')
+    expect(fallbackCover([], [])).toBeNull()
+
+    const pkg = fixture()
+    pkg.collections.find(c => c.id === 't1')!['cover_item_id'] = 'pic'
+    pkg.collections.find(c => c.id === 't2')!['cover_item_id'] = 'obj'
+    const themes = buildExhibition(pkg).get('themes.json') as Record<string, unknown>[]
+    expect(themes.map(t => t['cover_picture_item_id'])).toEqual([null, 'pic', 'obj'])
   })
 
   it("writes the members under the contract's names, with their pictures' images and their related records", () => {

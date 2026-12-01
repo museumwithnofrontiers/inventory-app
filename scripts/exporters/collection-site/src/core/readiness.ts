@@ -119,7 +119,7 @@ export function checkReadiness(pkg: PackageData, siteLanguages?: string[]): Read
     if (!(children.get(c.id)?.length) && !(placementsBy.get(c.id)?.length)) {
       add('COLLECTION_EMPTY', 'warning', 'collections with no placement and no sub-collection', [c.id])
     }
-    if (!has(c['cover_item_id'])) add('COLLECTION_COVER', 'info', 'collections without a cover item', [c.id])
+    if (!has(c['cover_item_id'])) add('COLLECTION_COVER', 'info', 'collections without a cover item (the site shows their first picture)', [c.id])
   }
   for (const list of children.values()) {
     add('COLLECTION_ORDER', 'error', 'sibling collections with no order, or the same order as another', unordered(list))

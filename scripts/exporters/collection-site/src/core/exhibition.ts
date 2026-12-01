@@ -90,6 +90,23 @@ export interface ExhibitionSummary {
   items: number
 }
 
+/**
+ * A theme's cover when the panel sets none: its first picture that has an
+ * image, else the first such picture of its sub-themes, in their order. The
+ * viewer shows a theme by its cover (the themes page), and every legacy theme
+ * has one.
+ */
+export function fallbackCover(
+  pictures: { picture_item_id: string; image_url: string | null }[],
+  subThemes: { pictures: { picture_item_id: string; image_url: string | null }[] }[] = []
+): string | null {
+  for (const list of [pictures, ...subThemes.map(sub => sub.pictures)]) {
+    const shown = list.find(p => p.image_url)
+    if (shown) return shown.picture_item_id
+  }
+  return null
+}
+
 /** Builds the contract's files from a package: file path → content. */
 export function buildExhibition(pkg: ModelPackage, log: (line: string) => void = () => undefined): Map<string, unknown> {
   const files = new Map<string, unknown>()
@@ -394,21 +411,24 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
         if (Object.keys(entry).length > 0) bucket(themeTexts, isoLanguageCode(language))[`${node.id}/${p.picture_item_id}`] = entry
       }
     }
+    const pictures = node.pictures.map(p => ({
+      picture_item_id: p.picture_item_id,
+      parent_item_id: p.parent_item_id,
+      parent_in_package: memberIds.has(p.parent_item_id),
+      display_order: p.display_order,
+      image_url: firstImageUrl(p.picture_item_id) ?? firstImageUrl(p.parent_item_id),
+      related: relatedPictures(p.picture_item_id, p.parent_item_id),
+    }))
+    const subThemes = node.sub_themes?.map(sub => nodeJson(sub, false))
     return {
       id: node.id,
       internal_name: own['internal_name'] ?? null,
       display_order: node.display_order,
-      cover_picture_item_id: node.cover_picture_item_id,
-      pictures: node.pictures.map(p => ({
-        picture_item_id: p.picture_item_id,
-        parent_item_id: p.parent_item_id,
-        parent_in_package: memberIds.has(p.parent_item_id),
-        display_order: p.display_order,
-        image_url: firstImageUrl(p.picture_item_id) ?? firstImageUrl(p.parent_item_id),
-        related: relatedPictures(p.picture_item_id, p.parent_item_id),
-      })),
+      cover_picture_item_id:
+        node.cover_picture_item_id ?? fallbackCover(pictures, (subThemes ?? []) as Parameters<typeof fallbackCover>[1]),
+      pictures,
       media: mediaOf('collection', node.id),
-      ...(node.sub_themes ? { sub_themes: node.sub_themes.map(sub => nodeJson(sub, false)) } : {}),
+      ...(subThemes ? { sub_themes: subThemes } : {}),
     }
   }
   files.set(
