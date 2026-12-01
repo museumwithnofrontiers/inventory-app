@@ -28,15 +28,14 @@ and on the [New Website Recipe](new-website), which covers sites made
 from legacy collections. Where a step is the same as in that recipe, this guide
 says so instead of repeating it.
 
-> **Status (2026-11-30): not possible end to end yet.** The inventory side
-> works today: the panel can hold a whole new exhibition, and the
-> `collection-site` exporter reads it with the model's concepts only. A
-> pilot on staging confirmed it (2026-11-29). Two things are missing before a
-> site can go live: the exporter must write the **exhibition package
-> contract** that the existing exhibition viewer reads, and the package must
-> go through the publishing pipeline. Part 1 lists every gap; Part 4 is the
-> agreed plan to close them. Steps that depend on a gap are marked
-> **🚧 blocked**.
+> **Status (2026-12-01): possible end to end.** Every gap of Part 1 that
+> blocked a site is closed (Part 4, steps 1 to 5), and the pilot exhibition
+> went through every step below: made in the staging panel, exported,
+> staged into data-packages, rendered by a site made from the exhibition
+> template. [Verified on the pilot](#verified-on-the-pilot-2026-12-01) says
+> what held and what is still missing. One step stays by hand by design: a
+> new package's first version is published by someone logged in to npm
+> (step 3).
 
 ## Table of Contents
 {: .no_toc .text-delta }
@@ -487,26 +486,32 @@ in place of `dxa-exhibition`:
    `scripts/exporters/instances/<slug>.json` (the five fields above) and a site
    note `<slug>.md`. The site note records the root collection, the context,
    and the decisions of step 0.
-2. **Proof run on the exporter service:**
-   `docker compose --profile jobs run --rm exporter collection-site --instance <slug> --force`.
+2. **Proof run on the exporter service** (the service sets no `BASE_URL`, so
+   pass it):
+   `docker compose --profile jobs run --rm exporter collection-site --instance <slug> --base-url https://inventory.metanull.eu`.
+   The package is in `scripts/exporters/collection-site/output/<slug>/`, the
+   exhibition contract in `output/<slug>-exhibition/`.
 3. **First publish** (Operator, npm 2FA): stage it into a data-packages branch
-   with `--publish --base-url https://inventory.metanull.eu`, commit
-   `packages/<slug>-data/`, then:
+   with the same command and `--publish` (it stages the contract into
+   `../data-packages/packages/<slug>-data/` as 1.0.1 and says the package is
+   new), commit `packages/<slug>-data/`, open the data-packages PR, then,
+   from that branch, logged in to npm:
 
    ```bash
    node scripts/publish.mjs --first <slug>-data
    npm trust github @museumwnf/<slug>-data --repository museumwithnofrontiers/data-packages --file release.yml --allow-publish
    ```
 
-   Merge the data-packages PR. Every later version goes out through
-   `release.yml` (trusted publishing, no token).
+   Merge the data-packages PR only then: its release workflow refuses a
+   package npm has never seen, and would fail. Every later version goes out
+   through `release.yml` (trusted publishing, no token).
 
 **Proof:** `npm view @museumwnf/<slug>-data version` answers. Registry lag is
 real: wait a few minutes before concluding otherwise.
 
 ## Step 4 — Create the repository (Operator)
 
-**🚧 blocked by step 3** (the tool installs the published package).
+It needs the package on npm (step 3): the tool installs it.
 
 The step is the recipe's
 [step 4](new-website#4-create-and-configure-the-repository), with
@@ -551,24 +556,44 @@ colours.
 All of this is site code, in the site repository, through pull requests. It
 is the part each site is free to make its own.
 
-The files below are those of The Hijaz Railway today, from the same
-exhibition template. The site's runtime, which legacy sites take from the
-package, goes in `src/dataset.config.js` under new `exhibitionConfig` keys
-(gap B). Set `legacyRoutes` off there: a new site has no legacy URLs.
+The scaffold PR of step 4 holds only the placeholders, the palette and the
+package. Everything else below comes in the site's next PR, by hand or on
+GitHub. The site's own choices, which legacy sites take from their package,
+go in `src/exhibition.json` (exhibition template, since viewer-layout
+3.80.0):
+
+```json
+{
+  "legacyRoutes": false,
+  "home": { "item": "<item id>" },
+  "banner": { "item": "<item id>", "image": "banner.jpg" },
+  "timeline": "site",
+  "popup": { "body": "<ns>.popup.body" },
+  "hiddenPartners": []
+}
+```
+
+`legacyRoutes: false` because a new site has no legacy addresses. `home` and
+`banner` show the item's first picture, or the `image` file under
+`theme/assets/`, captioned with the item's sheet. `timeline` is `"site"` for
+the exhibition's own chronology, `"country"` for the worldwide one, `false`
+for none. `popup` names a locale entry holding the welcome notice, or is
+`false`.
 
 | What | Where | Notes |
 |---|---|---|
 | Palette | `theme/tokens.css` | Six colours; full token list in `@museumwnf/viewer-layout/src/tokens.reference.css` |
 | Anything beyond the palette | `theme/overrides.css` | The escape hatch; keep it small |
-| Logo | `theme/assets/logo_*.png` | |
-| Banner and home picture | `src/dataset.config.js` (new keys, 🚧 gap B) | An item id from the package, or an image file under `theme/assets/` |
+| Logo | `theme/assets/logo_black.png` | The template ships none: copy the MWNF mark from any exhibition site. Without it the header shows the text "MWNF" |
+| Banner and home picture | `src/exhibition.json` `home`, `banner` | An item id from the package, or an image file under `theme/assets/` |
 | Chrome images | `theme/assets/chrome/…` | Any image the pages show that isn't curatorial |
-| Sponsor logos | `src/sponsor-logos.json` + files under `theme/assets/` | `image`, `alt` (a locale key), `href`, `category`, `visible`, `display_order`; `tests/sponsor-logos.test.js` checks each has a file and a caption |
-| Timeline page, hidden partners, welcome popup, facet categories, sibling sites | `src/dataset.config.js` (new keys, 🚧 gap B) | Today's legacy-shaped sites take these from the package; a collection site takes them from its code |
+| Sponsor logos | `src/sponsor-logos.json` + files under `theme/assets/`, passed as `sponsorLogos` in `src/dataset.config.js` | `image`, `alt` (a locale key), `href`, `category_id`, `visible`, `display_order`, as The Hijaz Railway's. The template ships no such file: a site with sponsors adds it |
+| Timeline page, hidden partners, welcome popup | `src/exhibition.json` `timeline`, `hiddenPartners`, `popup` | Legacy sites take these from their package |
+| Facet categories, sibling sites | — | The facets are the family's (type, dynasty, subject, material, artist); sibling sites are D6 |
 | Source chip colours | `src/dataset.config.js` `projectColors` | Optional |
 | Own pages or overrides | `src/views/` + config | A site may add or replace a page |
 | Favicon, page title | `public/favicon.ico`, `index.html` | |
-| Smoke-test picks | `tests/smoke.test.js` | The curatorial picks the template leaves as `TODO(dataset)`: number of tiles, paginations, a known item |
+| Smoke-test picks | `tests/smoke.test.js` | None needed: the family suite finds what it checks in the package. Pass `dynasties: false` if no dynasty has a translated history |
 
 Run it locally with `docker compose up` (dev server on port 5173). Never run
 Node on the host.
@@ -636,10 +661,10 @@ The same as the recipe's steps
    `node tools/propagate.mjs --dry-run --expect <slug>-data@<version> --repo museumwithnofrontiers/<slug>`.
    Sites are found from their `template_repository` link.
 3. **Org site:** regenerate `sites.json` with `scripts/org-site/list-sites.mjs`
-   (🚧 kind `collection`, gap C) and open a PR on
+   (it lists kind `collection` as an exhibition) and open a PR on
    `museumwithnofrontiers.github.io`.
 4. **Global search:** nothing by hand. `shared/sites.mjs` reads the instance
-   files (🚧 kind `collection`, gap C), so the next search-data export
+   files (kind `collection`: the objects and monuments placed in the tree), so the next search-data export
    indexes the site's items.
 
 **Proof:** the site appears on <https://museumwithnofrontiers.github.io>, and
@@ -696,10 +721,58 @@ producers. Each step is its own PR; none changes what a legacy site shows.
 5. **Pipeline** (gap C) ✅: instance kind `collection` in `instances/`,
    `plan.mjs`, `shared/sites.mjs` and `org-site/list-sites.mjs`; the
    exporter service entry; `--publish`.
-6. **Pilot site:** the pilot exhibition, re-entered in the staging panel
+6. **Pilot site** (see [Verified on the pilot](#verified-on-the-pilot-2026-12-01)): the pilot exhibition, re-entered in the staging panel
    (D9 closed), exported, published as a test package, rendered by a site
    made with `--class exhibition`, then validated on the OVH server.
 7. **First real site.** Close D1 (#2792) and D2 (#2791) first.
 
 Steps 2 and 3 can run in parallel; step 4 needs the contract of step 1 and
 a package from step 3 to test against.
+
+---
+
+# Verified on the pilot (2026-12-01)
+
+The pilot exhibition *Pilot: Stations of the Levant* (instance
+`pilot-stations-of-the-levant`) went through Part 3 once the gaps were closed.
+A webmaster's part came down to the steps the platform aims for:
+
+1. the template (`new-website.mjs --class exhibition`);
+2. the data package as a dependency (the tool installs it);
+3. the palette (`--palette`);
+4. the files in `theme/assets/` (the logo);
+5. the texts in `locales/en.json` (credits, welcome notice);
+6. the site's own choices in `src/exhibition.json`.
+
+On a site made that way from the template, the family's smoke suite passes:
+31 tests, and the legacy-redirect test skipped. In the browser, every page
+renders:
+
+- the home picture and the banner;
+- the welcome notice;
+- themes, a theme and its gallery;
+- the collection, its filters and its results;
+- the item pages with their pictures;
+- partners;
+- the site's own timeline;
+- the related content and the credits.
+
+**What held as written:** steps 1 to 3 and 5 to 9, with the corrections now
+in the text: `--base-url` in step 3, the order of the first publish and the
+data-packages merge, step 5's `src/exhibition.json` and its rows.
+
+**What is still missing, and why:**
+
+| What | Why | Effect |
+|---|---|---|
+| The first npm publish of a new package is by hand | npm trusted publishing cannot create a package; someone logged in to npm (with 2FA) runs `publish.mjs --first` and `npm trust` once | The one step an agent or CI cannot do. Until it is done, the site can't be created (step 4) and the data-packages PR can't merge |
+| The template ships no logo | The MWNF mark is a file each site keeps under `theme/assets/` | One more file to copy; a default in viewer-layout would remove it |
+| No preview of a package with drafts in (step 7) | Not built | Review in the panel and on a local build against a local export |
+| Panel data lasts until the next re-import (working note A) | Every environment is still rebuilt from legacy | The batch fails on the pilot's instance after a re-import; the published package stays |
+| The galleries hub doesn't list a `collection` site; legacy sites don't list it under "Also on display in" | Both link by legacy key or host | Left to D6 |
+| A project of a panel-made site has no `home_site` | The model doesn't say which site is a project's home | No source chip unless the site sets `projectColors` |
+| D1, D2, D3, D4, D8, D11, D12 | As in Part 1 | Close D1 and D2 before a first real site |
+
+The pilot's own data has the gaps its readiness check lists (a member with
+no picture, a picture file shared by two items); its site note
+`scripts/exporters/instances/pilot-stations-of-the-levant.md` records them.
