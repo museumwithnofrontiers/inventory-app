@@ -171,11 +171,16 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
     const captions = perLanguage('item_images', id, 'caption')
     const photographers = perLanguage('item_images', id, 'photographer')
     const copyrights = perLanguage('item_images', id, 'copyright')
+    // The languages an image has texts in; the viewer shows it on those
+    // sheets only. An image with no text is shown in every language, which
+    // the viewer reads from an absent `languages` (an empty list would hide it
+    // everywhere).
+    const languages = Object.keys({ ...captions, ...photographers, ...copyrights }).sort()
     return {
       url: image['url'],
       display_order: index + 1,
       alt_text: str(image['alt_text']),
-      languages: Object.keys({ ...captions, ...photographers, ...copyrights }).sort(),
+      ...(languages.length > 0 ? { languages } : {}),
       captions,
       ...(Object.keys(photographers).length > 0 ? { photographers } : {}),
       ...(Object.keys(copyrights).length > 0 ? { copyrights } : {}),
@@ -645,7 +650,10 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
       site_url: p['site_url'] ?? null,
       related_database_url: p['related_database_url'] ?? null,
       artistic_introduction_url: p['artistic_introduction_url'] ?? null,
-      home_site: null,
+      // No `home_site`: the model doesn't say which site is a project's home,
+      // and `null` would mean the galleries' common project to the viewer,
+      // which would draw the Galleries chip. A site names a chip in its own
+      // `projectColors`.
     }
   }
   const themeCount = allNodes.length - 1
