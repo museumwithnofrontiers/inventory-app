@@ -316,3 +316,6 @@
 [submodule ".new-architecture/travels"]
 	path = .new-architecture/travels
 	url = https://github.com/museumwithnofrontiers/travels
+[submodule ".new-architecture/pilot-stations-of-the-levant"]
+	path = .new-architecture/pilot-stations-of-the-levant
+	url = https://github.com/museumwithnofrontiers/pilot-stations-of-the-levant
