@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,13 +53,19 @@ export function prettyJson(value: unknown): string {
 function filesUnder(dir: string): string[] {
   const out: string[] = []
   const walk = (current: string): void => {
-    for (const name of readdirSync(current).sort()) {
-      const path = join(current, name)
-      if (statSync(path).isDirectory()) walk(path)
+    const entries = readdirSync(current, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))
+    for (const entry of entries) {
+      const path = join(current, entry.name)
+      if (entry.isDirectory()) walk(path)
       else out.push(relative(dir, path).split('\\').join('/'))
     }
   }
-  if (existsSync(dir)) walk(dir)
+  try {
+    walk(dir)
+  } catch (error) {
+    // No folder yet: no file.
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
   return out
 }
 
@@ -143,6 +149,19 @@ full terms). The notice text also ships in this package as \`LICENSE.md\`.
 `
 }
 
+/** The version data-packages holds, or null when it holds no such package. Read, not checked first, so nothing can change between the two. */
+function readCommittedVersion(path: string): string | null {
+  let text: string
+  try {
+    text = readFileSync(path, 'utf-8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+  const version = (JSON.parse(text) as Record<string, unknown>)['version']
+  return typeof version === 'string' ? version : null
+}
+
 /**
  * Writes the contract into data-packages' `packages/<name>` folder, replacing
  * what was there, with a version one patch above the later of what
@@ -166,10 +185,7 @@ export function stagePackage(options: StageOptions): StageResult {
   files.set('LICENSE.md', readFileSync(LICENSE_TEMPLATE_PATH, 'utf-8'))
 
   const packageJsonPath = resolve(packageDir, 'package.json')
-  const committed = existsSync(packageJsonPath)
-    ? (JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as Record<string, unknown>)['version']
-    : null
-  const committedVersion = typeof committed === 'string' ? committed : null
+  const committedVersion = readCommittedVersion(packageJsonPath)
 
   const held = filesUnder(packageDir).filter(file => file !== 'package.json')
   const unchanged =
