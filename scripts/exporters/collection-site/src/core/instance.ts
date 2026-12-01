@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 /**
  * A collection site's instance file: which collection tree the site is, and
@@ -48,4 +49,14 @@ export function validateInstance(value: unknown, source = 'instance'): Collectio
 
 export function loadInstance(path: string): CollectionSiteInstance {
   return validateInstance(JSON.parse(readFileSync(path, 'utf8')), path)
+}
+
+/**
+ * Where `--instance` points: a bare name is a file of `instancesDir`
+ * (`scripts/exporters/instances/<name>.json`), as the batch passes it; a path
+ * (with a `/` or `\`, or ending in `.json`) is used as it is.
+ */
+export function instancePath(value: string, instancesDir: string): string {
+  if (/[\\/]/.test(value) || value.endsWith('.json')) return resolve(value)
+  return resolve(instancesDir, `${value}.json`)
 }

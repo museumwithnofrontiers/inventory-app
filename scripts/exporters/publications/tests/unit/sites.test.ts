@@ -92,6 +92,7 @@ describe('loadSites refuses a broken instance file', () => {
 
   it('with a collection site and no collection', () => {
     expect(() => loadSites(write({ kind: 'gallery', slug: 'x' }))).toThrow(/collection_id/)
+    expect(() => loadSites(write({ kind: 'collection', slug: 'x' }))).toThrow(/collection_id/)
   })
 
   it('with an unknown kind', () => {
@@ -177,6 +178,16 @@ describe('sitesShowing', () => {
 
   it('shows a picture on no project site', () => {
     expect(slugs(item({ type: 'picture', project_id: 'isl' }))).toEqual([])
+  })
+
+  // A site built from the inventory's own data (#2727): its rule R2.
+  it('shows on a collection site the objects placed anywhere in its tree, a placed picture standing for its object', () => {
+    const own: Site[] = [site('pilot', { type: 'placed', collectionId: 'exhibition' })]
+    const showing = (facts: ItemFacts) => sitesShowing(facts, own, collections).map(s => s.site)
+    expect(showing(item({ memberships: [{ collection_id: 'theme', viaPicture: false }] }))).toEqual(['pilot'])
+    expect(showing(item({ type: 'monument', memberships: [{ collection_id: 'theme', viaPicture: true }] }))).toEqual(['pilot'])
+    expect(showing(item({ type: 'picture', memberships: [{ collection_id: 'theme', viaPicture: false }] }))).toEqual([])
+    expect(showing(item({ memberships: [{ collection_id: 'gallery', viaPicture: false }] }))).toEqual([])
   })
 })
 

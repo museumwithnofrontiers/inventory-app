@@ -42,6 +42,8 @@ const onlyArg = process.argv[3] ?? ''
 const KIND_EXPORTERS = {
   gallery: 'dxa-gallery',
   exhibition: 'dxa-exhibition',
+  // An exhibition made in the panel, from the inventory's own data (#2727).
+  collection: 'collection-site',
 }
 
 const files = readdirSync(dir)
@@ -83,7 +85,7 @@ for (const file of files) {
   let exporterDir
   let args
 
-  if (kind === 'gallery' || kind === 'exhibition') {
+  if (kind === 'gallery' || kind === 'exhibition' || kind === 'collection') {
     exporterDir = KIND_EXPORTERS[kind]
     args = ['--instance', slug]
   } else if (kind === 'standalone') {
@@ -118,7 +120,7 @@ for (const file of files) {
     args = ['--minisite', slug]
   } else {
     errors.push(
-      `${path}: unknown "kind" ${JSON.stringify(kind)} (expected "gallery", "exhibition", "standalone", "minisite" or "search")`
+      `${path}: unknown "kind" ${JSON.stringify(kind)} (expected "gallery", "exhibition", "collection", "standalone", "minisite" or "search")`
     )
     continue
   }
