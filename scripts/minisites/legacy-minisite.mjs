@@ -121,7 +121,17 @@ const IMPORTER_UUID_NAMESPACE = 'bc112041-0784-4475-80b2-0c96425ac5ea'
 // The pictures the shared pages draw from an exhibition's images/ folder: the
 // frame (strips, logos per language, icons) and the backgrounds of the home
 // page, the introduction and the exhibition pages, each with its Arabic mirror.
-const LANGUAGES = ['ar', 'de', 'en', 'es', 'fr', 'it', 'pt', 'se', 'tr']
+// The languages by their ISO 639-1 codes, the codes the data packages and the
+// viewer use; a picture is written under its ISO name (logo_sv.gif).
+const LANGUAGES = ['ar', 'de', 'en', 'es', 'fr', 'it', 'pt', 'sv', 'tr']
+// Legacy names its per-language pictures after its own language codes, which
+// are not ISO for Swedish (`se`). Read only to find legacy's file; nothing
+// is keyed on it.
+const LEGACY_FILE_CODES = { sv: 'se' }
+/** The name legacy serves `file` (an ISO-named picture) under. */
+export function legacyFileName(file) {
+  return file.replace(/_([a-z]{2})(\.[a-z]+)$/, (whole, lang, ext) => (LEGACY_FILE_CODES[lang] ? `_${LEGACY_FILE_CODES[lang]}${ext}` : whole))
+}
 const FRAME = [
   'arrow_inner_black.gif', 'bg_fading_left.gif', 'bg_fading_right.gif', 'ico_item.gif', 'ico_item_selected.gif',
   'print_dark.gif', 'home_bg.jpg', 'home_bg_ar.jpg', 'intro_bg.jpg', 'intro_bg_ar.jpg', 'exhibition_bg.jpg',
@@ -312,11 +322,11 @@ async function main(args) {
     for (let n = 1; n <= maps; n++) {
       for (const lang of LANGUAGES) {
         const file = n === 1 ? `map_${lang}.jpg` : `map${n}_${lang}.jpg`
-        if (images.includes(file)) pictures.push(file)
+        if (images.includes(legacyFileName(file))) pictures.push(file)
       }
     }
   }
-  const missing = pictures.filter((file) => !images.includes(file))
+  const missing = pictures.map(legacyFileName).filter((file) => !images.includes(file))
   if (missing.length) throw new Error(`${legacyFolder}/images lacks ${missing.join(', ')}.`)
 
   const assets = join(site, 'theme/assets/legacy')
@@ -324,7 +334,7 @@ async function main(args) {
   mkdirSync(assets, { recursive: true })
   const files = {}
   const sources = [
-    ...pictures.map((file) => [file, `${legacyUrl}images/${file}`]),
+    ...pictures.map((file) => [file, `${legacyUrl}images/${legacyFileName(file)}`]),
     ...[...credited, ...(designer ? [designer] : [])].map((c) => [
       basename(c.logo),
       `${family.exhibitions}/sponsor_logo/${basename(c.logo)}`,

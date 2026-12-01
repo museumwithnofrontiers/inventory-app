@@ -9,6 +9,7 @@ import mysql from 'mysql2/promise'
 
 import type { ExplorePageRow } from '../explore.js'
 import type { StandaloneWordRow } from '../standalone.js'
+import { isoLanguage } from './languages.js'
 import type { SiteRegistryEntry, SiteKind, TranslationRow } from './types.js'
 
 interface LegacyGalleryRow {
@@ -100,7 +101,7 @@ export class LegacyDatabase {
         ORDER BY word_id, lang_id`,
       [groupId]
     )
-    return rows.map((row) => ({ wordId: row.word_id, langId: row.lang_id, value: row.value }))
+    return rows.map((row) => ({ wordId: row.word_id, langId: isoLanguage(row.lang_id), value: row.value }))
   }
 
   /**
@@ -140,19 +141,20 @@ export class LegacyDatabase {
     return rows.map((row) => ({
       wordId: row.word_id,
       groupId: row.group_id,
-      langId: row.lang_id,
+      langId: isoLanguage(row.lang_id),
       value: row.value,
     }))
   }
 
   /** Load every language of every Explore page (`explore_pages` + `explore_pages_langs`). */
   async loadExplorePages(): Promise<ExplorePageRow[]> {
-    return this.query<ExplorePageRow>(
+    const rows = await this.query<ExplorePageRow>(
       `SELECT p.pagename, l.langId, l.title, l.description
          FROM mwnf3_explore.explore_pages p
          JOIN mwnf3_explore.explore_pages_langs l ON l.pageId = p.pageId
         ORDER BY p.pageId, l.langId`
     )
+    return rows.map((row) => ({ ...row, langId: isoLanguage(row.langId) }))
   }
 
   /**
@@ -171,6 +173,6 @@ export class LegacyDatabase {
         ORDER BY word_id, lang_id`,
       [groupId, ...wordIds]
     )
-    return rows.map((row) => ({ wordId: row.word_id, langId: row.lang_id, value: row.value }))
+    return rows.map((row) => ({ wordId: row.word_id, langId: isoLanguage(row.lang_id), value: row.value }))
   }
 }
