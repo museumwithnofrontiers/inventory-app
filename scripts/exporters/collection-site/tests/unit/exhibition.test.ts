@@ -159,6 +159,10 @@ describe('buildExhibition', () => {
       credit_names: { author: [{ firstname: 'Ann', lastname: 'Writer' }] },
     })
     expect(en['obj2']).toEqual({ name: 'Bell', copy_editor: 'An Editor' })
+    // An image with no text of its own is shown in every language: no
+    // `languages` list, which the viewer would read as "in none".
+    const bell = items[1]!
+    expect((bell['images'] as Record<string, unknown>[])[0]).not.toHaveProperty('languages')
   })
 
   it('names every partner in English, from its own name when it has no English text', () => {
@@ -182,8 +186,10 @@ describe('buildExhibition', () => {
       kind: 'exhibition',
       itemCount: 2,
       themeCount: 3,
-      projects: { proj: { name: {}, site_url: 'https://p.example', related_database_url: null, artistic_introduction_url: null, home_site: null } },
+      projects: { proj: { name: {}, site_url: 'https://p.example', related_database_url: null, artistic_introduction_url: null } },
     })
+    // No `home_site`: `null` would draw the Galleries chip.
+    expect((json(files, 'manifest.json')['projects'] as Record<string, Record<string, unknown>>)['proj']).not.toHaveProperty('home_site')
   })
 
   it('carries no legacy key anywhere', () => {

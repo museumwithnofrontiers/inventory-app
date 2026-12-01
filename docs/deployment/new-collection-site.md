@@ -55,7 +55,7 @@ says so instead of repeating it.
 | **Data model and panel** | Every concept an exhibition needs has a home and a panel form: a top-level collection, themes and sub-themes, ordered placements with their own texts, new items with pictures, partners and their level, contributors, links, a timeline tied to the collection, item links in a context, tags. None needs a legacy key. | ✅ Ready |
 | **Exporter** | `scripts/exporters/collection-site/` exports one collection tree using the model's concepts only (rules R1–R8, no legacy key, no `extra`), plus a readiness check. It was tested on a brand-new exhibition built on a throwaway database (#2727, 2026-11-24). It was re-run on 2026-11-29 on the fresh staging import for The Hijaz Railway: 16 collections, 621 placements, 320 members, 46 partners, texts in 5 languages. | ✅ Works, still flagged "a try" |
 | **Where the data is made** | Today every environment is rebuilt from legacy by each re-import: the local staging copy and the OVH validation server, which is not production. Panel-made data lives there until the next re-import, which is enough to build and validate a site. | ✅ Working note (A) |
-| **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…), and its writer stage turns it into the exhibition contract the viewer reads (`exhibition.json`, nested `themes.json`, `en`…). The viewer still needs the additive changes of gap B to show the site's timeline, tag facets and related content. | 🟡 Writer done, viewer to do (gap B) |
+| **Package shape** | `collection-site` writes a model-shaped package (`collections`, `placements`, `eng`…), and its writer stage turns it into the exhibition contract the viewer reads (`exhibition.json`, nested `themes.json`, `en`…). viewer-core 2.24.0 and viewer-layout 3.80.0 read it, and take the site's own choices from its config (gap B). | ✅ Done |
 | **Pipeline** | No instance kind `collection`, no batch entry, no `--publish`. The site template and `new-website.mjs --class exhibition` already fit. | ❌ Blocker (gap C) |
 | **Site texts** | `scripts/site-i18n` extracts texts from legacy only. A new site writes its texts by hand, which is fine and simple. | ✅ By hand |
 
@@ -144,32 +144,54 @@ an `error` in the readiness check. The spec's
 [Legacy-free producer](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/docs/dxa-exhibition-data-package.md#legacy-free-producer-collection-site)
 section holds the details, file by file.
 
-**Where the viewer still derives behaviour from a legacy value**, and what the
+**Where the viewer derived behaviour from a legacy value**, and what the
 contract carries instead. Each viewer change is additive: it reads the
 explicit field when present and keeps today's derivation otherwise, so the
-six legacy sites and their packages don't change.
+six legacy sites and their packages don't change. ✅ All done in viewer-core
+2.24.0 ([viewer-core#153](https://github.com/museumwithnofrontiers/viewer-core/pull/153))
+and viewer-layout 3.80.0
+([viewer-layout#230](https://github.com/museumwithnofrontiers/viewer-layout/pull/230)).
 
-| Today | Where | Explicit field, and the viewer change |
+| Before | Where | Explicit field, and the viewer change |
 |---|---|---|
-| Tag facets keyed on `legacy_tag_id` | `useExhibitionCollection.js` l.42, l.64 | facet on the tag `id` when `legacy_tag_id` is absent |
+| Tag facets keyed on `legacy_tag_id` | `useExhibitionCollection.js` l.42, l.64 | ✅ facet on the tag `id` when `legacy_tag_id` is absent |
 | The country facet keys on `countries.code`, the legacy code in legacy packages | `useExhibitionCollection.js` l.53 | none needed: the writer ships the ISO alpha-2 code there, which `countryCodes.js` already reads as ISO |
-| The site's own timeline is the row with `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | `source: 'site'` too |
-| Related-content categories are hard-coded legacy ids 1–4 | `RelatedContent.vue` l.17 | a `category` key, mapped from the link's type |
+| The site's own timeline is the row with `source: 'thg_local'` | `useExhibitionTimeline.js` l.38, `catalogue/timeline.js` l.124 | ✅ `source: 'site'` too (`isSiteTimeline`) |
+| Related-content categories are hard-coded legacy ids 1–4 | `RelatedContent.vue` l.17 | ✅ a `category` key, the link's type: further reading and catalogues under Further reading, any other link under Other content |
 | The About theme is the one with `display_order` 1 | `useExhibitionThemes.js` l.133 | none needed: the writer follows the convention |
 | The Explore chip reads `mwnf3_explore:` in `backward_compatibility` | `useExhibitionData.js` l.194 | none needed: false for model items |
-| Legacy redirects, always added by `exhibitionConfig` | `viewer-layout/src/dxa/config.js` l.281 | an `exhibitionConfig` option to leave them out (the gallery-family sites baroqueart and islamicart already set `legacyRoutes: []`) |
+| Legacy redirects, always added by `exhibitionConfig` | `viewer-layout/src/dxa/config.js` l.281 | ✅ `legacyRoutes: false` in `exhibitionConfig` |
 
-**The site's runtime moves to the site.** Today the Shell reads the banner
-and home picture (`banner_item_id`, `homepage_item_id`, their image paths),
-the welcome popup, `has_timeline`, `hidden_partner_ids` and the sibling sites
-from `exhibition.json` (`Shell.vue` l.44–126, `useExhibitionData.js` l.57).
-They are the site's choices, not curatorial data. They become new
-`exhibitionConfig` keys, read first, with `exhibition.json` as the fallback
-for the legacy sites. The `collection-site` writer doesn't write them.
+**The site's runtime moves to the site** ✅. The Shell read the banner and
+home picture (`banner_item_id`, `homepage_item_id`, their image paths), the
+welcome popup, `has_timeline` and `hidden_partner_ids` from
+`exhibition.json`. They are the site's choices, not curatorial data. Since
+viewer-layout 3.80.0 they are `exhibitionConfig` keys, read first, with
+`exhibition.json` as the fallback for the legacy sites: `home`, `banner`
+(`{ item, image }`), `popup`, `timeline` (`'site'`, `'country'` or
+`false`) and `hiddenPartners`. The exhibition template reads them from
+`src/exhibition.json` (step 5). The `collection-site` writer doesn't write
+them. The sibling sites stay open (D6).
 
-**How it is proven.** The viewer-layout tests (`src/dxa/testing.js`) run
-on each legacy package, as today, and on a fixture exported from the pilot.
-The parity gate stays green on the six legacy sites.
+**Found by the pilot, and fixed with step 4:**
+
+- the collection pages' theme filter keyed themes on their legacy id, so the
+  results came out empty (viewer-layout 3.80.0);
+- a theme with no sub-themes showed nothing in its gallery (viewer-layout
+  3.80.0);
+- the writer gave an image with no text of its own `languages: []`, which
+  hid it on every item page; it now leaves the key out;
+- the writer gave every project `home_site: null`, which draws the Galleries
+  chip; it now leaves the key out (a site names a chip in `projectColors`);
+- the template didn't hand `theme/assets/` to the layout (`chrome`), so a
+  site's own banner or logo file wasn't found.
+
+**How it is proven.** The family smoke suite (`src/dxa/testing.js`) runs on
+each legacy site, as before. On a site made from the template against the
+pilot's package, 31 of its tests pass, and the legacy-redirect test is
+skipped because the site sets `legacyRoutes: false`. viewer-core's PR ran
+every downstream site's tests (95 checks, green). The Hijaz Railway's own
+tests pass on both new versions.
 
 ### C. The package and the site have no pipeline yet
 
@@ -650,7 +672,8 @@ producers. Each step is its own PR; none changes what a legacy site shows.
    `scripts/exporters/shared/`. Prove it on the pilot data: every file the
    routes require is there, and no `backward_compatibility` or `mwnf3` value
    is in it.
-4. **Viewer** (viewer-core, viewer-layout, one minor release each):
+4. **Viewer** (viewer-core, viewer-layout, one minor release each) ✅
+   viewer-core 2.24.0, viewer-layout 3.80.0, exhibition-template:
    - the additive readings of gap B: tag `id`, `source: 'site'`,
      related-content `category`;
    - the new `exhibitionConfig` keys for the site's runtime, with
