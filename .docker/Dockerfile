@@ -18,7 +18,7 @@
 # =============================================================================
 # base — the PHP runtime every other stage inherits
 # =============================================================================
-FROM php:8.5-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
 ADD --chmod=0755 \
     https://github.com/mlocati/docker-php-extension-installer/releases/latest/download/install-php-extensions \
