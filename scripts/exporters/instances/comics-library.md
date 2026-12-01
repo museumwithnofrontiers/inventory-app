@@ -5,8 +5,15 @@ behind it, following
 [`docs/deployment/new-collection-site.md`](../../../docs/deployment/new-collection-site.md).
 Its package `@museumwnf/comics-library-data` is written by
 [`collection-site`](../collection-site/README.md) in the exhibition contract,
-and rendered by a site made from `exhibition-template`:
-<https://museumwithnofrontiers.github.io/comics-library/>.
+and rendered by a site made from `exhibition-template`
+(museumwithnofrontiers/comics-library).
+
+**Not online.** The pictures belong to their publishers and may not be
+published, so the site is hosted only in a local Docker image
+(`E:\inventory\comics-library-local`, served at <http://localhost:8096/>,
+built from a package exported with `--base-url http://localhost:8096`). Its
+GitHub Pages site is turned off, its Deploy workflow disabled, and the
+organization site does not list it.
 
 ## Where the data comes from
 
