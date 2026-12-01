@@ -232,7 +232,7 @@ creates it.
 | D9 | ✅ Fixed in [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806): the **Child collections** tab lists children in their order and reorders them by dragging, and the collection form has the order field. Found by the pilot. | — | — |
 | D10 | ✅ Fixed in [#2806](https://github.com/museumwithnofrontiers/inventory-app/pull/2806): the Legacy links section shows only on a record that has a legacy key. Found by the pilot. | — | — |
 | D11 | The worldwide country timeline has no name in the model: legacy exporters pick it by keyspace (the `mwnf3:hcr` rows and those of `sh_exhibition_2`) | — | The site ships without the country timeline page; its own timeline is unaffected |
-| D12 | viewer-i18n's exhibition catalogue is keyed on legacy language codes (`se` for Swedish) | — | A site in Swedish, Slovenian or Chinese needs it keyed `sv`, `sl`, `zh` first |
+| D12 | ✅ Fixed: viewer-i18n 7.0.0 keys Swedish `sv` (was legacy `se`), its check refuses a file named after a legacy code, and every exporter writes ISO codes (`sv`, `sl`, `zh`) | — | — |
 
 D1 and D2 are worth closing before a first real site.
 
