@@ -28,11 +28,13 @@ and on the [New Website Recipe](new-website), which covers sites made
 from legacy collections. Where a step is the same as in that recipe, this guide
 says so instead of repeating it.
 
-> **Status (2026-12-01): possible end to end.** Every gap of Part 1 that
+> **Status (2026-12-01): done end to end.** Every gap of Part 1 that
 > blocked a site is closed (Part 4, steps 1 to 5), and the pilot exhibition
 > went through every step below: made in the staging panel, exported,
-> staged into data-packages, rendered by a site made from the exhibition
-> template. [Verified on the pilot](#verified-on-the-pilot-2026-12-01) says
+> published on npm, and live at
+> <https://museumwithnofrontiers.github.io/pilot-stations-of-the-levant/>,
+> listed on the organization site.
+> [Verified on the pilot](#verified-on-the-pilot-2026-12-01) says
 > what held and what is still missing. One step stays by hand by design: a
 > new package's first version is published by someone logged in to npm
 > (step 3).
@@ -494,17 +496,29 @@ in place of `dxa-exhibition`:
 3. **First publish** (Operator, npm 2FA): stage it into a data-packages branch
    with the same command and `--publish` (it stages the contract into
    `../data-packages/packages/<slug>-data/` as 1.0.1 and says the package is
-   new), commit `packages/<slug>-data/`, open the data-packages PR, then,
-   from that branch, logged in to npm:
+   new), commit `packages/<slug>-data/`, open the data-packages PR (its
+   "Validate packages" check fails until the package is on npm), then, from
+   that branch, logged in to npm:
 
    ```bash
+   npm login --auth-type=web
+   node scripts/publish.mjs --first <slug>-data --dry-run
    node scripts/publish.mjs --first <slug>-data
    npm trust github @museumwnf/<slug>-data --repository museumwithnofrontiers/data-packages --file release.yml --allow-publish
    ```
 
-   Merge the data-packages PR only then: its release workflow refuses a
-   package npm has never seen, and would fail. Every later version goes out
-   through `release.yml` (trusted publishing, no token).
+   Run them in an interactive terminal (a `node` container started with
+   `-it` will do; npm 11.10 or later has `npm trust`). `npm login` prints a
+   link to sign in on npmjs.com; without a terminal it falls back to a
+   username prompt and quits. The publish prints a second link, for 2FA:
+   ticking "stay connected for 5 minutes" there also covers `npm trust`.
+   Run `npm logout` once done.
+
+   Once `npm view` answers (a new package took about four minutes on the
+   pilot), re-run the PR's failed check and merge the data-packages PR. Not
+   before: its release workflow refuses a package npm has never seen, and
+   would fail. Every later version goes out through `release.yml` (trusted
+   publishing, no token); the pilot's 1.0.2 did.
 
 **Proof:** `npm view @museumwnf/<slug>-data version` answers. Registry lag is
 real: wait a few minutes before concluding otherwise.
@@ -516,8 +530,12 @@ It needs the package on npm (step 3): the tool installs it.
 The step is the recipe's
 [step 4](new-website#4-create-and-configure-the-repository), with
 `--class exhibition`: the package follows the exhibition contract (gap B),
-so the exhibition template fits. Run it from a `viewer-workflows` checkout,
-in a container, with `GH_TOKEN=$(gh auth token)`:
+so the exhibition template fits. Run it from a `viewer-workflows` clone, in
+a container with `gh`, with `GH_TOKEN=$(gh auth token)`. Not on a Windows
+host: the tool runs `npm` without a shell there and reports the package as
+missing. Not from the `.new-architecture/viewer-workflows` submodule either:
+its `.git` is a pointer file, and `gh auth setup-git` refuses it (a plain
+copy without `.git` works, with `--owner museumwithnofrontiers`).
 
 ```bash
 node tools/new-website.mjs --slug <slug> --class exhibition --namespace <ns> --title '<Title>' --palette <slug>.json --dry-run
@@ -721,9 +739,9 @@ producers. Each step is its own PR; none changes what a legacy site shows.
 5. **Pipeline** (gap C) ✅: instance kind `collection` in `instances/`,
    `plan.mjs`, `shared/sites.mjs` and `org-site/list-sites.mjs`; the
    exporter service entry; `--publish`.
-6. **Pilot site** (see [Verified on the pilot](#verified-on-the-pilot-2026-12-01)): the pilot exhibition, re-entered in the staging panel
-   (D9 closed), exported, published as a test package, rendered by a site
-   made with `--class exhibition`, then validated on the OVH server.
+6. **Pilot site** ✅ (see [Verified on the pilot](#verified-on-the-pilot-2026-12-01)): the pilot exhibition, re-entered in the staging panel
+   (D9 closed), exported, published as `@museumwnf/pilot-stations-of-the-levant-data`,
+   and live on GitHub Pages from a site made with `--class exhibition`.
 7. **First real site.** Close D1 (#2792) and D2 (#2791) first.
 
 Steps 2 and 3 can run in parallel; step 4 needs the contract of step 1 and
@@ -744,9 +762,12 @@ A webmaster's part came down to the steps the platform aims for:
 5. the texts in `locales/en.json` (credits, welcome notice);
 6. the site's own choices in `src/exhibition.json`.
 
-On a site made that way from the template, the family's smoke suite passes:
-31 tests, and the legacy-redirect test skipped. In the browser, every page
-renders:
+The site is <https://museumwithnofrontiers.github.io/pilot-stations-of-the-levant/>
+(repository `museumwithnofrontiers/pilot-stations-of-the-levant`, made by
+`new-website.mjs`). Its own files came in one PR: `src/exhibition.json`,
+`locales/en.json` and `theme/assets/logo_black.png`. The family's smoke suite
+passes: 31 tests, and the legacy-redirect test skipped. On the published
+site, every page renders:
 
 - the home picture and the banner;
 - the welcome notice;
@@ -757,15 +778,31 @@ renders:
 - the site's own timeline;
 - the related content and the credits.
 
-**What held as written:** steps 1 to 3 and 5 to 9, with the corrections now
-in the text: `--base-url` in step 3, the order of the first publish and the
-data-packages merge, step 5's `src/exhibition.json` and its rows.
+**What held as written:** steps 1 to 6 and 8, with the corrections now in
+the text:
+
+- step 3: `--base-url`; the order of the first publish and the data-packages
+  merge; `npm login` needing a terminal, the two npmjs.com links, and the
+  registry lag;
+- step 4: where `new-website.mjs` can run;
+- step 5: `src/exhibition.json` and its rows.
+
+Step 7 was not run: there is no preview mode, and the pilot is no real
+exhibition. Step 8 ran as written: the submodule (#2812), the discovery
+check, and the organization site
+(museumwithnofrontiers/museumwithnofrontiers.github.io#11).
+
+**Found on the published site and fixed:** the themes page drew empty cover
+strips, because no theme of the pilot had a cover set in the panel. The
+writer now gives such a theme its first picture (#2811). The package went
+out as 1.0.2 through `release.yml`, which proved the trusted publishing set
+up by hand in step 3.
 
 **What is still missing, and why:**
 
 | What | Why | Effect |
 |---|---|---|
-| The first npm publish of a new package is by hand | npm trusted publishing cannot create a package; someone logged in to npm (with 2FA) runs `publish.mjs --first` and `npm trust` once | The one step an agent or CI cannot do. Until it is done, the site can't be created (step 4) and the data-packages PR can't merge |
+| The first npm publish of a new package needs a person | npm trusted publishing cannot create a package; someone signs in on npmjs.com and approves the 2FA, once per package | Two links to open. An agent can run the commands and show them; it cannot sign in. Until it is done, the site can't be created (step 4) and the data-packages PR can't merge |
 | The template ships no logo | The MWNF mark is a file each site keeps under `theme/assets/` | One more file to copy; a default in viewer-layout would remove it |
 | No preview of a package with drafts in (step 7) | Not built | Review in the panel and on a local build against a local export |
 | Panel data lasts until the next re-import (working note A) | Every environment is still rebuilt from legacy | The batch fails on the pilot's instance after a re-import; the published package stays |
