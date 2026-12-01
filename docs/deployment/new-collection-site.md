@@ -291,6 +291,11 @@ answers above.
 Where: the staging panel (<http://localhost:8020/admin>) or the OVH server's
 panel. The data lasts until the next re-import (working note A).
 
+Pictures are served from the inventory named by the export's `--base-url`
+(`https://inventory.metanull.eu/pub/<file>`). A new picture uploaded in the
+local staging panel exists nowhere else, so its link is dead on the site: an
+exhibition with new pictures is entered on the OVH server's panel.
+
 Everything below is in the admin panel. Leave **`backward_compatibility`
 empty** on every new record: that field exists only for imported rows.
 
@@ -298,6 +303,11 @@ Keep every new record in **Draft** until review (step 7). A draft collection
 is left out together with everything below it; a draft item or text never
 ships (`scripts/exporters/shared/drafts.mjs`). The export fails if a draft id
 leaks into any file.
+
+Until a preview mode exists (step 7), the export and the readiness check see
+nothing in Draft: a draft root fails with "does not exist or is a draft". So
+the Curator switches Draft off (step 7.3) before step 2, once the entry is
+done.
 
 ### 1.1 The context (optional)
 
@@ -434,7 +444,12 @@ Run the exporter against the database that holds the data, then the readiness
 check. Run them in a container, never on the host (the repository's rule).
 
 Read the database the Curator worked in: `staging-mysql` (local port 3316)
-for the local loop, or the OVH server's database over the SSH tunnel.
+for the local loop, or the OVH server's database over the SSH tunnel
+(bound to `127.0.0.1` on your side, read from the container as
+`host.docker.internal`). The `exporter` service of `compose.yml` reads
+staging only, by design: for data on the OVH server, steps 2 and 3 use the
+plain `docker run` below with `--publish` and the data-packages checkout
+mounted (`-e DATA_PACKAGES_DIR=/dp -v <data-packages>:/dp`).
 
 1. Write a local instance file, e.g. `collection-site/examples/<slug>.json`.
    It holds exactly these five fields; any other field is refused:
@@ -512,6 +527,8 @@ in place of `dxa-exhibition`:
    link to sign in on npmjs.com; without a terminal it falls back to a
    username prompt and quits. The publish prints a second link, for 2FA:
    ticking "stay connected for 5 minutes" there also covers `npm trust`.
+   Each link expires about five minutes after it is printed: start the
+   command only when the person who approves it is at their browser.
    Run `npm logout` once done.
 
    Once `npm view` answers (a new package took about four minutes on the
@@ -607,7 +624,7 @@ for none. `popup` names a locale entry holding the welcome notice, or is
 | Chrome images | `theme/assets/chrome/…` | Any image the pages show that isn't curatorial |
 | Sponsor logos | `src/sponsor-logos.json` + files under `theme/assets/`, passed as `sponsorLogos` in `src/dataset.config.js` | `image`, `alt` (a locale key), `href`, `category_id`, `visible`, `display_order`, as The Hijaz Railway's. The template ships no such file: a site with sponsors adds it |
 | Timeline page, hidden partners, welcome popup | `src/exhibition.json` `timeline`, `hiddenPartners`, `popup` | Legacy sites take these from their package |
-| Facet categories, sibling sites | — | The facets are the family's (type, dynasty, subject, material, artist); sibling sites are D6 |
+| Facet categories, sibling sites | — | An exhibition's collection page filters on theme, country, dates and the tag categories `type` and `material` only (`CollectionResults.vue`); tags of another category show on the sheets, not as filters. Sibling sites are D6 |
 | Source chip colours | `src/dataset.config.js` `projectColors` | Optional |
 | Own pages or overrides | `src/views/` + config | A site may add or replace a page |
 | Favicon, page title | `public/favicon.ico`, `index.html` | |
