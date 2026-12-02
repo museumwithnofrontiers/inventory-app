@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { themeCss } from './legacy-theme.mjs'
 import {
-  artintroId, banner, curators, design, deterministicUuid, exhibitionId, familyFiles, familyOf, mapCount, menuSecondColumnFrom,
+  artintroId, banner, curators, design, deterministicUuid, exhibitionId, familyFiles, familyOf, legacyFileName, mapCount, menuSecondColumnFrom,
   siteReadme, socialLinks,
 } from './legacy-minisite.mjs'
 
@@ -179,4 +179,12 @@ test("the Artistic Introduction's own tokens are written for it alone", () => {
   assert.doesNotMatch(exhibition, /--minisite-artintro-/)
   assert.match(exhibition, /--minisite-footer-height: 18px;/)
   assert.match(themeCss(folder, 'The introduction', { artintro: true }), /--minisite-artintro-image-width: 340px;/)
+})
+
+test('a picture is written under its ISO name and read from legacy under legacy’s', () => {
+  assert.equal(legacyFileName('logo_sv.gif'), 'logo_se.gif')
+  assert.equal(legacyFileName('map2_sv.jpg'), 'map2_se.jpg')
+  assert.equal(legacyFileName('logo_ar.gif'), 'logo_ar.gif')
+  assert.equal(legacyFileName('home_bg_ar.jpg'), 'home_bg_ar.jpg')
+  assert.equal(legacyFileName('print_dark.gif'), 'print_dark.gif')
 })
