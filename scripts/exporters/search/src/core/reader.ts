@@ -8,6 +8,7 @@ import { resolveItemPages } from '../../../shared/pages.mjs'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
 import type { BuildInput, ItemRow, NameRow, TagRow, TranslationRow } from './documents.js'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 /** The item types that have a page of their own on a site. Pictures are an item's images, not results. */
 export const SEARCHED_TYPES = ['object', 'monument', 'detail']
@@ -42,7 +43,7 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   for (const part of chunks(ids)) {
     translations.push(
       ...restoreItemColumns(await q<TranslationRow>(
-        `SELECT it.item_id, l.backward_compatibility AS language, it.context_id,
+        `SELECT it.item_id, ${isoLanguageSql('l.id')} AS language, it.context_id,
                 p.context_id AS own_context_id, it.name, it.alternate_name, it.description, it.type,
                 it.holder, it.owner, it.dates, it.location, it.place_of_production, it.provenance, it.extra,
                 ${itemColumnsSelect('it')}
@@ -50,14 +51,14 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
          JOIN items i ON i.id = it.item_id
          JOIN languages l ON l.id = it.language_id
          LEFT JOIN projects p ON p.id = i.project_id
-         WHERE it.item_id IN (${marks(part)}) AND l.backward_compatibility IS NOT NULL AND ${textShipped('it')}
-         ORDER BY it.item_id, l.backward_compatibility, it.context_id, it.id`,
+         WHERE it.item_id IN (${marks(part)}) AND ${isoLanguageSql('l.id')} IS NOT NULL AND ${textShipped('it')}
+         ORDER BY it.item_id, ${isoLanguageSql('l.id')}, it.context_id, it.id`,
         part
       ))
     )
     tags.push(
       ...(await q<TagRow>(
-        `SELECT itg.item_id, t.description AS label, l.backward_compatibility AS language
+        `SELECT itg.item_id, t.description AS label, ${isoLanguageSql('l.id')} AS language
          FROM item_tag itg
          JOIN tags t ON t.id = itg.tag_id
          LEFT JOIN languages l ON l.id = t.language_id
@@ -84,16 +85,16 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   }
 
   const partners = await q<NameRow>(
-    `SELECT pt.partner_id AS id, l.backward_compatibility AS language, pt.name
+    `SELECT pt.partner_id AS id, ${isoLanguageSql('l.id')} AS language, pt.name
      FROM partner_translations pt JOIN languages l ON l.id = pt.language_id
-     WHERE l.backward_compatibility IS NOT NULL
-     ORDER BY pt.partner_id, l.backward_compatibility, pt.context_id, pt.id`
+     WHERE ${isoLanguageSql('l.id')} IS NOT NULL
+     ORDER BY pt.partner_id, ${isoLanguageSql('l.id')}, pt.context_id, pt.id`
   )
   const countries = await q<NameRow>(
-    `SELECT ct.country_id AS id, l.backward_compatibility AS language, ct.name
+    `SELECT ct.country_id AS id, ${isoLanguageSql('l.id')} AS language, ct.name
      FROM country_translations ct JOIN languages l ON l.id = ct.language_id
-     WHERE l.backward_compatibility IS NOT NULL
-     ORDER BY ct.country_id, l.backward_compatibility, ct.id`
+     WHERE ${isoLanguageSql('l.id')} IS NOT NULL
+     ORDER BY ct.country_id, ${isoLanguageSql('l.id')}, ct.id`
   )
 
   // Which sites show each item, then which page of each opens it: Explore opens
