@@ -31,8 +31,8 @@ They are the pilot's, not the exporter's, and the readiness check lists them:
 
 ## Where its data lives
 
-The panel data is on the staging database only (working note A of the
-recipe): the next re-import from legacy removes it. Until the panel is the
+The panel data is on the staging database only: the next re-import from
+legacy removes it. Until the panel is the
 source of truth, `docker-entrypoint.sh all` fails on this instance after a
 re-import; re-enter the pilot, or remove this file and the site, then.
 The published package stays on npm either way.

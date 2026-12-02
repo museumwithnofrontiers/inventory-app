@@ -1,0 +1,7 @@
+{
+  "kind": "collection",
+  "slug": "comics-library",
+  "name": "The Comics Library",
+  "collection_id": "01a2320a-8121-7cb0-adb4-d37aac9dfe87",
+  "package_name": "@museumwnf/comics-library-data"
+}
