@@ -1,6 +1,7 @@
 import type { ExportResult, ExportScope } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 interface LanguageNameRow {
   language_id: string
@@ -41,7 +42,7 @@ export interface ProjectEntry {
  * such row would otherwise put a language in the switcher that has neither the
  * site's texts nor its records.
  */
-export const LEGACY_SITE_LANGUAGES: readonly string[] = ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'pt', 'se', 'tr']
+export const LEGACY_SITE_LANGUAGES: readonly string[] = ['ar', 'de', 'el', 'en', 'es', 'fr', 'it', 'pt', 'sv', 'tr']
 
 /**
  * `manifest.json` — what this package is and when it was made, and the one
@@ -61,8 +62,8 @@ export class ManifestExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Writing manifest.json...')
 
-    const langRows = await this.db.query<{ backward_compatibility: string }>(
-      `SELECT backward_compatibility FROM languages WHERE backward_compatibility IS NOT NULL ORDER BY id`
+    const langRows = await this.db.query<{ code: string }>(
+      `SELECT ${isoLanguageSql('id')} AS code FROM languages WHERE ${isoLanguageSql('id')} IS NOT NULL ORDER BY id`
     )
 
     const manifest = {
@@ -84,7 +85,7 @@ export class ManifestExporter extends BaseExporter {
             languages: await this.siteLanguages(),
             names: await this.siteNames(),
           },
-      languages: langRows.map(r => r.backward_compatibility),
+      languages: langRows.map(r => r.code),
       // Every project referenced by anything this package ships — for a
       // project-scoped exporter that is exactly the exported project(s)
       // themselves (items/partners/collections/timelines never reference a
@@ -109,13 +110,13 @@ export class ManifestExporter extends BaseExporter {
   private async siteLanguages(): Promise<{ code: string; label: string }[]> {
     const ph = this.placeholders(this.projectIds.length)
     const rows = await this.db.query<LanguageNameRow & { code: string }>(
-      `SELECT DISTINCT l.id AS language_id, l.backward_compatibility AS code, lt.name
+      `SELECT DISTINCT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name
        FROM item_translations it
        JOIN items i ON i.id = it.item_id
        JOIN languages l ON l.id = it.language_id
        LEFT JOIN language_translations lt
          ON lt.language_id = l.id AND lt.display_language_id = l.id
-       WHERE i.project_id IN (${ph}) AND l.backward_compatibility IS NOT NULL
+       WHERE i.project_id IN (${ph}) AND ${isoLanguageSql('l.id')} IS NOT NULL
          AND ${itemShipped('i')} AND ${textShipped('it')}`,
       this.projectIds
     )
@@ -140,13 +141,13 @@ export class ManifestExporter extends BaseExporter {
     parent: { key: string; names: Record<string, string> }
   }> {
     const rows = await this.db.query<LanguageNameRow & { code: string; title: string | null }>(
-      `SELECT l.id AS language_id, l.backward_compatibility AS code, lt.name, ct.title
+      `SELECT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name, ct.title
        FROM collection_translations ct
        JOIN languages l ON l.id = ct.language_id
        LEFT JOIN language_translations lt
          ON lt.language_id = l.id AND lt.display_language_id = l.id
-       WHERE ct.collection_id = ? AND l.backward_compatibility IS NOT NULL
-       ORDER BY l.backward_compatibility`,
+       WHERE ct.collection_id = ? AND ${isoLanguageSql('l.id')} IS NOT NULL
+       ORDER BY ${isoLanguageSql('l.id')}`,
       [scope.rootCollectionId]
     )
     const titled = rows.filter(row => row.title?.trim())
@@ -171,13 +172,13 @@ export class ManifestExporter extends BaseExporter {
     const rows = await this.db.query<ProjectNameRow>(
       // Row order is unspecified; sorted so `site.names`' key order is
       // byte-identical across two exports of one database.
-      `SELECT l.backward_compatibility AS language_id, ct.title
+      `SELECT ${isoLanguageSql('l.id')} AS language_id, ct.title
        FROM collection_translations ct
        JOIN collections c ON c.id = ct.collection_id
        JOIN projects p ON p.backward_compatibility = c.backward_compatibility
        JOIN languages l ON l.id = ct.language_id
-       WHERE p.id = ? AND l.backward_compatibility IS NOT NULL
-       ORDER BY l.backward_compatibility`,
+       WHERE p.id = ? AND ${isoLanguageSql('l.id')} IS NOT NULL
+       ORDER BY ${isoLanguageSql('l.id')}`,
       [primary]
     )
     const names: Record<string, string> = {}

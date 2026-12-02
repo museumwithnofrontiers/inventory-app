@@ -2,11 +2,12 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { GALLERIES_ROOT_PURPOSE } from './galleries-exporter.js'
 import { textShipped } from '../../../shared/drafts.mjs'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 interface LangRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
+  code: string | null
   is_default: number
 }
 
@@ -42,7 +43,7 @@ export class LanguageExporter extends BaseExporter {
     const usedPh = this.placeholders(used.length)
     const [langs, translations] = await Promise.all([
       this.db.query<LangRow>(
-        `SELECT id, internal_name, backward_compatibility, is_default
+        `SELECT id, internal_name, ${isoLanguageSql('id')} AS code, is_default
          FROM languages WHERE id IN (${usedPh}) ORDER BY id`,
         used
       ),
@@ -59,8 +60,8 @@ export class LanguageExporter extends BaseExporter {
 
     const codeById = new Map<string, string>(
       langs
-        .filter(lang => lang.backward_compatibility !== null)
-        .map(lang => [lang.id, lang.backward_compatibility as string])
+        .filter(lang => lang.code !== null)
+        .map(lang => [lang.id, lang.code as string])
     )
 
     const namesById = new Map<string, Record<string, string>>()
@@ -75,7 +76,7 @@ export class LanguageExporter extends BaseExporter {
     const siteLanguages = new Set(hubLanguages)
     const output = langs.map(lang => ({
       id: lang.id,
-      code: lang.backward_compatibility,
+      code: lang.code,
       is_default: lang.is_default === 1,
       site_language: siteLanguages.has(lang.id),
       names: namesById.get(lang.id) ?? {},
