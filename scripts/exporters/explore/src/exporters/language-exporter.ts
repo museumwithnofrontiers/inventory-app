@@ -1,10 +1,11 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 interface LangRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
+  code: string | null
   is_default: number
 }
 
@@ -23,7 +24,7 @@ export class LanguageExporter extends BaseExporter {
     this.logger.info('Exporting languages.json...')
 
     const langs = await this.db.query<LangRow>(
-      `SELECT id, internal_name, backward_compatibility, is_default
+      `SELECT id, internal_name, ${isoLanguageSql('id')} AS code, is_default
        FROM languages
        ORDER BY id`
     )
@@ -35,11 +36,11 @@ export class LanguageExporter extends BaseExporter {
        ORDER BY language_id, display_language_id`
     )
 
-    // id -> backward_compatibility (2-char code, e.g. 'en')
+    // id -> ISO 639-1 code (e.g. 'en', 'sv')
     const idToCode = new Map<string, string>(
       langs
-        .filter(l => l.backward_compatibility !== null)
-        .map(l => [l.id, l.backward_compatibility as string])
+        .filter(l => l.code !== null)
+        .map(l => [l.id, l.code as string])
     )
 
     // language_id -> display_language_id (2-char code) -> name
@@ -62,7 +63,7 @@ export class LanguageExporter extends BaseExporter {
       }
       return {
         id: lang.id,
-        code: lang.backward_compatibility,
+        code: lang.code,
         is_default: lang.is_default === 1,
         names,
       }

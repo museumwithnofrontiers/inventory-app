@@ -1,5 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 interface LanguageNameRow {
   language_id: string
@@ -67,8 +68,8 @@ export class ManifestExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Writing manifest.json...')
 
-    const langRows = await this.db.query<{ backward_compatibility: string }>(
-      `SELECT backward_compatibility FROM languages WHERE backward_compatibility IS NOT NULL ORDER BY id`
+    const langRows = await this.db.query<{ code: string }>(
+      `SELECT ${isoLanguageSql('id')} AS code FROM languages WHERE ${isoLanguageSql('id')} IS NOT NULL ORDER BY id`
     )
 
     const manifest = {
@@ -89,7 +90,7 @@ export class ManifestExporter extends BaseExporter {
         languages: await this.siteLanguages(),
         names: await this.siteNames(),
       },
-      languages: langRows.map(r => r.backward_compatibility),
+      languages: langRows.map(r => r.code),
       // Every project the shipped items belong to: Explore's monuments are
       // other databases' records, and a sheet names the project it comes from.
       projects: await this.buildProjectsSection(this.projectIds),
@@ -117,14 +118,14 @@ export class ManifestExporter extends BaseExporter {
     const ids = this.scope.collectionIds
     if (ids.length === 0) return []
     const rows = await this.db.query<LanguageNameRow & { code: string }>(
-      `SELECT DISTINCT l.id AS language_id, l.backward_compatibility AS code, lt.name
+      `SELECT DISTINCT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name
        FROM collection_translations ct
        JOIN languages l ON l.id = ct.language_id
        LEFT JOIN language_translations lt
          ON lt.language_id = l.id AND lt.display_language_id = l.id
        WHERE ct.collection_id IN (${this.placeholders(ids.length)})
          AND ct.context_id = ?
-         AND l.backward_compatibility IS NOT NULL`,
+         AND ${isoLanguageSql('l.id')} IS NOT NULL`,
       [...ids, this.scope.exploreContextId]
     )
     return rows
@@ -137,11 +138,11 @@ export class ManifestExporter extends BaseExporter {
     const rows = await this.db.query<ProjectNameRow>(
       // Row order is unspecified; sorted so `site.names`' key order is
       // byte-identical across two exports of one database.
-      `SELECT l.backward_compatibility AS language_id, ct.title
+      `SELECT ${isoLanguageSql('l.id')} AS language_id, ct.title
        FROM collection_translations ct
        JOIN languages l ON l.id = ct.language_id
-       WHERE ct.collection_id = ? AND l.backward_compatibility IS NOT NULL
-       ORDER BY l.backward_compatibility`,
+       WHERE ct.collection_id = ? AND ${isoLanguageSql('l.id')} IS NOT NULL
+       ORDER BY ${isoLanguageSql('l.id')}`,
       [this.scope.rootId]
     )
     const names: Record<string, string> = {}
