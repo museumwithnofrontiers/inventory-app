@@ -11,6 +11,7 @@
 
 import { loadDraftCollectionIds } from './drafts.mjs'
 import { PUBLICATION_PATH, TRAIL_PATH, loadSites, siteLink, siteOf } from './sites.mjs'
+import { isoLanguageSql } from './iso-codes.mjs'
 
 /** @param {unknown[]} values */
 const marks = values => values.map(() => '?').join(', ')
@@ -60,13 +61,13 @@ export async function publicationLinks(query, ids, sites = loadSites()) {
   const titleRows = /** @type {{ id: string, language: string, title: string | null }[]} */ (
     await query(
       // Own context first, then by context: the first title per language wins.
-      `SELECT pt.publication_id AS id, l.backward_compatibility AS language, pt.title
+      `SELECT pt.publication_id AS id, ${isoLanguageSql('l.id')} AS language, pt.title
        FROM publication_translations pt
        JOIN publications p ON p.id = pt.publication_id
        JOIN languages l ON l.id = pt.language_id
        LEFT JOIN projects pr ON pr.id = p.project_id
-       WHERE pt.publication_id IN (${marks(unique)}) AND l.backward_compatibility IS NOT NULL
-       ORDER BY pt.publication_id, l.backward_compatibility,
+       WHERE pt.publication_id IN (${marks(unique)}) AND ${isoLanguageSql('l.id')} IS NOT NULL
+       ORDER BY pt.publication_id, ${isoLanguageSql('l.id')},
                 (pr.context_id IS NOT NULL AND pt.context_id = pr.context_id) DESC, pt.context_id`,
       unique
     )
@@ -105,12 +106,12 @@ export async function trailLinks(query, ids, sites = loadSites()) {
   const textRows = /** @type {{ id: string, language: string, title: string | null, subtitle: string | null }[]} */ (
     await query(
       // A trail is translated in its own (Travels) context first.
-      `SELECT ct.collection_id AS id, l.backward_compatibility AS language, ct.title, ct.subtitle
+      `SELECT ct.collection_id AS id, ${isoLanguageSql('l.id')} AS language, ct.title, ct.subtitle
        FROM collection_translations ct
        JOIN collections c ON c.id = ct.collection_id
        JOIN languages l ON l.id = ct.language_id
-       WHERE ct.collection_id IN (${marks(unique)}) AND l.backward_compatibility IS NOT NULL
-       ORDER BY ct.collection_id, l.backward_compatibility, (ct.context_id = c.context_id) DESC, ct.context_id`,
+       WHERE ct.collection_id IN (${marks(unique)}) AND ${isoLanguageSql('l.id')} IS NOT NULL
+       ORDER BY ct.collection_id, ${isoLanguageSql('l.id')}, (ct.context_id = c.context_id) DESC, ct.context_id`,
       unique
     )
   )
