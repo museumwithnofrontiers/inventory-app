@@ -5,6 +5,7 @@ import { createGzip } from 'zlib'
 import { pipeline } from 'stream/promises'
 import { Readable } from 'stream'
 import type { ExportContext, ExportResult } from '../core/types.js'
+import { publishedLanguageCodes } from '../../../shared/iso-codes.mjs'
 
 export abstract class BaseExporter {
   protected context: ExportContext
@@ -35,19 +36,17 @@ export abstract class BaseExporter {
 
   /**
    * Returns a map from language id (3-char ISO, e.g. 'eng') to the 2-char
-   * backward_compatibility code used as the key in exported JSON (e.g. 'en').
+   * ISO 639-1 code used as the key in exported JSON (e.g. 'en', 'sv'), for
+   * the languages in `PUBLISHED_LANGUAGES` (shared/iso-codes.mjs).
    * Result is cached within the exporter instance.
    */
   protected async buildLangCodeMap(): Promise<Map<string, string>> {
     if (this._langCodeMap) return this._langCodeMap
 
-    const rows = await this.db.query<{ id: string; backward_compatibility: string | null }>(
-      `SELECT id, backward_compatibility FROM languages`
-    )
+    const rows = await this.db.query<{ id: string }>(`SELECT id FROM languages`)
+    const codes = publishedLanguageCodes()
     this._langCodeMap = new Map(
-      rows
-        .filter(r => r.backward_compatibility !== null)
-        .map(r => [r.id, r.backward_compatibility as string])
+      rows.filter(r => codes.has(r.id)).map(r => [r.id, codes.get(r.id) as string])
     )
     return this._langCodeMap
   }

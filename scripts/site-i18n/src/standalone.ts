@@ -78,7 +78,7 @@ export interface StandaloneSite {
   root: string
   /** The legacy site's address, which its own relative links resolve against. */
   host: string
-  /** The languages legacy's switcher offers. */
+  /** The languages legacy's switcher offers, by their ISO 639-1 codes (src/core/languages.ts). */
   languages: string[]
   /** The groups a word is read from when it names none. */
   groups?: number[]
