@@ -482,3 +482,41 @@ export function isoLanguageCode(id) {
 export function isoCountryCode(id) {
   return /** @type {Record<string, string>} */ (ISO_COUNTRY_CODES)[id] ?? null
 }
+
+/**
+ * The languages the legacy producers publish, by the inventory's ids: the
+ * eighteen languages legacy's websites were written in. It is a list of ISO
+ * ids, not a reading of `languages.backward_compatibility`: a producer that
+ * keyed its output on that column would ship legacy codes (`se`, `ch`,
+ * `si`), and one that filtered on it would still be computing on legacy
+ * data. The model-only producers (collection-site) take every language
+ * instead, through `isoLanguageCode`.
+ */
+export const PUBLISHED_LANGUAGES = Object.freeze([
+  'ara', 'ces', 'deu', 'ell', 'eng', 'fas', 'fra', 'heb', 'hrv',
+  'hun', 'ita', 'por', 'rus', 'slv', 'spa', 'swe', 'tur', 'zho',
+])
+
+/**
+ * Each published language id → its ISO 639-1 code, the two-letter key a
+ * legacy producer writes (`swe` → `sv`).
+ *
+ * @returns {Map<string, string>}
+ */
+export function publishedLanguageCodes() {
+  return new Map(PUBLISHED_LANGUAGES.map(id => [id, isoLanguageCode(id)]))
+}
+
+/**
+ * A SQL expression giving the ISO 639-1 code of the language id in
+ * `column` (`l.id`), or NULL for a language outside `PUBLISHED_LANGUAGES`.
+ * For queries that select, filter or sort on the code. The literals are
+ * this module's own constants, never input.
+ *
+ * @param {string} column a column holding a language id
+ * @returns {string}
+ */
+export function isoLanguageSql(column) {
+  const cases = PUBLISHED_LANGUAGES.map(id => `WHEN '${id}' THEN '${isoLanguageCode(id)}'`).join(' ')
+  return `(CASE ${column} ${cases} END)`
+}

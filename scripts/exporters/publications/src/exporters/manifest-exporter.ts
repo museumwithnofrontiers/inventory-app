@@ -1,6 +1,7 @@
 import { siteOf } from '../../../shared/sites.mjs'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
 
 const SITE_KEY = 'publications'
 
@@ -54,8 +55,8 @@ export class ManifestExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Writing manifest.json...')
 
-    const langRows = await this.db.query<{ backward_compatibility: string }>(
-      `SELECT backward_compatibility FROM languages WHERE backward_compatibility IS NOT NULL ORDER BY id`
+    const langRows = await this.db.query<{ code: string }>(
+      `SELECT ${isoLanguageSql('id')} AS code FROM languages WHERE ${isoLanguageSql('id')} IS NOT NULL ORDER BY id`
     )
 
     const manifest = {
@@ -77,7 +78,7 @@ export class ManifestExporter extends BaseExporter {
         names: {},
         origin: siteOf(SITE_KEY, this.sites).origin,
       },
-      languages: langRows.map(r => r.backward_compatibility),
+      languages: langRows.map(r => r.code),
       // The publications' projects: a page names the project a work belongs to.
       projects: await this.buildProjectsSection(this.projectIds),
     }
@@ -98,13 +99,13 @@ export class ManifestExporter extends BaseExporter {
     const ids = this.scope.publicationIds
     if (ids.length === 0) return []
     const rows = await this.db.query<LanguageNameRow & { code: string }>(
-      `SELECT DISTINCT l.id AS language_id, l.backward_compatibility AS code, lt.name
+      `SELECT DISTINCT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name
        FROM publication_translations pt
        JOIN languages l ON l.id = pt.language_id
        LEFT JOIN language_translations lt
          ON lt.language_id = l.id AND lt.display_language_id = l.id
        WHERE pt.publication_id IN (${this.placeholders(ids.length)})
-         AND l.backward_compatibility IS NOT NULL`,
+         AND ${isoLanguageSql('l.id')} IS NOT NULL`,
       ids
     )
     return rows
