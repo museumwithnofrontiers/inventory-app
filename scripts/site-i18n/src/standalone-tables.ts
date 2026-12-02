@@ -19,6 +19,7 @@
  * Legacy prints all of them but the project names in English only
  * (`$LNGLIST = array("en")`), and those queries name English as the PHP's do.
  */
+import { isoLanguage } from './core/languages.js'
 import type { MessageCatalogue } from './core/types.js'
 import { entryValue, type StandaloneSite, type TableOutput } from './standalone.js'
 
@@ -175,8 +176,9 @@ const projectName =
     )
     const entries: MessageCatalogue = {}
     for (const row of rows) {
-      if (!site.languages.includes(row.lang)) continue
-      ;(entries[row.lang] ??= {})[`${namespace}.partner.projectName`] = text((row.name ?? '').replaceAll('À', 'A'), site)
+      const language = isoLanguage(row.lang)
+      if (!site.languages.includes(language)) continue
+      ;(entries[language] ??= {})[`${namespace}.partner.projectName`] = text((row.name ?? '').replaceAll('À', 'A'), site)
     }
     return { entries }
   }

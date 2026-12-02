@@ -550,8 +550,8 @@ export const STANDALONE_SITES: Record<string, StandaloneSite> = {
   'islamicart-exhibitions': {
     root: 'islamicart/www.discoverislamicart.org',
     host: 'https://islamicart.museumwnf.org',
-    // exhibitions/ISL/libs/config.inc.php: $LNGLIST.
-    languages: ['en', 'fr', 'ar', 'es', 'pt', 'it', 'de', 'tr', 'se'],
+    // exhibitions/ISL/libs/config.inc.php: $LNGLIST, by ISO code (legacy's `se` is `sv`).
+    languages: ['en', 'fr', 'ar', 'es', 'pt', 'it', 'de', 'tr', 'sv'],
     // The exhibition pages read group 6 ($TRSL_GROUP), with 2 and 3.
     groups: [2, 3, 6],
     words: ISLAMICART_EXHIBITION_WORDS,
