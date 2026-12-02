@@ -6,21 +6,21 @@ import {
   collectionTextExtra,
 } from '../../src/exporters/collection-exporter.js'
 
-// The package keys languages by their legacy code. `extra` holds legacy
-// codes today and language ids after #2394: both come out as the legacy code.
+// The package keys languages by their ISO 639-1 code. `extra` holds language
+// ids since #2394, and they come out as the ISO code.
 const key = languageKeyer(
   new Map([
     ['eng', 'en'],
     ['fra', 'fr'],
-    ['swe', 'se'],
+    ['swe', 'sv'],
   ])
 )
 const url = (path: string) => `https://example.org/pub/${path}`
 
 describe('language keys in extra', () => {
-  it('writes an id as its legacy code and keeps a legacy code or an unknown key', () => {
-    expect(key('swe')).toBe('se')
-    expect(key('se')).toBe('se')
+  it('writes an id as its ISO code and keeps a two-letter code or an unknown key', () => {
+    expect(key('swe')).toBe('sv')
+    expect(key('sv')).toBe('sv')
     expect(key('xyz')).toBe('xyz')
   })
 
@@ -41,12 +41,12 @@ describe('language keys in extra', () => {
       bibliography: { en: 'Book' },
       disabled_bibliography: { fr: 'Livre' },
       image_captions: { 'img-1': { en: 'A caption' } },
-      map_descriptions: { map_3: { se: 'Karta' } },
+      map_descriptions: { map_3: { sv: 'Karta' } },
       other: { eng: 'left as it is' },
     })
   })
 
-  it('a legacy-coded collection text comes out as it went in', () => {
+  it('a two-letter-coded collection text comes out as it went in', () => {
     const extra = {
       bibliography: { en: 'Book' },
       image_captions: { 'img-1': { fr: 'Légende' } },
@@ -71,7 +71,7 @@ describe('language keys in extra', () => {
     )
     expect(entry.caption).toEqual({
       en: { name: 'Name' },
-      se: { name: 'Namn' },
+      sv: { name: 'Namn' },
     })
     expect(entry.details).toEqual([
       { image_url: url('d.jpg'), caption: { fr: { detail_name: 'Détail' } } },
