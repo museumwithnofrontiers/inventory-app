@@ -3,19 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { languageKeyer } from '../../src/core/language-keys.js'
 import { buildCollectionItemEntry } from '../../src/exporters/collection-exporter.js'
 
-// The package keys languages by their legacy code. A placement's captions
-// hold legacy codes today and language ids after #2394: both come out as the
-// legacy code.
+// The package keys languages by their ISO 639-1 code. A placement's captions
+// hold language ids since #2394, and come out keyed by the ISO code.
 const key = languageKeyer(
   new Map([
     ['eng', 'en'],
-    ['swe', 'se'],
+    ['swe', 'sv'],
   ])
 )
 const url = (path: string) => `https://example.org/pub/${path}`
 
 describe('language keys in a placement', () => {
-  it('captions keyed by language id come out keyed by the legacy code', () => {
+  it('captions keyed by language id come out keyed by the ISO code', () => {
     const entry = buildCollectionItemEntry(
       {
         collection_id: 'page',
@@ -32,28 +31,28 @@ describe('language keys in a placement', () => {
     )
     expect(entry.caption).toEqual({
       en: { name: 'Name' },
-      se: { name: 'Namn' },
+      sv: { name: 'Namn' },
     })
     expect(entry.details?.[0]?.caption).toEqual({
       en: { detail_name: 'Detail' },
     })
   })
 
-  it('captions keyed by the legacy code come out as they went in', () => {
+  it('captions keyed by a two-letter code come out as they went in', () => {
     const entry = buildCollectionItemEntry(
       {
         collection_id: 'page',
         item_id: 'item',
         display_order: 1,
         picture_path: null,
-        extra: { item_name: { en: 'Name', se: 'Namn' } },
+        extra: { item_name: { en: 'Name', fr: 'Nom' } },
       },
       url,
       key
     )
     expect(entry.caption).toEqual({
       en: { name: 'Name' },
-      se: { name: 'Namn' },
+      fr: { name: 'Nom' },
     })
   })
 })

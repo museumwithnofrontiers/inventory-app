@@ -2,16 +2,15 @@
  * Language keys inside `extra` JSON as the package writes them
  * (inventory-app#2394).
  *
- * The package keys every language by its legacy code
- * (`languages.backward_compatibility`: `en`, `se`, `ch`). Some importers
- * still write that code into `extra`, others the inventory's language id
- * (`eng`, `swe`, `zho`), and #2394 moves them all to the id. So a key is
- * taken either way: an id becomes its legacy code, anything else (a legacy
- * code already, or a language without one) stays as it is.
+ * The package keys every language by its ISO 639-1 code (`en`, `sv`,
+ * `zh`), converted from the inventory's language id (`eng`, `swe`,
+ * `zho`) through shared/iso-codes.mjs. #2394 moved the importers to write
+ * the id into `extra`: an id becomes its ISO code, anything else (a key
+ * that is no language id) stays as it is.
  */
 export type LanguageKey = (key: string) => string
 
-/** `codes`: language id → legacy code, as `buildLangCodeMap()` returns it. */
+/** `codes`: language id → ISO 639-1 code, as `buildLangCodeMap()` returns it. */
 export function languageKeyer(codes: Map<string, string>): LanguageKey {
   return key => codes.get(key) ?? key
 }
