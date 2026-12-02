@@ -17,7 +17,7 @@ function exporterWith(
   homeSites?: ReadonlyMap<string, string>
 ) {
   const query = vi.fn(async (sql: string, _params?: unknown[]) => {
-    if (sql.startsWith('SELECT id, backward_compatibility FROM languages'))
+    if (sql.startsWith('SELECT id FROM languages'))
       return rows.langCodeMap ?? []
     if (sql.includes('lt.name')) return rows.siteLanguages ?? []
     if (sql.includes('FROM items')) return rows.trailKeys ?? []
@@ -43,7 +43,7 @@ function exporterWith(
 describe('ManifestExporter', () => {
   it("offers the languages of Explore's own texts, with native labels, and the root's name", async () => {
     const { exporter, written, query } = exporterWith({
-      languages: [{ backward_compatibility: 'en' }, { backward_compatibility: 'fr' }],
+      languages: [{ code: 'en' }, { code: 'fr' }],
       siteLanguages: [
         { language_id: 'ita', code: 'it', name: 'Italiano' },
         { language_id: 'eng', code: 'en', name: 'English' },
@@ -76,7 +76,7 @@ describe('ManifestExporter', () => {
   it('builds manifest.projects for the projects the shipped items belong to', async () => {
     const { exporter, written } = exporterWith(
       {
-        langCodeMap: [{ id: 'eng', backward_compatibility: 'en' }],
+        langCodeMap: [{ id: 'eng' }],
         projects: [
           {
             id: 'bar-uuid',
@@ -152,8 +152,8 @@ describe('ManifestExporter', () => {
     const { exporter, written, query } = exporterWith(
       {
         langCodeMap: [
-          { id: 'eng', backward_compatibility: 'en' },
-          { id: 'fra', backward_compatibility: 'fr' },
+          { id: 'eng' },
+          { id: 'fra' },
         ],
         trailKeys: [
           { backward_compatibility: 'mwnf3_travels:monument:IAM:es:1:IX:1:b' },

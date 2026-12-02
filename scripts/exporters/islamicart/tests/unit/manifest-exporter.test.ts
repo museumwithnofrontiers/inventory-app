@@ -15,9 +15,9 @@ import type { ExportContext } from '../../src/core/types.js'
 function contextWith(rows: Record<string, unknown[]>): ExportContext {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes('FROM item_translations')) return rows.itemLanguages
-    // buildLangCodeMap's own unconditional `id, backward_compatibility`
+    // buildLangCodeMap's own unconditional `id`
     // select — distinct from the top-level `languages` list query below.
-    if (sql.startsWith('SELECT id, backward_compatibility FROM languages')) return rows.langCodeMap ?? []
+    if (sql.startsWith('SELECT id FROM languages')) return rows.langCodeMap ?? []
     // The primary-project-name lookup (siteNames) and the projects-section
     // title lookup (buildProjectsSection) both join collection_translations,
     // but only the latter starts from `projects p` — check it first.
@@ -42,9 +42,9 @@ describe('ManifestExporter', () => {
   it('offers the languages the items carry, with native labels, and names the primary project', async () => {
     const context = contextWith({
       languages: [
-        { backward_compatibility: 'en' },
-        { backward_compatibility: 'fr' },
-        { backward_compatibility: 'fa' },
+        { code: 'en' },
+        { code: 'fr' },
+        { code: 'fa' },
       ],
       itemLanguages: [
         { language_id: 'fra', code: 'fr', name: 'Français' },
@@ -85,11 +85,11 @@ describe('ManifestExporter', () => {
 
   it('never offers a language outside legacy’s switcher, even where an item carries it', async () => {
     const context = contextWith({
-      languages: [{ backward_compatibility: 'en' }, { backward_compatibility: 'he' }],
+      languages: [{ code: 'en' }, { code: 'he' }],
       itemLanguages: [
         { language_id: 'eng', code: 'en', name: 'English' },
         { language_id: 'heb', code: 'he', name: null },
-        { language_id: 'swe', code: 'se', name: 'Svenska' },
+        { language_id: 'swe', code: 'sv', name: 'Svenska' },
       ],
       names: [],
     })
@@ -104,7 +104,7 @@ describe('ManifestExporter', () => {
     await exporter.export()
 
     const manifest = written[0] as { site: { languages: { code: string }[] }; languages: string[] }
-    expect(manifest.site.languages.map(l => l.code)).toEqual(['en', 'se'])
+    expect(manifest.site.languages.map(l => l.code)).toEqual(['en', 'sv'])
     expect(manifest.languages).toEqual(['en', 'he'])
   })
 
@@ -118,8 +118,8 @@ describe('ManifestExporter', () => {
       itemLanguages: [],
       names: [],
       langCodeMap: [
-        { id: 'eng', backward_compatibility: 'en' },
-        { id: 'fra', backward_compatibility: 'fr' },
+        { id: 'eng' },
+        { id: 'fra' },
       ],
       projects: [
         {
