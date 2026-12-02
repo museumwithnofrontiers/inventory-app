@@ -20,6 +20,7 @@
 import { itemShipped, textShipped } from './drafts.mjs'
 import { resolveItemPages } from './pages.mjs'
 import { resolveItemSites, loadSites } from './sites.mjs'
+import { isoLanguageSql } from './iso-codes.mjs'
 
 const CHUNK = 500
 
@@ -100,14 +101,14 @@ export async function resolveReferences(query, itemIds, options) {
       .../** @type {typeof nameRows} */ (
         await query(
           // Row order is unspecified; sorted so two exports of one database are byte-identical.
-          `SELECT it.item_id, l.backward_compatibility AS language, it.context_id,
+          `SELECT it.item_id, ${isoLanguageSql('l.id')} AS language, it.context_id,
                   p.context_id AS own_context_id, it.name
            FROM item_translations it
            JOIN items i ON i.id = it.item_id
            JOIN languages l ON l.id = it.language_id
            LEFT JOIN projects p ON p.id = i.project_id
-           WHERE it.item_id IN (${marks(part)}) AND l.backward_compatibility IS NOT NULL AND ${textShipped('it')}
-           ORDER BY it.item_id, l.backward_compatibility, it.context_id`,
+           WHERE it.item_id IN (${marks(part)}) AND ${isoLanguageSql('l.id')} IS NOT NULL AND ${textShipped('it')}
+           ORDER BY it.item_id, ${isoLanguageSql('l.id')}, it.context_id`,
           part
         )
       )
