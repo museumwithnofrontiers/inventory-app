@@ -14,7 +14,7 @@ class TestAvailableImagesCommand extends Command
      *
      * @var string
      */
-    protected $signature = 'test:available-images';
+    protected $signature = 'images:check-available';
 
     /**
      * The console command description.

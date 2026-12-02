@@ -101,18 +101,14 @@ class QueueStatusCommand extends Command
         $pending = $queue->size($queueName);
         $this->line("Pending jobs in queue: <fg=yellow>{$pending}</>");
 
-        // Not every driver tells these apart (sync, null)
-        foreach (['delayedSize' => 'Delayed', 'reservedSize' => 'Reserved (running)'] as $method => $label) {
-            if (method_exists($queue, $method)) {
-                $this->line("{$label}: <fg=yellow>".$this->scalar($queue->{$method}($queueName)).'</>');
-            }
-        }
+        // Every driver implements these since Laravel 13 (the Queue contract
+        // declares them); sync and null report zero and no oldest job.
+        $this->line('Delayed: <fg=yellow>'.$this->scalar($queue->delayedSize($queueName)).'</>');
+        $this->line('Reserved (running): <fg=yellow>'.$this->scalar($queue->reservedSize($queueName)).'</>');
 
-        if (method_exists($queue, 'creationTimeOfOldestPendingJob')) {
-            $oldest = $queue->creationTimeOfOldestPendingJob($queueName);
-            if (is_numeric($oldest)) {
-                $this->line('Oldest pending job created: '.date('Y-m-d H:i:s', (int) $oldest));
-            }
+        $oldest = $queue->creationTimeOfOldestPendingJob($queueName);
+        if (is_numeric($oldest)) {
+            $this->line('Oldest pending job created: '.date('Y-m-d H:i:s', (int) $oldest));
         }
 
         return $pending;

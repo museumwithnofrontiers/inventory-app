@@ -8,8 +8,6 @@ use App\Filament\Resources\ArtistResource;
 use App\Filament\Support\MarkdownState;
 use App\Filament\Support\RecordSelect;
 use App\Models\Artist;
-use Filament\Actions\ViewAction;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -37,7 +35,7 @@ class ArtistsRelationManager extends RelationManager
                     ->label('Name')
                     ->searchable()
                     ->sortable()
-                    ->url(fn (Artist $record): ?string => self::artistUrl($record)),
+                    ->url(fn (Artist $record): string => ArtistResource::getUrl('view', ['record' => $record])),
                 TextColumn::make('internal_name')
                     ->formatStateUsing(MarkdownState::inline())
                     ->searchable()
@@ -61,37 +59,11 @@ class ArtistsRelationManager extends RelationManager
                 $this->pivotAttachAction(RecordSelect::ARTISTS, []),
             ])
             ->recordActions([
-                // Like TagsRelationManager's pivotViewAction(), this opens
-                // ArtistResource's View page, for a user who may open that
-                // resource. Anyone else allowed to view the artist keeps the
-                // read-only modal (ArtistPolicy decides both).
-                ViewAction::make()
-                    ->url(fn (Artist $record): ?string => self::artistUrl($record))
-                    ->modalHeading('Artist')
-                    ->schema(fn (Artist $record): array => [
-                        TextEntry::make('name')->formatStateUsing(MarkdownState::inline())->label('Name'),
-                        TextEntry::make('internal_name')->formatStateUsing(MarkdownState::inline())->label('Internal name'),
-                        TextEntry::make('period_of_activity')->formatStateUsing(MarkdownState::inline())->label('Period of activity'),
-                        TextEntry::make('place_of_birth')->formatStateUsing(MarkdownState::inline())->label('Place of birth'),
-                        TextEntry::make('place_of_death')->formatStateUsing(MarkdownState::inline())->label('Place of death'),
-                        TextEntry::make('date_of_birth')->label('Date of birth'),
-                        TextEntry::make('date_of_death')->label('Date of death'),
-                        TextEntry::make('backward_compatibility')->label('Legacy code'),
-                    ]),
+                $this->pivotViewAction(ArtistResource::class),
                 $this->pivotDetachAction(),
             ])
             ->toolbarActions([
                 $this->pivotDetachBulkAction(),
             ]);
-    }
-
-    /**
-     * The artist's View page, when the signed-in user may open it.
-     */
-    private static function artistUrl(Artist $record): ?string
-    {
-        return ArtistResource::canAccess() && ArtistResource::canView($record)
-            ? ArtistResource::getUrl('view', ['record' => $record])
-            : null;
     }
 }

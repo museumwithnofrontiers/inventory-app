@@ -301,18 +301,17 @@ class ArtistResourceTest extends TestCase
             ->assertTableActionHasUrl(ViewAction::class, ArtistResource::getUrl('view', ['record' => $artist]), $artist->getKey());
     }
 
-    public function test_item_artists_view_keeps_the_modal_for_a_data_user(): void
+    public function test_item_artists_view_opens_the_artist_page_for_a_data_user(): void
     {
         $item = Item::factory()->Object()->create();
-        $artist = Artist::factory()->create(['name' => 'Modal Artist']);
+        $artist = Artist::factory()->create();
         $item->artists()->attach($artist->id);
 
         $this->setCurrentPanel();
 
+        // `view data` opens ArtistResource too (DataPolicy), so a Visitor gets the page.
         Livewire::actingAs($this->createViewOnlyUser())
             ->test(ArtistsRelationManager::class, ['ownerRecord' => $item, 'pageClass' => ViewItem::class])
-            ->assertTableActionVisible(ViewAction::class, $artist->getKey())
-            ->mountTableAction(ViewAction::class, $artist->getKey())
-            ->assertMountedActionModalSee('Place of birth');
+            ->assertTableActionHasUrl(ViewAction::class, ArtistResource::getUrl('view', ['record' => $artist]), $artist->getKey());
     }
 }

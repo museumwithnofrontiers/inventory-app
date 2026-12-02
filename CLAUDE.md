@@ -8,7 +8,7 @@ Follow these rules strictly when generating code, explanations, refactors, or re
 This monorepo contains the backend and frontend for the Museum With No Frontiers — Inventory Management System.
 
 ### Components (in-scope):
-- Laravel 12 backend + API
+- Laravel 13 backend + API
 - Filament 5 admin panel (/admin, on Livewire 4), the application's only UI
 - Read-only inventory MCP server (app/Mcp/, routes/ai.php): see docs/mcp.md
 - Global search service (scripts/search/) and its exporter (scripts/exporters/search/): see docs/adr/005-global-search.md

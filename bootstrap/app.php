@@ -1,14 +1,14 @@
 <?php
 
 use App\Http\Middleware\EnsureApiEnabled;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\RequirePermission;
 use App\Http\Middleware\RequireRole;
-use App\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as FrameworkPreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Laravel\Passport\Http\Middleware\CheckToken;
@@ -61,15 +61,17 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         // Use custom CSRF verification middleware that excludes API routes
-        $middleware->validateCsrfTokens(
+        $middleware->preventRequestForgery(
             except: ['api/*']
         );
 
         // The app's CSRF middleware sends no XSRF-TOKEN cookie (see the class),
         // and every page carries the Content Security Policy (config/csp.php).
+        // Laravel 13 puts PreventRequestForgery in the web group (it replaced
+        // ValidateCsrfToken), so that is the class to swap.
         $middleware->web(
             append: [AddCspHeaders::class],
-            replace: [ValidateCsrfToken::class => VerifyCsrfToken::class],
+            replace: [FrameworkPreventRequestForgery::class => PreventRequestForgery::class],
         );
 
         // Register authorization middleware
