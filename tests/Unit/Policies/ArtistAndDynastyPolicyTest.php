@@ -35,6 +35,17 @@ class ArtistAndDynastyPolicyTest extends TestCase
     }
 
     /**
+     * The models alone, for the tests that take one argument (PHPUnit 12
+     * warns when a data set has more arguments than the test accepts).
+     *
+     * @return array<string, array{class-string<Model>}>
+     */
+    public static function modelClasses(): array
+    {
+        return array_map(fn (array $set): array => [$set[0]], self::models());
+    }
+
+    /**
      * @param  class-string<Model>  $model
      * @param  class-string  $policy
      */
@@ -47,7 +58,7 @@ class ArtistAndDynastyPolicyTest extends TestCase
     /**
      * @param  class-string<Model>  $model
      */
-    #[DataProvider('models')]
+    #[DataProvider('modelClasses')]
     public function test_a_reference_data_user_may_do_everything(string $model): void
     {
         $user = $this->createReferenceDataUser();
@@ -64,7 +75,7 @@ class ArtistAndDynastyPolicyTest extends TestCase
     /**
      * @param  class-string<Model>  $model
      */
-    #[DataProvider('models')]
+    #[DataProvider('modelClasses')]
     public function test_a_visitor_may_only_read(string $model): void
     {
         $record = $model::factory()->create(); // @phpstan-ignore staticMethod.notFound
@@ -81,7 +92,7 @@ class ArtistAndDynastyPolicyTest extends TestCase
     /**
      * @param  class-string<Model>  $model
      */
-    #[DataProvider('models')]
+    #[DataProvider('modelClasses')]
     public function test_the_mcp_read_rule_is_unchanged_for_data_users(string $model): void
     {
         $record = $model::factory()->create(); // @phpstan-ignore staticMethod.notFound
@@ -94,7 +105,7 @@ class ArtistAndDynastyPolicyTest extends TestCase
     /**
      * @param  class-string<Model>  $model
      */
-    #[DataProvider('models')]
+    #[DataProvider('modelClasses')]
     public function test_a_user_with_neither_permission_may_do_nothing(string $model): void
     {
         $user = $this->createRoleManagerUser();

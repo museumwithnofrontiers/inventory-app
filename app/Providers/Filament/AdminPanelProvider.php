@@ -26,7 +26,7 @@ use App\Http\Controllers\Filament\PublicationImageController as FilamentPublicat
 use App\Http\Controllers\Filament\TimelineEventImageController as FilamentTimelineEventImageController;
 use App\Http\Controllers\Filament\VerifyEmailController;
 use App\Http\Middleware\Filament\EnsureTwoFactorEnrolled;
-use App\Http\Middleware\VerifyCsrfToken;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Support\Markdown\MarkdownText;
 use Filament\Enums\ThemeMode;
 use Filament\Forms\Components\Field;
@@ -192,7 +192,7 @@ class AdminPanelProvider extends PanelProvider
                 StartSession::class,
                 AuthenticateSession::class,
                 ShareErrorsFromSession::class,
-                VerifyCsrfToken::class,
+                PreventRequestForgery::class,
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
