@@ -20,7 +20,7 @@ built as a fork of [`carpets`](carpets.md)
 through the shared `dxa-exhibition` exporter
 ([#1913](https://github.com/museumwithnofrontiers/inventory-app/issues/1913)). The legacy
 behaviour it reproduces is analyzed in
-[`../docs/dxa-legacy-analysis.md`](../docs/dxa-legacy-analysis.md).
+`../docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 ## An exhibition is a gallery plus a curated layer
 
@@ -210,7 +210,7 @@ disagreements with the live API that are expected and will not be fixed.
   resolve them through the membership pivot rather than through
   `items.backward_compatibility`; the canonical query and the reasoning behind
   it are recorded in
-  [`../docs/dxa-legacy-analysis.md` § 4.2 Identity](../docs/dxa-legacy-analysis.md#42-identity)
+  `../docs/dxa-legacy-analysis.md` § 4.2 Identity (local research file, not in git)
   (decision Q6).
 - **The banner headline loses one trailing newline.** Legacy's
   `exhibitionHeadline` is 428 characters and ours is 427; the difference is a
@@ -224,5 +224,5 @@ disagreements with the live API that are expected and will not be fixed.
 
 ## Validation
 
-[`../docs/validation/the-use-of-colours-in-art-2026-08-28.md`](../docs/validation/the-use-of-colours-in-art-2026-08-28.md)
+`../docs/validation/the-use-of-colours-in-art-2026-08-28.md` (local research file, not in git)
 records the export checked metric by metric against the live legacy API.

@@ -17,7 +17,7 @@ sites ([epic #1539](https://github.com/museumwithnofrontiers/inventory-app/issue
 was originally forked from it; both now export through the shared
 `dxa-gallery` exporter ([#1913](https://github.com/museumwithnofrontiers/inventory-app/issues/1913)).
 The legacy behaviour it reproduces is analyzed in
-[`../docs/dxa-legacy-analysis.md`](../docs/dxa-legacy-analysis.md).
+`../docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 ## What makes a gallery different from a project export
 
@@ -182,5 +182,5 @@ Verified during implementation, none blocking:
 
 ## Validation
 
-[`../docs/validation/amulets-2026-08-27.md`](../docs/validation/amulets-2026-08-27.md)
+`../docs/validation/amulets-2026-08-27.md` (local research file, not in git)
 records the export checked field by field against the live legacy API.

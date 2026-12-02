@@ -13,7 +13,7 @@ from the matching exporter,
 [`../../exporters/dxa-exhibition`](../../exporters/dxa-exhibition/README.md) (site note: [`../../exporters/instances/water-in-islam.md`](../../exporters/instances/water-in-islam.md));
 its UI strings come from [`../../site-i18n`](../../site-i18n/README.md); the
 legacy behaviour it reproduces is analysed in
-[`../../exporters/docs/dxa-legacy-analysis.md`](../../exporters/docs/dxa-legacy-analysis.md).
+`../../exporters/docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 Like the other DXA viewers, this is a **faithful rebuild of a public website**:
 the legacy routes, page structure, field order and palette are reproduced rather

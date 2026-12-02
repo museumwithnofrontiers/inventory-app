@@ -60,7 +60,7 @@ Keep this map in configuration. Do not hard-code production hosts inside rule cl
 
 ## Test fixture examples
 
-These examples come from `scripts/importer/gap_analysis` reports and form the first resolver fixture set.
+These examples come from the `scripts/importer/gap_analysis` reports (local research files, not in git) and form the first resolver fixture set.
 
 | Record type | `backward_compatibility` | Expected public result |
 |---|---|---|

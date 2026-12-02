@@ -10,7 +10,7 @@ publishes it on npmjs.
 The package is specified in
 [`../docs/explore-data-package.md`](../docs/explore-data-package.md), and the
 legacy behaviour it reproduces in
-[`../docs/explore-legacy-analysis.md`](../docs/explore-legacy-analysis.md).
+`../docs/explore-legacy-analysis.md` (local research file, not in git).
 
 ## What is particular to Explore
 

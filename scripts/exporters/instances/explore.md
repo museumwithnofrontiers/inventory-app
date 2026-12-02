@@ -4,7 +4,7 @@ The package `@museumwnf/explore-data` is produced by the standalone exporter
 [`explore`](../explore/README.md). The package specification is
 [`../docs/explore-data-package.md`](../docs/explore-data-package.md), and the
 legacy analysis behind it
-[`../docs/explore-legacy-analysis.md`](../docs/explore-legacy-analysis.md).
+`../docs/explore-legacy-analysis.md` (local research file, not in git).
 This note keeps what is specific to this site.
 
 It replaces <https://explore.museumwnf.org>, a Vue client on its own API

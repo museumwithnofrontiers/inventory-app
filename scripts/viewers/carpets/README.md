@@ -11,7 +11,7 @@ data comes from the matching exporter,
 [`../../exporters/dxa-gallery`](../../exporters/dxa-gallery/README.md) (site note: [`../../exporters/instances/carpets.md`](../../exporters/instances/carpets.md)); its UI strings
 come from [`../../site-i18n`](../../site-i18n/README.md); the legacy behaviour
 it reproduces is analysed in
-[`../../exporters/docs/dxa-legacy-analysis.md`](../../exporters/docs/dxa-legacy-analysis.md).
+`../../exporters/docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 It is **forked from [`../amulets`](../amulets/README.md)**
 ([#1543](https://github.com/museumwithnofrontiers/inventory-app/issues/1543)) — the two
@@ -233,7 +233,7 @@ thing. Rendering it from that column would state something legacy did not.
 Served from a local export taken after a full legacy re-import of the staging
 database. Every figure below is what the running viewer showed, and every one
 matches the exporter's
-[`VALIDATION-2026-08-27.md`](../../exporters/docs/validation/carpets-2026-08-27.md).
+`carpets-2026-08-27.md` (local research file, not in git).
 
 | Page | Checked | Result |
 |---|---|---|
@@ -267,7 +267,7 @@ the exporter:
 The differences below are inherited from the amulets fork, whose page-by-page
 comparison against the live legacy site was made on 2026-08-27, plus the
 carpets-specific items the exporter's
-[`VALIDATION-2026-08-27.md`](../../exporters/docs/validation/carpets-2026-08-27.md)
+`carpets-2026-08-27.md` (local research file, not in git)
 records.
 
 **Legacy defects not reproduced**

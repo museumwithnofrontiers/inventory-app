@@ -18,7 +18,7 @@ built as a fork of [`amulets`](amulets.md)
 through the shared `dxa-gallery` exporter
 ([#1913](https://github.com/museumwithnofrontiers/inventory-app/issues/1913)). The legacy
 behaviour it reproduces is analyzed in
-[`../docs/dxa-legacy-analysis.md`](../docs/dxa-legacy-analysis.md).
+`../docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 ## Carpets is the hybrid gallery
 
@@ -194,5 +194,5 @@ Verified during implementation, none blocking:
 
 ## Validation
 
-[`../docs/validation/carpets-2026-08-27.md`](../docs/validation/carpets-2026-08-27.md)
+`../docs/validation/carpets-2026-08-27.md` (local research file, not in git)
 records the export checked metric by metric against the live legacy API.
