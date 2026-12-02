@@ -330,7 +330,7 @@ scoped by a `collections` UUID: one instance file, no directory copy.
 4. Validate counts against the legacy site/database before first publish
    (see `baroqueart/tools/legacy-validation.sql` for a worked example, and
    `.legacy-database/` for offline legacy dumps), then record the check as
-   `scripts/exporters/docs/validation/<slug>-<date>.md`.
+   `scripts/exporters/docs/validation/<slug>-<date>.md` (gitignored: kept local).
 5. Stage it
    (`docker compose --profile jobs run --rm exporter dxa-gallery --instance <slug> --force --publish --base-url https://inventory.metanull.eu`,
    or `dxa-exhibition` for an exhibition). A new package's first version is

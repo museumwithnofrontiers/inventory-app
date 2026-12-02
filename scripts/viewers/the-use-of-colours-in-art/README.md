@@ -12,7 +12,7 @@ exporter,
 [`../../exporters/dxa-exhibition`](../../exporters/dxa-exhibition/README.md) (site note: [`../../exporters/instances/the-use-of-colours-in-art.md`](../../exporters/instances/the-use-of-colours-in-art.md));
 its UI strings come from [`../../site-i18n`](../../site-i18n/README.md); the
 legacy behaviour it reproduces is analysed in
-[`../../exporters/docs/dxa-legacy-analysis.md`](../../exporters/docs/dxa-legacy-analysis.md).
+`../../exporters/docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 Like the amulets and carpets viewers, this is a **faithful rebuild of a public
 website**: the legacy routes, page structure, field order and palette are

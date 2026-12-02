@@ -185,3 +185,11 @@ public/down.lock
 
 # Local tools
 RebuildOvh.ps1
+# Research reports kept local only (studies, analyses, validation records).
+# They stay on contributors' disks for reference but are not project docs.
+# The parity gate reads its baselines from here, locally.
+scripts/importer/gap_analysis/
+scripts/parity/baselines/
+scripts/exporters/docs/validation/
+scripts/exporters/docs/*-legacy-analysis.md
+scripts/exporters/*/tools/VALIDATION-*.md

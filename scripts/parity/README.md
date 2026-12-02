@@ -319,7 +319,7 @@ yellow on white (viewer-layout#200).
 | `packages.md` | the package checks of that run, per URL and text |
 | `sitemap.md` | the package versions it compared |
 
-The legacy cache, the packages and the full per-site reports stay out of git.
+The baselines, the legacy cache, the packages and the full per-site reports stay out of git.
 
 To take a new baseline, after a full run with no `--only`, on `latest`, whose result you accept:
 
@@ -329,7 +329,8 @@ New-Item -ItemType Directory $d
 foreach ($f in 'diff-runs.json','diff-runs.md','overview.json','overview.md','packages.md','sitemap.md') { Copy-Item "tmp/parity/out/$f" $d }
 ```
 
-Commit it in its own PR, and say in the PR why the numbers moved.
+Baselines are kept local: `baselines/` is in `.gitignore`, so the gate compares against the copies on
+your disk. Note under "Baselines" below why the numbers moved.
 
 `baselines/2026-10-19` is the 2026-10-19 re-run: 9,144 real differences (overview), every site on
 the package versions in its `sitemap.md`. It was summarised by this tool from that run's reports.

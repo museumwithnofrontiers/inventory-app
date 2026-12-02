@@ -473,8 +473,8 @@ gets its own issue.
 Then copy `diff-runs.json`, `diff-runs.md`, `overview.json`, `overview.md`,
 `packages.md` and `sitemap.md` from `out/` to
 `scripts/parity/baselines/<date>/`, add a paragraph under "Baselines" in the
-parity README (what changed, and why each regression is accepted), and open
-the pull request.
+parity README (what changed, and why each regression is accepted). The
+baselines themselves are gitignored and stay local.
 
 ## The staging volumes
 

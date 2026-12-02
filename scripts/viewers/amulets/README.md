@@ -11,7 +11,7 @@ data comes from the matching exporter,
 [`../../exporters/dxa-gallery`](../../exporters/dxa-gallery/README.md) (site note: [`../../exporters/instances/amulets.md`](../../exporters/instances/amulets.md)); its UI strings
 come from [`../../site-i18n`](../../site-i18n/README.md); the legacy behaviour
 it reproduces is analysed in
-[`../../exporters/docs/dxa-legacy-analysis.md`](../../exporters/docs/dxa-legacy-analysis.md).
+`../../exporters/docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 Unlike the first three viewers — which are verification tools for their
 packages — this one is a **faithful rebuild of a public website**: the legacy

@@ -19,7 +19,7 @@ built as a fork of [`the-use-of-colours-in-art`](the-use-of-colours-in-art.md)
 through the shared `dxa-exhibition` exporter
 ([#1913](https://github.com/museumwithnofrontiers/inventory-app/issues/1913)). The legacy
 behaviour it reproduces is analyzed in
-[`../docs/dxa-legacy-analysis.md`](../docs/dxa-legacy-analysis.md).
+`../docs/dxa-legacy-analysis.md` (local research file, not in git).
 
 ## Why a second exhibition site mattered
 
@@ -172,5 +172,5 @@ the collection* above and `planTranslations` in
 
 ## Validation
 
-[`../docs/validation/water-in-islam-2026-08-29.md`](../docs/validation/water-in-islam-2026-08-29.md)
+`../docs/validation/water-in-islam-2026-08-29.md` (local research file, not in git)
 records the export checked metric by metric against the live legacy API.
