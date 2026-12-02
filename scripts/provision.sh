@@ -467,10 +467,12 @@ fi
 # Enable site (do not remove default — another app may rely on it)
 ln -sfn "$NGINX_CONF" /etc/nginx/sites-enabled/inventory
 
-# Catch-all for host names no vhost serves (the bare domain, the IP, ...).
-# Without it nginx hands them to the first vhost it loaded, which then serves
-# this app under a certificate that doesn't match. Server-wide, so it is only
-# written when no other site already claims default_server.
+# Catch-all for host names no vhost serves (the bare domain, the IP, ...):
+# they get no answer at all (444 on HTTP, a rejected handshake on HTTPS), so
+# scanners probing the IP never reach an app. Without it nginx hands them to
+# the first vhost it loaded, which then serves this app under a certificate
+# that doesn't match. Server-wide, so it is only written when no other site
+# already claims default_server.
 CATCHALL_CONF=/etc/nginx/sites-available/default-catchall
 if [[ -f "$CATCHALL_CONF" ]]; then
     info "Catch-all vhost already present."
@@ -483,7 +485,7 @@ server {
     listen [::]:80 default_server;
     server_name _;
     server_tokens off;
-    return 301 https://${DOMAIN}\$request_uri;
+    return 444;
 }
 
 server {
