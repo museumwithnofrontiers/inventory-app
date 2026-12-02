@@ -166,9 +166,22 @@ imported by relative path:
 - [`links.mjs`](shared/links.mjs) — a link to a publication on the
   Publications site or a trail on the Travels site;
 - [`drafts.mjs`](shared/drafts.mjs) — what a draft leaves out (below).
+- [`iso-codes.mjs`](shared/iso-codes.mjs) — the ISO two-letter code of a
+  language or country id (language codes below).
 
 Their tests run in the `publications` exporter's suite (`drafts.mjs`'s in
 `travels`).
+
+### Language codes
+
+Every exporter keys a language on its ISO 639-1 code (`en`, `sv`, `zh`),
+converted from the inventory's three-letter id through `iso-codes.mjs`:
+translation file names, the manifest's `languages` and `site.languages`,
+`languages.json` codes and every language-keyed map. None reads
+`languages.backward_compatibility`, legacy's own codes, which are not ISO for
+Swedish (`se`), Chinese (`ch`) and Slovenian (`si`). The legacy producers
+publish the eighteen languages of `PUBLISHED_LANGUAGES` (legacy's, by their
+ids); collection-site publishes every language through `isoLanguageCode`.
 
 ### Drafts
 
