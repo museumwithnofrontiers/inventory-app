@@ -6,11 +6,8 @@ use App\Filament\Concerns\AuthorizesRelationMutations;
 use App\Filament\Concerns\PivotRelationActions;
 use App\Filament\Resources\DynastyResource;
 use App\Filament\Support\DynastyDisplayLabel;
-use App\Filament\Support\MarkdownState;
 use App\Filament\Support\RecordSelect;
 use App\Models\Dynasty;
-use Filament\Actions\ViewAction;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -36,7 +33,7 @@ class DynastiesRelationManager extends RelationManager
             ->defaultPaginationPageOption(25)
             ->columns([
                 DynastyDisplayLabel::displayLabelColumn()
-                    ->url(fn (Dynasty $record): ?string => self::dynastyUrl($record)),
+                    ->url(fn (Dynasty $record): string => DynastyResource::getUrl('view', ['record' => $record])),
                 TextColumn::make('from_ad')
                     ->label('From (AD)')
                     ->sortable(),
@@ -66,34 +63,11 @@ class DynastiesRelationManager extends RelationManager
                 $this->pivotAttachAction(RecordSelect::DYNASTIES, []),
             ])
             ->recordActions([
-                // Opens DynastyResource's View page for a user who may open
-                // it; anyone else allowed to view the dynasty keeps the
-                // read-only modal. See ArtistsRelationManager's row 'view'.
-                ViewAction::make()
-                    ->url(fn (Dynasty $record): ?string => self::dynastyUrl($record))
-                    ->modalHeading('Dynasty')
-                    ->schema(fn (Dynasty $record): array => [
-                        TextEntry::make('display_label')->formatStateUsing(MarkdownState::inline())->label('Dynasty'),
-                        TextEntry::make('from_ad')->label('From (AD)'),
-                        TextEntry::make('to_ad')->label('To (AD)'),
-                        TextEntry::make('from_ah')->label('From (AH)'),
-                        TextEntry::make('to_ah')->label('To (AH)'),
-                        TextEntry::make('backward_compatibility')->label('Legacy code'),
-                    ]),
+                $this->pivotViewAction(DynastyResource::class),
                 $this->pivotDetachAction(),
             ])
             ->toolbarActions([
                 $this->pivotDetachBulkAction(),
             ]);
-    }
-
-    /**
-     * The dynasty's View page, when the signed-in user may open it.
-     */
-    private static function dynastyUrl(Dynasty $record): ?string
-    {
-        return DynastyResource::canAccess() && DynastyResource::canView($record)
-            ? DynastyResource::getUrl('view', ['record' => $record])
-            : null;
     }
 }
