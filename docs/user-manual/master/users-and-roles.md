@@ -9,7 +9,7 @@ nav_order: 9
 # 9. Users and roles
 {: .no_toc }
 
-Who may do what in the panel, and how the people who manage accounts do their work. The first section is for everyone; the rest is for the user managers. The rules are recorded in [ADR 007]({{ '/adr/007-authorization-model' | relative_url }}).
+Who may do what in the panel, and how the people who manage accounts do their work. The first section is for everyone; the rest is for the user managers.
 
 1. TOC
 {:toc}

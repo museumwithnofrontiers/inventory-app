@@ -16,35 +16,45 @@ nav_order: 9
 
 ## Common tasks
 
-Open the book from **Inventory → Publications** for every task below. The tasks every site shares are in [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+Open the book from **Inventory → Publications** for every task below. Its tables are grouped under two tabs: **Content** (Translations, Editions, Images, Documents) and **Links** (Collections, Items, Tags). Every text is Markdown, not HTML: `*italic*`, `**bold**`, `[text](https://…)` for a link ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)).
+
+### Correct the title, texts or credits
+
+1. On the **Content** tab, in **Translations**, select **Edit translation** on the row of your language.
+2. Correct the **Title** and **Subtitle** (one-line fields), the **Description** and **Introduction**, and the **Author credit**, **Photography credit** and **Coordination credit** as printed.
+3. Select **Save changes**.
+
+To add a language, select **Create** in **Translations**, choose the **Language** and the publication's **Context**, and write the texts.
 
 ### Add an edition
 
 1. On the **Content** tab, in **Editions**, select **New publication edition**.
-2. Fill in its language, format, edition number, year, ISBN, publisher, pages and the other details, and its display order.
+2. Fill in its **Language**, format, edition number, **Publish year**, **ISBN**, publisher, **Pages** and the other details, and its **Display order**.
 3. Turn **Visible** on when it should show, then save.
 
 ### Withdraw an edition
 
-On the **Content** tab, in **Editions**, **Edit** the edition and turn **Visible** off. It disappears from the site with its covers, sample pages and PDFs, and stays in the inventory.
+On the **Content** tab, in **Editions**, **Edit** the edition, turn **Visible** off, and save. It disappears from the site with its covers, sample pages and PDFs, and stays in the inventory.
 
 ### Add a cover or sample pages
 
-1. Upload the picture to **Available Images** ([Uploading an image]({{ '/user-manual/master/images' | relative_url }}#uploading-an-image)).
-2. On the publication's **Content** tab, in **Images**, select **Attach image**.
-3. **Edit** the new image: its kind (*Cover* or *Page*), and for a cover the **Cover of edition**.
+1. Upload the picture: **Available Images → Available Images → Upload image**, drop the file, then **Submit**.
+2. On the publication's **Content** tab, in **Images**, select **Attach image**, pick the file, then **Submit**.
+3. **Edit** the new image: its **Kind** (*Cover* or *Page*), and for a cover the **Cover of edition**. Save.
 
 ### Upload the sample or credits PDF
 
-See [Documents](#documents-sample-and-credits-pdfs) below.
+1. On the publication's **Content** tab, in **Documents**, select **Upload document**.
+2. Choose the PDF file, its kind (*Sample* or *Credits*), its **Edition**, its **Language** and its **Display order**.
+3. Select **Submit**. The file is checked in the background, then listed.
 
-### Correct the title, texts or credits
+### Change a book's tags
 
-On the **Content** tab, in **Translations**, **Edit translation** in your language: **title**, **subtitle**, **description**, **introduction**, and the **Author credit**, **Photography credit**, **Coordination credit** as printed.
+On the **Links** tab, in **Tags**: **Attach** or **Detach** the tags. The site shows every tag attached to the book.
 
-### Change a book's subjects, themes or audiences
+### Link a book to a trail or to items
 
-On the **Links** tab, in **Tags**: **Attach** or **Detach** the tags of those categories.
+On the **Links** tab: **Collections** for the trails or exhibitions it accompanies, **Items** for the items it catalogues. **Attach** adds one, **Detach** removes it.
 
 ## What makes up the site
 
@@ -59,34 +69,31 @@ On the **Links** tab, in **Tags**: **Attach** or **Detach** the tags of those ca
 
 | On the site | In the panel |
 |---|---|
-| Title, subtitle, description, introduction | The publication's **Translations**, in its project's context. |
+| Title, subtitle, description, introduction | The publication's **Translations**, in its project's context. Without one in a language, a translation of another context in that language. |
 | The author, photography and coordination credits | The translation's **Author credit**, **Photography credit**, **Coordination credit**, as printed. |
 | Category, status, country, main language | The publication's **Core information**. **Status** (*Published*, *In preparation*) is shown; it doesn't hide the book. |
-| An edition's format, edition number, year, ISBN, publisher, pages, images, plans, dimensions, binding | The publication's **Editions** tab. |
-| The covers and sample pages | The publication's **Images**, of kind *Cover* or *Page*. A cover is the **Cover of edition** of one edition. The book's main cover is the cover of a visible edition in its main language. |
-| The sample and credits PDFs | The publication's **Documents** tab. |
-| Subjects, themes, audiences | The publication's **Tags** of those categories. |
+| An edition's format, edition number, year, ISBN, publisher, pages, images, plans, dimensions, binding | The publication's **Editions**, the visible ones only. |
+| The covers and sample pages | The publication's **Images**, of kind *Cover* or *Page*. A cover is the **Cover of edition** of one edition. The book's main cover is the cover of a visible edition in its main language; without one, the cover of the first visible edition, then a cover with no edition. |
+| The sample and credits PDFs | The publication's **Documents**. |
+| Tags | Every tag on the publication's **Tags** table. |
 
 ![The editions of a publication]({{ '/user-manual/images/publication-editions.png' | relative_url }})
 
 ## Editions
 
-**New publication edition** adds an edition; **Edit** on a row changes it. Each edition has a **Visible** switch: **an edition that is not visible is not shown anywhere**, and neither are its covers, sample pages or PDFs. Use it to withdraw an edition without deleting it.
+**New publication edition** adds an edition; **Edit** on a row changes it. Each edition has a **Visible** switch: **an edition that is not visible is not shown anywhere**, and neither are its covers, sample pages or the PDFs attached to it. Use it to withdraw an edition without deleting it.
 
 ## Documents: sample and credits PDFs
 
 ![The documents of a publication]({{ '/user-manual/images/publication-documents.png' | relative_url }})
 
-1. On the publication's **Content** tab, in **Documents**, select **Upload document**.
-2. Choose the PDF file, its **kind** (*Sample* or *Credits*), its **edition**, its **language** and its display order.
-3. Select **Submit**. The file is checked in the background, then listed.
-
-Publication documents are public: the site links to them at a stable address, `/doc/<id>.pdf`. They are served as uploaded, without a stamp.
+Publication documents are public: the site links to them at a stable address, `/doc/<id>.pdf`. They are served as uploaded, without a stamp. A document attached to an edition follows the edition's **Visible** switch; a document with no edition is always shown. A document is listed only once its file has been checked.
 
 ## Things to know
 
+- Publications have no **Draft** switch: every publication is shown. Withdraw an edition with its **Visible** switch.
 - The editions' shop links are not shown on the site.
-- A publication linked to a Travels trail also appears on the Travels site, and an Islamic Art in the Mediterranean book can appear as the travel book of Islamic Art item sheets ([Discover Islamic Art]({{ '/user-manual/sites/islamicart' | relative_url }})).
+- A publication linked to a Travels trail also appears on the Travels site, and an *Islamic Art in the Mediterranean* book can appear as the travel book of Islamic Art item sheets ([Discover Islamic Art]({{ '/user-manual/sites/islamicart' | relative_url }})).
 
 ## Settings outside the panel
 

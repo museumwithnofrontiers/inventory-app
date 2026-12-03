@@ -35,7 +35,9 @@ The CLI registry orders importers by declared dependencies. High-level phases ar
 - Explore;
 - Travels;
 - Thematic Galleries;
-- final linking and cleanup.
+- post-import linking;
+- Publications (the legacy books);
+- final cleanup, which removes projects left with neither items nor publications.
 
 ## Transformation rules
 
@@ -45,7 +47,7 @@ Persistence belongs in the strategy. Importers coordinate reads, dependency look
 
 ## Validation support
 
-Every imported record that replaces a legacy row should keep a useful `backward_compatibility` value. This value is the main customer validation bridge described in [Legacy Import](../understanding/legacy-import).
+Every imported record that replaces a legacy row should keep a useful `backward_compatibility` value. This value links an Inventory record back to the legacy row it came from: validators use it to find the source of a record, and the panel builds the legacy links from it. It names the source database and table, then the row's key, for example `mwnf3:projects:WAL`; [Legacy Import]({{ '/understanding/legacy-import' | relative_url }}) explains how each source sets it.
 
 ## Image synchronization
 

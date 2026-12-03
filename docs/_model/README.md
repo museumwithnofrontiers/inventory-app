@@ -36,11 +36,8 @@ The `--force` flag ensures existing files are overwritten with current model def
 
 ```
 _model/
-├── index.md                    # Auto-generated index with all models
-├── Address.md                  # Individual model documentation
-├── Artist.md
-├── AvailableImage.md
-└── ... (one file per model)
+├── index.md     # every model: table, columns, relations (generated)
+└── README.md    # this file
 ```
 
 ## Integration with Jekyll

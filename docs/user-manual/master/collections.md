@@ -55,28 +55,32 @@ The tabs under it:
 
 ## The collection's texts
 
-**Translations** holds one row per language and context. Select **Edit** on a row (or open **Translations → Collection Translations** in the menu) to change:
+**Translations** holds one row per language and context.
+
+1. On the collection's **Translations** tab, select **Edit translation** on the row (or open **Translations → Collection Translations** in the menu). To add a language, select **Create** and choose the **Language** and the **Context**.
+2. Change the fields below, in Markdown, not HTML ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)).
+3. Select **Save changes**.
 
 | Field | What it holds |
 |---|---|
-| **Title** | The collection's name. On galleries and exhibitions, the languages with a title are the languages the site offers. |
-| **URL** | A legacy address part, where the site uses one. |
+| **Title** | The collection's name (a one-line field). On galleries and exhibitions, the languages with a title are the languages the site offers. |
+| **URL** | A legacy address part, where the site uses one (a one-line field). |
 | **Subtitle** | |
 | **Description** | The main text. On an exhibition theme it is the theme's presentation. |
-| **Introduction** | The introduction, as written (Markdown). |
+| **Introduction** | The introduction, as written. |
 | **Quote** | The pull quote above a theme's presentation. |
-| **Duration** | A trail's duration, as written. |
+| **Duration** | A trail's duration, as written (a one-line field). |
 | **Cover caption** | The cover picture's caption, as written. |
 
 ## Draft
 
 The **Publishing** section of the collection's form holds one switch, **Draft**: the collection isn't ready for the sites. A new collection starts as a draft. Turn it off when the collection is ready.
 
-A draft collection is left out of every site's data, with everything under it: an exhibition, a theme, a gallery's theme, a trail. Sharing History is the one exception: a draft exhibition keeps its titles and placements there, marked unpublished, as legacy did for its exhibition 2. The API and the MCP server still return a draft collection, with its `draft` flag.
+A draft collection is left out of the sites' data, with everything under it: an exhibition, a theme, a trail, an Explore location. A draft gallery or a draft thematic exhibition has no site: its export stops until Draft is off. Sharing History is the exception: there, Draft only marks an exhibition as unpublished and leaves its other collections as they are ([Sharing History]({{ '/user-manual/sites/sharinghistory' | relative_url }}#things-to-know)). The API and the MCP server still return a draft collection, with its `draft` flag.
 
-The collections legacy hid are drafts: the exhibitions it didn't show and the Explore themes it didn't offer.
+The imported collections that the legacy sites didn't show are drafts: the exhibitions they didn't show and the Explore themes they didn't offer.
 
-How a site shows a collection belongs to the site, not to the inventory ([ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }}), rule 4). A gallery's featured flag and live date, for instance, are in the gallery's instance file with the rest of its site configuration.
+How a site shows a collection belongs to the site, not to the inventory. A gallery's featured flag and live date, for instance, are in the gallery's instance file with the rest of its site configuration.
 
 ## Placements: the items of a collection
 
@@ -109,7 +113,7 @@ Select **Edit** on the row.
 | Field | What it does |
 |---|---|
 | **Display order** | The place of the item in the collection. |
-| **Variant** | Legacy's variant number at this place: two items with the same display order and different variants are alternatives shown at the same place. |
+| **Variant** | The variant number at this place: two items with the same display order and different variants are alternatives shown at the same place. |
 | **Detail view of variant** | For a detail view: the variant number it belongs to, at the same display order. |
 | **Picture shown** | Which of the item's pictures the collection shows. Only the placed item's own picture items are offered. Islamic Art and Baroque Art exhibitions show the first image of the picture chosen here. When the placed item is itself a picture, leave it empty. |
 | **Curator selection** | Whether the curator selected the item: *Selected*, *Not selected* or *Not given*. Sharing History prints it. |
@@ -123,16 +127,18 @@ A placement can carry its own texts, per language, which the site prints **inste
 
    ![The appearance page of a placement]({{ '/user-manual/images/placement-appearance.png' | relative_url }})
 
-2. In **Translations**, select **Edit** on a language's row, or **Add a language**.
+2. In **Translations**, select **Edit** on a language's row, or **Add a language** and choose the **Language**.
 
    ![The texts of a placement in one language]({{ '/user-manual/images/placement-texts.png' | relative_url }})
 
+3. Correct the fields below, in Markdown, not HTML, then save.
+
 | Section | Field | What it holds |
 |---|---|---|
-| **Texts** | **Title** | A detail view's name. |
-| | **Description** | The item's text on this collection (Markdown): an exhibition's contextual description, an Explore or Travels entry. |
+| **Texts** | **Title** | A detail view's name (a one-line field). |
+| | **Description** | The item's text on this collection: an exhibition's contextual description, a Travels trail entry. |
 | | **Caption** | The image caption on this collection. |
-| **Caption of the item** | **Name**, **Date**, **Location**, **Museum**, **Dynasty**, **Artist**, **Material** | The item's caption lines on this collection, as written. Islamic Art and Baroque Art exhibitions print them. |
+| **Caption of the item** | **Name**, **Date**, **Location**, **Museum**, **Dynasty**, **Artist**, **Material** | The item's caption lines on this collection, as written. All are one-line fields except **Artist**. Islamic Art and Baroque Art exhibitions print them. |
 | **Justifications** | **Curator**, **Partner** | Why the curator, and the partner, selected the item. |
 | | **National Context** | Sharing History's National Context gives one justification. |
 

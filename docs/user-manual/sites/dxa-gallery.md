@@ -16,15 +16,15 @@ The 37 thematic galleries (Amulets, Carpets, Ceramics, Calligraphy, Woodwork…)
 
 ## Common tasks
 
-For the tasks every site shares (correct an item's text, replace a picture, edit a partner…), see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+Every text is Markdown, not HTML: `*italic*`, `**bold**`, `[text](https://…)` for a link ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)). Other tasks every site shares (replace a picture, edit a partner…) are in [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
 
 ### Add an object to a gallery
 
-1. Open the gallery: **Browse collection tree** → **Galleries** → the gallery, or search for its name.
-2. On its **Items** tab, select **Attach**, pick the object or monument, then **Attach**.
-3. Check that the object has a text in its own project's context and at least one picture: the gallery prints them as they are.
+1. Open the gallery: **Inventory → Browse collection tree** → **Galleries** → the gallery, or type its name in the **Search** box.
+2. On its **Items** tab, select **Attach**, pick the object or monument, set its **Display order**, then **Attach**.
+3. Check that the object has a translation in its own project's context, is not a **Draft**, and has at least one picture item: the gallery prints them as they are.
 
-To add several objects at once, select them in **Inventory → Items** and use **Attach to collection**.
+To add several objects at once, select them in **Inventory → Items** and use the bulk action **Attach to collection**.
 
 ### Remove an object from a gallery
 
@@ -32,19 +32,34 @@ On the gallery's **Items** tab, select **Detach** on the object's row. The objec
 
 ### Correct an object's text on a gallery
 
-The gallery prints the object's text **in the context of its own project**, not the gallery's: an Islamic Art object lent to *Amulets* prints its *Discover Islamic Art* text. So edit that translation ([Correct an item's text]({{ '/user-manual/master/everyday-tasks' | relative_url }}#correct-an-items-text)), and remember that it changes the object's other sites too.
+The gallery prints the object's text **in the context of its own project**, not the gallery's: an Islamic Art object lent to *Amulets* prints its *Discover Islamic Art* text.
+
+1. Open the object. On its **Content** tab, in **Translations**, take the row in your language and the context of the object's **Project** (shown in its **Core Information**).
+2. Select **Edit translation** at the end of the row.
+3. Unfold the section that holds the text (**Basic Text** for the name and description, **Object Details** for the date, materials and dynasty lines, **Artist**, **Contributors** for the credits) and correct it, in Markdown.
+4. Select **Save changes**.
+
+This text is the object's text on every site of its project too, not only on the gallery.
 
 ### Rename a gallery in one language
 
 1. Open the gallery, **Translations** tab.
-2. Select **Edit translation** on the language's row and correct the **Title**. To add a language, select **Create**: the site offers the languages in which the gallery has a title.
+2. Select **Edit translation** on the language's row, correct the **Title** (a one-line field), then **Save changes**.
+3. To add a language, select **Create**, choose the **Language** and the gallery's **Context**, write the **Title**, then **Create**. The site offers the languages in which the gallery has a title.
+
+### Link two related objects
+
+1. Open the first object, **Links** tab. Above **Outgoing links**, select **New item item link**, pick the **Target item**, and select **Create**.
+2. Select **View link** on the new row. In its **Translations**, select **New item item link translation**, choose the **Language**, write the **Description (source → target)** and the **Reciprocal description (target → source)**, and save.
+
+The sheet shows the related object with that justification.
 
 ## What makes up a gallery
 
 A gallery site is built from **one collection of type Gallery**, under **Galleries** in the collection tree.
 
 - **Its items** are the objects and monuments **placed** in that collection ([Placements]({{ '/user-manual/master/collections' | relative_url }}#placements-the-items-of-a-collection)). Their pictures come with them, and a monument brings its details.
-- Many members belong to other projects: Amulets owns none of its objects, it borrows them from Islamic Art, Sharing History and others. A borrowed object keeps its own texts: the sheet prints its translation in the context of **its own project**, not the gallery's.
+- Many members belong to other projects: Amulets owns none of its objects, it borrows them from Islamic Art, Sharing History and others. A borrowed object keeps its own texts: the sheet prints its translation in the context of **its own project**, not the gallery's. When the object has no text in that context in a language, the sheet takes its text of another context in that language.
 
 So, to add an object to a gallery, place it in the gallery's collection (**Attach** on the collection's **Items** tab). To take it out, **Detach** it there.
 
@@ -54,27 +69,30 @@ So, to add an object to a gallery, place it in the gallery's collection (**Attac
 |---|---|
 | The gallery's name, in each language | The gallery collection's **Translations**: **Title**. The site offers the languages in which the gallery has a title. |
 | The item sheet | The item's translation in its own project's context ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)), including the artist, dynasty and credit lines as printed and the linked authors. |
-| A second, short text on some sheets | The item's *Explore Islamic Art Collections* translation, which the sheet shows as a short description. |
-| The pictures of a sheet | The item's **picture items**, in their order ([Pictures]({{ '/user-manual/master/items' | relative_url }}#pictures)). |
-| Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications. |
-| "On display in" | The other galleries and exhibitions the item is placed in, if they are sites of their own. |
+| A second, short text on some sheets | The **Description** of the item's *Explore Islamic Art Collections* translation. For a Sharing History object, the **Short description** of its own translation. |
+| The pictures of a sheet | The item's **picture items**, in their order ([Pictures]({{ '/user-manual/master/items' | relative_url }}#pictures)). A picture of another project than the item's, or a draft picture, is left out. |
+| Audio and video | The item's **Links** of type Video or Audio (**Media** tab), the ones added in the panel included. |
+| Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications. The links added in the panel are shown. |
+| "On display in" | The other galleries and exhibitions the item is placed in, if they are sites of their own and not drafts. |
 | The search facets (artist, dynasty, material, subject, type) | The gallery facet **tags** linked to the item. |
 | Partners | The partners holding the gallery's items, and the museums of the gallery's own project. |
-| Dynasties | The **Dynasties** linked to the gallery's items. |
-| Featured and live date | Not in the panel: the gallery's instance file, as legacy set them. Ask the team. |
+| Dynasties | The **Dynasties** linked to the gallery's items (**Origin** tab). |
+| Featured and live date | Not in the panel: the gallery's instance file. Ask the team. |
 
 ## Things to know
 
-- **Facet tags come from legacy.** The search facets use only the gallery tags imported from legacy (their legacy code starts with `thg:tags:`). A tag created in the panel is not offered as a facet. Ask the team if a new facet value is needed.
+- **Facet tags come from the import.** The search facets use only the gallery tags imported from legacy (their legacy code contains `thg:tags:`). A tag created in the panel is not offered as a facet. Ask the team if a new facet value is needed.
 - **Drafts are left out.** A draft object or monument, or a draft translation, is not shown ([Draft]({{ '/user-manual/master/items' | relative_url }}#draft)).
-- A gallery has a site when it has an instance file. **Draft** on the gallery collection doesn't remove a gallery site; it only matters to the sites that place the gallery's collection under one of theirs.
+- **A draft gallery has no site.** With **Draft** on the gallery collection, the gallery's export stops, and the gallery leaves the galleries hub and the "On display in" lists. Turn Draft on only to take the whole gallery off line, and tell the team.
+- A gallery has a site when it has an instance file; the team creates it.
 - The home page shows galleries picked at random, so **Featured** doesn't decide what the home page shows.
 
 ## Settings outside the panel
 
-In the gallery's instance file (`scripts/exporters/instances/<gallery>.json`), written from legacy:
+In the gallery's instance file (`scripts/exporters/instances/<gallery>.json`), which came from the legacy databases:
 
 - the gallery's address and slug, its legacy project and its legacy label groups;
+- the gallery's **featured** flag and **live date**;
 - the gallery's **image**, its **banner** image and the **banner object**, the home page object and image;
 - whether the gallery has a timeline and a country timeline.
 

@@ -8,7 +8,7 @@ nav_order: 21
 
 The inventory has a **read-only** [Model Context Protocol](https://modelcontextprotocol.io) server, so an AI assistant can browse it: items, collections, partners, their translations, images and reference data. No tool changes anything.
 
-It acts as a user, and that user's permissions and the policies decide what it sees, exactly as in the panel. Using it requires the `access-mcp` permission. Every role that may enter the panel has it.
+It acts as a user, and that user's permissions and the policies decide what it sees, exactly as in the panel. Using it requires an active account and the `access-mcp` permission, which every role holds.
 
 ## Two ways to connect
 

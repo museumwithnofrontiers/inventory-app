@@ -37,7 +37,7 @@ You don't run these steps. Tell the team when your edits are ready to go out, an
 
 ## Re-imports from legacy
 
-While the content was being moved from the legacy databases, the team re-imported it several times. A re-import **rebuilds the whole inventory** from legacy: an edit made in the panel since the previous re-import is not kept. Before you start editing a site, ask the team whether another re-import is planned, and whether your change should be made in legacy instead, until the panel is the only place where that content is maintained.
+The team can re-import the content from the legacy databases. A re-import **rebuilds the whole inventory** from legacy and replaces it: an edit made in the panel since the previous re-import is not kept. Before you start editing a site, ask the team whether a re-import is planned, and whether your change should be made in legacy instead.
 
 ## Checking your change
 

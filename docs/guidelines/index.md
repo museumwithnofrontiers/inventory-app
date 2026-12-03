@@ -8,14 +8,14 @@ permalink: /guidelines/
 
 # Backend Development Guidelines
 
-Conventions and standards for developers working on the Laravel backend. Start with the [Collaborator Guide]({{ '/collaborators/' | relative_url }}) for current orientation, then use these pages for detailed project rules.
+Conventions and standards for developers working on the Laravel backend. For a map of the code and of its main parts, see the [Collaborator Guide]({{ '/collaborators/' | relative_url }}).
 
 ## Sections
 
 ### [Coding Guidelines]({{ '/guidelines/coding-guidelines' | relative_url }})
 
-Project-specific code style standards, naming conventions, and patterns used in the codebase.
+Code style, naming conventions, model conventions, the file layout of an entity, and the quality checks.
 
 ### [Development Archive Documentation Generator]({{ '/guidelines/generate-commit-docs' | relative_url }})
 
-How the automated commit-history documentation is generated.
+How `scripts/generate-commit-docs.py` turns the Git history into the commit pages of the Development Archive.

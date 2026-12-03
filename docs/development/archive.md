@@ -7,27 +7,9 @@ parent: Development
 
 # Development Archive
 
-Welcome to the Inventory API development archive! Here you'll find the latest updates, changes, and improvements to the application throughout its development history.
-
-{: .highlight }
-
-> This page is automatically updated with the latest changes from our GitHub repository. Each entry represents a day's worth of development activity.
-
----
-
-{% for post in site.posts %}
-
-## {{ post.date | date: "%B %d, %Y" }}
-
-{{ post.content }}
-
----
-
-{% endfor %}
+The ten most recent commits on `main`. Every documentation build runs `scripts/generate-commit-docs.py`, which writes one page per commit into `docs/_docs/`; this page lists the newest of them. Each commit page shows its message, the files it changed and links to the commit on GitHub.
 
 {% if site.docs %}
-
-## Recent Commits
 
 {% assign sorted_docs = site.docs | sort: 'date' | reverse %}
 {% for doc in sorted_docs limit:10 %}
@@ -49,9 +31,5 @@ Welcome to the Inventory API development archive! Here you'll find the latest up
 
 {% endfor %}
 {% endif %}
-
----
-
-_This page is automatically generated from our Git commit history and updated daily._
 
 _Last updated: {{ site.time | date: "%B %d, %Y at %I:%M %p" }}_

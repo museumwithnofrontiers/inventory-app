@@ -9,9 +9,6 @@ parent: Filament Admin Frontend
 
 Every relation manager in the `/admin` panel follows one convention per kind of relation, one authorization rule and one select rule. Together they let people add, edit and remove every relation from a record's page, safely for tables of tens of thousands of rows. `tests/Filament/RelationManagerConventionTest.php` enforces all of it on every manager registered on the panel, so a manager that drifts fails CI.
 
-{: .note }
-> The rules come from the M7 milestone ([scoping story #1864](https://github.com/museumwithnofrontiers/inventory-app/issues/1864), [epic A0 #1871](https://github.com/museumwithnofrontiers/inventory-app/issues/1871)). The two conventions below are quoted from the epic.
-
 ## Has-many convention
 
 A has-many relation is one where the child row carries the foreign key, for example `collections.parent_id`, `items.parent_id` or `items.partner_id`.

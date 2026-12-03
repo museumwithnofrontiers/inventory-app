@@ -7,7 +7,16 @@ nav_order: 8
 
 # Command Line User Management
 
-This guide covers the Artisan commands that manage accounts, roles and permissions. Whoever can reach the server can run them; every run is written to the audit log, with the server account and host that ran it.
+This guide covers the Artisan commands that manage accounts, roles and permissions. Whoever can reach the server can run them; every change they make is written to the audit log, with the server account and host that ran it.
+
+## Where to Run Them
+
+| Environment | How |
+|---|---|
+| The VPS | As `deploy`, in `/opt/inventory/current`: `php artisan <command>` |
+| Development | `docker compose exec app php artisan <command>` |
+
+The examples below show the bare `php artisan` form.
 
 ## Table of Contents
 
@@ -37,7 +46,7 @@ The REST API never edits users, roles or permissions: it only reads the signed-i
 
 After a fresh deployment:
 
-```powershell
+```bash
 # 1. Run migrations (they also create the roles and permissions)
 php artisan migrate --force
 
@@ -45,46 +54,48 @@ php artisan migrate --force
 php artisan permissions:sync
 
 # 3. Create the first user; an invitation e-mail lets them set their password
-php artisan user:create "System Administrator" admin@company.com
+php artisan user:create admin admin@example.org
 
 # 4. Make them the superadmin
-php artisan user:superadmin admin@company.com
+php artisan user:superadmin admin@example.org
 
 # 5. Verify
-php artisan user:show admin@company.com
+php artisan user:show admin@example.org
 ```
+
+`user:create` takes a username and an e-mail address. It gives the account a random password and sends a password-reset link as the invitation, so the mailer must work: with `MAIL_MAILER=log` the link only reaches the log. In development it reaches Mailpit (`http://localhost:8026`).
 
 ## User Commands
 
-```powershell
+```bash
 # Create a user (no role yet); an invitation e-mail is sent
-php artisan user:create "User Name" user@company.com
+php artisan user:create jdoe user@example.org
 
 # Set a user's role, replacing the one they hold
-php artisan user:set-role user@company.com "Manager of Data"
+php artisan user:set-role user@example.org "Manager of Data"
 
 # Take a user's role away (no access)
-php artisan user:remove-role user@company.com
+php artisan user:remove-role user@example.org
 
 # Make a user the superadmin; the previous superadmin becomes a Manager of Users
-php artisan user:superadmin user@company.com
+php artisan user:superadmin user@example.org
 
 # Show a user, their role and permissions
-php artisan user:show user@company.com
+php artisan user:show user@example.org
 
 # List users, optionally by role
 php artisan user:list
 php artisan user:list --role="Manager of Users"
 
 # Verify, unverify or show a user's e-mail verification
-php artisan user:email-verification user@company.com verify
+php artisan user:email-verification user@example.org verify
 ```
 
 `user:assign-role` is an alias of `user:set-role`. Neither gives the superadmin role, and neither changes the superadmin's role.
 
 ## Roles and Permissions
 
-```powershell
+```bash
 # Make the roles and permissions in the database match App\Enums\Role and
 # App\Enums\Permission. Idempotent; never changes who holds which role
 php artisan permissions:sync
@@ -94,7 +105,7 @@ The panel shows the roles and their permissions read-only. To change what a role
 
 ## Auth Snapshots
 
-```powershell
+```bash
 # Create an encrypted auth snapshot before a destructive reset
 php artisan auth:snapshot auth-snapshots/pre-reset.json.enc --force
 
@@ -116,7 +127,7 @@ Suspend a user in the panel (Users → Suspend). Their panel sessions, OAuth tok
 
 **"Role does not exist"**: run `php artisan permissions:sync`.
 
-**A user cannot access the system**: run `php artisan user:show user@company.com`. They need a role, a verified e-mail and an approval, and must not be suspended.
+**A user cannot access the system**: run `php artisan user:show user@example.org`. They need a role, a verified e-mail and an approval, and must not be suspended.
 
 ## Integration with the Admin Panel
 

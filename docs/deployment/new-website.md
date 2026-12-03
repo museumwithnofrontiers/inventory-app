@@ -14,19 +14,16 @@ website: from choosing the legacy collection to a live, deployed,
 discovered site. Each step below names the command, the directory it runs
 from, who runs it, and what proves it worked.
 
-This recipe covers **`gallery`** and **`exhibition`** sites only — the
-scope of epic
-[#1735](https://github.com/museumwithnofrontiers/inventory-app/issues/1735),
-which built the tools this recipe uses:
-[#1733](https://github.com/museumwithnofrontiers/inventory-app/issues/1733)
-(the lookup command, step 1 below) and
-[#1734](https://github.com/museumwithnofrontiers/inventory-app/issues/1734)
-(the parameterised `dxa-gallery`/`dxa-exhibition` exporters, steps 2–3
-below). A `standalone` site (a whole virtual museum, like `islamicart` or
-`baroqueart`) is not created by this recipe — it needs its own forked
+This recipe covers **`gallery`** and **`exhibition`** sites made from a
+legacy collection: the lookup command (step 1) finds the collection, and the
+parameterised `dxa-gallery` and `dxa-exhibition` exporters (steps 2–3) export
+it from an instance file. A `standalone` site (a whole virtual museum, like
+`islamicart` or `baroqueart`) is not created by this recipe: it needs its own
 exporter (see
 [`scripts/exporters/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/README.md#adding-a-new-dataset),
-"A standalone site").
+"A standalone site"). An exhibition made in the panel, with no legacy record
+behind it, follows
+[New Exhibition Site from Inventory Data]({{ '/deployment/new-collection-site' | relative_url }}).
 
 ## Table of Contents
 {: .no_toc .text-delta }
@@ -53,19 +50,17 @@ exporter (see
 Two different tools in this recipe read from two different places, and
 neither is the staging database by default:
 
-- `scripts/exporters/*`'s own `.env` points at **production** `DB_*`
-  credentials. Steps 2–3 below only avoid that because they are run through
-  the `exporter` service in the repo-root `compose.yml`, which forces
-  `DB_*` to `staging-mysql` and wins over the exporter's own `.env` — see
-  [`scripts/exporters/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/README.md#running-an-export).
-  Running an exporter directly on the host instead reads whatever its
-  `.env` points at.
-- `scripts/site-i18n`'s `.env` points at the **production** legacy
-  database, over the VPN, and step 5 below genuinely connects to it — there
-  is no staging copy of the legacy database for this tool. This is safe by
-  construction: every statement `scripts/site-i18n` issues against the
-  legacy database is a `SELECT`, confirmed in
-  [`scripts/site-i18n/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/site-i18n/README.md).
+- An exporter run on its own reads whatever its
+  `scripts/exporters/<exporter>/.env` points at, which may be a production
+  database. Steps 2–3 below run through the `exporter` service of the
+  repo-root `compose.yml`, which sets `DB_*` to `staging-mysql`; those values
+  win over the exporter's own `.env` (see
+  [`scripts/exporters/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/README.md#running-an-export)).
+- `scripts/site-i18n`'s `.env` normally points at the **production** legacy
+  database, over the VPN, and step 5 below connects to it: there is no
+  staging copy of the legacy database for this tool. Every statement
+  `scripts/site-i18n` issues against the legacy database is a `SELECT` (see
+  [`scripts/site-i18n/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/site-i18n/README.md)).
 
 ## 0. Inputs
 
@@ -97,9 +92,9 @@ docker compose exec staging-app php artisan importer:find-collection gallery <le
 ```
 
 If the answer is "there are no commands defined in the importer namespace",
-the container runs a built image (`inventory-app:staging`) that predates the
+the container runs a built image (`inventory-app:staging`) older than the
 command. Either rebuild that image first or run the command with the
-checkout mounted over it, which is what the first end-to-end run did:
+checkout mounted over it:
 
 ```bash
 docker compose run --rm --no-deps -T -v "${PWD}:/var/www/app" staging-app php artisan importer:find-collection gallery <legacy id|slug|exact English title> --json
@@ -135,34 +130,44 @@ for validating the counts before the first publish.
 
 ## 3. First publish
 
-Every package's source lives in
-[data-packages](https://github.com/museumwithnofrontiers/data-packages), which
-publishes each version from its release workflow. That workflow cannot create
-a package, so a new site's **first** version is published by hand, by the
-operator, who logs in to npm for it. The full steps are under "A new package"
-in data-packages' README; in short, with data-packages cloned next to
-inventory-app:
+Every package's source is a folder of
+[data-packages](https://github.com/museumwithnofrontiers/data-packages), and
+every version is published by merging a data-packages pull request: its
+`release.yml` publishes through npm trusted publishing. Trusted publishing
+cannot create a package, so a new site's **first** version is published by
+hand, by the operator, who logs in to npm for it. With data-packages cloned
+next to inventory-app:
 
 1. Stage the package on a data-packages branch: the same command as step 2,
-   with `--publish` added.
+   with `--publish` and the image base URL added.
 
    ```powershell
+   git -C ../data-packages switch main
+   git -C ../data-packages pull --ff-only
    git -C ../data-packages switch -c feature/<slug>-data
    docker compose --profile jobs run --rm exporter dxa-gallery --instance <slug> --force --publish --base-url https://inventory.metanull.eu
    # or: dxa-exhibition, in place of dxa-gallery
    ```
 
-2. Commit `packages/<slug>-data/` on that branch.
-3. In data-packages, with `npm login` done, publish the first version and set
-   the package's trusted publisher:
+2. Commit `packages/<slug>-data/` on that branch, push it and open the
+   data-packages pull request. Its `Validate packages` check fails until the
+   package exists on npmjs.
+3. From that branch, in an interactive terminal (Node 24, npm 11.10 or later
+   for `npm trust`), log in, publish the first version and set the package's
+   trusted publisher:
 
    ```bash
+   npm login --auth-type=web
+   node scripts/publish.mjs --first <slug>-data --dry-run
    node scripts/publish.mjs --first <slug>-data
    npm trust github @museumwnf/<slug>-data --repository museumwithnofrontiers/data-packages --file release.yml --allow-publish
+   npm logout
    ```
 
-4. Open the pull request and merge it. Every later version is published by
-   the release workflow.
+   `publish.mjs --first` refuses a package npmjs already has.
+4. Once `npm view` answers, re-run the pull request's failed check and merge
+   it. The release run skips the version npmjs already holds. Every later
+   version is published by `release.yml`, through a reviewed pull request.
 
 **Proof:**
 
@@ -170,16 +175,18 @@ inventory-app:
 npm view @museumwnf/<slug>-data version
 ```
 
-answers with a version (registry lag is real — wait a few minutes before
-concluding the publish did not happen; never re-publish on the strength of
-one check).
+answers with a version. npmjs can lag behind the publish: check again before
+concluding that it did not happen, and never re-publish on the strength of
+one check.
 
 ## 4. Create and configure the repository
 
 Two paths end in the same site; pick one.
 
-**With the tool.** From a `viewer-workflows` checkout (or its container —
-same pattern as `propagate.mjs`), by an operator authenticated with `gh` and
+**With the tool.** From a `viewer-workflows` checkout whose `origin` is
+museumwithnofrontiers/viewer-workflows, in a `node:lts-alpine` container with
+`git` and `gh` (not on a Windows host, where the tool cannot run `npm`), by
+an operator authenticated with `gh` and
 holding admin rights on the `museumwithnofrontiers` org (this tool never
 stores a token). `--class` picks the template: `gallery-template` or
 `exhibition-template`. A gallery or an exhibition also needs its own colours,
@@ -244,7 +251,9 @@ refuses to install while a placeholder or a palette colour is left.
   ```
   is `completed success`;
 - `https://museumwithnofrontiers.github.io/<slug>/` answers, in its own
-  colours.## 5. Texts
+  colours.
+
+## 5. Texts
 
 From `scripts/site-i18n` (inventory-app checkout), any developer, reading
 the **production** legacy database over the VPN (see the standing warning
@@ -257,10 +266,9 @@ docker run --rm --network host -v "${PWD}:/app" -v site-i18n-node-modules:/app/n
 `--layout website` writes exactly this one site's own texts (`en.json` plus
 one file per legacy language that has at least one of the site's own
 texts) into `output/<slug>/locales/`. Reuse the same legacy selector step 0
-identified — the lookup command in step 1 already resolved it — rather
-than running a separate `npm run list` search, for consistency (documented
-in
-[`scripts/site-i18n/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/site-i18n/README.md)).
+identified (step 1 already resolved it) rather than a separate
+`npm run list` search; the options are in
+[`scripts/site-i18n/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/site-i18n/README.md).
 Copy `output/<slug>/locales/` into the site repository's own `locales/`
 and open the texts PR there. One file needs a merge rather than a copy:
 the scaffold's `locales/en.json` already exists and holds the placeholder
@@ -282,7 +290,7 @@ family's (`@museumwnf/viewer-layout/dxa`); what is its own is the source
 chips and the Explore-partner notice in `src/dataset.config.js`, the
 curatorial picks of `tests/smoke.test.js`, and the theme beyond the palette —
 each marked `TODO(dataset)` in the file, and described in the family
-template's README (steps 4 to 7). Not repeated here.
+template's README (steps 4 to 7).
 
 **Proof:** the site's own tests (`npm run test`) and build pass.
 
@@ -300,33 +308,31 @@ git submodule add https://github.com/museumwithnofrontiers/<slug> .new-architect
 
 Open this as its own pull request on `inventory-app`.
 
-**Proof:** the diff shows the new `.gitmodules` stanza and the gitlink; the
-"Record the site commits in this repository" step of
-[`scripts/import-tool/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/import-tool/README.md)
-now walks over this site the next time `.new-architecture` pointers are
-bumped after a re-import.
+**Proof:** the diff shows the new `.gitmodules` stanza and the gitlink. From
+then on, `git submodule update --remote .new-architecture` after a re-import
+moves this site's pointer with the others.
 
 ## 8. Discovery check
 
-From the `viewer-workflows` checkout used in step 4 (or a fresh one):
+From the `viewer-workflows` checkout used in step 4:
 
 ```bash
 node tools/propagate.mjs --dry-run --expect <slug>-data@<published version> --repo museumwithnofrontiers/<slug>
 ```
 
-The flags are documented in `propagate.mjs`'s own header and in
-[`MAINTENANCE.md`](https://github.com/museumwithnofrontiers/viewer-workflows/blob/main/MAINTENANCE.md)
-("Step 3, with the tool"). `--repo` restricts the run to this one site;
+`--repo` restricts the run to this one site;
 drop it to also see the site appear in the full discovered list — a site is
 discovered from its `template_repository` link, not from any file listing
 sites by name.
 
-Run it in the `node:lts-alpine` container with `GH_TOKEN`, as
-`MAINTENANCE.md` describes, from a real clone: a git worktree cannot be
-mounted, because its `.git` is a pointer file and `gh auth setup-git`
-refuses it. Run on the host, the same command may answer that the version
-is "not on the registry" while `npm pack` serves it; that is the host-side
-registry lag, not a missing publish, and the container does not see it.
+Run it in the `node:lts-alpine` container with
+`-e GH_TOKEN=$(gh auth token)`, as for propagation
+([Release and Propagation]({{ '/deployment/release-and-propagation' | relative_url }}), §5.2),
+from a real clone: a git worktree or a submodule cannot be mounted, because
+its `.git` is a pointer file and `gh auth setup-git` refuses it. The flags are
+in `propagate.mjs`'s header and in viewer-workflows'
+[`MAINTENANCE.md`](https://github.com/museumwithnofrontiers/viewer-workflows/blob/main/MAINTENANCE.md)
+("Step 3, with the tool").
 
 **Proof:** the dry-run's report includes this site.
 
@@ -347,36 +353,13 @@ docker run --rm -e GH_TOKEN=$(gh auth token) -v "${PWD}:/w" -w /w node:lts-alpin
 **Proof:** once that pull request merges, the site appears on
 <https://museumwithnofrontiers.github.io> under its group.
 
-## Steps you may find in older notes
+## What a new site does not need
 
-Two steps that used to be part of this recipe are not steps any more.
-Per the epic
-[#1735](https://github.com/museumwithnofrontiers/inventory-app/issues/1735)
-decomposition comment (2026-09-21):
-
-- **Adding the new site to `dependents.json`.** That file no longer
-  exists. Since the move to the `museumwithnofrontiers` org, both
-  propagation (step 8 above) and `package-ci.yml`'s downstream build
-  discover a website from the `template_repository` link GitHub itself
-  records at creation (step 4) — which is also why step 4's proof checks
-  that link directly.
-- **Adding a Dependabot entry in `inventory-app` for the new site.** A
-  website is its own repository, with its own `dependabot.yml` inherited
-  from its template. `inventory-app`'s own hand-maintained,
-  CI-enforced `dependabot.yml` only lists `inventory-app`'s own Node
-  projects; its exporter and viewer entries are already globbed patterns,
-  so a new site adds nothing there.
-
-## First end-to-end run
-
-This recipe was first run end to end on **coins-medals**, the first site of
-M5 wave 1, on **2026-09-21**
-([story #1930](https://github.com/museumwithnofrontiers/inventory-app/issues/1930);
-the run's proofs are its comments). Every step ran as written. Three
-observations were folded into the steps above rather than kept here: the
-built staging image that predates the lookup command (step 1), the
-scaffold's placeholder locale entries that the texts PR must keep until
-step 6 (step 5), and the two container traps of the discovery check
-(step 8). The tool's closing hint about `dependents.json` and a Dependabot
-entry, the two retired steps listed above, was corrected in
-[viewer-workflows#29](https://github.com/museumwithnofrontiers/viewer-workflows/pull/29).
+- **No list of sites to edit.** Propagation, `package-ci.yml`'s downstream
+  build and the organization site's list all discover a website from the
+  `template_repository` link GitHub records at creation (step 4), which is
+  why step 4's proof checks that link.
+- **No Dependabot entry in inventory-app.** A website is its own repository,
+  with its own `dependabot.yml` from its template. inventory-app's
+  `dependabot.yml` covers only inventory-app's own Node projects, with
+  directory patterns, so a new site adds nothing there.

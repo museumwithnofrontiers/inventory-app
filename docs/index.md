@@ -5,58 +5,57 @@ nav_order: 1
 ---
 
 [![github](https://img.shields.io/badge/Source-github-151013.svg?logo=github&logoColor=white&labelColor=555555)](https://github.com/museumwithnofrontiers/inventory-app)
-[![LICENSE](https://img.shields.io/badge/license-MIT-428f7e.svg?logo=open%20source%20initiative&logoColor=white&labelColor=555555)](https://github.com/metanull/inventory-app/blob/main/LICENSE)
+[![LICENSE](https://img.shields.io/badge/license-MIT-428f7e.svg?logo=open%20source%20initiative&logoColor=white&labelColor=555555)](https://github.com/museumwithnofrontiers/inventory-app/blob/main/LICENSE)
 [![Continuous Integration](https://github.com/museumwithnofrontiers/inventory-app/actions/workflows/continuous-integration.yml/badge.svg)](https://github.com/museumwithnofrontiers/inventory-app/actions/workflows/continuous-integration.yml)
 [![Build](https://github.com/museumwithnofrontiers/inventory-app/actions/workflows/build.yml/badge.svg)](https://github.com/museumwithnofrontiers/inventory-app/actions/workflows/build.yml)
 [![Documentation](https://github.com/museumwithnofrontiers/inventory-app/actions/workflows/continuous-deployment_github-pages.yml/badge.svg)](https://museumwithnofrontiers.github.io/inventory-app)
 
 # MWNF Inventory Documentation
 
-MWNF Inventory replaces a fragmented legacy data landscape with one content-focused Inventory. The system stores museum content, organizes it through a rationalized model, and exposes it through an integrated Filament back-office and programmatic APIs.
-
-The documentation starts with the business model and the import process because validation is the current priority. Technical references remain available, but they support the main explanation instead of driving it.
+MWNF Inventory is the single content store of Museum With No Frontiers. It holds the content imported from the legacy databases, organised in one rationalized model, and is maintained through a Filament back-office. The public websites are built from data packages exported from it.
 
 ## Start here
 
 | Audience | Start with | Purpose |
 |---|---|---|
-| Customers, content owners, and validators | [Understanding the Inventory](understanding/) | Learn what the new model means and how legacy content lands in it. |
-| Editors of the websites | [User Manual](user-manual/) | Maintain the content of every site in the `/admin` panel. |
-| Collaborators and developers | [Collaborator Guide](collaborators/) | Learn where the code lives and how the main systems fit together. |
-| API consumers | [Management API Reference](api/) | Inspect the authenticated management API and generated TypeScript client. |
-| Data model reviewers | [Database Models](models/) | Open generated model, field, and relationship reference pages. |
+| Customers, content owners and validators | [Understanding the Inventory]({{ '/understanding/' | relative_url }}) | What the model means and how legacy content lands in it. |
+| Editors of the websites | [User Manual]({{ '/user-manual/' | relative_url }}) | Maintaining the content of every site in the `/admin` panel. |
+| Collaborators and developers | [Collaborator Guide]({{ '/collaborators/' | relative_url }}) | Where the code lives and how the main parts fit together. |
+| API consumers | [Management API Reference]({{ '/api/' | relative_url }}) | The authenticated management API: Swagger UI and the OpenAPI document. |
+| AI assistant users | [Inventory MCP Server]({{ '/mcp' | relative_url }}) | Browsing the inventory, read-only, from an AI assistant. |
+| Data model reviewers | [Database Models]({{ '/models/' | relative_url }}) | Model, field and relationship reference. |
 
 ## What this system does
 
-- It stores reusable MWNF content only: objects, monuments, partners, collections, images, translations, glossary entries, timelines, links, tags, contributors, and related media.
-- It keeps application-specific configuration outside the Inventory model.
+- It stores reusable MWNF content only: objects, monuments, pictures, partners, collections, publications, images, documents, translations, glossary entries, timelines, links, tags, artists, dynasties and contributors.
+- It keeps website configuration outside the Inventory model.
 - Its only user interface is the `/admin` back-office, built with Filament; `/` redirects to it.
-- It keeps the management API as a maintained programmatic interface.
-- It prepares the ground for a dedicated read-only API optimized for lightweight public clients.
+- It offers an authenticated management API, switched off unless enabled, and a read-only MCP server for AI assistants. Both act as the signed-in user, through the same policies as the panel.
+- Exporters turn its content into the published `@museumwnf/*-data` npm packages. The public websites install those packages at build time and never call the inventory.
 
-## Validation focus
+## Validating imported content
 
-The project is at the import and validation stage. Use the documentation in this order:
+To compare legacy records with what the import produced, read in this order:
 
-1. Read [Inventory Principles](understanding/inventory-principles) to understand what belongs in the Inventory.
-2. Read [Core Model](understanding/core-model) to map legacy ideas to new concepts.
-3. Read [Legacy Import](understanding/legacy-import) to understand the source-to-target flow.
-4. Use [Validation Guide](understanding/validation-guide) when comparing legacy records with imported results.
+1. [Inventory Principles]({{ '/understanding/inventory-principles' | relative_url }}): what belongs in the Inventory.
+2. [Core Model]({{ '/understanding/core-model' | relative_url }}): how legacy ideas map to the new concepts.
+3. [Legacy Import]({{ '/understanding/legacy-import' | relative_url }}): the source-to-target flow.
+4. [Validation Guide]({{ '/understanding/validation-guide' | relative_url }}): how to check imported records against their legacy source.
 
 ## Technical orientation
 
-Collaborators should start with [Codebase Map](collaborators/codebase-map), then follow the page that matches the task:
+Collaborators start with the [Codebase Map]({{ '/collaborators/codebase-map' | relative_url }}), then follow the page that matches the task:
 
-- [Filament Back-Office](collaborators/filament-admin) for `/admin` UI work.
-- [Importer Orientation](collaborators/importer) for legacy data import work.
-- [APIs and Documentation](collaborators/apis-and-docs) for API, OpenAPI, client, and Jekyll documentation work.
-- [Development Workflow](collaborators/development-workflow) for setup, testing, and validation commands.
+- [Filament Back-Office]({{ '/collaborators/filament-admin' | relative_url }}) for `/admin` work, and [Filament Admin Frontend]({{ '/frontend-filament/' | relative_url }}) for its relation manager and document upload conventions.
+- [Importer Orientation]({{ '/collaborators/importer' | relative_url }}) for legacy data import work.
+- [APIs and Documentation]({{ '/collaborators/apis-and-docs' | relative_url }}) for the management API, the OpenAPI document and this site.
+- [Development Workflow]({{ '/collaborators/development-workflow' | relative_url }}) for the development environment and the checks.
 
 ## Reference material
 
-- [Generated Database Models](models/) gives field-level model reference.
-- [Management API Reference](api/) gives Swagger UI, OpenAPI, and TypeScript client links.
-- [Deployment Guide](deployment/) keeps operational setup notes.
-- [Technical Archive](development/) keeps older developer notes that still help maintainers, but the current project narrative lives in the new `understanding/` and `collaborators/` sections.
+- [Deployment Guide]({{ '/deployment/' | relative_url }}): setup, configuration, deployment and operations.
+- [Development]({{ '/development/' | relative_url }}): contributing, testing, scripts, GitHub workflows, this site and the commit history.
+- [Backend Guidelines]({{ '/guidelines/' | relative_url }}): coding conventions.
+- [Architecture Decisions]({{ '/adr/' | relative_url }}): the decisions that shape the code, and why.
 
 _Last updated: {{ site.time | date: "%B %d, %Y" }}_

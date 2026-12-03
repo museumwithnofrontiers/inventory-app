@@ -7,88 +7,151 @@ nav_order: 3
 
 # Legacy Import
 
-The importer reads selected legacy content, transforms it, and writes it into the Inventory model. It does not copy legacy databases table by table.
+{: .no_toc }
+
+The importer builds the Inventory database from the legacy MWNF databases. It reads selected legacy content, transforms it, and writes it into the Inventory model. It does not copy legacy databases table by table, and it does not import website configuration as content.
+
+1. TOC
+   {:toc}
+
+---
+
+## What the importer does
+
+- It reads content from the legacy databases and from reference files.
+- It groups legacy rows that describe the same real-world record.
+- It writes Inventory records: Items, Partners, Collections, Translations, Images, Links, Tags, Glossary entries, Timelines, Publications and the records around them.
+- It records each source in `backward_compatibility`, so every imported record can be compared with its legacy row.
+
+The importer is a Node.js tool in `scripts/importer/` (source in `src/`). It writes with SQL into the Inventory database. Its own commands:
+
+- `import` runs the importers in dependency order; `--list-importers` prints the current list, and `--only`, `--start-at`, `--stop-at` and `--dry-run` run a part of it.
+- `image-sync` copies or links the legacy image files into the application's image storage.
+- `validate` tests the database connections.
+- `site-config` writes the websites' configuration from legacy into the exporters' instance files. It is not part of `import`.
+
+`scripts/import-tool/` runs the whole pipeline: it builds a complete copy locally (`stage`), then sends it to the deployed server (`ship`). After the import, `php artisan glossary:bulk-resync` links glossary spellings to the imported texts.
 
 ## Source areas
 
-| Source area | What it contributes |
+| Source | What it contributes |
 |---|---|
-| JSON reference files | Languages and Countries used by the new application. |
-| `mwnf3` | Projects, museums, institutions, schools, objects, monuments, monument details, pictures, links, dynasties, authors, exhibitions, glossary, HCR timelines, and item media. |
-| `mwnf3_sharing_history` | Sharing History projects, partners, objects, monuments, details, images, exhibitions, national context, historical background, bibliography, HCR timelines, item documents, media, and authors. |
-| `mwnf3_explore` | Explore thematic cycles, countries, regions, locations, monuments, itineraries, filters, images, translations, and cross-references. |
-| `mwnf3_travels` | Travels trails, itineraries, locations, travel-specific monuments, images, and translations. |
-| `mwnf3_thematic_gallery` | Thematic galleries, contexts, themes, item assignments, contextual item descriptions, related items, tags, contributors, and collection media. |
+| JSON reference files (`database/seeders/data/`) | Languages (ISO 639-3) and Countries (ISO 3166-1 alpha-3). |
+| `mwnf3` | Projects, museums, institutions, schools, objects, monuments, monument details, pictures, item links, authors, dynasties, exhibitions and artistic introductions, glossary, HCR timelines, item media, books. |
+| `mwnf3_sharing_history` | Sharing History projects, partners, objects, monuments, details, images, exhibitions, National Context, Historical Background, bibliography, chronology, item documents and media. |
+| `mwnf3_explore` | Explore themes (thematic cycles), countries, regions, locations, monuments, itineraries, filters, images, translations and cross-references. |
+| `mwnf3_travels` | Travels trails, itineraries, locations, monuments, images and translations. |
+| `mwnf3_thematic_gallery` | Thematic galleries and exhibitions, their contexts, themes, item placements and texts, related items, tags, contributors and timelines. |
+
+The legacy SQL dumps and table definitions are kept under `.legacy-database/`.
 
 ## Import sequence
 
-| Stage | What lands in Inventory |
-|---|---|
-| Reference data | Default Context, Languages, Language names, Countries, Country names. |
-| Core `mwnf3` content | Projects, Contexts, Collections, Partners, Items, Item Translations, Item Links, Authors, Dynasties. |
-| `mwnf3` images | Item Images, picture Items, Partner Images, Partner Logos. |
-| Sharing History | Projects, Contexts, Collections, Partners, Items, Translations, Images, Collection links. |
-| Glossary | Glossary entries, definitions, and spellings. |
-| Timelines | Timelines, Timeline Events, translations, images, and item links. |
-| Media and documents | Item Media and Item Documents. |
-| Explore | Collections, Items, Translations, Images, Tags, Item Links. |
-| Travels | Collections, Items, Translations, Collection Images, Item Images. |
-| Thematic Galleries | Collections, contextual Item Translations, Collection Item links, Item Links, Tags, Contributors, Collection Media. |
-| Final linking and cleanup | Partner monument references, Collection Media, and removal of projects without Items. |
+The importers run in dependency order, grouped in phases. Later phases need records that earlier ones created.
 
-## Key transformation rules
+| Phase | Source | What lands in the Inventory |
+|---|---|---|
+| 0 | JSON files, `mwnf3` | Default Context, Languages and their names, Countries and their names. |
+| 1 | `mwnf3` | Projects (with their Context and root Collection), Partners from museums, institutions and schools, objects, monuments and details as Items with translations, Authors, Dynasties, Item Links, the exhibition and artistic introduction trees. |
+| 2 | `mwnf3` | Object, monument and detail pictures (Item Images and picture Items), partner pictures and logos. |
+| 3 | `mwnf3_sharing_history` | Sharing History projects, partners, Items, images, exhibitions, National Context, Historical Background and bibliography. |
+| 4 | `mwnf3`, `mwnf3_thematic_gallery` | Glossary entries, definitions and spellings; gallery Contributors. |
+| 5 | `mwnf3`, `mwnf3_sharing_history` | Timelines and Timeline Events from the HCR chronologies, and the Sharing History project chronology. |
+| 6 | `mwnf3_explore` | Explore Collections, monuments, translations, images, Tags and cross-references. |
+| 7 | `mwnf3_travels` | Travels Collections, monuments, translations and images. |
+| 8 | `mwnf3`, `mwnf3_sharing_history` | Item media as Links, and Item Documents. |
+| 10 | `mwnf3_thematic_gallery` | Galleries and exhibitions as Collections, themes, placements of Items from every other source, placement texts, related Items, Tags and timelines. |
+| 11 | Inventory | Post-import steps: partner-to-monument links, collection purposes, placement columns and translations, Explore monuments, Visit Information, Links, partner columns, image texts and picture credits, collection credits as Contributors, and cleanup of projects with neither Items nor Publications and of the records only they used. |
+| 12 | `mwnf3` | Publications from the books: editions, images, documents, and their Collections, Items and Tags. |
+
+Most phase 11 steps read nothing from legacy. They move data that earlier importers wrote into `extra` to its own column or model, once every importer that writes it has run.
+
+## Transformation rules
 
 ### Language rows become translations
 
-Many legacy tables store one row per language. The importer groups rows that describe the same source record, creates one Inventory parent record, and writes one Translation per usable language row.
+Many legacy tables store one row per language. The importer groups the rows of one source record, creates one Inventory record, and writes one translation per usable language row. The language column is not part of the record's `backward_compatibility`.
 
-### Projects create three Inventory records
+### Projects create three records
 
-Each imported project creates a Project, a Context, and a Collection. These records share the same legacy reference.
+Each legacy project creates a Project, a Context and a root Collection. All three keep the same `backward_compatibility`, such as `mwnf3:projects:WAL`. A project left with neither Items nor Publications is removed after the import, with its root Collection and Context when nothing else uses them.
 
-### Codes are normalized
+### Codes are standardized
 
-Legacy language and country codes are mapped to new identifiers. A source two-letter code does not always appear literally in the Inventory.
+Legacy two-letter language and country codes are mapped to ISO 639-3 and ISO 3166-1 alpha-3. A legacy code that is not a country (`ww`, `fx`, `yu`) leaves the country empty and keeps the legacy label in `extra`; `px` maps to `pse`. Validate the meaning, not the literal legacy code.
 
-### Text is cleaned
+### Text is kept as written
 
-Transformers convert legacy HTML-like content into the text format used by the new system. Formatting changes are expected when the meaning remains intact.
+The importer converts legacy HTML to Markdown and refuses a result that still holds an HTML tag. It never merges two legacy fields into one: each legacy column keeps a field of its own, and a site composes the line its legacy page composed. The few accepted exceptions are listed in `scripts/importer/MERGE.md`.
 
-### Extra data is preserved when no normalized field exists
+### Residual data goes to `extra`
 
-Some source fields have no stable Inventory field. The importer stores selected residual data in `extra` fields instead of expanding the model for every legacy exception.
+A legacy field with no Inventory field is kept in the record's `extra`, under its own name, so nothing is lost. `scripts/importer/EXTRA.md` registers every key. `extra` is a holding area, not the place for regular content.
 
-### Images use database import plus file synchronization
+### Pictures become Items
 
-The database import creates image records. The image synchronization tool then copies or symlinks files from legacy storage and updates image paths and sizes.
+For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The first picture is also attached directly to the parent Item. A picture's photographer and credit line are on its image.
 
-Object, monument, and detail pictures also create child Items of type `picture`.
+### Images: records first, files second
+
+The import creates the image records with a placeholder size. `image-sync` then copies or links the legacy files into the image storage and sets each record's path and size. Check physical files only after `image-sync`.
+
+### Relationships by meaning
+
+- A relationship between two content records becomes an Item Link.
+- Placement in an exhibition, gallery, theme, trail, itinerary, region or location becomes Collection structure or a placement.
+- A classification label becomes a Tag.
+- An audio, video, catalogue, website or shop reference becomes a Link.
+
+### Visibility
+
+Records are imported as legacy shows them. A hidden legacy exhibition or an inactive Explore theme becomes a draft Collection. Sharing History's "illustration only" flag is not a draft: it stays in the Sharing History texts' `extra` as `sh_display_status`, and the Sharing History exporter reads it.
+
+### Creators and credits
+
+Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written.
+
+### Glossary spellings
+
+The importer keeps glossary spellings as legacy has them, including variants that legacy used for synonyms. Sorting out true variants from synonyms is editorial work.
 
 ## Traceability
 
-Imported records use `backward_compatibility` values in this format:
+Every imported record keeps its source in `backward_compatibility`:
 
 ```text
 {legacy_schema}:{legacy_table}:{legacy_primary_key_parts}
 ```
 
-Examples:
-
-| New record | Source reference pattern |
+| New record | Pattern |
 |---|---|
-| Project, project Context, project Collection | `mwnf3:projects:{project_id}` |
+| Project, its Context and root Collection | `mwnf3:projects:{project_id}` |
 | `mwnf3` object Item | `mwnf3:objects:{project_id}:{country}:{museum_id}:{number}` |
 | `mwnf3` monument Item | `mwnf3:monuments:{project_id}:{country}:{institution_id}:{number}` |
 | `mwnf3` monument detail Item | `mwnf3:monument_details:{project_id}:{country_id}:{institution_id}:{monument_id}:{detail_id}` |
 | Partner from a museum | `mwnf3:museums:{museum_id}:{country}` |
 | Partner from an institution | `mwnf3:institutions:{institution_id}:{country}` |
+| Partner from a school | `mwnf3:schools:{school_id}:{country}` |
 | Sharing History object Item | `mwnf3_sharing_history:sh_objects:{project_id}:{country}:{number}` |
 | Sharing History monument Item | `mwnf3_sharing_history:sh_monuments:{project_id}:{country}:{number}` |
 | Glossary entry | `mwnf3:glossary:{word_id}` |
 | `mwnf3` HCR country timeline | `mwnf3:hcr:country:{country_id}` |
+| Publication | `mwnf3:bookbase:{id}` |
 
-## Related reference
+Sharing History keys are in lower case. The [Legacy URL Mapping]({{ '/understanding/legacy-url-mapping' | relative_url }}) turns these keys into links to the legacy pages.
 
-- [Validation Guide](validation-guide) gives practical checks for customer review.
-- [Legacy URL Mapping](legacy-url-mapping) explains how `backward_compatibility` values map back to legacy public and back-office URLs.
-- [Importer Orientation](../collaborators/importer) gives developer-level file locations.
+## Logs
+
+Each run writes a timestamped log in `scripts/importer/logs/`: per importer, the records imported, skipped and failed, with warnings and errors. A skip is not always a failure:
+
+- a skipped duplicate means the importer did not create the same record twice;
+- a warning means the record was imported but the source has a data quality issue;
+- an error means that record or step was not imported.
+
+The importer exits with code 1 when any single row failed, even if the run as a whole completed.
+
+## Further reading
+
+- [Validation Guide]({{ '/understanding/validation-guide' | relative_url }}) gives the checks for comparing imported records with legacy.
+- [Core Model]({{ '/understanding/core-model' | relative_url }}) describes the records the import produces.
+- [Importer Orientation]({{ '/collaborators/importer' | relative_url }}) gives developer-level file locations.
