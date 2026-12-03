@@ -14,6 +14,23 @@ The galleries hub, the site that lists every thematic gallery and the museums of
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}). A gallery's own content is maintained as in the [galleries manual]({{ '/user-manual/sites/dxa-gallery' | relative_url }}#common-tasks).
+
+### Change a museum's level in the directory
+
+1. Open the partner (the *MWNF Galleries* project's record: check the **Project** column of **Inventory → Partners**).
+2. **Collection participations** tab: **Edit** its participation in the *MWNF Galleries* project and set the **Level**. *Partner* shows as "Partner", no level as "Affiliate".
+
+### Correct a museum's texts, logo or pictures
+
+Its **Translations** and **Images** tabs ([Edit a partner]({{ '/user-manual/master/everyday-tasks' | relative_url }}#edit-a-partner)). A new logo goes through the team.
+
+### Rename a gallery in the list
+
+The gallery collection's **Translations**, **Title** ([Rename a gallery]({{ '/user-manual/sites/dxa-gallery' | relative_url }}#rename-a-gallery-in-one-language)).
+
 ## What makes up the site
 
 - **The galleries**: the collections of type **Gallery** under **Galleries** (purpose *Galleries root*) that have a site of their own.

@@ -150,7 +150,7 @@ An exhibition's themes, a trail's itineraries and a gallery's sub-collections ar
 - **Attach existing** moves an existing collection under this one.
 - **Detach** takes a child collection out, without deleting it.
 
-The order of child collections on a site is their display order. The panel doesn't show that order yet; ask the team if themes must be reordered.
+The order of child collections on a site is their order, shown in the **Order** column. To change it, select **⇅** at the top left of the table and drag the rows, or set **Order among its siblings** in the child collection's form. Give every sibling an order: one without an order comes last.
 
 ## Related collections
 
@@ -170,4 +170,4 @@ The order of child collections on a site is their display order. The panel doesn
 
 ## Partners of a collection
 
-The **Partners** tab lists the partners taking part in the collection. Each participation has a **Level** (*Partner*, *Associated Partner*, *Minor Contributor*), a **Visible** switch (a partner that isn't visible is left out of the site's partner list) and an optional **Parent partner**: another partner of the same collection that this one takes part through, such as an associated museum under its main partner. Detaching a partner clears it as the parent of the others. The same participations appear, from the partner's side, on the partner's **Collection participations** tab ([chapter 5]({{ '/user-manual/master/partners' | relative_url }})).
+The **Partners** tab lists the partners taking part in the collection. Each participation has a **Level** (*Partner*, *Associated Partner*, *Minor Contributor*, *Material provider*), a **Visible** switch (a partner that isn't visible is left out of the site's partner list) and an optional **Parent partner**: another partner of the same collection that this one takes part through, such as an associated museum under its main partner. Detaching a partner clears it as the parent of the others. The same participations appear, from the partner's side, on the partner's **Collection participations** tab ([chapter 5]({{ '/user-manual/master/partners' | relative_url }})).

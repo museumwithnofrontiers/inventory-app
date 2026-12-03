@@ -14,6 +14,28 @@ nav_order: 4
 1. TOC
 {:toc}
 
+## Common tasks
+
+The [Islamic Art tasks]({{ '/user-manual/sites/islamicart' | relative_url }}#common-tasks) apply as they are, in the **Discover Baroque Art** project and context, except the dynasty pages: this site has none. The tasks every site shares are in [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}). Two tasks are Baroque Art's own.
+
+### Add a special feature to a monument
+
+A monument's special features are its **detail** items.
+
+1. Open the monument. On its **Content** tab, in **Child items**, select **Create**.
+2. Choose the type **Detail**, and the same partner, country and project as the monument. Save.
+3. On the new detail, add its **translation** (name and description, in the *Discover Baroque Art* context) and its picture ([Add or replace a picture]({{ '/user-manual/master/everyday-tasks' | relative_url }}#add-or-replace-a-picture-of-an-item)).
+
+The site shows the detail inside the monument's sheet, never on its own.
+
+### Show a detail view on an exhibition page
+
+A detail view sits at the same place as the main view of an object.
+
+1. On the theme's **Items** tab, note the main view's **Display order** and **Variant**.
+2. **Attach** the detail's item with the **same Display order**, and set **Detail view of variant** to the main view's variant number.
+3. **View appearance** on the new row: give it its **Title** and caption.
+
 ## What makes up the site
 
 - **The items**: every object and monument of the *Discover Baroque Art* project.

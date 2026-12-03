@@ -14,6 +14,31 @@ The 37 thematic galleries (Amulets, Carpets, Ceramics, Calligraphy, Woodwork…)
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares (correct an item's text, replace a picture, edit a partner…), see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+
+### Add an object to a gallery
+
+1. Open the gallery: **Browse collection tree** → **Galleries** → the gallery, or search for its name.
+2. On its **Items** tab, select **Attach**, pick the object or monument, then **Attach**.
+3. Check that the object has a text in its own project's context and at least one picture: the gallery prints them as they are.
+
+To add several objects at once, select them in **Inventory → Items** and use **Attach to collection**.
+
+### Remove an object from a gallery
+
+On the gallery's **Items** tab, select **Detach** on the object's row. The object stays in the inventory and on its other sites.
+
+### Correct an object's text on a gallery
+
+The gallery prints the object's text **in the context of its own project**, not the gallery's: an Islamic Art object lent to *Amulets* prints its *Discover Islamic Art* text. So edit that translation ([Correct an item's text]({{ '/user-manual/master/everyday-tasks' | relative_url }}#correct-an-items-text)), and remember that it changes the object's other sites too.
+
+### Rename a gallery in one language
+
+1. Open the gallery, **Translations** tab.
+2. Select **Edit** on the language's row and correct the **Title**. To add a language, select **Create**: the site offers the languages in which the gallery has a title.
+
 ## What makes up a gallery
 
 A gallery site is built from **one collection of type Gallery**, under **Galleries** in the collection tree.

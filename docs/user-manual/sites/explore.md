@@ -14,6 +14,54 @@ nav_order: 6
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+
+### Edit a monument's Explore text
+
+A monument on Explore shows two texts: its own project's text, and the text written for Explore.
+
+1. Open the monument. On its **Content** tab, in **Translations**, take the row in your language and the **explore** context, then **Edit translation**.
+2. Correct the **Name**, the **Description**, or the credit line **Author, as printed** ("prepared by"). Save.
+
+The other row (Islamic Art, Baroque Art, Sharing History or Travels) belongs to its own site: change it only if that text is wrong there too.
+
+### Change how to reach a monument, or its opening hours
+
+The monument's **Visit** tab: **Edit** the row in your language and the **explore** context ([Change visit information]({{ '/user-manual/master/everyday-tasks' | relative_url }}#change-visit-information)).
+
+### Add a monument to a location
+
+1. Open the location (**Browse collection tree** → **EXPLORE with MWNF** → its country → the location).
+2. On its **Items** tab, select **Attach**, pick the monument, set its **Display order**. Save.
+3. If the placement stands for several Explore monuments, **View appearance** → **Explore monuments** lists them, with their position on the map and their museums.
+
+### Reorder the locations of an itinerary
+
+1. Open the itinerary, **Related collections** tab.
+2. **Edit** a location's link and change its **order**.
+
+Don't link a location created in the panel: the export would fail. Ask the team first ([Things to know](#things-to-know)).
+
+### Edit a museum shown on Explore
+
+Explore shows the partners that hold the items, and the museums named on the placements.
+
+1. Find the partner: on the item's **Core Information**, select the **Partner**.
+2. **Translations** tab, **Edit translation** in your language: the name, **Also known as**, the description.
+3. **Visit information** tab: its opening hours and how to reach it.
+
+More in [Edit a partner]({{ '/user-manual/master/everyday-tasks' | relative_url }}#edit-a-partner).
+
+### Hide a theme
+
+Open the theme, **Edit**, **Publishing**, turn **Draft** on. Everything under it is hidden.
+
+### Add an item to a filter
+
+On the item's **Content** tab, **Tags**, **Attach** the tag of category *filter*.
+
 ## What makes up the site
 
 Everything is under **EXPLORE with MWNF** (purpose *Explore root*) in the collection tree, in the *explore* context:

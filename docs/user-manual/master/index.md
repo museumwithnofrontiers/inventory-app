@@ -13,6 +13,7 @@ This manual covers what is common to every website. Read it before the manual of
 
 | Chapter | What it covers |
 |---|---|
+| [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}) | Step-by-step recipes for the common tasks: correct a text, add a language, replace a picture, place an item, hide something, edit a partner, and know when a change shows. |
 | [1. Getting started]({{ '/user-manual/master/getting-started' | relative_url }}) | Signing in with two-factor authentication, the menu, the global search and the three tree browsers. |
 | [2. Items and their texts]({{ '/user-manual/master/items' | relative_url }}) | Objects, monuments, details and pictures; their translations, which column holds which text, draft, and credits as printed. |
 | [3. Images and documents]({{ '/user-manual/master/images' | relative_url }}) | Uploading through the image pipeline, attaching and detaching, the copyright burned on a picture, the picture credit, the photographer, image texts, and documents. |

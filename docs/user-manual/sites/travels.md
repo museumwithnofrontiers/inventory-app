@@ -14,6 +14,36 @@ nav_order: 7
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}). Edit monument texts in the **Travels** context.
+
+### Edit the texts of a trail, an itinerary or a location
+
+1. **Browse collection tree** → **Travels** → the trail, then down to the itinerary and the location.
+2. **Translations** tab, **Edit** the language: **Title**, **Subtitle**, **Introduction**, and a trail's **Duration**.
+3. The credits (curated by, local coordinator, photo by…): the **Contributors** tab.
+
+### Add a monument to a location, or reorder them
+
+On the location's **Items** tab: **Attach** the monument with its **Display order**, or select **⇅** and drag the rows. Then write the monument's Travels text: its translation in the **Travels** context.
+
+### Change an itinerary's number of days
+
+Open the itinerary, **Edit**, and change **Days**.
+
+### Edit a trail entry's text
+
+A trail's entries are the items placed in the trail itself. On the trail's **Items** tab, select **View appearance** on the entry, **Edit** the language, and correct its **Description**.
+
+### Link a book to a trail
+
+Open the trail, **Publications** tab, **Attach** the publication. The site links to the book's page on the Books site.
+
+### Change a trail's starting point
+
+The trail's **Partners** tab: the partner at level *Partner*.
+
 ## What makes up the site
 
 Everything is under **Travels** (purpose *Travels root*) in the collection tree, in the Travels context:
