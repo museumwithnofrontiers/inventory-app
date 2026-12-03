@@ -14,6 +14,56 @@ nav_order: 3
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares (replace a picture, edit a partner, hide something…), see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+
+### Add an object or a monument to the site
+
+The site shows every object and monument of its projects, so there is nothing to place.
+
+1. Open the item, select **Edit**, and set its **Project** to *Discover Islamic Art* (or *Explore Islamic Art Collections*). Save.
+2. Check that it has a translation in the *Discover Islamic Art* context, and pictures.
+3. Make sure neither the item nor its translation is a **Draft**.
+
+### Change an item's text
+
+1. On the item's **Content** tab, in **Translations**, take the row in your language and the **Discover Islamic Art** context, then **Edit translation**.
+2. Correct the texts (**Basic Text**, **Object Details**, **Artist**…), then **Save changes**.
+
+The short description on the sheet is a second translation, in the **Explore Islamic Art Collections** context: edit that row to change it.
+
+### Add an object to an exhibition page (a mini-site)
+
+1. **Browse collection tree** → **Discover Islamic Art** → **Virtual Exhibitions** → the exhibition → the theme or page.
+2. On its **Items** tab, select **Attach**, pick the object, set its **Display order**, and choose the **Picture shown**: which of the object's pictures the page shows.
+3. Select **View appearance** on the new row and write its caption ([below](#correct-a-caption-on-an-exhibition-page)).
+
+### Correct a caption on an exhibition page
+
+1. On the theme's **Items** tab, select **View appearance** on the object's row.
+2. In **Translations**, **Edit** the language.
+3. Correct the **Caption of the item** lines (**Name**, **Date**, **Dynasty**, **Location**, **Museum**), or the **Title** and **Description**, then save.
+
+The caption belongs to the placement: correcting the object's own translation doesn't change it.
+
+### Edit a dynasty page
+
+1. **Shared Data → Dynasties**, search for the dynasty and open it.
+2. **Translations** tab: **Edit** the language (name, dates as written, area, history), or **New dynasty translation** to add one.
+3. **Items** tab: **Attach** or **Detach** the items the dynasty page lists.
+
+### Make a word open the glossary
+
+1. **Shared Data → Glossaries**, open the term (or create it, with its **Translations**: the definition per language).
+2. On its **Spellings** tab, select **New glossary spelling** and enter the form of the word as the texts write it, in the right language.
+
+The inventory finds the word in the texts by itself, in the background. To stop a wrong match, delete or correct the spelling.
+
+### Hide an exhibition
+
+Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **Save changes**. Its themes and pages are hidden with it.
+
 ## What makes up the site
 
 - **The items**: every object and monument of the two Discover Islamic Art projects, *Discover Islamic Art* and *Explore Islamic Art Collections*. Adding an object to the site means giving it one of these projects; there is no collection to place it in.

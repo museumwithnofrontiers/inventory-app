@@ -14,6 +14,40 @@ nav_order: 5
 1. TOC
 {:toc}
 
+## Common tasks
+
+For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}). Edit item texts in the **Sharing History** context.
+
+### Edit the curator's or the partner's justification
+
+1. Open the exhibition's theme or chapter (**Browse collection tree** → **Sharing History**).
+2. On its **Items** tab, select **View appearance** on the item's row.
+3. In **Translations**, **Edit** the language and correct **Justifications** → **Curator** or **Partner**, then save.
+
+### Set whether the curator selected an item
+
+On the theme's **Items** tab, select **Edit** on the item's row and set **Curator selection**: *Selected*, *Not selected* or *Not given*.
+
+### Edit a National Context
+
+1. Find the National Context: **Inventory → Collections**, filter on the purpose *National context*, or open it in the collection tree under its exhibition.
+2. Its texts: **Translations** tab.
+3. An item's justification there: **Items** tab, **View appearance**, **Justifications** → **National Context**.
+
+### Add or correct a timeline event
+
+1. **Browse timeline tree**, filter on the country or the exhibition, and open the timeline.
+2. **Edit** an event, or create one: its years **from** and **to** (AD and AH, leave **to** empty when there is no end year), its **display order**.
+3. On the event: **Translations** for its name, description and dates as written; **Images** for its picture; **Items** for the items that illustrate it.
+
+### Fill the fields only Sharing History prints
+
+In the item's translation (Sharing History context), section **Notices and rights**: **Notice**, **External notice**, **External sources**, **Name in the original language**, **Holding institution (original language)**, **Archival reference**; and **Basic Text → Alternate name**.
+
+### Correct a Historical Background caption
+
+Open the collection, **Images** tab, **Edit** the image, then its **Translations**: caption, name, date, museum, location. A caption on an image attached in the panel doesn't reach the site yet (see [Things to know](#things-to-know)).
+
 ## What makes up the site
 
 Everything belongs to the *Sharing History* project and its context, under **Sharing History** in the collection tree:

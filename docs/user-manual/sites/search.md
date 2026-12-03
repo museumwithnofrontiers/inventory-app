@@ -14,6 +14,14 @@ The global search site searches the items of every MWNF website at once. It is b
 1. TOC
 {:toc}
 
+## Common tasks
+
+There is nothing to maintain for the search itself.
+
+- **Make an item findable:** put it on a site, as that site's family page says. The search takes it with the next release.
+- **Correct what a result says:** correct the item's text on its own site ([Correct an item's text]({{ '/user-manual/master/everyday-tasks' | relative_url }}#correct-an-items-text)).
+- **Remove an item from the search:** take it off its sites, or make it a draft ([Hide something from the sites]({{ '/user-manual/master/everyday-tasks' | relative_url }}#hide-something-from-the-sites)).
+
 ## What it contains
 
 - **Every object, monument and detail that some site shows.** An item no site shows is left out. A detail without a page of its own opens its monument's page.

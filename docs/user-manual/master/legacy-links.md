@@ -8,7 +8,7 @@ nav_order: 7
 
 # 7. Legacy links
 
-Every item, collection and partner came from a legacy database. Its view page has a **Legacy links** section that points to the same record on the legacy websites and in the legacy back-office (the Virtual Office). Use them to compare a record with what legacy showed, or to check where a text came from.
+Every item, collection and partner imported from a legacy database has a **Legacy links** section on its view page. It points to the same record on the legacy websites and in the legacy back-office (the Virtual Office). A record created in the panel has no legacy code, so the section isn't shown. Use them to compare a record with what legacy showed, or to check where a text came from.
 
 ![The legacy links of the Water in Islam exhibition]({{ '/user-manual/images/legacy-links.png' | relative_url }})
 

@@ -53,11 +53,14 @@ A partner appears in a site's partner list through its **participation** in the 
 
 | Field | What it does |
 |---|---|
-| **Level** | *Partner* (provides content directly), *Associated Partner* (supports the collection), *Minor Contributor*. The project sites list only partners with a level. |
+| **Level** | *Partner* (provides content directly), *Associated Partner* (supports the collection), *Minor Contributor*, *Material provider* (has made its material available). The project sites list only partners with a level. |
 | **Visible** | Off: the partner is left out of the list. Its items still show. |
 | **Parent partner** | Optional: another partner of the same collection that this partner takes part through (an associated museum under its main partner). Only the collection's own partners are offered. |
 
 **Attach** adds a participation, **Edit** changes its level, visibility or parent partner, **Detach** removes it. You can do the same from the collection's **Partners** tab.
+
+{: .note }
+The **Type** column says where a participation came from. Only the links of type **Collection** can be edited or detached. The links of type **Project** (a partner's part in a project, which most sites' partner lists use), **Exhibition** and **Gallery** (a thematic exhibition's or gallery's partners) came with the import: the tab shows them, without **Edit** or **Detach**, and the collection's **Partners** tab doesn't list them. Ask the team to change one.
 
 ### Contacts
 

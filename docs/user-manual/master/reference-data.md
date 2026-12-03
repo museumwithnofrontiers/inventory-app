@@ -92,7 +92,7 @@ The inventory links the texts to the glossary **by itself**. When you add or cha
 
 **Inventory → Contributors** holds the credits of the **collections**: who curated an exhibition, wrote its texts, coordinated it locally, took its photographs. Each contributor belongs to one collection and has:
 
-- a **category** (author, curated by, prepared by, credits, local coordinator, local team, photo by, Travels author…): the site prints the credits under their category;
+- a **category** (*Author*, *Source text author*, *Prepared by*, *Curated by*, *Exhibition credits*, *Local coordinator*, *Local team*, *Photo by*, *In cooperation with*, *On the occasion of*, *Main contributors*, *With the support of*): the site prints the credits under their category;
 - a **display order**;
 - **Visible**: a hidden contributor is not exported;
 - **Translations** per language: the **name** as printed, a **description**, a **link** and an alt text;
