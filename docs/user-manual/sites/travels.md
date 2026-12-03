@@ -21,7 +21,7 @@ For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/ev
 ### Edit the texts of a trail, an itinerary or a location
 
 1. **Browse collection tree** → **Travels** → the trail, then down to the itinerary and the location.
-2. **Translations** tab, **Edit** the language: **Title**, **Subtitle**, **Introduction**, and a trail's **Duration**.
+2. **Translations** tab, **Edit translation** on the language's row: **Title**, **Subtitle**, **Introduction**, and a trail's **Duration**.
 3. The credits (curated by, local coordinator, photo by…): the **Contributors** tab.
 
 ### Add a monument to a location, or reorder them

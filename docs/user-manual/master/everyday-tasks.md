@@ -112,9 +112,9 @@ Background: [Draft for items]({{ '/user-manual/master/items' | relative_url }}#d
 ## Edit a partner
 
 1. Find the partner. The same museum can exist once per project: in **Inventory → Partners**, check the **Project** column and open the record of your site's project.
-2. **Name, description, address, contact lines:** **Translations** tab, the row in your language and context, **Edit translation**, then **Save changes**.
+2. **Name, description, address, contact lines:** **Translations** tab, the row in your language (most partners have one context, *Default Context*), **Edit translation**, then **Save changes**.
 3. **Type, country, city, map position:** **Edit** at the top of the page.
-4. **Website, shop, virtual visit:** **Links** tab: **Edit** a link, or create one.
+4. **Website, shop, virtual visit:** **Links** tab: **Edit** a link, or **New link**.
 5. **Opening hours and directions:** see [Change visit information](#change-visit-information).
 6. **Pictures of the building:** **Images** tab, as for an item ([Images]({{ '/user-manual/master/images' | relative_url }}#attaching-an-image-to-a-record)).
 
@@ -124,11 +124,21 @@ Background: [Partners]({{ '/user-manual/master/partners' | relative_url }}).
 
 ## Show or hide a partner on a site
 
-1. Open the site's collection (the exhibition, the gallery) and its **Partners** tab, or the partner's **Collection participations** tab.
-2. **Attach** adds the partner, with its **Level** (*Partner*, *Associated Partner*, *Minor Contributor*, *Material provider*).
-3. **Edit** changes the level, the **Visible** switch, or the **Parent partner**.
+A site lists a partner through its participations. The partner's **Collection participations** tab lists them all, each with a **Type**:
 
-A partner that isn't visible is left out of the list; its items still show.
+| Type | Where it came from | Can you change it? |
+|---|---|---|
+| **Project** | The import: the partner takes part in a project (Discover Islamic Art, MWNF Galleries…). Most sites' partner lists come from these. | No: shown, not editable. Ask the team. |
+| **Exhibition**, **Gallery** | The import: a thematic exhibition's or gallery's partners. | No: shown, not editable. Ask the team. |
+| **Collection** | Added in the panel. | Yes, as below. |
+
+For a link of type **Collection**:
+
+1. Open the collection's **Partners** tab, or the partner's **Collection participations** tab.
+2. **Attach** adds the partner, with its **Level** (*Partner*, *Associated Partner*, *Minor Contributor*, *Material provider*).
+3. **Edit** changes the level, the **Visible** switch, or the **Parent partner**. **Detach** removes the link.
+
+A partner that isn't visible is left out of the list; its items still show. To hide or re-level a partner whose link is of type Project, Exhibition or Gallery, tell the team which partner and which site.
 
 Background: [Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner).
 
@@ -143,9 +153,11 @@ Background: [Visit information]({{ '/user-manual/master/partners' | relative_url
 ## Link two related items
 
 1. Open the first item, **Links** tab.
-2. Above **Outgoing links**, select **New**, and pick the **target item** and the **context** of your site.
-3. Write the justification per language: **Description (source → target)** and, for the way back, **Reciprocal description (target → source)**.
-4. Save. The link shows on the target's **Incoming links** too.
+2. Above **Outgoing links**, select **New item item link**, pick the **Target item**, and leave the **Context** as the item's other links have it (the imported ones use *Default Context*). Select **Create**.
+3. On the new link's row, select **View link**. In its **Translations**, select **New item item link translation** for each language.
+4. Write the justification: **Description** (from this item to the target) and, for the way back, **Reciprocal description**. Save.
+
+The link shows on the target's **Incoming links** too.
 
 Background: [Related items]({{ '/user-manual/master/items' | relative_url }}#related-items).
 

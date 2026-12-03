@@ -20,8 +20,7 @@ For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/ev
 
 ### Change a museum's level in the directory
 
-1. Open the partner (the *MWNF Galleries* project's record: check the **Project** column of **Inventory → Partners**).
-2. **Collection participations** tab: **Edit** its participation in the *MWNF Galleries* project and set the **Level**. *Partner* shows as "Partner", no level as "Affiliate".
+The level comes from the partner's participation in the *MWNF Galleries* project: *Partner* shows as "Partner", no level as "Affiliate". You can see it on the partner's **Collection participations** tab (type **Project**), but a project link can't be edited in the panel. Ask the team, and say which museum and which level.
 
 ### Correct a museum's texts, logo or pictures
 

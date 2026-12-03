@@ -20,18 +20,18 @@ Open the book from **Inventory → Publications** for every task below. The task
 
 ### Add an edition
 
-1. **Editions** tab, **New publication edition**.
+1. On the **Content** tab, in **Editions**, select **New publication edition**.
 2. Fill in its language, format, edition number, year, ISBN, publisher, pages and the other details, and its display order.
 3. Turn **Visible** on when it should show, then save.
 
 ### Withdraw an edition
 
-**Editions** tab, **Edit** the edition, turn **Visible** off. It disappears from the site with its covers, sample pages and PDFs, and stays in the inventory.
+On the **Content** tab, in **Editions**, **Edit** the edition and turn **Visible** off. It disappears from the site with its covers, sample pages and PDFs, and stays in the inventory.
 
 ### Add a cover or sample pages
 
 1. Upload the picture to **Available Images** ([Uploading an image]({{ '/user-manual/master/images' | relative_url }}#uploading-an-image)).
-2. On the publication's **Images** tab, **Attach image**.
+2. On the publication's **Content** tab, in **Images**, select **Attach image**.
 3. **Edit** the new image: its kind (*Cover* or *Page*), and for a cover the **Cover of edition**.
 
 ### Upload the sample or credits PDF
@@ -40,11 +40,11 @@ See [Documents](#documents-sample-and-credits-pdfs) below.
 
 ### Correct the title, texts or credits
 
-**Translations** tab, **Edit translation** in your language: **title**, **subtitle**, **description**, **introduction**, and the **Author credit**, **Photography credit**, **Coordination credit** as printed.
+On the **Content** tab, in **Translations**, **Edit translation** in your language: **title**, **subtitle**, **description**, **introduction**, and the **Author credit**, **Photography credit**, **Coordination credit** as printed.
 
 ### Change a book's subjects, themes or audiences
 
-**Tags** tab: **Attach** or **Detach** the tags of those categories.
+On the **Links** tab, in **Tags**: **Attach** or **Detach** the tags of those categories.
 
 ## What makes up the site
 

@@ -53,12 +53,12 @@ On the exhibition's **Child collections** tab, select **⇅** and drag the theme
 
 ### Change a theme's title, quote, presentation or cover
 
-- Texts: the theme's **Translations** tab, **Edit** the language: **Title**, **Quote**, **Description**.
+- Texts: the theme's **Translations** tab, **Edit translation** on the language's row: **Title**, **Quote**, **Description**.
 - Cover: **Edit** on the theme, **Cover picture**.
 
 ### Show or hide a partner in the partner strip
 
-The exhibition's **Partners** tab: **Edit** the partner and switch **Visible** ([Show or hide a partner]({{ '/user-manual/master/everyday-tasks' | relative_url }}#show-or-hide-a-partner-on-a-site)). Some exhibitions also hide partners through their site settings (below): if a visible partner still doesn't show, ask the team.
+An exhibition's partners came with the import, as links of type **Exhibition**: the partner's **Collection participations** tab shows them, with their level, but they can't be edited in the panel ([Show or hide a partner]({{ '/user-manual/master/everyday-tasks' | relative_url }}#show-or-hide-a-partner-on-a-site)). Some exhibitions also hide partners through their site settings (below). Ask the team to add, hide or re-level a partner.
 
 ## What makes up an exhibition
 
@@ -78,7 +78,7 @@ The exhibition's **Partners** tab: **Edit** the partner and switch **Visible** (
 | The pictures of a theme, in order | The theme's **Items** tab: its placements, in display order. |
 | The text next to a picture, and its caption | The placement's texts (**View appearance**): **Description** and **Caption** ([The placement's texts]({{ '/user-manual/master/collections' | relative_url }}#the-placements-texts)). The same picture can carry a different text in each theme. |
 | "Related pictures" | The picture item's **Links** tab, with their **Description** and **Reciprocal description**. |
-| The partner strip | The exhibition's **Partners** tab: level and **Visible**. |
+| The partner strip | The exhibition's partner links (type **Exhibition** on each partner's **Collection participations** tab): level and **Visible**. Read-only in the panel. |
 | Audio and video | The theme's or the exhibition's **Links** of type Video or Audio. |
 | The reading list | The exhibition's **Links**. |
 

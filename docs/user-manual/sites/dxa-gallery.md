@@ -37,7 +37,7 @@ The gallery prints the object's text **in the context of its own project**, not 
 ### Rename a gallery in one language
 
 1. Open the gallery, **Translations** tab.
-2. Select **Edit** on the language's row and correct the **Title**. To add a language, select **Create**: the site offers the languages in which the gallery has a title.
+2. Select **Edit translation** on the language's row and correct the **Title**. To add a language, select **Create**: the site offers the languages in which the gallery has a title.
 
 ## What makes up a gallery
 

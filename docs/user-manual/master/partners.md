@@ -59,6 +59,9 @@ A partner appears in a site's partner list through its **participation** in the 
 
 **Attach** adds a participation, **Edit** changes its level, visibility or parent partner, **Detach** removes it. You can do the same from the collection's **Partners** tab.
 
+{: .note }
+The **Type** column says where a participation came from. Only the links of type **Collection** can be edited or detached. The links of type **Project** (a partner's part in a project, which most sites' partner lists use), **Exhibition** and **Gallery** (a thematic exhibition's or gallery's partners) came with the import: the tab shows them, without **Edit** or **Detach**, and the collection's **Partners** tab doesn't list them. Ask the team to change one.
+
 ### Contacts
 
 The **Contacts** tab holds the partner's contact persons: name, title, e-mail, phone, fax, in legacy's order (contact person 1, 2…). Some sites print the first two. These are personal data: change them only at the partner's request, and never copy them anywhere else.

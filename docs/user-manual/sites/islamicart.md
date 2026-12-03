@@ -56,7 +56,7 @@ The caption belongs to the placement: correcting the object's own translation do
 ### Make a word open the glossary
 
 1. **Shared Data → Glossaries**, open the term (or create it, with its **Translations**: the definition per language).
-2. On its **Spellings** tab, add the form of the word as the texts write it, in the right language.
+2. On its **Spellings** tab, select **New glossary spelling** and enter the form of the word as the texts write it, in the right language.
 
 The inventory finds the word in the texts by itself, in the background. To stop a wrong match, delete or correct the spelling.
 
