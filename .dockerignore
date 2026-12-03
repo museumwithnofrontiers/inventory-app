@@ -12,10 +12,7 @@
 
 # Dependencies — the build stage installs its own
 vendor
-node_modules
-spa/node_modules
-scripts/*/node_modules
-scripts/*/*/node_modules
+**/node_modules
 
 # Local environment secrets
 .env
@@ -47,6 +44,10 @@ scripts/site-i18n
 scripts/importer/logs
 .legacy-code
 .legacy-database
+# the viewer and site submodules: their own repositories, built by their own
+# workflows. A local checkout also holds their node_modules, whose links the
+# daemon refuses ("invalid file request"), so the build fails without this.
+.new-architecture
 
 # Local scratch
 tmp
