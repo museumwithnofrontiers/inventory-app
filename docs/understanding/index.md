@@ -8,19 +8,17 @@ permalink: /understanding/
 
 # Understanding the Inventory
 
-This section explains MWNF Inventory for customers, content owners, and validation teams. It avoids implementation detail and focuses on the decisions that matter when you compare legacy data with imported Inventory records.
+This section explains MWNF Inventory for content owners, validation teams and developers. It describes what the model means and how legacy content lands in it.
 
-## Recommended reading order
+## Reading order
 
-1. [Inventory Principles](inventory-principles) explains why the Inventory exists and what belongs in it.
-2. [Core Model](core-model) explains the main content concepts and how they relate.
-3. [Legacy Import](legacy-import) explains how source data moves into the new model.
-4. [Validation Guide](validation-guide) gives practical checks for import review.
-5. [Legacy URL Mapping](legacy-url-mapping) explains how imported records link back to legacy public and back-office URLs.
-6. [System Architecture](system-architecture) explains how the back-office, APIs, importer, and documentation fit together.
+1. [Inventory Principles]({{ '/understanding/inventory-principles' | relative_url }}) explains what the Inventory is for and what belongs in it.
+2. [Core Model]({{ '/understanding/core-model' | relative_url }}) explains each kind of record and how records relate.
+3. [Legacy Import]({{ '/understanding/legacy-import' | relative_url }}) explains how legacy content moves into the model.
+4. [Validation Guide]({{ '/understanding/validation-guide' | relative_url }}) gives the checks for comparing imported records with legacy.
+5. [Legacy URL Mapping]({{ '/understanding/legacy-url-mapping' | relative_url }}) explains how imported records link back to the legacy websites and back-office.
+6. [System Architecture]({{ '/understanding/system-architecture' | relative_url }}) explains how the back-office, APIs, importer, exporters and websites fit together.
 
-## Current project focus
+## Validating imported content
 
-The current work focuses on validating imported legacy content. Validation does not require the new database to look like the old databases. It requires checking that the imported content keeps the correct meaning, relationships, translations, images, and traceability.
-
-Use the `backward_compatibility` value on imported records as the main bridge from Inventory records back to legacy source rows.
+Validation does not require the Inventory to look like the legacy databases. It checks that the imported content keeps its meaning, relationships, translations, images and traceability. The `backward_compatibility` value of an imported record is the bridge back to its legacy source row.

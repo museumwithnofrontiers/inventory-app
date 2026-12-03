@@ -16,51 +16,59 @@ nav_order: 6
 
 ## Common tasks
 
-For the tasks every site shares, see [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
+Every text is Markdown, not HTML: `*italic*`, `**bold**`, `[text](https://…)` for a link ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)). Other tasks every site shares (replace a picture, link two items…) are in [Everyday tasks]({{ '/user-manual/master/everyday-tasks' | relative_url }}).
 
 ### Edit a monument's Explore text
 
 A monument on Explore shows two texts: its own project's text, and the text written for Explore.
 
 1. Open the monument. On its **Content** tab, in **Translations**, take the row in your language and the **explore** context, then **Edit translation**.
-2. Correct the **Name**, the **Description**, or the credit line **Author, as printed** ("prepared by"). Save.
+2. Correct the **Name**, the **Description**, or the credit line **Author, as printed** ("prepared by"), in Markdown. Select **Save changes**.
 
 The other row (Islamic Art, Baroque Art, Sharing History or Travels) belongs to its own site: change it only if that text is wrong there too.
 
 ### Change how to reach a monument, or its opening hours
 
-The monument's **Visit** tab: **Edit** the row in your language and the **explore** context ([Change visit information]({{ '/user-manual/master/everyday-tasks' | relative_url }}#change-visit-information)).
+1. Open the monument, **Visit** tab.
+2. Select **Edit** on the row in your language and the **explore** context, or **New visit information** to add one (choose the **Language** and the *explore* **Context**).
+3. Correct **How to reach**, **Opening hours**, **Practical information** or the contact lines, then save.
 
 ### Add a monument to a location
 
-1. Open the location (**Browse collection tree** → **EXPLORE with MWNF** → its country → the location).
-2. On its **Items** tab, select **Attach**, pick the monument, set its **Display order**. Save.
-3. If the placement stands for several Explore monuments, **View appearance** → **Explore monuments** lists them, with their position on the map and their museums.
+1. Open the location (**Inventory → Browse collection tree** → **EXPLORE with MWNF** → its country → the location).
+2. On its **Items** tab, select **Attach**, pick the monument, set its **Display order**, then **Attach**.
+3. To see which Explore monuments the placement stands for, select **View appearance** on its row, then **Explore monuments**: it lists them, with their position on the map and their museums.
+
+The Explore monuments of a placement came with the import. One added in the panel doesn't reach the site: ask the team.
 
 ### Reorder the locations of an itinerary
 
 1. Open the itinerary, **Related collections** tab.
-2. **Edit** a location's link and change its **order**.
+2. **Edit** a location's link and change its **order**, then save.
 
-Don't link a location created in the panel: the export would fail. Ask the team first ([Things to know](#things-to-know)).
+Don't link a collection created in the panel: the export would fail. Ask the team first ([Things to know](#things-to-know)).
 
 ### Edit a museum shown on Explore
 
 Explore shows the partners that hold the items, and the museums named on the placements.
 
 1. Find the partner: on the item's **Core Information**, select the **Partner**.
-2. **Translations** tab, **Edit translation** in your language: the name, **Also known as**, the description.
-3. **Visit information** tab: its opening hours and how to reach it.
+2. **Translations** tab, **Edit translation** in your language: the **Name** (a one-line field), **Also known as**, the **Description**. Select **Save changes**.
+3. **Visit information** tab: **Edit** the row for its opening hours and how to reach it.
 
-More in [Edit a partner]({{ '/user-manual/master/everyday-tasks' | relative_url }}#edit-a-partner).
+### Edit the texts of a theme, a country, a location or an itinerary
 
-### Hide a theme
+1. Open the collection in **Browse collection tree** → **EXPLORE with MWNF**.
+2. **Translations** tab, **Edit translation** on the language's row (in the *explore* context).
+3. Correct the **Title**, **Subtitle**, **Description** or **Introduction**, then **Save changes**.
 
-Open the theme, **Edit**, **Publishing**, turn **Draft** on. Everything under it is hidden.
+### Hide a theme, a location or an itinerary
+
+Open the collection, **Edit**, **Publishing**, turn **Draft** on, **Save changes**. Everything under it is hidden.
 
 ### Add an item to a filter
 
-On the item's **Content** tab, **Tags**, **Attach** the tag of category *filter*.
+On the item's **Content** tab, in **Tags**, select **Attach** and pick the tag of category *filter*.
 
 ## What makes up the site
 
@@ -79,7 +87,7 @@ Everything is under **EXPLORE with MWNF** (purpose *Explore root*) in the collec
 
 ## How an itinerary is put together
 
-An itinerary doesn't hold its locations as child collections: it **links** them, in order, on its **Related collections** tab ([Related collections]({{ '/user-manual/master/collections' | relative_url }}#related-collections)).
+An itinerary doesn't hold its locations as child collections: it **links** them, in order, on its **Related collections** tab ([Related collections]({{ '/user-manual/master/collections' | relative_url }}#related-collections)). **Attach** adds a link with its **kind** and **order**, **Edit** changes them, **Detach** removes the link.
 
 ![The locations of an itinerary, as related collections]({{ '/user-manual/images/related-collections.png' | relative_url }})
 
@@ -98,20 +106,23 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 | A monument's page | The monument's own text (its Islamic Art, Baroque Art, Sharing History or Travels translation) **and** its *explore* translation, which Explore shows apart: name, description, how to reach, information, "prepared by" (the **Author, as printed** line). |
 | How to reach a monument, opening hours | The monument's **Visit** tab, in the *explore* context ([Visit information]({{ '/user-manual/master/partners' | relative_url }}#visit-information)). |
 | The monuments of a location | The location's **Items** tab. A placement can stand for several Explore monuments: the appearance page's **Explore monuments** button lists them, with their position on the map and their museums. |
-| The order of an itinerary's monuments, and their texts | The itinerary's placements and their texts. |
+| The order of an itinerary's monuments | The placements' **Display order**. |
+| A monument's text in an itinerary | The text its Explore monument points to (an Explore, Travels or museum text of the monument). The placement's own texts (**View appearance** → **Translations**) are not used on Explore. |
 | The filters | The **tags** of category *filter*. |
 | Museums | The partners holding the items, and the museums named on the placements. A museum's **Also known as** and its visit information are shown. |
-| A collection's texts | Its **Translations** in the *explore* context. |
+| A collection's texts | Its **Translations**. |
+| The travel books of the travel page | Not in the panel: the instance file (below). A book that names its publication links to the book's page on the Books site. |
 
 ## Things to know
 
-- **A draft theme isn't shown.** A theme is shown only when **Draft** is off. A collection that isn't shown hides everything under it.
-- **Itineraries need their settings.** An itinerary is shown only if it has Explore's itinerary settings in the instance file (below).
-- **Linking a new collection breaks the export.** The related-collection links still travel under the linked collection's legacy code. Linking a collection that has none, for example one created in the panel, makes the export fail. Ask the team before linking a new collection.
+- **A draft collection isn't shown.** A theme, a country, a territory, a location or an itinerary with **Draft** on is hidden, with everything under it.
+- **Itineraries need their settings.** An itinerary or a sub-itinerary is shown only if it has Explore's itinerary settings in the instance file (below). An itinerary that isn't thematic also needs at least one linked **Location**.
+- **Linking a new collection breaks the export.** The related-collection links are read through the linked collection's legacy code. Linking a collection that has none, for example one created in the panel, or one of the wrong kind, makes the export fail, even on a draft collection. Ask the team before linking a new collection.
+- **Explore monuments and museums come from the import.** An Explore monument or a museum without a legacy code is left out.
 
 ## Settings outside the panel
 
-In `scripts/exporters/instances/explore.json`, written from legacy:
+In `scripts/exporters/instances/explore.json`, which came from the legacy databases:
 
 - the **home page**: banners and featured partnerships;
 - the **travel** page: travel books, tours, accommodation, guided visits, websites;

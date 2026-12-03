@@ -7,48 +7,41 @@ nav_order: 1
 
 # Inventory Principles
 
-MWNF Inventory replaces several overlapping legacy systems with one content base. The goal is not to reproduce each old application. The goal is to preserve museum content in a stable model that all MWNF applications can use.
+MWNF Inventory is one content base for several MWNF websites that each had their own legacy database. It keeps museum content in a stable model that every MWNF application uses, instead of reproducing each legacy application.
 
-## The central decision
+## Content, not application concerns
 
-The Inventory stores content. It does not store every concern that legacy systems mixed into the same databases.
+The Inventory stores content:
 
-Content includes:
-
-- objects and monuments;
-- details and pictures;
+- objects and monuments, their details and pictures;
 - partners and contributors;
-- collections, exhibitions, galleries, trails, itineraries, regions, and locations;
-- translations, glossary entries, timelines, links, tags, images, media, and documents.
+- collections: projects, exhibitions, galleries, themes, trails, itineraries, regions and locations;
+- translations, glossary entries, timelines, item links, links, tags, images, documents and publications.
 
-The Inventory excludes application-only concerns such as website layout settings, old navigation configuration, server configuration, local client behavior, and temporary operational data.
+It does not store what belongs to an application: website layout and navigation, a site's own settings, server configuration or temporary operational data. A site's settings live in its instance file under `scripts/exporters/instances/`.
 
 ## One content base, many applications
 
-Legacy applications often keep their own representation of content. Inventory reverses that pattern. The same content record can serve the back-office, management API, future read-only API, and public front-end clients.
+The same record serves the back-office, the management API, the MCP server and the public websites. Each website is built from a data package that its exporter produces from the Inventory.
 
-This makes content validation more important than application imitation. When you validate the import, check whether the content is correct in the Inventory model, not whether the old tables have been copied one by one.
+When you validate the import, check whether the content is right in the Inventory model, not whether the legacy tables were copied one by one.
 
-## One record can appear in many places
+## One record, many places
 
-An object can belong to a project collection and also appear in a gallery, itinerary, thematic cycle, or related-content list. The Inventory keeps one Item and connects it to those places through Collections, Item Links, Tags, and parent-child relationships.
-
-This removes unnecessary duplication while preserving editorial structure.
+An object can belong to a project collection and also appear in a gallery, an itinerary, an Explore theme or a related-content list. The Inventory keeps one Item and connects it to those places through Collections, placements, Item Links, Tags and parent-child relationships. This removes duplication and keeps the editorial structure.
 
 ## Text depends on language and context
 
-The same content can have different text for different languages and editorial contexts. A context describes the purpose of the text, such as default content, a project context, Explore, Travels, or a Thematic Gallery context.
+The same content can have different texts for different languages and editorial uses. Language answers "which language is this?". Context answers "for which use is this text written?": the default context, a project's context, Explore, Travels or a gallery's context.
 
-Language answers "Which language is this?" Context answers "For which use is this text written?"
+## Ready or not
 
-## Legacy identity remains visible
+A record that is not ready for any website is a draft. No exporter publishes a draft Item, a draft Item text, or a draft Collection and what is under it. Each website decides what else it shows.
 
-Imported records keep a `backward_compatibility` value. This value names the source database, table, and key values that produced the Inventory record.
+## Legacy identity stays visible
 
-Use this value during validation. It is the clean bridge between the new model and the legacy systems.
+An imported record keeps a `backward_compatibility` value naming the source database, table and key values. It is the bridge between the Inventory and the legacy systems during validation, and the panel turns it into links to the legacy pages.
 
 ## The back-office is Filament
 
-The back-office is `/admin`, built with Filament, and it is the application's only user interface: `/` redirects to it. The earlier Blade/Livewire interface under `/web` was retired in milestone M8; see [ADR 003](../adr/003-filament-only-admin).
-
-The management API remains maintained, but it is not the primary human interface.
+The back-office is the Filament panel at `/admin`. It is the application's only user interface, and `/` redirects to it. The management API is for programmatic access; it is switched off unless the deployment enables it. See [ADR 003]({{ '/adr/003-filament-only-admin' | relative_url }}) for the reasons.

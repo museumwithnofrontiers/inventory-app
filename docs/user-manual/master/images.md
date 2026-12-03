@@ -63,7 +63,9 @@ Select **Edit** on the image's row.
 | **Burned on the picture** | The copyright line written into the picture itself. **Leave it blank** in the normal case: the picture then gets the copyright of the record's **project**, or, without one, "© Museum With No Frontiers". Fill it only when this picture needs another line. |
 | **Picture credit** | The picture's own credit, where it is not the burned line. The item sheets print it instead of the burned line. It is never burned into the picture. |
 | **Photographer** | The photographer's name, as printed. |
-| **Translations** | The picture's texts per language: **caption**, **name**, **date**, **museum**, **location**, and **credit** and **photographer** where they differ by language. Select **Add a language** to add one. |
+| **Translations** | The picture's texts per language: **caption**, **name**, **date**, **museum**, **location**, and **credit** and **photographer** where they differ by language. Select **Add a language** to add one. The **caption** is a Markdown text box; the other lines are one-line fields. |
+
+The image's own fields are one-line fields too. Write Markdown, not HTML, in all of them ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)).
 
 When the burned line changes, the websites get the new picture by themselves: its public address stays the same, and the next visitor receives the new version.
 

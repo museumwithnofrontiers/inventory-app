@@ -27,7 +27,7 @@ The same museum can appear more than once in the **Partners** list, once per leg
 | **Type** | Museum, institution, individual… |
 | **Country**, **Project** | |
 | **Monument item** | For a partner that is a monument: the monument item. |
-| **Category** | Legacy's partner category, used by Sharing History. |
+| **Category** | The partner's category, as imported. |
 | **Featured** | The Portal's own selection: the partner is shown in the featured strip of Explore and the galleries. |
 | **City** | The city as Sharing History's partner list prints it, for every language. |
 | **Latitude**, **Longitude**, **Map zoom** | The partner's position on the maps. |
@@ -44,6 +44,16 @@ The same museum can appear more than once in the **Partners** list, once per leg
 | **Links** | The partner's website, shop, virtual visit… |
 | **Visit information** | How to visit the partner (below). |
 | **Contacts** | The partner's contact persons. |
+
+### Editing the partner's texts
+
+1. On the partner's **Translations** tab, select **Edit translation** on the row of your language (most partners have one context, *Default Context*). To add a language, select **Create**.
+2. Correct the fields, then select **Save changes**:
+   - **Basic Information**: **Name** and **City (display)** are one-line fields; **Also known as** and **Description** are Markdown text boxes.
+   - **Address**: **Address line 1**, **Address line 2** and **Postal code** are one-line fields; **Address notes** is a text box.
+   - **Contact Information**: **Contact name**, **Phone**, **Fax**, **General email**, **Press email** and **Website** are one-line fields; **Contact notes** is a text box.
+
+Write Markdown, not HTML ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)).
 
 ### Participations: whether a site lists the partner
 
@@ -64,7 +74,7 @@ The **Type** column says where a participation came from. Only the links of type
 
 ### Contacts
 
-The **Contacts** tab holds the partner's contact persons: name, title, e-mail, phone, fax, in legacy's order (contact person 1, 2…). Some sites print the first two. These are personal data: change them only at the partner's request, and never copy them anywhere else.
+The **Contacts** tab holds the partner's contact persons: name, title, e-mail, phone, fax, in their order (contact person 1, 2…). Some sites print the first two. These are personal data: change them only at the partner's request, and never copy them anywhere else.
 
 ## Visit information
 
@@ -87,4 +97,4 @@ Each row is for one language and one context. **New visit information** adds a r
 | **Contact** | **Institution** | The institution responsible for the place. |
 | | **Contact**, **Phone**, **Fax**, **E-mail**, **Website** | The place's contact lines. |
 
-Every text is kept as written. As for the item translations, edit the row in the context of the site you maintain.
+**How to reach**, **Address**, **Opening hours**, **Practical information**, **Institution** and **Contact** are Markdown text boxes; **Phone**, **Fax**, **E-mail** and **Website** are one-line fields. Every text is kept as written, in Markdown, not HTML. As for the item translations, edit the row in the context of the site you maintain.

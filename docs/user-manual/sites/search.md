@@ -9,7 +9,7 @@ nav_order: 10
 # Global search
 {: .no_toc }
 
-The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, and its index is loaded into the search engine from the published package ([ADR 005]({{ '/adr/005-global-search' | relative_url }})).
+The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, and its index is loaded into the search engine from the published package.
 
 1. TOC
 {:toc}
@@ -18,9 +18,23 @@ The global search site searches the items of every MWNF website at once. It is b
 
 There is nothing to maintain for the search itself.
 
-- **Make an item findable:** put it on a site, as that site's family page says. The search takes it with the next release.
-- **Correct what a result says:** correct the item's text on its own site ([Correct an item's text]({{ '/user-manual/master/everyday-tasks' | relative_url }}#correct-an-items-text)).
-- **Remove an item from the search:** take it off its sites, or make it a draft ([Hide something from the sites]({{ '/user-manual/master/everyday-tasks' | relative_url }}#hide-something-from-the-sites)).
+### Make an item findable
+
+Put the item on a site, as that site's family page says (for a gallery: place it in the gallery's collection; for Discover Islamic Art: give it the site's project). Make sure neither the item nor its translation is a **Draft**. The search takes it with the next release.
+
+### Correct what a result says
+
+A result shows the item's texts. Correct them in the item's translation:
+
+1. Open the item. On its **Content** tab, in **Translations**, take the row in your language and the context of the item's **Project**.
+2. Select **Edit translation**, correct the text (**Basic Text** for the name and description, **Object Details** for the other lines), in Markdown, not HTML.
+3. Select **Save changes**.
+
+### Remove an item from the search
+
+- From every site and the search: open the item, **Edit**, turn **Draft** on, **Save changes**.
+- One language only: turn **Draft** on in that translation.
+- An item that no site shows is left out of the search too: detaching it from the collections that put it on a site also removes it ([Hide something from the sites]({{ '/user-manual/master/everyday-tasks' | relative_url }}#hide-something-from-the-sites)).
 
 ## What it contains
 
@@ -33,12 +47,14 @@ So there is nothing to place for the search: an item is searchable when it is on
 
 Per language:
 
-- the name the item's own site gives it, and its other names: its texts in other contexts, the **Alternate name**, the **Name in the original language**;
-- the descriptions, type, holder, dates, location, dynasty, artist, history, keywords and materials lines;
+- the name the item's own site gives it, and its other names: its names in every context, the **Alternate name**, the **Name in the original language**;
+- the descriptions of every context and the **Short description**;
+- the type, holder and owner, dates (and the artist's period of activity), location (and place of production, provenance and region), dynasty, artist (and workshop, patrons, architects, scribe), history, keywords and materials lines;
 - the **tags** of the categories keyword, material, type, artist, dynasty, subject and theme;
-- the partner's and the country's names, reference numbers, and the item's first picture.
+- the partner's and the country's names;
+- the reference numbers, the legacy code and the UUID, which must be typed exactly.
 
-Bibliographies, credits and copyright lines are not searched.
+The item's first picture is shown in the result, not searched. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
 ## Things to know
 

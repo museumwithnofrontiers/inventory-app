@@ -21,17 +21,17 @@ The Filament 5 panel at `/admin` (on Livewire 4) is the application's only user 
 
 ## Authorization model
 
-The policies in `app/Policies/` are the only authorization mechanism, on the panel, the REST API and the MCP server alike. A user holds exactly one role (`app/Enums/Role.php`: Visitor, Manager of Data, Manager of Users, Superadmin), and the role carries the permissions the policies read (`app/Enums/Permission.php`).
+The policies in `app/Policies/` are the only authorization mechanism, on the panel, the REST API and the MCP server alike. A user holds at most one role (`app/Enums/Role.php`: Visitor, Manager of Data, Manager of Users, Superadmin), and the role carries the permissions the policies read (`app/Enums/Permission.php`).
 
 1. Panel access needs an active account (verified, approved, not suspended) and the `access-admin-panel` permission.
-2. Navigation and resource visibility ask the policies: a resource's `getViewAnyAuthorizationResponse()` returns `Gate::inspect('viewAny', static::getModel())`. Filament reads its `get*AuthorizationResponse()` methods and no longer calls `can*()` overrides, so a resource or relation manager overrides the response methods, never a `can*()` method.
+2. Navigation and resource visibility ask the policies: a resource's `getViewAnyAuthorizationResponse()` returns `Gate::inspect('viewAny', static::getModel())`. Filament reads the `get*AuthorizationResponse()` methods, not `can*()` overrides, so a resource or relation manager overrides the response methods, never a `can*()` method (a test enforces it). Navigation shows a resource only when `canViewAny()` allows it.
 3. Records and actions ask the policies too. Every data model has a policy (`App\Policies\DataPolicy`); a model without one is denied, in Filament as everywhere else. A custom action carries `->visible()` and `->authorize()` from its policy.
 
-Relation managers use `App\Filament\Concerns\AuthorizesRelationMutations`: every mutation needs `update` on the record that owns the relation. Filament itself checks only `isReadOnly()` for Attach, Detach, Associate and Dissociate, so the concern routes those through the same check (`getDefaultActionAuthorizationResponse()`).
+Relation managers use `App\Filament\Concerns\AuthorizesRelationMutations`: every mutation needs `update` on the host record, the record the manager sits on. Filament itself checks only `isReadOnly()` for Attach, Detach, Associate and Dissociate, so the concern routes those through the same check (`getDefaultActionAuthorizationResponse()`).
 
 ## Panel defaults
 
-The panel keeps Filament 3's defaults where Filament 4 changed them (`AdminPanelProvider::keepFilament3Defaults()`):
+`AdminPanelProvider::keepFilament3Defaults()` sets these panel-wide defaults, which differ from Filament 5's own:
 - sections, grids and fieldsets span the whole row;
 - table filters apply at once (not deferred);
 - the page size offers "All";
@@ -60,5 +60,6 @@ Put new Filament tests under `tests/Filament/`.
 
 ## Business references
 
-- [Inventory Principles](../understanding/inventory-principles) explains why Filament is the main back-office.
-- [Core Model](../understanding/core-model) explains the entities shown in Filament resources.
+- [Inventory Principles]({{ '/understanding/inventory-principles' | relative_url }}) explains what belongs in the Inventory.
+- [Core Model]({{ '/understanding/core-model' | relative_url }}) explains the entities shown in Filament resources.
+- [Relation Managers]({{ '/frontend-filament/relation-managers' | relative_url }}) gives the conventions every relation manager follows.

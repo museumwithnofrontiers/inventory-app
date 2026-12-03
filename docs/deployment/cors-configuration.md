@@ -9,266 +9,76 @@ nav_order: 6
 
 ## Overview
 
-Cross-Origin Resource Sharing (CORS) allows the API to accept requests from frontend applications hosted on different domains. This is essential when deploying client applications separately from the API backend, such as on GitHub Pages, Netlify, or other hosting platforms.
+Browsers block a script on one origin from reading the responses of another, unless the server answers with Cross-Origin Resource Sharing (CORS) headers that allow it. A front-end application served from another domain therefore needs its origin allowed before it can call the REST API.
 
-## Problem Solved
-
-By default, web browsers block cross-origin HTTP requests initiated from scripts for security reasons. Without proper CORS configuration:
-
-- Frontend applications on different domains cannot access the API
-- Authentication requests fail
-- AJAX calls return CORS errors in browser console
-- API endpoints return "No 'Access-Control-Allow-Origin' header" errors
+CORS here covers the REST API only (`/api/*`). The API itself is off unless `API_ENABLED=true`; while it is off, every `/api` route answers 404 whatever the CORS setting.
 
 ## Configuration
 
-### Environment Variable
-
-Set the `CORS_ALLOWED_ORIGINS` environment variable in your `.env` file:
+Set `CORS_ALLOWED_ORIGINS` in the `.env`, as a comma-separated list of origins:
 
 ```bash
 # Single origin
-CORS_ALLOWED_ORIGINS=https://metanull.github.io
+CORS_ALLOWED_ORIGINS=https://app.example.org
 
-# Multiple origins (comma-separated)
-CORS_ALLOWED_ORIGINS=https://metanull.github.io,https://app.example.com
+# Multiple origins
+CORS_ALLOWED_ORIGINS=https://app.example.org,http://localhost:5173
 
-# Development and production origins
-CORS_ALLOWED_ORIGINS=http://localhost:5174,https://metanull.github.io/inventory-management-ui
-
-# Empty value = no origins allowed (default - only same-origin allowed)
+# Empty: no cross-origin access (the default)
 CORS_ALLOWED_ORIGINS=
 ```
 
+An origin is a scheme, a host and, when it is not the default, a port: `https://example.github.io`, never `https://example.github.io/some-site/`. No trailing slash.
+
+On the VPS the `.env` is `/opt/inventory/shared/.env`. The configuration is cached, so the change takes effect at the next deploy, or at once after `php artisan optimize` in `/opt/inventory/current`. In development, put the variable in a `.env` at the repository root and restart `app`.
+
 ### How It Works
 
-The CORS configuration in `config/cors.php`:
+`config/cors.php`, applied by Laravel's built-in CORS middleware:
 
-1. Reads `CORS_ALLOWED_ORIGINS` environment variable
-2. Parses comma-separated origin URLs
-3. Applies CORS headers to API routes (`api/*`)
-4. Enables credential support for cookie-based authentication
+| Setting | Value |
+|---|---|
+| `paths` | `api/*` |
+| `allowed_origins` | The entries of `CORS_ALLOWED_ORIGINS`, trimmed, empty ones dropped |
+| `allowed_origins_patterns` | none |
+| `allowed_methods`, `allowed_headers` | all |
+| `exposed_headers` | none |
+| `max_age` | `0`: preflight responses are not cached |
+| `supports_credentials` | `true` |
 
-CORS headers applied:
+The API authenticates with OAuth bearer tokens (Laravel Passport), not cookies: a client sends `Authorization: Bearer <token>`.
 
-- `Access-Control-Allow-Origin` - Allowed origin domains
-- `Access-Control-Allow-Methods` - All HTTP methods
-- `Access-Control-Allow-Headers` - All request headers
-- `Access-Control-Allow-Credentials` - Enables cookie/token authentication
-
-## Production Deployment
-
-### For GitHub Pages Client App
-
-If deploying a client application at `https://metanull.github.io/inventory-management-ui/`:
+## Testing the Configuration
 
 ```bash
-CORS_ALLOWED_ORIGINS=https://metanull.github.io
+curl -i -X OPTIONS https://<host>/api/health \
+     -H "Origin: https://app.example.org" \
+     -H "Access-Control-Request-Method: GET"
 ```
 
-**Note**: Use the root domain (`metanull.github.io`), not the full path with subdirectory.
-
-### CI/CD Configuration
-
-Add the `CORS_ALLOWED_ORIGINS` variable to your GitHub environment `MWNF-SVR`:
-
-1. Go to your repository Settings
-2. Navigate to Environments → MWNF-SVR
-3. Add environment variable:
-   - **Name**: `CORS_ALLOWED_ORIGINS`
-   - **Value**: `https://metanull.github.io`
-
-The deployment workflow automatically includes this configuration in the `.env` file.
-
-### Multiple Client Applications
-
-For multiple frontend deployments:
-
-```bash
-# Production, staging, and development clients
-CORS_ALLOWED_ORIGINS=https://metanull.github.io,https://staging.example.com,http://localhost:5174
-```
-
-### Testing the Configuration
-
-After deployment, verify CORS is working:
-
-1. Open browser DevTools Console
-2. Navigate to your client application
-3. Make an API request
-4. Check Network tab for response headers:
-
-   ```
-   Access-Control-Allow-Origin: https://metanull.github.io
-   Access-Control-Allow-Credentials: true
-   ```
-
-5. Verify no CORS errors in Console
-
-## Common CORS Origins
-
-```bash
-# GitHub Pages (user site)
-CORS_ALLOWED_ORIGINS=https://username.github.io
-
-# GitHub Pages (project site)
-CORS_ALLOWED_ORIGINS=https://username.github.io
-
-# Netlify
-CORS_ALLOWED_ORIGINS=https://app-name.netlify.app
-
-# Vercel
-CORS_ALLOWED_ORIGINS=https://app-name.vercel.app
-
-# Custom domain
-CORS_ALLOWED_ORIGINS=https://app.yourdomain.com
-
-# Multiple environments
-CORS_ALLOWED_ORIGINS=https://username.github.io,https://staging.example.com,https://app.example.com
-```
+An allowed origin gets `Access-Control-Allow-Origin: https://app.example.org` and `Access-Control-Allow-Credentials: true` back. Any other origin gets no `Access-Control-Allow-Origin` header, and the browser blocks the response.
 
 ## Security Considerations
 
-⚠️ **Important**: Only allow origins you control. Allowing untrusted origins can lead to:
+Only allow origins you control. A script on an allowed origin can call the API with whatever token it holds.
 
-- Unauthorized API access from malicious sites
-- Data exposure to third parties
-- CSRF attacks if combined with weak authentication
-
-**Best Practices**:
-
-- Use specific domain names, not wildcards
-- Include protocol (`https://`) in origin URLs
-- Regularly audit allowed origins
-- Remove unused origins from configuration
-- Use environment-specific configurations (dev vs. prod)
-- Never use `*` (all origins) in production
+- List exact origins, with their scheme; never `*`.
+- Keep development origins (`http://localhost:...`) out of the VPS configuration.
+- Remove origins that are no longer used.
 
 ## Troubleshooting
 
-### CORS Error in Browser
+### "Blocked by CORS policy" in the Browser
 
-**Error**: "Access to fetch at 'https://api.example.com' from origin 'https://app.example.com' has been blocked by CORS policy"
-
-**Solutions**:
-
-1. Verify origin is in `CORS_ALLOWED_ORIGINS`
-2. Check protocol matches (`http` vs `https`)
-3. Ensure no trailing slashes in origin URLs
-4. Clear Laravel config cache: `php artisan config:clear`
-5. Restart web server after configuration changes
-
-### Credentials Not Included
-
-**Error**: "Credentials flag is 'true', but the 'Access-Control-Allow-Credentials' header is ''"
-
-**Solutions**:
-
-1. Verify `supports_credentials => true` in `config/cors.php`
-2. Ensure frontend sends credentials:
-   ```typescript
-   axios.get("/api/endpoint", { withCredentials: true });
-   ```
-3. Remember the API authenticates with OAuth bearer tokens, not cookies: send `Authorization: Bearer <token>`
-
-### Preflight Request Fails
-
-**Error**: "Response to preflight request doesn't pass access control check"
-
-**Solutions**:
-
-1. Verify `OPTIONS` method is allowed in CORS config
-2. Check web server allows OPTIONS requests
-3. Ensure API routes don't require authentication for preflight
-4. Test with `curl -X OPTIONS` to debug
+1. Check that `API_ENABLED=true`: while it is off, every `/api` route answers 404.
+2. Check that the origin is in `CORS_ALLOWED_ORIGINS` exactly: scheme, host, port, no path, no trailing slash.
+3. Run `php artisan optimize` after changing the `.env`.
 
 ### Mixed Content Errors
 
-**Error**: "Mixed Content: The page at 'https://...' was loaded over HTTPS, but requested an insecure resource"
-
-**Solutions**:
-
-1. Ensure API uses HTTPS in production
-2. Update `APP_URL` to use `https://`
-3. Configure trusted proxies if behind reverse proxy
-4. Check that all asset URLs use HTTPS
-
-## Advanced Configuration
-
-### Custom Headers
-
-Modify `config/cors.php` to expose custom headers:
-
-```php
-'exposed_headers' => ['X-Custom-Header', 'X-Rate-Limit'],
-```
-
-### Preflight Caching
-
-Enable preflight caching to reduce OPTIONS requests:
-
-```php
-'max_age' => 86400, // Cache for 24 hours
-```
-
-### Origin Patterns
-
-For dynamic subdomains, use patterns:
-
-```php
-'allowed_origins_patterns' => ['/^https:\/\/.*\.example\.com$/'],
-```
-
-## Development vs. Production
-
-### Development
-
-```env
-# Allow localhost for development
-CORS_ALLOWED_ORIGINS=http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173
-```
-
-### Production
-
-```env
-# Only allow production domains
-CORS_ALLOWED_ORIGINS=https://metanull.github.io,https://app.example.com
-```
-
-### Environment-Specific .env Files
-
-Use separate `.env` files for each environment:
-
-- `.env.local` - Development
-- `.env.staging` - Staging
-- `.env.production` - Production
+The page is served over HTTPS but calls the API over HTTP. Use the API's `https://` URL, and check that `APP_URL` starts with `https://`. Behind a reverse proxy, see [Trusted Proxy Configuration]({{ '/deployment/trusted-proxies' | relative_url }}).
 
 ## Related Documentation
 
-- [Mozilla CORS Documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS)
-- [Laravel CORS Package](https://github.com/fruitcake/laravel-cors)
-- [Trusted Proxy Configuration](/deployment/trusted-proxies)
-
-## GitHub Pages Deployment Example
-
-Complete workflow for deploying client app to GitHub Pages:
-
-1. **Configure API CORS** (this guide):
-
-   ```bash
-   CORS_ALLOWED_ORIGINS=https://metanull.github.io
-   ```
-
-2. **Deploy API backend** with updated `.env`
-
-3. **Configure client app** with API URL:
-
-   ```env
-   VITE_API_BASE_URL=https://api.example.com
-   ```
-
-4. **Build and deploy** client to GitHub Pages
-
-5. **Test** API access from deployed app
-
-See [GitHub Pages Deployment Guide](https://docs.github.com/en/pages) for client deployment details.
+- [Mozilla CORS documentation](https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS)
+- [Configuration]({{ '/deployment/configuration' | relative_url }}): the other environment variables

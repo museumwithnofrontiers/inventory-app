@@ -25,15 +25,15 @@ Records that many items and collections share: projects, tags, artists, dynastie
 - **Translations**: the project's **name** in each language;
 - tabs listing its **Collections**, **Items** and **Partners**.
 
-Which projects a site shows is decided by the site, not by the project record. No exporter reads the project names yet.
+Which projects a site shows is decided by the site, not by the project record.
 
 ## Tags
 
-**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter…) and, for some, a **language**.
+**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows, a one-line field), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter…) and, for some, a **language**.
 
 ![The Tags list]({{ '/user-manual/images/tags.png' | relative_url }})
 
-Tags drive the search facets and filters of the sites. Each family uses its own categories: the galleries use their own facet tags, Explore its *filter* tags, the Books site its *subject*, *theme* and *audience* tags. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) say which.
+Tags drive the search facets and filters of the sites. Each family uses its own categories: the galleries use their own facet tags, Explore its *filter* tags, the Books site every tag attached to a publication. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) say which.
 
 - To tag an item, open the item's **Content** tab, then **Tags → Attach**. To tag many items, select them in the **Items** list and use the bulk action **Attach tag**.
 - The **keyword line** an item sheet prints is a text in the item's translation, not the tags. Changing the tags doesn't change the line ([Texts and links stay apart]({{ '/user-manual/master/items' | relative_url }}#texts-and-links-stay-apart)).
@@ -44,16 +44,16 @@ Tags drive the search facets and filters of the sites. Each family uses its own 
 
 ![The Artists list, searched for Bernini]({{ '/user-manual/images/artists.png' | relative_url }})
 
-An artist has a **name**, a **period of activity**, and the place and date of **birth** and of **death**. Its page lists the **Items** linked to it.
+An artist has a **name**, a **period of activity**, and the place and date of **birth** and of **death**, all one-line fields on the artist itself (an artist has no translations). Its page lists the **Items** linked to it.
 
 ![An artist's page]({{ '/user-manual/images/artist-view.png' | relative_url }})
 
 ![The items linked to an artist]({{ '/user-manual/images/artist-items.png' | relative_url }})
 
-- **Edit** corrects the artist's record. The change reaches every item linked to it, on the pages that use the links (artist indexes, filters).
+- **Edit** at the top of the artist's page corrects the artist's record; **Save changes** saves it. The change reaches every item linked to it, on the pages that use the links (artist indexes, filters).
 - **Attach** on the **Items** tab links an existing item to the artist; **Detach** removes the link and keeps both records. The item's **Origin** tab does the same from the item's side.
 - The artist **lines** printed on an item sheet are texts in each item's translation ([Artist section]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). Correcting the artist record doesn't rewrite them, and editing a line doesn't rename the artist.
-- Legacy has no artist records, so the import creates none: an artist is created here, by an editor, and linked to its items. An artist is never created from a text by the inventory itself.
+- The import creates no artist records: the legacy databases hold the artist only as a line of text. An artist is created here, by an editor (**New artist** on the list), and linked to its items. The inventory never creates an artist from a text by itself.
 
 ## Dynasties
 
@@ -65,7 +65,7 @@ A dynasty has its years **from** and **to**, in the Common Era (**AD**) and the 
 
 ![A dynasty's page]({{ '/user-manual/images/dynasty-view.png' | relative_url }})
 
-- **Translations**: one per language, with the dynasty's **name**, **Also known as**, the **date descriptions** (AD and AH) as written, its **area**, its **history**, and the authors of its text (author, text copy editor, translator, translation copy editor). **New dynasty translation** adds a language; **Edit** changes one.
+- **Translations**: one per language, with the dynasty's **name**, **Also known as**, the **date descriptions** (AD and AH) as written, its **area**, its **history**, and the authors of its text (author, text copy editor, translator, translation copy editor). **New dynasty translation** adds a language; **Edit** changes one. The name, Also known as and the date descriptions are one-line fields; the area and the history are Markdown text boxes.
 
   ![The translations of the Mamluks]({{ '/user-manual/images/dynasty-translations.png' | relative_url }})
 
@@ -77,8 +77,8 @@ Discover Islamic Art's dynasty browser shows every dynasty, with its texts and i
 
 **Shared Data → Glossaries** holds the glossary terms the sites explain in a pop-up. A term has:
 
-- **Translations**: its **definition** per language;
-- **Spellings**: the forms of the word to look for, per language (*Mihrab*, *Maharib*…);
+- **Translations**: its **definition** per language, a Markdown text box;
+- **Spellings**: the forms of the word to look for, per language (*Mihrab*, *Maharib*…), each a one-line field;
 - **Synonyms**: other terms with the same meaning.
 
 ![The spellings of the glossary term Mihrab]({{ '/user-manual/images/glossary-spellings.png' | relative_url }})
@@ -95,7 +95,7 @@ The inventory links the texts to the glossary **by itself**. When you add or cha
 - a **category** (*Author*, *Source text author*, *Prepared by*, *Curated by*, *Exhibition credits*, *Local coordinator*, *Local team*, *Photo by*, *In cooperation with*, *On the occasion of*, *Main contributors*, *With the support of*): the site prints the credits under their category;
 - a **display order**;
 - **Visible**: a hidden contributor is not exported;
-- **Translations** per language: the **name** as printed, a **description**, a **link** and an alt text;
+- **Translations** per language: the **name** as printed, a **description** (a Markdown text box), a **link** and an alt text (the name, link and alt text are one-line fields);
 - **Images**, such as a sponsor's logo, attached through the image pipeline.
 
 You also reach them from the collection's **Contributors** tab. Names in credits are published on the sites; enter them only as the person agreed to be credited.
@@ -115,7 +115,7 @@ A **timeline** is a list of events for one country, often for one collection (a 
 A **timeline event** (**Inventory → Timeline Events**) has:
 
 - its years **from** and **to**, in AD and AH, or exact dates, and a **display order**. An event with no end year has none: leave **to** empty, not 0;
-- **Translations**: its **name**, **description**, and the date descriptions as written;
+- **Translations**: its **name**, **description**, and the date descriptions as written (the description is a Markdown text box, the others are one-line fields);
 - **Images**, attached through the image pipeline;
 - **Items**: the items that illustrate it. An item's **Timeline** tab shows the same links.
 
@@ -128,16 +128,18 @@ A **link** is an address on the web, attached to an item, a collection or a part
 | **Type** | Video, Audio, Document, Website, Shop, Catalogue entry, Further reading, Virtual visit. |
 | **URL**, **Title**, **Language** | The address, its title, and the language of the page. |
 | **Description**, **Authors** | A short description and its authors, as printed. |
-| **Category** | Legacy's category number; the site shows its name. |
+| **Category** | The category number; the site shows its name. |
 | **Resource type**, **Location**, **Country code**, **Further reading** | Further details some sites print. |
 | **Display order** | |
+
+**Description**, **Authors** and **Further reading** are Markdown text boxes; the other fields are one-line.
 
 ## Publications
 
 **Inventory → Publications** holds the books and catalogues of the Books site, the travel books of Islamic Art and the publications that accompany a trail or an exhibition. A publication has:
 
 - **Core information**: its **category**, its **status** (published, in preparation), its **main language**, project, country and display order;
-- **Translations**: **title**, **subtitle**, **description**, **introduction**, and the **author**, **photography** and **coordination** credits as printed;
+- **Translations**: **title** and **subtitle** (one-line fields), **description**, **introduction**, and the **author**, **photography** and **coordination** credits as printed (Markdown text boxes);
 - **Editions**: one per language and format;
 - **Images**: covers and sample pages;
 - **Documents**: sample and credits PDFs;

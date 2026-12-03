@@ -10,13 +10,14 @@ title: Generated Model Documentation
 
 ## Overview
 
-- ** Total Models:** 59
+- ** Total Models:** 60
 - ** Database Connection:** mysql
-- ** Laravel Version:** 12.72.0
+- ** Laravel Version:** 13.45.0
 
 ## Table of Contents
 
 - [Artist](#artist)
+- [AuditLog](#auditlog)
 - [Author](#author)
 - [AuthorTranslation](#authortranslation)
 - [AvailableImage](#availableimage)
@@ -132,6 +133,62 @@ const UPDATED_AT = 'updated_at';
 - **`items()`**: BelongsToMany [Item](#item)
 
 
+## AuditLog {#auditlog}
+
+**Namespace:** `App\Models\AuditLog`
+
+### Database Table
+
+| Property | Value |
+|----------|-------|
+| **Table Name** | `audit_logs` |
+| **Primary Key** | `id` |
+| **Key Type** | String (UUID) |
+| **Incrementing** | No |
+| **Timestamps** | No |
+
+### Database Schema
+
+| Column | Type | Nullable | Default | Extra |
+|--------|------|----------|---------|-------|
+| `id` | char | Unknown | Unknown |  |
+| `occurred_at` | timestamp | Unknown | Unknown |  |
+| `actor_id` | bigint | Unknown | Unknown |  |
+| `actor_label` | varchar | Unknown | Unknown |  |
+| `channel` | varchar | Unknown | Unknown |  |
+| `action` | varchar | Unknown | Unknown |  |
+| `subject_type` | varchar | Unknown | Unknown |  |
+| `subject_id` | varchar | Unknown | Unknown |  |
+| `subject_label` | varchar | Unknown | Unknown |  |
+| `changes` | json | Unknown | Unknown |  |
+| `ip_address` | varchar | Unknown | Unknown |  |
+
+### Fillable Fields
+
+```php
+['occurred_at', 'actor_id', 'actor_label', 'channel', 'action', 'subject_type', 'subject_id', 'subject_label', 'changes', 'ip_address']
+```
+
+### Attribute Casting
+
+| Attribute | Cast Type |
+|-----------|-----------|
+| `occurred_at` | `datetime` |
+| `changes` | `array` |
+
+### Model Constants
+
+```php
+const CREATED_AT = 'created_at';
+const UPDATED_AT = 'updated_at';
+```
+
+### Relationships
+
+#### Belongs To
+- **`actor()`**: BelongsTo [User](#user)
+
+
 ## Author {#author}
 
 **Namespace:** `App\Models\Author`
@@ -185,6 +242,12 @@ const UPDATED_AT = 'updated_at';
 
 #### Has Many
 - **`translations()`**: HasMany [AuthorTranslation](#authortranslation)
+
+#### Belongs To Many
+- **`itemTranslationsCreditedAsAuthor()`**: BelongsToMany [ItemTranslation](#itemtranslation)
+- **`itemTranslationsCreditedAsTextCopyEditor()`**: BelongsToMany [ItemTranslation](#itemtranslation)
+- **`itemTranslationsCreditedAsTranslator()`**: BelongsToMany [ItemTranslation](#itemtranslation)
+- **`itemTranslationsCreditedAsTranslationCopyEditor()`**: BelongsToMany [ItemTranslation](#itemtranslation)
 
 
 ## AuthorTranslation {#authortranslation}
@@ -715,7 +778,8 @@ const UPDATED_AT = 'updated_at';
 
 | Attribute | Cast Type |
 |-----------|-----------|
-| `level` | `string` |
+| `level` | `App\Enums\PartnerLevel` |
+| `collection_type` | `App\Enums\CollectionPartnerType` |
 | `visible` | `boolean` |
 
 ### Model Constants
@@ -899,6 +963,7 @@ const UPDATED_AT = 'updated_at';
 |-----------|-----------|
 | `display_order` | `integer` |
 | `visible` | `boolean` |
+| `category` | `App\Enums\ContributorCategory` |
 
 ### Model Constants
 
@@ -1080,6 +1145,9 @@ const UPDATED_AT = 'updated_at';
 - **`items()`**: HasMany [Item](#item)
 - **`partners()`**: HasMany [Partner](#partner)
 - **`translations()`**: HasMany [CountryTranslation](#countrytranslation)
+
+#### Belongs To Many
+- **`collections()`**: BelongsToMany [Collection](#collection)
 
 
 ## CountryTranslation {#countrytranslation}
@@ -2371,10 +2439,6 @@ const UPDATED_AT = 'updated_at';
 #### Morph Many
 - **`links()`**: MorphMany [Link](#link)
 
-### Query Scopes
-
-- **`visible()`**
-
 
 ## PartnerContact {#partnercontact}
 
@@ -2772,14 +2836,6 @@ const UPDATED_AT = 'updated_at';
 
 #### Belongs To Many
 - **`collections()`**: BelongsToMany [Collection](#collection)
-
-### Query Scopes
-
-- **`isEnabled()`**
-- **`isLaunched()`**
-- **`isLaunchDatePassed()`**
-- **`visible()`**
-- **`enabled()`**
 
 
 ## ProjectTranslation {#projecttranslation}

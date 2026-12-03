@@ -3,31 +3,48 @@ layout: default
 title: Testing
 nav_order: 1
 parent: Development
-has_children: true
 ---
 
 # Testing Guide
 
-Every change to the codebase must include tests. This page explains how to run existing tests and how to write new ones following established patterns.
+Every change to the codebase includes tests. This page explains how the suites are organised, how to run them, and the patterns new tests follow.
+
+## Test Suites
+
+`phpunit.xml` defines seven suites, one per top-level directory of `tests/`:
+
+| Suite | Directory | What it covers |
+|---|---|---|
+| `Unit` | `tests/Unit/` | Models, form requests, policies, services and helpers |
+| `Api` | `tests/Api/`, `tests/Pub/` | The management API, the MCP server (`tests/Api/Mcp/`) and the public picture URL `/pub` |
+| `Filament` | `tests/Filament/` | The `/admin` panel: resources, relation managers, pages, widgets, authorization |
+| `Configuration` | `tests/Configuration/` | Configuration, security headers and generated files, such as the OpenAPI document |
+| `Console` | `tests/Console/` | Artisan commands |
+| `Event` | `tests/Event/` | Events and listeners, such as the image and document pipelines |
+| `Integration` | `tests/Integration/` | Multi-step workflows across several parts |
+
+CI runs every suite on each pull request that touches the backend.
 
 ## Running Tests
 
+Run the tests in the Docker dev environment, never with a PHP installed on the host:
+
 ```bash
-# Run all backend tests (parallel for speed)
-composer ci-test
+# Every suite, in parallel
+docker compose exec app composer test
 
-# Run a specific test suite
-php artisan test tests/Unit
-php artisan test tests/Feature
-php artisan test tests/Integration
+# One suite
+docker compose exec app php artisan test --testsuite=Filament --parallel
 
-# Run a single test file
-php artisan test tests/Feature/Api/Item/IndexTest.php
+# One file or directory
+docker compose exec app php artisan test tests/Api/Resources/ItemTest.php
 ```
+
+`scripts/Invoke-Check.ps1 -Check test` and its `test-*` variants run the same commands for you.
 
 ### On Windows with Docker Desktop: run from a volume
 
-Docker Desktop reads a bind-mounted Windows folder through the WSL2 VM's file share, and that share is slow for the many small PHP files a test run loads. Measured on 4 CPUs, the whole suite takes about 55 minutes from the bind mount and 7.5 minutes from a volume; 10 Filament tests take 152 s and 13 s. `scripts/Invoke-VolumeCheck.ps1` copies the checkout into a Docker volume first (about 10 to 20 s) and runs one check there:
+Docker Desktop reads a bind-mounted Windows folder through the WSL2 VM's file share, which is slow for the many small PHP files a test run loads. `scripts/Invoke-VolumeCheck.ps1` copies the checkout into a Docker volume first and runs one check there, which is much faster:
 
 ```powershell
 .\scripts\Invoke-VolumeCheck.ps1 -Check pint
@@ -43,40 +60,52 @@ Each check uses its own volume, so the three can run at the same time. PHPStan k
 
 ```
 tests/
-├── Feature/
-│   └── Api/
-│       └── [Entity]/
-│           ├── AnonymousTest.php     # Unauthenticated access
-│           ├── IndexTest.php         # GET /api/[entity]
-│           ├── ShowTest.php          # GET /api/[entity]/{id}
-│           ├── StoreTest.php         # POST /api/[entity]
-│           ├── UpdateTest.php        # PUT/PATCH /api/[entity]/{id}
-│           └── DestroyTest.php       # DELETE /api/[entity]/{id}
-├── Integration/                      # Cross-cutting workflow tests
-└── Unit/
-    └── [Entity]/
-        └── FactoryTest.php           # Model factory and constraint tests
+├── Api/
+│   ├── Resources/          # one file per API resource: ItemTest.php, PartnerTest.php...
+│   ├── Traits/             # shared API test traits (authentication, CRUD, images, permissions)
+│   ├── Middleware/         # authentication and authorization middleware
+│   └── Mcp/                # the inventory MCP server
+├── Pub/                    # /pub/{filename}
+├── Filament/
+│   ├── Resources/          # one file per Filament resource
+│   ├── RelationManagers/
+│   ├── Pages/              # login, registration, verification, two-factor, profile
+│   ├── Authorization/
+│   └── Concerns/           # InteractsWithAdminPanel and other helpers
+├── Unit/
+│   ├── Models/
+│   ├── Requests/
+│   ├── Policies/
+│   └── Services/
+├── Configuration/
+├── Console/
+├── Event/
+├── Integration/
+└── Traits/                 # shared traits, such as IssuesOAuthTokens
 ```
+
+Tests are grouped by domain, not by HTTP method: one file holds every test of a resource. `tests/README.md` describes the layout and the shared traits in more detail.
 
 ## Key Principles
 
-- **Write tests for all new functionality** — no untested code enters `main`.
-- **Follow existing patterns** — look at a similar entity's tests and replicate the structure.
-- **Use `RefreshDatabase`** — every test starts with a clean database.
-- **Use factories** — `.create()` for records that need to be in the database, `.make()->toArray()` for request payloads.
-- **Authenticate** — use `$this->actingAs(User::factory()->create())` for authenticated endpoints.
-- **Test behaviour, not framework internals** — focus on your business logic, not on whether Laravel works.
+- **Write tests for all new functionality**: no untested code enters `main`.
+- **Follow existing patterns**: look at a similar entity's tests and replicate the structure.
+- **Start from a clean database**: use `RefreshDatabase`.
+- **Use factories**: `create()` for records that need to be in the database, `make()->toArray()` for request payloads.
+- **Authenticate through the shared helpers**: `AuthenticatesApiRequests` for the API, the `create*User()` helpers of `InteractsWithAdminPanel` for the panel. They create a user with the permissions the test needs.
+- **Fake the image disks**: the base `TestCase` already fakes the originals disk; fake `local` (uploads) and `public` (pictures) yourself when a test touches them, and dispatch real events.
+- **Test behaviour, not framework internals**: focus on the business logic, not on whether Laravel works.
 
 ## What Reviewers Look For
 
-1. **Coverage** — new features and bug fixes have corresponding tests.
-2. **Isolation** — each test is independent; no test depends on another.
-3. **Clarity** — descriptive test names that explain the scenario being tested.
-4. **Edge cases** — validation failures, missing records, and permission denials are tested.
+1. **Coverage**: new features and bug fixes have corresponding tests.
+2. **Isolation**: each test is independent; no test depends on another.
+3. **Clarity**: descriptive test names that explain the scenario being tested.
+4. **Edge cases**: validation failures, missing records and permission denials are tested.
 
 ---
 
 For related information, see:
 
-- [Contributing Guide](contributing) — PR workflow and quality standards
-- [Backend Guidelines]({{ '/guidelines/' | relative_url }}) — Coding conventions
+- [Contributing Guide](contributing): PR workflow and quality standards
+- [Backend Guidelines]({{ '/guidelines/' | relative_url }}): coding conventions

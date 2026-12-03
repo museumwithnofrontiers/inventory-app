@@ -5,11 +5,11 @@ parent: Deployment Guide
 nav_order: 7
 ---
 
-# Testing & Troubleshooting Guide
+# Testing & Troubleshooting
 
 {: .no_toc }
 
-Comprehensive guide for testing the application and troubleshooting common issues in development and production environments.
+How to check that the application works, locally and on the VPS, and what to do about the common failures.
 
 ## Table of Contents
 
@@ -22,629 +22,181 @@ Comprehensive guide for testing the application and troubleshooting common issue
 
 ## Testing the Application
 
-### Development Environment Testing
+### Test Suites
 
-#### Quick Health Check
+The tests are Pest tests, run against SQLite `:memory:`: `phpunit.xml` forces it, so they never touch a real database.
 
-```bash
-# Start development environment
-composer dev
-
-# Test API health endpoint
-curl http://localhost:8000/api/health
-
-# Test the admin panel: / redirects to /admin, then to its login
-curl -I http://localhost:8000
-curl -I http://localhost:8000/admin/login
-
-# Test Vite development server (the admin panel's theme)
-curl http://localhost:5173/@vite/client
-```
-
-#### Database Testing
+| Suite | Covers |
+|---|---|
+| `Unit` | Classes on their own |
+| `Api` | The REST API |
+| `Filament` | The admin panel |
+| `Configuration` | The configuration files |
+| `Console` | The Artisan commands |
+| `Event` | Events and listeners |
+| `Integration` | Flows across several parts |
 
 ```bash
-# Check database connection
-php artisan tinker
->>> DB::connection()->getPdo();
-
-# Test migrations
-php artisan migrate:status
-
-# Test seeding
-php artisan db:seed --class=CountrySeeder
+docker compose exec app composer test                         # every suite
+docker compose exec app php artisan test --testsuite=Filament # one suite
+docker compose exec app composer check                        # Pint, PHPStan, then every suite
 ```
 
-#### Admin Panel Testing
+CI (`.github/workflows/continuous-integration.yml`) runs each suite in its own job, with coverage, when backend files change. It also checks the code style, the PHP version agreement, the committed OpenAPI document and the theme build.
+
+### Quick Check of the Local Stack
 
 ```bash
-# Build the panel's theme, the only front-end asset
-npm run build
-
-# Run the panel's tests (Filament suite)
-php artisan test --testsuite=Filament
+docker compose ps                                   # every service running, migrate exited 0
+curl -I http://localhost:8010/                      # 302 to /admin
+curl -I http://localhost:8010/admin/login           # 200
+curl -I http://localhost:8010/up                    # 200: the application boots
+docker compose exec app php artisan migrate:status
+docker compose exec app php artisan about
 ```
 
-### Production Environment Testing
+### Quick Check of the VPS
 
-#### Server Configuration Test
+Each deploy ends with a smoke check: `/` must redirect to `/admin` and `/admin/login` must answer 200. By hand:
 
 ```bash
-# Test Apache configuration
-apache2ctl configtest
-
-# Test Nginx configuration
-nginx -t
-
-# Test PHP-FPM
-systemctl status php8.5-fpm
+curl -I https://inventory.metanull.eu/
+curl -I https://inventory.metanull.eu/admin/login
+curl -I https://inventory.metanull.eu/up
 ```
 
-#### Application Testing
+The response headers include `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options` and `Content-Security-Policy`.
+
+## Troubleshooting the Local Stack
+
+### A Service Does Not Start
 
 ```bash
-# Test database connectivity
-php artisan tinker --execute="DB::connection()->getPdo();"
-
-# Test storage permissions
-php artisan storage:link
-
-# Test cache functionality
-php artisan cache:clear
-php artisan config:cache
-
-# Test queue functionality
-php artisan queue:work --once
+docker compose ps -a
+docker compose logs migrate
+docker compose logs app
 ```
 
-#### Performance Testing
+`app`, `worker` and `docs-model` wait for `migrate` to exit successfully. When a migration fails, `migrate`'s log says why; fix it, then `docker compose up -d` again.
 
-```bash
-# Test response times
-curl -w "@curl-format.txt" -o /dev/null -s http://your-domain.com/api/projects
+### Port Already in Use
 
-# Create curl-format.txt:
-echo "     time_namelookup:  %{time_namelookup}\n
-        time_connect:  %{time_connect}\n
-     time_appconnect:  %{time_appconnect}\n
-    time_pretransfer:  %{time_pretransfer}\n
-       time_redirect:  %{time_redirect}\n
-  time_starttransfer:  %{time_starttransfer}\n
-                     ----------\n
-          time_total:  %{time_total}\n" > curl-format.txt
-```
-
-#### Security Testing
-
-```bash
-# Test SSL configuration
-curl -I https://your-domain.com
-
-# Test security headers
-curl -I https://your-domain.com | grep -E "(X-Content-Type-Options|X-Frame-Options|Strict-Transport-Security)"
-
-# Test API authentication
-curl -X GET http://localhost:8000/api/projects \
-     -H "Accept: application/json" \
-     -H "Authorization: Bearer invalid_token"
-```
-
-## Troubleshooting Common Issues
-
-### Development Environment Issues
-
-#### Port Already in Use
-
-**Problem**: `Address already in use` error when starting development servers.
-
-**Solution**:
+The stack publishes `8010` (nginx), `3337` (MySQL), `8026` and `1026` (Mailpit), all on `127.0.0.1`. Stop whatever owns the port, or change the published port in `compose.yml`.
 
 ```powershell
-# Check what's using the port
-netstat -ano | findstr :8000
-
-# Kill the process (replace PID with actual process ID)
-taskkill /PID 1234 /F
+Get-NetTCPConnection -LocalPort 8010 -ErrorAction SilentlyContinue |
+    Select-Object -ExpandProperty OwningProcess -Unique
 ```
 
-#### Database Connection Failed
-
-**Problem**: `SQLSTATE[HY000] [2002] Connection refused`
-
-**Solution**:
+### Class Not Found, Stale Configuration
 
 ```bash
-# For SQLite (development)
-# Check if database file exists
-touch database/database.sqlite
-
-# Check .env configuration
-DB_CONNECTION=sqlite
-DB_DATABASE=database/database.sqlite
-
-# For MySQL/MariaDB
-# Check service status
-systemctl status mysql
-
-# Test connection manually
-mysql -u your_user -p -h localhost your_database
+docker compose exec app composer dump-autoload
+docker compose exec app php artisan optimize:clear
 ```
 
-#### NPM/Node.js Issues
+`vendor/` lives in the `dev-vendor` volume, not in the checkout. After a dependency change, run `docker compose run --rm --no-deps app composer install`.
 
-**Problem**: `Module not found` or `Cannot resolve dependency` errors.
+### Queued Jobs Never Run
 
-**Solution**:
+The `worker` service consumes the queue. Check it is running, and restart it after changing a job's code:
 
 ```bash
-# Clear npm cache
-npm cache clean --force
-
-# Delete node_modules and package-lock.json
-rm -rf node_modules package-lock.json
-
-# Reinstall dependencies
-npm install
-
-# For Windows PowerShell:
-Remove-Item -Recurse -Force node_modules, package-lock.json
-npm install
+docker compose ps worker
+docker compose restart worker
+docker compose exec app php artisan queue:status
 ```
 
-#### Vite Build Errors
+### Mail Does Not Arrive
 
-**Problem**: `Build failed` or `TypeScript errors` during build.
+In development every message goes to Mailpit, at `http://localhost:8026`. Nothing leaves the machine.
 
-**Solution**:
+### Start From an Empty Database
+
+The dev database is disposable:
 
 ```bash
-# Check TypeScript configuration
-npm run type-check
-
-# Clear Vite cache
-rm -rf node_modules/.vite
-
-# For Windows:
-Remove-Item -Recurse -Force node_modules\.vite
-
-# Update dependencies
-npm update
-
-# Build with detailed output
-npm run build -- --mode development
+docker compose down -v
+docker compose up -d
 ```
 
-#### PHP Artisan Errors
+`down -v` removes the `inventory_*` volumes only. The staging volumes (`inventory-staging-*`) are external and survive it.
 
-**Problem**: `Class not found` or `ReflectionException` errors.
+## Troubleshooting the VPS
 
-**Solution**:
+### A Deploy Fails
+
+Read the failed step in the `Deploy to OVH` run. `deploy.sh` prints `[DEPLOY]` lines; the last one names the problem.
+
+| Message | Cause | Fix |
+|---|---|---|
+| `scripts/deploy.sh and release.tar.gz come from different commits` | The Build run, the checkout and the artifact disagree | Start the deploy again with the right Build run ID |
+| `SSH auth rejected` | `VPS_SSH_KEY` or `VPS_SSH_USER` is wrong | Fix the secrets of the `inventory.metanull.eu` environment |
+| `... is not writable. Run provision.sh first.` | `/opt/inventory` is missing or not owned by `deploy` | Run `scripts/provision.sh` as root |
+| `Could not give ... to the www-data group` | `deploy` is not in `www-data`, or does not own the file | Run `provision.sh`, or give the file back to `deploy` |
+| `The available-images disk resolves to 'public'` | `AVAILABLE_IMAGES_DISK=public` in the `.env` | Set it to `image-originals`, or remove the line, then deploy again |
+| `Smoke check FAILED` | The new release does not answer | Read the application log; the release is already live, so fix forward or roll back ([Production Deployment]({{ '/deployment/production-deployment' | relative_url }})) |
+
+Every check before the `current` symlink is swapped leaves the previous release serving.
+
+### 500 Internal Server Error
 
 ```bash
-# Clear all Laravel caches
-php artisan optimize:clear
-
-# Regenerate autoload files
-composer dump-autoload
-
-# Clear specific caches
-php artisan config:clear
-php artisan route:clear
-php artisan view:clear
-php artisan cache:clear
+tail -n 100 /opt/inventory/shared/storage/logs/laravel.log
+tail -n 100 /var/log/nginx/error.log
 ```
 
-### Production Environment Issues
+Check that `/opt/inventory/shared/.env` exists, is owned by `deploy:www-data` with mode `640`, and has an `APP_KEY`. After editing it, run `php artisan optimize` in `/opt/inventory/current`.
 
-#### 500 Internal Server Error
+### 502 Bad Gateway
 
-**Problem**: Generic server error in production.
-
-**Investigation**:
+Nginx cannot reach PHP-FPM:
 
 ```bash
-# Check Laravel logs
-tail -f storage/logs/laravel.log
-
-# Check web server error logs
-# Apache:
-tail -f /var/log/apache2/error.log
-
-# Nginx:
-tail -f /var/log/nginx/error.log
-
-# Check PHP-FPM logs
-tail -f /var/log/php8.5-fpm.log
-```
-
-**Common Solutions**:
-
-```bash
-# Fix file permissions
-chown -R www-data:www-data storage bootstrap/cache
-chmod -R 775 storage bootstrap/cache
-
-# Check .env file exists and is readable
-ls -la .env
-
-# Ensure application key is set
-php artisan key:generate
-
-# Clear and rebuild caches
-php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-#### 502 Bad Gateway (Nginx)
-
-**Problem**: Nginx cannot connect to PHP-FPM.
-
-**Investigation**:
-
-```bash
-# Check PHP-FPM status
 systemctl status php8.5-fpm
-
-# Check socket permissions
-ls -la /var/run/php/
-
-# Check Nginx configuration
-nginx -t
+ls -l /run/php/php8.5-fpm.sock
 ```
 
-**Solutions**:
+The socket in `/etc/nginx/snippets/inventory-php-handler.conf` must match the installed PHP-FPM.
+
+### 413 Request Entity Too Large
+
+Nginx refused an upload larger than its `client_max_body_size`, which `provision.sh` does not set. Raise it, and PHP's `upload_max_filesize` and `post_max_size`, above `UPLOAD_IMAGES_MAX_SIZE` (20 MB by default).
+
+### Queued Jobs Never Run
 
 ```bash
-# Restart PHP-FPM
-systemctl restart php8.5-fpm
-
-# Check socket path in Nginx config matches PHP-FPM
-# Nginx: fastcgi_pass unix:/var/run/php/php8.5-fpm.sock;
-# PHP-FPM: listen = /var/run/php/php8.5-fpm.sock
-
-# Fix socket permissions
-chown www-data:www-data /var/run/php/php8.5-fpm.sock
+systemctl status inventory-queue
+tail -n 100 /opt/inventory/shared/storage/logs/queue-worker.log
 ```
 
-#### Database Connection Issues
+### Database Connection Refused
 
-**Problem**: `Connection refused` or `Access denied` in production.
+MySQL listens on `127.0.0.1` only. Check `systemctl status mysql`, and that the `DB_*` values in the `.env` match `/home/deploy/.inventory-db-credentials`.
 
-**Investigation**:
+### Certificate Problems
 
 ```bash
-# Test database connection
-mysql -u your_user -p -h your_host your_database
-
-# Check database service
-systemctl status mysql
-
-# Check network connectivity
-telnet your_db_host 3306
+certbot certificates
+systemctl list-timers certbot.timer
 ```
 
-**Solutions**:
+Re-running `provision.sh` retries a certificate that could not be issued, then rewrites the Nginx site.
+
+## Information to Include When Asking for Help
 
 ```bash
-# Check database credentials in .env
-DB_HOST=correct_host
-DB_DATABASE=correct_database
-DB_USERNAME=correct_user
-DB_PASSWORD=correct_password
-
-# Grant database permissions
-GRANT ALL PRIVILEGES ON your_database.* TO 'your_user'@'%';
-FLUSH PRIVILEGES;
-
-# Check firewall rules
-ufw status
+docker compose exec app php artisan about
+docker compose exec app php artisan migrate:status
+tail -n 50 storage/logs/laravel.log
 ```
 
-#### Static Assets Not Loading
-
-**Problem**: CSS/JS files return 404 errors.
-
-**Investigation**:
-
-```bash
-# Check if build files exist
-ls -la public/build/
-
-# Check web server configuration
-# Verify static file handling is configured
-```
-
-**Solutions**:
-
-```bash
-# Rebuild frontend assets
-npm run build
-
-# Check Vite configuration
-# Ensure build outputs to public/build/
-
-# Verify web server static file configuration
-# Apache: Check mod_rewrite and .htaccess
-# Nginx: Check location blocks for static files
-
-# Clear browser cache
-# Force refresh: Ctrl+F5
-```
-
-#### SSL Certificate Issues
-
-**Problem**: `SSL certificate verify failed` or `ERR_CERT_AUTHORITY_INVALID`.
-
-**Investigation**:
-
-```bash
-# Check certificate validity
-openssl x509 -in /path/to/certificate.crt -text -noout
-
-# Test SSL configuration
-curl -I https://your-domain.com
-
-# Check certificate chain
-openssl s_client -connect your-domain.com:443 -showcerts
-```
-
-**Solutions**:
-
-```bash
-# Renew certificate (Let's Encrypt)
-certbot renew
-
-# Install intermediate certificates
-# Ensure certificate chain is complete
-
-# Update web server configuration
-# Point to correct certificate files
-
-# Restart web server
-systemctl restart apache2  # or nginx
-```
-
-### Performance Issues
-
-#### Slow Response Times
-
-**Investigation**:
-
-```bash
-# Enable query logging
-# In .env: LOG_LEVEL=debug
-
-# Monitor database queries
-php artisan db:monitor
-
-# Check server resources
-top
-htop
-iostat
-```
-
-**Solutions**:
-
-```bash
-# Enable OPcache
-# In php.ini:
-opcache.enable=1
-opcache.memory_consumption=256
-
-# Optimize database
-php artisan migrate:status
-# Add missing indexes
-
-# Enable caching
-# In .env:
-CACHE_STORE=redis
-# or
-CACHE_STORE=file
-
-# Optimize Laravel
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-#### High Memory Usage
-
-**Investigation**:
-
-```bash
-# Monitor memory usage
-free -h
-cat /proc/meminfo
-
-# Check PHP memory usage
-php -m | grep memory
-```
-
-**Solutions**:
-
-```bash
-# Increase PHP memory limit
-# In php.ini:
-memory_limit = 512M
-
-# Optimize database queries
-# Use eager loading to prevent N+1 queries
-
-# Enable garbage collection
-# In PHP-FPM pool:
-pm.max_requests = 1000
-```
-
-### Development Script Issues
-
-#### Composer dev Issues
-
-**Problem**: Composer script fails to execute.
-
-**Solutions**:
-
-```bash
-# Check Node.js and npm availability
-node --version
-npm --version
-
-# Check if concurrently is installed
-npx concurrently --version
-
-# Use alternative start method
-php artisan serve &
-php artisan queue:listen --tries=1 &
-npm run dev
-
-# Debug composer script
-composer dev --verbose
-```
-
-## Diagnostic Commands
-
-### System Information
-
-```bash
-# PHP information
-php --version
-php --modules
-php --ini
-
-# Composer information
-composer --version
-composer info
-
-# Node.js information
-node --version
-npm --version
-
-# Database information
-mysql --version
-php artisan --version
-
-# Web server information
-apache2 -v
-nginx -v
-```
-
-### Laravel Diagnostics
-
-```bash
-# Application information
-php artisan about
-
-# Environment information
-php artisan env
-
-# Database status
-php artisan migrate:status
-
-# Queue status
-php artisan queue:monitor
-
-# Cache status
-php artisan cache:table
-```
-
-### Log Analysis
-
-```bash
-# View recent Laravel logs
-tail -100 storage/logs/laravel.log
-
-# Monitor logs in real-time
-tail -f storage/logs/laravel.log
-
-# Search for errors
-grep -i error storage/logs/laravel.log
-
-# Analyze access patterns
-grep -E "GET|POST" /var/log/apache2/access.log | tail -100
-```
-
-## Testing Checklist
-
-### Pre-deployment Checklist
-
-- [ ] All tests pass (`php artisan test --parallel`)
-- [ ] Code style is correct (`.\vendor\bin\pint`)
-- [ ] No security vulnerabilities (`composer audit`, `npm audit`)
-- [ ] The admin panel's theme builds (`npm run build`)
-- [ ] Database migrations run without errors (`php artisan migrate`)
-- [ ] Environment configuration is correct
-- [ ] SSL certificate is valid and installed
-- [ ] Web server configuration is tested
-- [ ] Monitoring and logging are configured
-
-### Post-deployment Checklist
-
-- [ ] `/` redirects to `/admin`, and `/admin/login` loads (the OVH deploy checks both)
-- [ ] API endpoints respond correctly
-- [ ] Database operations work
-- [ ] File uploads function properly
-- [ ] User authentication works
-- [ ] Static assets load correctly
-- [ ] SSL certificate is working
-- [ ] Security headers are present
-- [ ] Performance is acceptable
-- [ ] Monitoring alerts are configured
-
-### Development Environment Checklist
-
-- [ ] PHP 8.2+ is installed with required extensions
-- [ ] Composer is installed and working
-- [ ] Node.js 18+ and npm are installed
-- [ ] Database connection is working
-- [ ] Storage directories have correct permissions
-- [ ] Development servers start successfully
-- [ ] Hot module replacement works
-- [ ] Tests run successfully
-- [ ] Code quality tools work
-
----
-
-## Getting Help
-
-### Community Resources
-
-- **Laravel Documentation**: [https://laravel.com/docs](https://laravel.com/docs)
-- **Filament Documentation**: [https://filamentphp.com/docs/3.x](https://filamentphp.com/docs/3.x)
-- **Vite Documentation**: [https://vitejs.dev/guide/](https://vitejs.dev/guide/)
-
-### Project-Specific Help
-
-- **GitHub Issues**: [https://github.com/museumwithnofrontiers/inventory-app/issues](https://github.com/museumwithnofrontiers/inventory-app/issues)
-- **API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Development Guide**: [Development Setup](development-setup)
-
-### Diagnostic Information for Support
-
-When seeking help, include:
-
-```bash
-# System information
-php --version
-composer --version
-node --version
-npm --version
-
-# Laravel information
-php artisan about
-
-# Error logs
-tail -50 storage/logs/laravel.log
-
-# Environment information (sanitized)
-cat .env | grep -v PASSWORD | grep -v KEY | grep -v SECRET
-```
+Never paste the `.env`: it holds the database password and the app key.
 
 ---
 
 ## Next Steps
 
-- [Configuration]({{ '/deployment/configuration' | relative_url }}) - Application configuration
-- [Development Setup]({{ '/deployment/development-setup' | relative_url }}) - Development environment
-- [Server Configuration]({{ '/deployment/server-configuration' | relative_url }}) - Web server setup
-
+- [Development Setup]({{ '/deployment/development-setup' | relative_url }}) - The local stack
+- [Production Deployment]({{ '/deployment/production-deployment' | relative_url }}) - The deploy pipeline and rollback
+- [Server Configuration]({{ '/deployment/server-configuration' | relative_url }}) - The services on the VPS

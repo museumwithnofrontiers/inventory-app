@@ -57,7 +57,7 @@ Everything a site prints about an item, apart from its pictures and its links, i
 
 The **context** says which site family the text was written for. The *Aleppo Room* has two English texts: one in the *Discover Islamic Art* context and one in the *Explore Islamic Art Collections* context.
 
-- A site prints the translation in the context of the item's **project**. A gallery that borrows an Islamic Art object still prints its *Discover Islamic Art* text.
+- A site prints the translation in the context of the item's **project**. A gallery that borrows an Islamic Art object still prints its *Discover Islamic Art* text. When the item has no text in that context in a language, some sites take its text of another context in that language.
 - Some sites also read a second context. Explore and Travels, for example, read their own context for the texts written for them. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) say which.
 - The **★** column marks the translation in the default language and the default context. Some items have none: their texts are all in a site context. **Create default translation** creates one. You don't need it to maintain a site.
 
@@ -79,11 +79,26 @@ The form is in folded sections. Select a section's heading to unfold it.
 
 ### Writing a text
 
-The texts are written in Markdown, and every text box in the panel formats it while you type: `*italic*` shows in italics, `**bold**` in bold, a `# heading` larger. The marks stay visible, and what is saved is exactly the text in the box. The buttons above a box (bold, italic, strikethrough, link, heading, quote, code, lists, table, undo, redo) only type those marks for you.
+**Every text is stored as Markdown, never as HTML.** The sites print the text as Markdown, and the panel shows it the same way.
 
+The larger text boxes, such as **Description**, are Markdown editors. They format the text while you type: `*italic*` shows in italics, `**bold**` in bold, a `# heading` larger. The marks stay visible, and what is saved is exactly the text in the box. The buttons above a box (bold, italic, strikethrough, link, heading, quote, code, lists, table, undo, redo) only type those marks for you.
+
+The marks you need:
+
+| To get | Type |
+|---|---|
+| *italic* | `*italic*` |
+| **bold** | `**bold**` |
+| a link | `[the text shown](https://www.example.org/)` |
+| a heading | `## Heading` at the start of a line |
+| a list | one item per line, each starting with `- ` (or `1. ` for a numbered list) |
+| a new paragraph | an empty line |
+| a line break | a new line |
+
+- **HTML is not applied.** A tag such as `<i>`, `<b>` or `<br>` is shown as typed, in the panel and on the websites. Use the Markdown marks instead.
+- A character that is also a mark, such as `*` or `[`, needs a `\` in front of it to show as itself: `\*`.
 - A text box never takes a picture: pictures go through the image pipeline (see [Images and documents]({{ '/user-manual/master/images' | relative_url }})).
-- HTML typed in a text, such as `<i>`, is not applied: the panel and the websites show it as typed.
-- One-line fields, such as **Name**, stay plain boxes.
+- **One-line fields are plain boxes**, without the buttons. In an item translation these are **Name**, **Dates**, **Location**, **Dimensions** and **Place of production**. They are read as Markdown too, so `*…*` there shows in italics; keep them to one line.
 
 ### Which field is which text
 
@@ -94,7 +109,7 @@ Each field holds one text, **as the site prints it**. Nothing is computed from a
 | **Basic Text** | **Name** | The item's title. |
 | | **Alternate name** | Another name ("also known as", "other name"). |
 | | **Description** | The main text. Markdown: `*italic*`, `**bold**`, links. |
-| | **Short description** | A second, shorter text, where legacy had one. |
+| | **Short description** | A second, shorter text, where the record has one. |
 | **Object Details** | **Type** | The kind of object or monument as a text ("Ceramics", "Mosque"). |
 | | **Dates** | The date line ("c. Hegira 930–35 / c. AD 1530–35"). |
 | | **Location** | Where it was made or found, or where the monument stands. |
@@ -110,7 +125,7 @@ Each field holds one text, **as the site prints it**. Nothing is computed from a
 | | **Bibliography** | |
 | | **Catalogue references** | Catalogue codes and citations as written. |
 | **Monument** | **History** | The monument's history. |
-| **Artist** | **Artist**, **Period of activity**, **Date** and **Place of birth**, **Date** and **Place of death**, **Workshop**, **Scribe**, **Patrons**, **Architects** | The artist lines as printed. The Artist links are on the item's **Origin** tab. |
+| **Artist** | **Artist**, **Period of activity**, **Date of birth**, **Place of birth**, **Date of death**, **Place of death**, **Workshop**, **Scribe**, **Patrons**, **Architects** | The artist lines as printed. The Artist links are on the item's **Origin** tab. |
 | **Notices and rights** | **Notice**, **External notice** | Sharing History's notices. |
 | | **Image rights** | The rights line of the object's pictures. |
 | | **External sources**, **Name in the original language**, **Holding institution (original language)**, **Archival reference** | Sharing History's additional lines. |
@@ -118,7 +133,7 @@ Each field holds one text, **as the site prints it**. Nothing is computed from a
 | | **…, as printed** | The credit lines as the site prints them. |
 | **Legacy & Metadata** | Legacy code, extra data | Technical. Leave them as they are. |
 
-Not every kind of item uses every field. Objects use nearly all of them. Monuments use the descriptive ones and the history. Details and pictures use the name, description, dates and location: **a picture's caption is its translation**. [Item types and their translation columns]({{ '/models/item-types' | relative_url }}) gives the figures.
+Not every kind of item uses every field. Objects use nearly all of them. Monuments use the descriptive ones and the history. Details and pictures use the name, description, dates and location: **a picture's caption is its translation**. [Item types and their translation columns]({{ '/models/item-types' | relative_url }}) shows which fields each type uses.
 
 ![Object Details unfolded: type, dates, location, dimensions, materials]({{ '/user-manual/images/item-translation-object-details.png' | relative_url }})
 
@@ -164,7 +179,15 @@ To change a caption, edit the picture item's translation, not the parent's.
 
 ## Related items
 
-The **Links** tab lists the item's links to other items: the related objects of an item sheet, or the related pictures of an exhibition picture. Each link has a context and a text per language: **Description (source → target)** and **Reciprocal description (target → source)**, the justification a site prints next to the related item. The menu entry **Item Links** lists every link.
+The **Links** tab lists the item's links to other items, in two tables: **Outgoing links** and **Incoming links**. They are the related objects of an item sheet, or the related pictures of an exhibition picture. Each link has a context and, on the link's own **Translations** (**View link** on its row), a text per language: **Description (source → target)** and **Reciprocal description (target → source)**, the justification a site prints next to the related item. The menu entry **Item Links** lists every link.
+
+To add a link:
+
+1. On the first item's **Links** tab, above **Outgoing links**, select **New item item link**.
+2. Pick the **Target item** and the **Context** (the imported links use *Default Context*). Select **Create**.
+3. Select **View link** on the new row. In its **Translations**, select **New item item link translation**, choose the **Language**, write the two descriptions, and save.
+
+The item sheets of the galleries and exhibitions show the links created in the panel. The related pictures of an exhibition theme show only the links that came with the import.
 
 ## Tags, artists, dynasties
 

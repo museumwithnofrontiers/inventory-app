@@ -8,40 +8,32 @@ permalink: /models/
 
 # Database Models
 
-{: .note }
+The model reference is generated from the Laravel models and the database schema by `php artisan docs:models`. It is one page, [Generated Model Documentation]({{ '/_model/' | relative_url }}), with a section per model.
 
-> **Auto-Generated Documentation:** Model documentation is automatically generated from Laravel models using `php artisan docs:model`.
+## What it includes
 
-This section contains complete documentation for all database models in the application.
+For each model:
 
-## Navigation
+- **Database table** and **schema**: columns, types and constraints;
+- **Fillable** and **guarded** fields;
+- **Attribute casting**;
+- **Model constants**;
+- **Relationships**: belongs to, has many, belongs to many and the others;
+- **Query scopes**.
 
-The model documentation is organized by category. Use the navigation sidebar or visit the sections below:
+## Regenerating it
 
-- [All Models (Alphabetical)]({{ site.baseurl }}/\_model/)
-
-## What's Included
-
-The auto-generated documentation includes:
-
-- **Database Schemas** - Table structures with column types and constraints
-- **Relationships** - BelongsTo, HasMany, BelongsToMany, and polymorphic relationships
-- **Fillable Fields** - Mass-assignable attributes
-- **Attribute Casting** - Type casting for model attributes
-- **Query Scopes** - Custom query methods
-- **Pivot Tables** - Many-to-many relationship details
-
-## Regenerating Documentation
-
-To regenerate the model documentation after schema changes:
+After a change to a model or the schema, regenerate the page from the project root:
 
 ```bash
-php artisan docs:model --force
+php artisan docs:models --force
 ```
 
-This updates all model documentation files in the `_model/` directory.
+It writes `docs/_model/index.md`. Do not edit that file by hand.
 
----
+## Pages in this section
 
-{: .fs-6 .fw-300 }
-For complete model details, see the [Generated Model Documentation]({{ site.baseurl }}/\_model/).
+- [Item types and their translation columns]({{ '/models/item-types' | relative_url }}): which item translation columns each item type uses.
+- [Extra census]({{ '/models/extra-census' | relative_url }}): how much legacy data is still held in `extra` columns, and the check that keeps it from growing.
+
+For what each record means, see [Core Model]({{ '/understanding/core-model' | relative_url }}).

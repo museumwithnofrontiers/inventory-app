@@ -9,7 +9,10 @@ nav_order: 0.5
 # Everyday tasks
 {: .no_toc }
 
-Short recipes for the tasks that work the same on every site. Each one gives the steps, then points to the chapter that explains the background. Your [site family manual]({{ '/user-manual/sites/' | relative_url }}) has the tasks that are specific to your sites, and it links back here for these.
+Short recipes for the tasks that work the same on every site. Each one gives the steps, then points to the chapter that explains the background. Your [site family manual]({{ '/user-manual/sites/' | relative_url }}) has the tasks that are specific to your sites.
+
+{: .note }
+Every text is Markdown: `*italic*`, `**bold**`, `[text](https://…)` for a link. HTML such as `<i>` is not applied. See [Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text).
 
 1. TOC
 {:toc}
@@ -29,7 +32,7 @@ Background: [Finding records]({{ '/user-manual/master/getting-started' | relativ
 1. Open the item.
 2. On its **Content** tab, find the **Translations** table. Pick the row with the **language** you want **and the context of your site** (for example *Discover Islamic Art*, *explore*, *Travels*). Your site family page says which context your site prints.
 3. Select **Edit translation** at the end of the row.
-4. Unfold the section that holds the text (**Basic Text** for the name and description, **Object Details** for the date, materials and dynasty lines…) and correct it.
+4. Unfold the section that holds the text (**Basic Text** for the name and description, **Object Details** for the date, materials and dynasty lines…) and correct it. Write Markdown, not HTML: `*italic*`, `**bold**` ([Writing a text]({{ '/user-manual/master/items' | relative_url }}#writing-a-text)).
 5. Select **Save changes**.
 
 {: .important }
@@ -43,7 +46,7 @@ Background: [Translations]({{ '/user-manual/master/items' | relative_url }}#tran
 
 1. Open the item. On its **Content** tab, in **Translations**, select **Create**.
 2. Choose the **Language** and your site's **Context**.
-3. Fill in at least the **Name** and the **Description**, and the other lines your site prints (copy the layout of an existing language).
+3. Fill in at least the **Name** and the **Description**, and the other lines your site prints (copy the layout of an existing language). Write Markdown, not HTML.
 4. Turn **Draft** off when the text is ready, then select **Create**.
 
 A new translation starts as a draft, and a draft is left out of the sites. Leave it on while the text is unfinished.
@@ -78,7 +81,7 @@ On exhibition pages, Explore itineraries and Travels trails, the text and captio
 1. Open the collection (the exhibition theme, the itinerary, the trail).
 2. On its **Items** tab, find the item's row and select **View appearance** (scroll the table to the right).
 3. In **Translations**, select **Edit** on the language's row, or **Add a language**.
-4. Correct the **Description**, the **Caption** or the **Caption of the item** lines, then save.
+4. Correct the **Description**, the **Caption** or the **Caption of the item** lines (Markdown, not HTML), then save.
 
 ![The texts of a placement in one language]({{ '/user-manual/images/placement-texts.png' | relative_url }})
 
@@ -102,7 +105,7 @@ Ask first what makes it appear on your site:
 | an item from one gallery, exhibition or location | **Detach** its placement in that collection. |
 | an item from every site | Open the item, **Edit**, turn **Draft** on, **Save changes**. Its pictures and details go with it. |
 | one language of an item | Turn **Draft** on in that translation. |
-| an exhibition, a theme, a trail | Open the collection, **Edit**, **Publishing** section, turn **Draft** on. Everything under it is hidden too. |
+| an exhibition, a theme, a trail | Open the collection, **Edit**, **Publishing** section, turn **Draft** on, **Save changes**. Everything under it is hidden too. Sharing History is the exception: there, Draft hides nothing and marks only its exhibitions as unpublished ([Sharing History]({{ '/user-manual/sites/sharinghistory' | relative_url }}#things-to-know)). |
 | a partner from a site's partner list | Its participation: **Visible** off ([Show or hide a partner on a site](#show-or-hide-a-partner-on-a-site)). |
 
 Draft is not a takedown: the images stay reachable at their public address. Ask the team if a picture must be withdrawn.
@@ -112,7 +115,7 @@ Background: [Draft for items]({{ '/user-manual/master/items' | relative_url }}#d
 ## Edit a partner
 
 1. Find the partner. The same museum can exist once per project: in **Inventory → Partners**, check the **Project** column and open the record of your site's project.
-2. **Name, description, address, contact lines:** **Translations** tab, the row in your language (most partners have one context, *Default Context*), **Edit translation**, then **Save changes**.
+2. **Name, description, address, contact lines:** **Translations** tab, the row in your language (most partners have one context, *Default Context*), **Edit translation**, correct the texts (Markdown, not HTML; the name, city, address and contact lines are one-line fields), then **Save changes**.
 3. **Type, country, city, map position:** **Edit** at the top of the page.
 4. **Website, shop, virtual visit:** **Links** tab: **Edit** a link, or **New link**.
 5. **Opening hours and directions:** see [Change visit information](#change-visit-information).
@@ -145,8 +148,8 @@ Background: [Participations]({{ '/user-manual/master/partners' | relative_url }}
 ## Change visit information
 
 1. Open the record: a monument (its **Visit** tab), an Explore or Travels location (its **Visit information** tab), or a partner (its **Visit information** tab).
-2. Select **Edit** on the row of your language and context, or create a new row.
-3. Correct **How to reach**, **Address**, **Opening hours**, **Practical information** or the contact lines, then save.
+2. Select **Edit** on the row of your language and context, or **New visit information** to add a row (choose its **Language** and **Context**).
+3. Correct **How to reach**, **Address**, **Opening hours**, **Practical information** or the contact lines (Markdown, not HTML; **Phone**, **Fax**, **E-mail** and **Website** are one-line fields), then save.
 
 Background: [Visit information]({{ '/user-manual/master/partners' | relative_url }}#visit-information).
 
@@ -154,8 +157,8 @@ Background: [Visit information]({{ '/user-manual/master/partners' | relative_url
 
 1. Open the first item, **Links** tab.
 2. Above **Outgoing links**, select **New item item link**, pick the **Target item**, and leave the **Context** as the item's other links have it (the imported ones use *Default Context*). Select **Create**.
-3. On the new link's row, select **View link**. In its **Translations**, select **New item item link translation** for each language.
-4. Write the justification: **Description** (from this item to the target) and, for the way back, **Reciprocal description**. Save.
+3. On the new link's row, select **View link**. In its **Translations**, select **New item item link translation** for each language and choose the **Language**.
+4. Write the justification in Markdown: **Description (source → target)** and, for the way back, **Reciprocal description (target → source)**. Save.
 
 The link shows on the target's **Incoming links** too.
 
@@ -169,7 +172,8 @@ Each of these exists twice: the **line** the site prints, and the **link** that 
 |---|---|
 | The artist or dynasty line on the item sheet | The item's translation, **Artist** or **Object Details → Dynasty** ([Correct an item's text](#correct-an-items-text)). |
 | The item is missing from an artist's or a dynasty's page | The item's **Origin** tab: **Attach** the artist or the dynasty. |
-| The artist's or the dynasty's own text | **Shared Data → Artists** or **Dynasties**, its **Translations** tab. |
+| The artist's own record (name, period of activity, birth and death) | **Shared Data → Artists**, open the artist, **Edit**. |
+| The dynasty's own text | **Shared Data → Dynasties**, open the dynasty, **Translations** tab, **Edit** on the language's row. |
 | The "text by" or "translated by" line | The item's translation, **Contributors**, the **…, as printed** field. |
 | An exhibition's curator or photographer credit | The collection's **Contributors** tab. |
 

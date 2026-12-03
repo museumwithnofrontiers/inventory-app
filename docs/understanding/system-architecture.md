@@ -7,40 +7,46 @@ nav_order: 6
 
 # System Architecture
 
-MWNF Inventory is the content layer that replaces direct dependency on legacy databases. Applications should use Inventory interfaces instead of reading the legacy databases directly.
+MWNF Inventory is the content layer between the legacy databases and the MWNF websites. The websites never read the legacy databases or the Inventory database: they are built from data packages that the exporters produce.
 
 ## Main parts
 
 | Part | Role |
 |---|---|
-| Laravel application | Owns the Inventory model, authentication, authorization, Filament back-office, management API, queues, and generated API documentation. |
-| Filament `/admin` | The application's only user interface: the back-office for authenticated content and account management. `/` redirects to it. |
-| Management API | Authenticated read/write API for programmatic management access. |
-| Importer | Node.js tool that reads legacy databases, transforms content, and writes Inventory records. |
-| Documentation site | Jekyll site that explains the model, import, collaborator orientation, generated OpenAPI reference, and generated model reference. |
-| Future read-only API | Planned API optimized for public and lightweight front-end clients. |
+| Laravel application | Holds the Inventory model, authentication and authorization, the Filament back-office, the management API, the MCP server and queues. |
+| Filament `/admin` | The only user interface: the back-office for content and accounts. `/` redirects to it. |
+| Management API | Authenticated read/write REST API under `/api`, for programmatic access. Switched off unless `API_ENABLED` is set. |
+| Inventory MCP server | Read-only access for AI assistants at `/mcp/inventory`, with an OAuth token and the `access-mcp` permission. |
+| Importer | Node.js tool in `scripts/importer/` that reads the legacy databases, transforms the content and writes Inventory records. `scripts/import-tool/` runs it end to end. |
+| Exporters | One Node.js exporter per website in `scripts/exporters/`. Each reads the Inventory database and writes a static JSON data package, published on npm under `@museumwnf`. |
+| Viewers | The websites in `scripts/viewers/`, built from their data packages. |
+| Global search | A Meilisearch service loaded from the `@museumwnf/search-data` package. |
+| Documentation site | This Jekyll site: model, import, collaborator orientation, the generated API reference and the generated model reference. |
 
 ## Data flow
-
-Legacy databases feed the importer. The importer writes normalized content into Inventory. Content managers work through Filament. Programmatic management tools use the management API. Public clients should later use the read-only API, which is designed around delivery needs rather than raw database structure.
 
 ```text
 Legacy databases and files
         |
         v
-Importer transformation
+Importer (stage, then ship)
         |
         v
 Inventory database and Laravel model
         |
         +--> Filament /admin back-office
         +--> Management API
-        +--> Future read-only API
-        +--> Documentation and validation references
+        +--> Inventory MCP server
+        +--> Exporters --> data packages on npm --> websites and search
 ```
 
-## Why a read-only API is separate
+Content managers work in the panel. Programmatic tools use the management API or the MCP server. Each exporter shapes the content for its website: it denormalizes it, resolves its relations and leaves out drafts, so a website needs no database and no API at runtime.
 
-The management API reflects the management model and supports authenticated create, update, and delete workflows. The planned read-only API has a different purpose. It should shape content for fast public consumption, reduce client-side joins, and return data in forms that lightweight applications can use directly.
+## Why exporters
 
-This keeps the Inventory model clean while still allowing public clients to receive practical responses.
+The Inventory model is shaped for managing content. A website needs content shaped for display, and each site needs it differently. An exporter per site keeps that shaping out of the model: the Inventory stays one clean model, and each site gets ready-to-use data. A site's own settings live in its instance file next to the exporters.
+
+## Further reading
+
+- [Inventory Principles]({{ '/understanding/inventory-principles' | relative_url }}) explains what belongs in the Inventory.
+- [Management API Reference]({{ '/api/' | relative_url }}) describes the API and its authentication.

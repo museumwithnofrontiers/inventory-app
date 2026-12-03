@@ -22,14 +22,15 @@ This guide follows the platform's core principle:
   sharing stays balanced: no site factory, and each site may redefine or
   extend what it shares.
 
-Two exhibitions went through every step: the pilot *Stations of the Levant*
+Two sites are made this way and serve as examples: *Stations of the Levant*
 (instance `pilot-stations-of-the-levant`, live at
 <https://museumwithnofrontiers.github.io/pilot-stations-of-the-levant/>) and
 *The Comics Library* (instance `comics-library`, hosted locally only: its
-pictures may not be published online). Their site notes, in
-`scripts/exporters/instances/`, record their data and decisions. Where a step is
-the same as in the [New Website Recipe](new-website), which covers sites made
-from legacy collections, this guide says so instead of repeating it.
+pictures may not be published online). Their instance files and site notes, in
+`scripts/exporters/instances/`, record their data and decisions. Sites made
+from a legacy collection follow the
+[New Website Recipe]({{ '/deployment/new-website' | relative_url }}) instead;
+several steps below are the same, and are given here in full.
 
 ## Table of Contents
 {: .no_toc .text-delta }
@@ -74,15 +75,16 @@ Agree on these before anyone starts:
 - **Site languages**: the languages the site is built in. **English is
   always one of them**: it is the platform's base language, and the viewer
   hides a record with no English text. Every language needs a title on the
-  root collection and texts for the members. The shared UI texts exist in
-  English only today: viewer-i18n's exhibition bundle covers `en` only.
+  root collection and texts for the members. The shared exhibition UI texts
+  are in English: viewer-i18n's exhibition bundle has a file per language,
+  but those files hold the English texts, apart from a few entries.
 - **Pages**: timeline page or not; which partners the partner list hides;
   welcome popup or not; which tag categories are facets.
 - **Context for site texts.** Either reuse the Default Context, or create a
   context of the site's own (step 1.1). A context of its own lets the curator
   write texts that differ from an item's usual text, for this site only.
 - **Home and banner picture**: which item, or which image file of the site's
-  own (#2793: the site names it in its code).
+  own (the site names it in `src/exhibition.json`, step 5).
 
 **Proof:** a short note, kept as the issue that tracks the site, with the
 answers above.
@@ -102,15 +104,15 @@ exhibition with new pictures is entered on the OVH server's panel.
 Everything below is in the admin panel. Leave **`backward_compatibility`
 empty** on every new record: that field exists only for imported rows.
 
-Keep every new record in **Draft** until review (step 7). A draft collection
-is left out together with everything below it; a draft item or text never
-ships (`scripts/exporters/shared/drafts.mjs`). The export fails if a draft id
-leaks into any file.
+Keep every new record in **Draft** while it is being entered. A draft
+collection is left out together with everything below it; a draft item or
+text never ships (`scripts/exporters/shared/drafts.mjs`). The export fails if
+a draft id leaks into any file.
 
-Until a preview mode exists (step 7), the export and the readiness check see
-nothing in Draft: a draft root fails with "does not exist or is a draft". So
-the Curator switches Draft off (step 7.3) before step 2, once the entry is
-done.
+There is no preview mode: the export and the readiness check see nothing in
+Draft, and a draft root fails with "does not exist or is a draft". So the
+Curator switches Draft off once the entry is done, before step 2. Nothing is
+public until a package version is released and propagated (step 7).
 
 ### 1.1 The context (optional)
 
@@ -137,8 +139,7 @@ collection's texts carry a context too: write them in the site's context
 (step 1.1), or in the Default Context. The site's
 languages are those in which the root has a title. The introduction becomes
 the site's About page. Write the subtitle in
-*subtitle*, never inside the description (the defect #2787 fixes for imported
-data).
+*subtitle*, never inside the description.
 
 ### 1.3 Themes and sub-themes
 
@@ -229,7 +230,7 @@ Use the site's context for links meant for this site. A link ships when its
 source ships and its context is one that R3 reads (rule R8). A target outside
 the site ships as a reference only.
 
-Today these links have no order ([#2791](https://github.com/museumwithnofrontiers/inventory-app/issues/2791)).
+These links have no order.
 
 ### 1.10 Links, contributors, further reading
 
@@ -237,7 +238,7 @@ Today these links have no order ([#2791](https://github.com/museumwithnofrontier
   root or a theme, **Links** tab, with type, title, language and order.
 - **Contributors** (credits, sponsors as named people or bodies): root →
   **Contributors**, with category and translations.
-- **Further reading without a URL**: no home yet ([#2792](https://github.com/museumwithnofrontiers/inventory-app/issues/2792)).
+- **Further reading without a URL**: the panel has no place for it.
 
 **Proof:** step 2 runs with no `error`.
 
@@ -268,11 +269,12 @@ mounted (`-e DATA_PACKAGES_DIR=/dp -v <data-packages>:/dp`).
    ```
 
 2. Export, then check. The example below reads the local staging database on
-   port 3316; adapt `DB_*` to the database that holds the data:
+   port 3316, with the user and password `compose.yml` gives `staging-mysql`;
+   adapt `DB_*` to the database that holds the data:
 
    ```powershell
    docker run --rm -v "${PWD}\scripts\exporters:/x" -w /x/collection-site `
-     -e DB_HOST=host.docker.internal -e DB_PORT=3316 -e DB_USERNAME=inventory -e DB_PASSWORD=secret -e DB_DATABASE=inventory `
+     -e DB_HOST=host.docker.internal -e DB_PORT=3316 -e DB_USERNAME=<user> -e DB_PASSWORD=<password> -e DB_DATABASE=inventory `
      node:24-alpine sh -c "npm ci --no-audit --no-fund && npx tsx src/cli/export.ts --instance examples/<slug>.json --base-url https://inventory.metanull.eu && npx tsx src/cli/check.ts output/<slug> --languages eng"
    ```
 
@@ -298,9 +300,13 @@ mounted (`-e DATA_PACKAGES_DIR=/dp -v <data-packages>:/dp`).
 
 ## Step 3 — Instance file and data package (Inventory developer, then Operator)
 
-This follows the
-[New Website Recipe](new-website) steps 2 and 3 with `collection-site`
-in place of `dxa-exhibition`:
+The same as the
+[New Website Recipe]({{ '/deployment/new-website' | relative_url }}) steps 2
+and 3, with `collection-site` in place of `dxa-exhibition`. Every version of
+a data package is published from
+[data-packages](https://github.com/museumwithnofrontiers/data-packages) by
+merging a pull request; only the first one is published by hand, because
+trusted publishing cannot create a package.
 
 1. **Instance file** in an inventory-app PR:
    `scripts/exporters/instances/<slug>.json` (the five fields above) and a site
@@ -329,29 +335,29 @@ in place of `dxa-exhibition`:
    `-it` will do; npm 11.10 or later has `npm trust`). `npm login` prints a
    link to sign in on npmjs.com; without a terminal it falls back to a
    username prompt and quits. The publish prints a second link, for 2FA:
-   ticking "stay connected for 5 minutes" there also covers `npm trust`.
-   Each link expires about five minutes after it is printed: start the
-   command only when the person who approves it is at their browser.
-   Run `npm logout` once done.
+   staying connected there also covers `npm trust`. Each link expires
+   shortly after it is printed: start the command only when the person who
+   approves it is at their browser. Run `npm logout` once done.
 
-   Once `npm view` answers (a new package took about four minutes on the
-   pilot), re-run the PR's failed check and merge the data-packages PR. Not
-   before: its release workflow refuses a package npm has never seen, and
-   would fail. Every later version goes out through `release.yml` (trusted
-   publishing, no token); the pilot's 1.0.2 did.
+   Once `npm view` answers, re-run the PR's failed check and merge the
+   data-packages PR. Not before: its release workflow refuses a package npm
+   has never seen, and would fail. Every later version goes out through a
+   data-packages PR and `release.yml` (trusted publishing, no token).
 
-**Proof:** `npm view @museumwnf/<slug>-data version` answers. Registry lag is
-real: wait a few minutes before concluding otherwise.
+**Proof:** `npm view @museumwnf/<slug>-data version` answers. npmjs can lag
+behind the publish: check again before concluding otherwise.
 
 ## Step 4 — Create the repository (Operator)
 
 It needs the package on npm (step 3): the tool installs it.
 
 The step is the recipe's
-[step 4](new-website#4-create-and-configure-the-repository), with
+[step 4]({{ '/deployment/new-website#4-create-and-configure-the-repository' | relative_url }}), with
 `--class exhibition`: the package follows the exhibition contract,
-so the exhibition template fits. Run it from a `viewer-workflows` clone, in
-a container with `gh`, with `GH_TOKEN=$(gh auth token)`. Not on a Windows
+so the exhibition template fits. It needs an operator with `gh` admin rights
+on the `museumwithnofrontiers` org. Run it from a `viewer-workflows` clone, in
+a `node:lts-alpine` container with `git` and `gh`, with
+`-e GH_TOKEN=$(gh auth token)`. Not on a Windows
 host: the tool runs `npm` without a shell there and reports the package as
 missing. Not from the `.new-architecture/viewer-workflows` submodule either:
 its `.git` is a pointer file, and `gh auth setup-git` refuses it (a plain
@@ -397,8 +403,7 @@ is the part each site is free to make its own.
 The scaffold PR of step 4 holds only the placeholders, the palette and the
 package. Everything else below comes in the site's next PR, by hand or on
 GitHub. The site's own choices, which legacy sites take from their package,
-go in `src/exhibition.json` (exhibition template, since viewer-layout
-3.80.0):
+go in `src/exhibition.json` (the exhibition template ships it empty):
 
 ```json
 {
@@ -427,7 +432,7 @@ for none. `popup` names a locale entry holding the welcome notice, or is
 | Chrome images | `theme/assets/chrome/…` | Any image the pages show that isn't curatorial |
 | Sponsor logos | `src/sponsor-logos.json` + files under `theme/assets/`, passed as `sponsorLogos` in `src/dataset.config.js` | `image`, `alt` (a locale key), `href`, `category_id`, `visible`, `display_order`, as The Hijaz Railway's. The template ships no such file: a site with sponsors adds it |
 | Timeline page, hidden partners, welcome popup | `src/exhibition.json` `timeline`, `hiddenPartners`, `popup` | Legacy sites take these from their package |
-| Facet categories, sibling sites | — | An exhibition's collection page filters on theme, country, dates and the tag categories `type` and `material` only (`CollectionResults.vue`); tags of another category show on the sheets, not as filters. Sites don't list each other yet (#2727 D7) |
+| Facet categories, sibling sites | — | An exhibition's collection page filters on theme, country, dates and the tag categories `type` and `material` only (`CollectionResults.vue`); tags of another category show on the sheets, not as filters. Sites don't list each other |
 | Source chip colours | `src/dataset.config.js` `projectColors` | Optional |
 | Own pages or overrides | `src/views/` + config | A site may add or replace a page |
 | Favicon, page title | `public/favicon.ico`, `index.html` | |
@@ -466,22 +471,26 @@ the text.
 
 ## Step 7 — Review and go live (Reviewer, Curator, Inventory developer)
 
-1. **Preview:** the Inventory developer exports the package with the drafts
-   still in (🚧 a preview mode doesn't exist; until then, review in the panel
-   and on a local build of the site against a local export).
+1. **Review:** there is no preview mode. The Reviewer reads the records in
+   the panel, and the pages on a local build of the site against a local
+   export (step 2).
 2. **Sign-off:** the Reviewer checks the pages in each language. Use the
    readiness report as the checklist of known lacks.
-3. **Publish the data:** the Curator switches **Draft off** on the root, the
-   themes, the new items and their texts.
-4. **Release the package:** the Inventory developer runs the export with
-   `--publish` and opens the data-packages PR. Its merge publishes the new
-   version. The site picks it up through propagation:
+3. **Release the package:** the Inventory developer runs the export with
+   `--publish` on a data-packages branch (step 3), commits
+   `packages/<slug>-data/` and opens the data-packages PR. Its diff is the
+   review of the data; its merge publishes the new version through
+   `release.yml`.
+4. **Propagate:** from a viewer-workflows checkout, in the `node:lts-alpine`
+   container with `-e GH_TOKEN=$(gh auth token)`, as for every propagation
+   ([Release and Propagation]({{ '/deployment/release-and-propagation#52-propagate' | relative_url }})):
 
    ```bash
    node tools/propagate.mjs --expect <slug>-data@<version> --repo museumwithnofrontiers/<slug>
    ```
 
-   This opens a PR on the site with auto-merge armed. The merge deploys.
+   This opens a PR on the site with auto-merge armed. It merges when the
+   site's CI is green, and the merge deploys.
 
 **Proof:** the site's `package-lock.json` on `main` pins the new
 `@museumwnf/<slug>-data` version, its `deploy.yml` run is green, and the live
@@ -490,7 +499,7 @@ pages show no draft content.
 ## Step 8 — Register the site (Inventory developer)
 
 The same as the recipe's steps
-[7 to 9](new-website#7-record-the-site-in-inventory-app):
+[7 to 9]({{ '/deployment/new-website#7-record-the-site-in-inventory-app' | relative_url }}):
 
 1. **Submodule** in inventory-app, in its own PR:
    `git submodule add https://github.com/museumwithnofrontiers/<slug> .new-architecture/<slug>`
@@ -502,8 +511,9 @@ The same as the recipe's steps
    (it lists kind `collection` as an exhibition) and open a PR on
    `museumwithnofrontiers.github.io`.
 4. **Global search:** nothing by hand. `shared/sites.mjs` reads the instance
-   files (kind `collection`: the objects and monuments placed in the tree), so the next search-data export
-   indexes the site's items.
+   files (kind `collection`: the objects and monuments placed in the tree),
+   so the next `search-data` release indexes the site's items once its pin
+   in `scripts/search` is propagated and merged.
 
 **Proof:** the site appears on <https://museumwithnofrontiers.github.io>, and
 its items are found by the global search.

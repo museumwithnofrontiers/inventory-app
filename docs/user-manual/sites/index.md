@@ -9,7 +9,7 @@ permalink: /user-manual/sites/
 
 # Site families
 
-Each website is built by one **exporter**, and sites built by the same exporter form a **family**. The pages below add only what is specific to each family. Read the [master manual]({{ '/user-manual/master/' | relative_url }}) first.
+Each website is built by one **exporter**, and sites built by the same exporter form a **family**. Each page below gives the recipes for its family's sites, the panel records the sites are built from, and the settings that live outside the panel. The [master manual]({{ '/user-manual/master/' | relative_url }}) explains the background common to every site.
 
 | Family | Sites | Built from |
 |---|---|---|
@@ -26,9 +26,9 @@ Each website is built by one **exporter**, and sites built by the same exporter 
 
 ## Settings that are not in the panel
 
-The inventory keeps content, and one flag on a collection: **Draft**, not ready for the sites ([Collections]({{ '/user-manual/master/collections' | relative_url }}#draft)). A site's own settings live elsewhere ([ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }}), rule 4):
+The inventory keeps content, and one flag on a collection: **Draft**, not ready for the sites ([Collections]({{ '/user-manual/master/collections' | relative_url }}#draft)). A site's own settings live elsewhere:
 
-- **The instance files**, one per site, in the inventory repository (`scripts/exporters/instances/<site>.json`). They say which collection or project a site is built from, which partners a mini-site credits, and they keep the site configuration legacy held: a gallery's banner and home picture, an exhibition's subtitle, About text and logos, Explore's home page and itinerary settings. Part of each file is written from legacy by the import and must not be edited by hand.
+- **The instance files**, one per site, in the inventory repository (`scripts/exporters/instances/<site>.json`). They say which collection or project a site is built from, which partners a mini-site credits, and they keep the site configuration that came from the legacy databases: a gallery's banner and home picture, an exhibition's subtitle, About text and logos, Explore's home page and itinerary settings. Part of each file is written from legacy by the import and must not be edited by hand.
 - **The website repositories**, one per site: the labels and menus, the About and Credits pages, the colours and layout.
 
 The **development team** changes both, through a reviewed pull request. If you need one of these settings changed, ask the team and say which site and which setting. Each family page lists the settings an editor is most likely to look for.

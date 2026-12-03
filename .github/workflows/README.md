@@ -202,7 +202,7 @@ Audits the full dependency tree of every PHP and npm project in the repository o
 
    > **Both sides read the tree.** This matrix finds every `package.json`; [`.github/dependabot.yml`](#dependabot-configuration) covers the same directories with `directories:` globs. "Gets a weekly audit" and "gets dependency updates" are therefore the same set by construction — not because a check compares two hand-written lists, but because neither list is hand-written.
    >
-   > This job previously hand-listed `Root`, `SPA` and `Importer` and globbed only `scripts/exporters` and `scripts/viewers`. `scripts/site-i18n` matched none of those and received no weekly audit at all from the day it landed — which is why it now enumerates rather than enumerates-and-verifies.
+   > The job enumerates every package folder rather than listing them by hand, so a new folder is audited without a change here.
 
 3. **audit-npm** (*Audit - npm (`<name>`)*) - Audits every npm project, as a single matrix job
    - Matrix: `fromJSON` of `enumerate-npm-projects`'s `projects` output
@@ -450,7 +450,7 @@ Dependabot is configured in `.github/dependabot.yml` to keep dependencies up to 
 
 **One pull request per directory.** A glob does not couple the projects it matches: Dependabot's default for a multi-directory entry is a separate PR per directory, so a failing bump in one exporter does not block the others. Setting `group-by: dependency-name` on a group would collapse them into a single cross-directory PR — avoid that unless PR volume ever becomes the problem.
 
-> **History.** This file used to carry one hand-written entry per project (20 in all), policed by a blocking `Dependabot Coverage` job running `scripts/check-dependabot-coverage.sh`. That machinery existed because Dependabot config was believed unable to enumerate directories — true when it was written, but the `directories:` key with glob support shipped in [June 2024](https://github.blog/changelog/2024-06-25-simplified-dependabot-yml-configuration-with-multi-directory-key-directories-and-wildcard-glob-support/). The hand-maintenance had already failed twice in practice (`scripts/viewers/amulets` in PR #1566, patched in #1572), and the check never caught the one real outage — every viewer's job aborted for months over a missing registry `scope` (#1609) while the coverage check passed, because it validated the config's shape rather than whether the job ran. Both the script and the gate were removed once the globs replaced them.
+> One `directories:` glob per ecosystem covers every package folder, so a new folder needs no entry of its own.
 
 **Links**
 
