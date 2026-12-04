@@ -14,11 +14,12 @@ dataset lives under `scripts/exporters/<dataset>`).
 
 The package is shaped by what the Sharing History dataset actually contains:
 
-- **Keyspace** — Sharing History has its own legacy database;
-  project keys resolve through `mwnf3_sharing_history:sh_projects:{key}`
-  with **lowercase** keys. The project key is hardcoded to `awe` ("Arab
-  World – Europe", the single real SH project — `rus`/`usa` are legacy test
-  placeholders).
+- **Scope** — the project the instance file
+  [`../instances/sharinghistory.json`](../instances/sharinghistory.json)
+  names in `project_ids` ("Arab World – Europe", the single real SH
+  project), and its context (`projects.context_id`). No legacy key is read
+  to find them. The manifest still lists the legacy project key `awe` in
+  `projectKeys`, for the sites that read it until it is removed.
 - **3-level exhibitions** — `collections.json` carries
   exhibition → theme → **subtheme** ("Chapter" in the legacy UI). The
   exhibitions root marker carries `purpose: "exhibitions-root"` (importer
@@ -34,9 +35,9 @@ The package is shaped by what the Sharing History dataset actually contains:
   at exhibition, theme AND subtheme level (legacy's curator-vs-partner hover
   cards).
 - **Permanent Collection timelines** — SH timelines are per
-  (country × exhibition). Timelines bound to an unpublished exhibition
-  (legacy sentinel: exhibition 2 "Political Context", `show='n'`) are
-  exported with `collection_id: null` — they are the project-level
+  (country × exhibition). Timelines bound to a Draft exhibition
+  (`collections.draft`: exhibition 2 "Political Context", which legacy kept
+  unpublished) are exported with `collection_id: null` — they are the project-level
   "Permanent Collection timeline" of the legacy site. `timelines.json`
   entries also carry `extra` (per-language bibliography), and
   `timeline_events.json` entries can carry `item_extras` (legacy per-item
@@ -78,7 +79,7 @@ npm run export -- `
 ```
 
 The dataset scope is hardcoded — this exporter is single-purpose and takes
-no scope arguments: it always exports the `awe` project to
+no scope arguments: it always exports the project its instance file names to
 `output/sharinghistory/` as `@museumwnf/sharinghistory-data`. Image URLs in
 the exported JSON are built from `BASE_URL` in `.env` (or `--base-url`). `--publish` writes the
 export, with the next patch version, into a data-packages checkout; merging
@@ -111,11 +112,33 @@ below) but are there for CDN/static-hosting use.
 
 ### Project scoping
 
-The export is scoped to the hardcoded SH project key `awe`, resolved against
-`projects.backward_compatibility` (`mwnf3_sharing_history:sh_projects:{key}`,
-lowercase) — nothing else in the database is exported. The same key resolves
-a matching set of context IDs, used internally to filter item translations to
-the project's own context.
+The export is scoped to the project ids its instance file names
+(`project_ids` in `../instances/sharinghistory.json`) — nothing else in the
+database is exported. Each project's `context_id` gives the contexts, used
+internally to filter item translations to the project's own context. The
+site's root collection is the project's context's collection with no parent.
+
+### Where the data comes from (pass 1, no legacy keys)
+
+The exporter reads model fields, not legacy keys or legacy-shaped values:
+
+- **Draft collections** — a Draft collection and everything under it keep
+  titles and placements only, and a timeline bound to a Draft exhibition is
+  the Permanent Collection timeline (`collections.draft`).
+- **Placements** — captions and justifications come from the placement's
+  texts (`collection_item_translations`), and a placement shows the picture
+  its `picture_item_id` names.
+- **Partners** — `featured` and `city` are the partner's own columns; the
+  contact persons are its first two `partner_contacts`; other websites are
+  its links.
+- **Pictures** — the photographer and credit are the image's
+  (`item_images`), or its own per language (`image_translations`) where it
+  has them. A picture's `languages` are the languages of its texts.
+- **Illustration-only items** — `display_status` is read from
+  `sh_display_status` in the Sharing History text's `extra` (no column yet).
+- **Thematic galleries on a sheet** — the galleries under the galleries root
+  (`purpose = 'galleries-root'`) and the exhibitions with a site of their own
+  (instance files of kind `exhibition`).
 
 ## Configure
 
