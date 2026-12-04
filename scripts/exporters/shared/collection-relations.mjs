@@ -14,7 +14,11 @@
  *   legacy keys), `thg_theme.cover_picture` (from `cover_item_id`), `days`.
  *
  * A link the legacy lists can't hold (a collection with another legacy key)
- * fails the export, naming the collection.
+ * fails the export, naming the collection. A link to a collection with no
+ * legacy key at all (one made in the panel) fails it too, unless the caller
+ * passes `{ onUnkeyed: 'skip' }`: the legacy lists then leave it out. Only an
+ * exporter that ships the relations by id as well (Explore's `related`)
+ * should skip.
  *
  * Types are in `collection-relations.d.mts`.
  */
@@ -55,9 +59,12 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
  *
  * @param {import('./sites.mjs').Query} query
  * @param {string[]} collectionIds
+ * @param {{ onUnkeyed?: 'throw' | 'skip' }} [options] a link to a collection
+ *   with no legacy key fails the export (`throw`, the default) or is left out
+ *   of the legacy lists (`skip`)
  * @returns {Promise<Map<string, CollectionRelations>>}
  */
-export async function loadCollectionRelations(query, collectionIds) {
+export async function loadCollectionRelations(query, collectionIds, { onUnkeyed = 'throw' } = {}) {
   /** @type {Map<string, CollectionRelations>} */
   const out = new Map()
   /** @type {Map<string, string | null>} */
@@ -115,6 +122,7 @@ export async function loadCollectionRelations(query, collectionIds) {
     )
     for (const row of links) {
       if (!row.backward_compatibility) {
+        if (onUnkeyed === 'skip') continue
         throw new Error(`Collection ${row.collection_id}: its ${row.kind} link to ${row.related_collection_id} has no legacy key`)
       }
       const relations = entry(row.collection_id)
