@@ -146,6 +146,10 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
 - **Ready-to-display item fields** — `searchable` is false for an
   illustration-only item (`display_status` 'N'), and `thumbnail_url` is the
   item's first image.
+- **Countries** — `code` is the ISO 3166-1 alpha-2 code derived from the
+  country's ISO-3 id (`shared/iso-codes.mjs`); null for `xxx` and `zzz`.
+- **Partner addresses** — a partner's translation ships `address_line_1`,
+  `address_line_2` and `postal_code` where it has them.
 - **Thematic galleries on a sheet** — the galleries under the galleries root
   (`purpose = 'galleries-root'`) and the exhibitions with a site of their own
   (instance files of kind `exhibition`).
