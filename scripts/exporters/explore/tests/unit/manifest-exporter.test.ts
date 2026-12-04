@@ -21,8 +21,6 @@ function exporterWith(
       return rows.langCodeMap ?? []
     if (sql.includes('lt.name')) return rows.siteLanguages ?? []
     if (sql.startsWith('SELECT id, backward_compatibility FROM collections')) return rows.legacyKeys ?? []
-    if (sql.includes('FROM items')) return rows.trailKeys ?? []
-    if (sql.includes('c.backward_compatibility IN')) return rows.trailTitles ?? []
     if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
     if (sql.includes('ct.collection_id = ?')) return rows.names ?? []
     if (sql.includes('FROM projects')) return rows.projects ?? []
@@ -147,40 +145,6 @@ describe('ManifestExporter', () => {
     expect(manifest.projects['orphan-uuid'].home_site).toBeNull()
   })
 
-  // Legacy named an Exhibition Trails record "In <project> Exhibition
-  // Trails", the project read off its key (inventory-app#2424).
-  it('names the Exhibition Trails projects of the shipped records, by their code', async () => {
-    const { exporter, written, query } = exporterWith(
-      {
-        langCodeMap: [
-          { id: 'eng' },
-          { id: 'fra' },
-        ],
-        trailKeys: [
-          { backward_compatibility: 'mwnf3_travels:monument:IAM:es:1:IX:1:b' },
-          { backward_compatibility: 'mwnf3_travels:monument:GPA:pt:1:IV:2:a' },
-          { backward_compatibility: 'mwnf3_travels:monument:IAM:tn:1:I:1:a' },
-        ],
-        trailTitles: [
-          { backward_compatibility: 'mwnf3:projects:GPA', language_id: 'eng', title: 'The Great Patrons of the Arts' },
-          { backward_compatibility: 'mwnf3:projects:IAM', language_id: 'eng', title: 'Islamic Art in the Mediterranean' },
-          { backward_compatibility: 'mwnf3:projects:IAM', language_id: 'fra', title: "L'Art Islamique en Méditerranée" },
-        ],
-      },
-      scopeWith({ itemIds: ['item-1', 'item-2'] })
-    )
-
-    await exporter.export()
-
-    const manifest = written[0] as { trail_projects: Record<string, unknown> }
-    expect(manifest.trail_projects).toEqual({
-      GPA: { name: { en: 'The Great Patrons of the Arts' } },
-      IAM: { name: { en: 'Islamic Art in the Mediterranean', fr: "L'Art Islamique en Méditerranée" } },
-    })
-    const titles = query.mock.calls.find(([sql]) => String(sql).includes('c.backward_compatibility IN'))!
-    expect(titles[1]).toEqual(['mwnf3:projects:GPA', 'mwnf3:projects:IAM'])
-  })
-
   // Pass 1 (S14): the old addresses resolve through the manifest, by id.
   it('ships the legacy address ids of the shipped collections, per kind', async () => {
     const { exporter, written } = exporterWith({
@@ -192,6 +156,9 @@ describe('ManifestExporter', () => {
 
     await exporter.export()
 
+    // The Exhibition Trails' project names went with pass 1: a record names its
+    // project by `project_id`, in `projects`.
+    expect(written[0]).not.toHaveProperty('trail_projects')
     expect((written[0] as { legacy_paths: unknown }).legacy_paths).toEqual({
       thematiccycle: { '1': 'theme-1' },
       country: {},
@@ -199,13 +166,5 @@ describe('ManifestExporter', () => {
       location: {},
       itinerary: {},
     })
-  })
-
-  it('ships no trail projects where no Exhibition Trails record is shipped', async () => {
-    const { exporter, written } = exporterWith({}, scopeWith({ itemIds: ['item-1'] }))
-
-    await exporter.export()
-
-    expect((written[0] as { trail_projects: unknown }).trail_projects).toEqual({})
   })
 })

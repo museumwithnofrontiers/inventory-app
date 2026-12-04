@@ -4,7 +4,6 @@ import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shar
 import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
 import { exploreMonumentsSelect, restoreExploreMonuments } from '../../../shared/explore-monuments.mjs'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
-import { loadCollectionRelations, withCollectionRelations, withTranslationRelations } from '../../../shared/collection-relations.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
@@ -171,19 +170,15 @@ export class CollectionExporter extends BaseExporter {
     // The collection credits are Contributors now (M16 I5); each translation's
     // `extra` gets them back under their keys, as the packages ship them.
     const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
-    // The relations legacy kept as id lists are the model's now (M16 E3); the
-    // collection's and its English text's `extra` get them back.
-    // A link to a collection with no legacy key stays out of the legacy lists
-    // (`related` below ships it by id) instead of failing the export.
-    const relations = await loadCollectionRelations((sql, params) => this.db.query(sql, params), collectionIds, {
-      onUnkeyed: 'skip',
-    })
+    // The relations legacy kept as id lists (`location_ids`, `country_ids`,
+    // `historical_background` and the like) ship by id only, in `related` and
+    // `countries` below (pass 1, I16): no legacy list goes back into `extra`.
     // collection_id -> lang_code -> fields. A collection translated in two
     // contexts keeps the first row, the sort above deciding.
     const byLang = new Map<string, Record<string, unknown>>()
     for (const t of translations) {
       const extra = withCollectionCredits(
-        withTranslationRelations(parseJson(t.extra), relations.get(t.collection_id), t),
+        parseJson(t.extra),
         credits.get(creditKey(t.collection_id, t.language_id, t.context_id))
       )
       const code = langCodeMap.get(t.language_id)
@@ -217,7 +212,9 @@ export class CollectionExporter extends BaseExporter {
     const itemMap = new Map<string, Record<string, unknown>[]>()
     for (const link of itemLinks) {
       if (!itemMap.has(link.collection_id)) itemMap.set(link.collection_id, [])
-      const extra = withItineraryOrder(parseJson(link.extra) as Record<string, unknown> | null, link.display_order)
+      // A membership's place is its `display_order` (pass 1, I18): legacy's
+      // `mn_order` copy no longer goes into `extra`.
+      const extra = parseJson(link.extra) as Record<string, unknown> | null
       itemMap.get(link.collection_id)!.push({
         id: link.item_id,
         display_order: link.display_order,
@@ -250,7 +247,7 @@ export class CollectionExporter extends BaseExporter {
         map_zoom: c.map_zoom,
         extra: withScopeIds(
           withPublicationLinks(
-            withCollectionRelations(withSiteCollectionExtra(parseJson(c.extra), c.id), relations.get(c.id)),
+            withSiteCollectionExtra(parseJson(c.extra), c.id),
             publications
           ),
           paths
@@ -285,22 +282,6 @@ function parseJson(raw: unknown): unknown | null {
   } catch {
     return null
   }
-}
-
-/**
- * A monument's place in an Explore itinerary. The importer kept legacy's
- * `mn_order` on the membership, a copy of its `display_order` (M16 I2, #2658);
- * the package still ships it there, where the site sorts by it. An itinerary
- * membership is the one that names its Explore monument (`explore_monument_id`).
- */
-export function withItineraryOrder(
-  extra: Record<string, unknown> | null,
-  displayOrder: number | null
-): Record<string, unknown> | null {
-  if (!extra || !('explore_monument_id' in extra) || 'mn_order' in extra || displayOrder === null) {
-    return extra
-  }
-  return mysqlJsonOrder({ ...extra, mn_order: displayOrder })
 }
 
 /**
