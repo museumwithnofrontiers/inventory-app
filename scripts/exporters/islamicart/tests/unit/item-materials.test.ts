@@ -7,6 +7,7 @@ import { ItemExporter } from '../../src/exporters/item-exporter.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
+import { TEST_SITE } from './site.js'
 
 /**
  * Legacy Islamic Art prints the record's own Material(s) / Technique(s)
@@ -90,7 +91,8 @@ describe('ItemExporter — materials', () => {
     outputDir,
     projectIds: ['epm-project-uuid'],
     contextIds: ['epm-context-uuid'],
-    projectKeys: ['EPM'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},

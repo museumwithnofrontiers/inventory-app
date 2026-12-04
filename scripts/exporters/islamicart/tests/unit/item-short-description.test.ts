@@ -7,6 +7,7 @@ import { ItemExporter } from '../../src/exporters/item-exporter.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
+import { TEST_SITE } from './site.js'
 
 /**
  * Legacy keeps an ISL record's two texts on one row: `description` (ISL, the
@@ -87,7 +88,8 @@ describe('ItemExporter — short description', () => {
     outputDir,
     projectIds: ['isl-project-uuid'],
     contextIds: ['isl-context-uuid', 'epm-context-uuid'],
-    projectKeys: ['ISL'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},

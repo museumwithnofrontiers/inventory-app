@@ -7,5 +7,17 @@
   "project_ids": [
     "61c122ac-ea86-5462-8bab-6b86138c49b2",
     "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
-  ]
+  ],
+  "root_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "8b2c362e-437e-54a1-8dd6-250b89aa0eb5"
+  ],
+  "languages": ["ara", "deu", "ell", "eng", "spa", "fra", "ita", "por", "swe", "tur"],
+  "thematic_gallery_root_ids": [
+    "79db26ae-0f81-59b1-ba1c-093bcfd85953",
+    "256ab6a7-b911-56bf-aa60-795f476f5f6e"
+  ],
+  "travel_books_project_id": "5e1440b4-2988-5fb5-baf2-e86093d5360f",
+  "unlinked_timelines": true,
+  "dynasty_glossary": true
 }

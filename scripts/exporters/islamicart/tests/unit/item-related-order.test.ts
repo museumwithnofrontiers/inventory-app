@@ -3,29 +3,31 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { compareLegacyLinkOrder, ItemExporter } from '../../src/exporters/item-exporter.js'
+import { ItemExporter } from '../../src/exporters/item-exporter.js'
+import { compareRelated } from '../../src/core/order.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
+import { TEST_SITE } from './site.js'
 
 /**
- * Legacy's item sheet listed the related records in its link table's index
- * order, which is the related record's key: type, project, country and
- * museum as a case-insensitive collation sorts them, then number as a
- * number. The links carry no order of their own, so the package orders them
- * by those keys.
+ * The links between records carry no order of their own yet
+ * (inventory-app#2791), and the related records are not ordered by their
+ * legacy keys: monuments before objects, then by country, holding partner and
+ * name (src/core/order.ts).
  */
-describe('ItemExporter — related records in legacy order', () => {
+describe('ItemExporter — related records in inventory order', () => {
   let outputDir: string
 
-  const item = (id: string, key: string | null) => ({
+  const item = (id: string, type: string, country: string | null, partner: string | null, name: string) => ({
     id,
-    type: 'object',
-    internal_name: id,
-    backward_compatibility: key,
+    type,
+    internal_name: name,
+    // A legacy key that would order them otherwise: it must not be read.
+    backward_compatibility: `mwnf3:objects:ISL:zz:Mus99:${id.length}`,
     parent_id: null,
-    partner_id: null,
-    country_id: null,
+    partner_id: partner,
+    country_id: country,
     collection_id: null,
     project_id: 'isl-project-uuid',
     owner_reference: null,
@@ -38,20 +40,27 @@ describe('ItemExporter — related records in legacy order', () => {
   })
 
   const items = [
-    item('a-source', 'mwnf3:objects:ISL:eg:Mus01:50'),
-    item('b-uk-mus02-30', 'mwnf3:objects:ISL:uk:Mus02:30'),
-    item('c-no-key', null),
-    item('d-tn-mus01b-50', 'mwnf3:objects:ISL:tn:Mus01_B:50'),
-    item('e-uk-mus02-5', 'mwnf3:objects:ISL:uk:Mus02:5'),
-    item('f-tr-mus01-25', 'mwnf3:objects:ISL:tr:Mus01:25'),
-    item('g-tn-mus01b-49', 'mwnf3:objects:ISL:tn:Mus01_B:49'),
+    item('a-source', 'object', 'egy', 'p-cairo', 'Source'),
+    item('b-object-tun-zitouna', 'object', 'tun', 'p-zitouna', 'Lamp'),
+    item('c-object-tun-bardo-bowl', 'object', 'tun', 'p-bardo', 'bowl'),
+    item('d-monument-jor', 'monument', 'jor', 'p-amman', 'Qasr'),
+    item('e-object-no-country', 'object', null, null, 'Coin'),
+    item('f-object-tun-bardo-amulet', 'object', 'tun', 'p-bardo', 'Amulet'),
+  ]
+
+  const partners = [
+    { id: 'p-cairo', internal_name: 'Museum of Islamic Art, Cairo' },
+    { id: 'p-zitouna', internal_name: 'Zitouna Mosque' },
+    { id: 'p-bardo', internal_name: 'Bardo National Museum' },
+    { id: 'p-amman', internal_name: 'Department of Antiquities' },
   ]
 
   const stubDb = (): Database =>
     ({
       query: async (sql: string) => {
-        if (sql.includes('FROM languages')) return [{ id: 'eng', backward_compatibility: 'en' }]
+        if (sql.includes('FROM languages')) return [{ id: 'eng' }]
         if (sql.includes('ORDER BY type, display_order, internal_name')) return items
+        if (sql.includes('FROM partners WHERE id IN')) return partners
         if (sql.includes('FROM item_item_links')) {
           return items
             .filter(target => target.id !== 'a-source')
@@ -71,7 +80,8 @@ describe('ItemExporter — related records in legacy order', () => {
     outputDir,
     projectIds: ['isl-project-uuid'],
     contextIds: ['isl-context-uuid'],
-    projectKeys: ['ISL'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
@@ -89,7 +99,7 @@ describe('ItemExporter — related records in legacy order', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('lists an item’s related records by their legacy keys, numbers as numbers', async () => {
+  it('lists an item’s related records by type, country, partner and name', async () => {
     await new ItemExporter(context(stubDb())).export()
 
     const written = JSON.parse(readFileSync(join(outputDir, 'items.json'), 'utf-8')) as Array<{
@@ -98,24 +108,18 @@ describe('ItemExporter — related records in legacy order', () => {
     }>
     const source = written.find(row => row.id === 'a-source')!
     expect(source.related_items.map(row => row.id)).toEqual([
-      'g-tn-mus01b-49',
-      'd-tn-mus01b-50',
-      'f-tr-mus01-25',
-      'e-uk-mus02-5',
-      'b-uk-mus02-30',
-      'c-no-key',
+      'd-monument-jor',
+      'e-object-no-country',
+      'f-object-tun-bardo-amulet',
+      'c-object-tun-bardo-bowl',
+      'b-object-tun-zitouna',
     ])
   })
 
-  it('compares museums as the case-insensitive collation did', () => {
-    expect(
-      compareLegacyLinkOrder('mwnf3:objects:ISL:tn:mus01:1', 'mwnf3:objects:ISL:tn:Mus01_B:1')
-    ).toBeLessThan(0)
-    expect(
-      compareLegacyLinkOrder('mwnf3:objects:ISL:tn:MUS01:2', 'mwnf3:objects:ISL:tn:mus01:10')
-    ).toBeLessThan(0)
-    expect(
-      compareLegacyLinkOrder('mwnf3:monuments:ISL:dz:Mon01:7', 'mwnf3:objects:ISL:dz:Mus01:7')
-    ).toBeLessThan(0)
+  it('compares names case-insensitively, and breaks a full tie by id', () => {
+    const key = (id: string, name: string) => ({ id, type: 'object', country_id: 'tun', partner_name: 'Bardo', internal_name: name })
+    expect(compareRelated(key('x', 'bowl'), key('y', 'Cup'))).toBeLessThan(0)
+    expect(compareRelated(key('x', 'Bowl'), key('y', 'Bowl'))).toBeLessThan(0)
+    expect(compareRelated(key('y', 'Bowl'), key('x', 'Bowl'))).toBeGreaterThan(0)
   })
 })
