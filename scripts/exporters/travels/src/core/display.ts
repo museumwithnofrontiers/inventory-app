@@ -335,7 +335,8 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
     out.set(c.id, fields)
   }
 
-  // The texts every collection gets under named fields instead of legacy's `extra` keys.
+  // The texts every collection gets under named fields instead of legacy's `extra` keys
+  // (which withoutLegacyExtra() then removes).
   for (const [lang, byId] of Object.entries(texts)) {
     for (const [id, text] of Object.entries(byId)) {
       const extra = (text['extra'] ?? {}) as Record<string, unknown>
@@ -390,4 +391,17 @@ export function slugOf(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
+}
+
+/** The `extra` keys the display stage ships under named fields instead (`subtitle`, `region`, `credits`). */
+export const LEGACY_EXTRA_KEYS = ['subtitle', 'region_territory', 'curated_by', 'photo_by'] as const
+
+/** A text without the legacy `extra` keys the named fields replace; without `extra` when nothing else is left in it. */
+export function withoutLegacyExtra(text: Record<string, unknown>): Record<string, unknown> {
+  const extra = text['extra']
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return text
+  const legacy = new Set<string>(LEGACY_EXTRA_KEYS)
+  const rest = Object.fromEntries(Object.entries(extra).filter(([key]) => !legacy.has(key)))
+  const others = Object.fromEntries(Object.entries(text).filter(([key]) => key !== 'extra'))
+  return Object.keys(rest).length > 0 ? { ...others, extra: rest } : others
 }

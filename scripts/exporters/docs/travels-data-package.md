@@ -91,8 +91,9 @@ children in tree order). The display stage adds:
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
 | an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), each caption resolved per site language (the language's, else English's, else the alt text); the first one's address |
 
-The texts' `extra` ships as the importer keeps it: a trail's `subtitle`,
-`curated_by`, `local_coordinator`, `photo_by`, `region_territory`; an
+The texts' `extra` ships as the importer keeps it, less the keys the named
+fields below replace (`subtitle`, `region_territory`, `curated_by` and
+`photo_by` are no longer shipped from 1.0.9): a trail's `local_coordinator`; an
 itinerary's `description_2`, `author`, `introduction`, `prepared_by`; an
 itinerary's `days` on the collection's own `extra`. The display stage adds
 to each text, under named fields: `subtitle`, `region` (from
