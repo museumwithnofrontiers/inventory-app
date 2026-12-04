@@ -50,6 +50,10 @@ const CAPTION_FIELD_MAP: Record<string, keyof CollectionItemCaption> = {
   item_material: 'material',
   detail_name: 'detail_name',
   detail_justification: 'justification',
+  // A placement's description goes back as `contextual_descriptions` on a
+  // collection without a `mwnf3:` legacy key (shared/placement-translations):
+  // on this site it is the same caption line, whatever the legacy key.
+  contextual_descriptions: 'justification',
 }
 
 /** One selectable detail sub-image of an item (e.g. a close-up of one part of a monument). */
@@ -197,7 +201,11 @@ export class CollectionExporter extends BaseExporter {
                 IF(i.type = 'picture',
                    (SELECT ii.path FROM item_images ii WHERE ii.item_id = i.id
                     ORDER BY ii.display_order, ii.id LIMIT 1),
-                   NULL) AS picture_path
+                   -- The placement's Picture shown (collection_item.picture_item_id),
+                   -- when the editor chose one for a placed object or monument.
+                   (SELECT ii.path FROM items pi JOIN item_images ii ON ii.item_id = pi.id
+                    WHERE pi.id = ci.picture_item_id AND ${itemShipped('pi')}
+                    ORDER BY ii.display_order, ii.id LIMIT 1)) AS picture_path
          FROM collection_item ci
          JOIN items i ON i.id = ci.item_id
          LEFT JOIN items parent ON parent.id = i.parent_id
@@ -228,7 +236,11 @@ export class CollectionExporter extends BaseExporter {
                 IF(i.type = 'picture',
                    (SELECT ii.path FROM item_images ii WHERE ii.item_id = i.id
                     ORDER BY ii.display_order, ii.id LIMIT 1),
-                   NULL) AS picture_path
+                   -- The placement's Picture shown (collection_item.picture_item_id),
+                   -- when the editor chose one for a placed object or monument.
+                   (SELECT ii.path FROM items pi JOIN item_images ii ON ii.item_id = pi.id
+                    WHERE pi.id = ci.picture_item_id AND ${itemShipped('pi')}
+                    ORDER BY ii.display_order, ii.id LIMIT 1)) AS picture_path
          FROM collection_item ci
          JOIN items i ON i.id = ci.item_id
          LEFT JOIN items parent ON parent.id = i.parent_id
@@ -259,25 +271,20 @@ export class CollectionExporter extends BaseExporter {
       glossaryIds.get(key)!.push(link.glossary_id)
     }
 
-    // The legacy site only listed exhibitions with show='y'
-    // (mwnf3.exhibitions.show, preserved by the importer in
-    // collection_translations.extra.legacy_exhibition.show). Unpublished
-    // exhibitions — and their theme/page subtrees — stay in the inventory DB
-    // as source of truth but must not ship in the data-package (e.g. BAR
-    // exhibition 49 "Academia", which has themes but no content).
-    // A draft collection and its subtree ship nowhere (shared/drafts.mjs, M17 B3);
-    // legacy's show='n' is a draft's encoding, so the two sets agree.
-    const excludedIds = new Set([
-      ...computeUnpublishedExhibitionSubtree(collections, allTranslations),
-      ...[...(await loadDraftCollectionIds((sql, params) => this.db.query(sql, params)))].filter(id =>
+    // A draft collection and its subtree ship nowhere (shared/drafts.mjs,
+    // M17 B3) — e.g. BAR exhibition 49 "Academia", which has themes but no
+    // content. Legacy's show = 'n' was a draft's encoding; the draft flag is
+    // what decides now.
+    const excludedIds = new Set(
+      [...(await loadDraftCollectionIds((sql, params) => this.db.query(sql, params)))].filter(id =>
         collectionIds.includes(id)
-      ),
-    ])
+      )
+    )
     const publishedCollections = collections.filter(c => !excludedIds.has(c.id))
     const translations = allTranslations.filter(t => !excludedIds.has(t.collection_id))
     if (excludedIds.size > 0) {
       this.logger.info(
-        `Excluding ${excludedIds.size} collection(s) under unpublished (show='n') exhibitions`
+        `Excluding ${excludedIds.size} draft collection(s) and their subtrees`
       )
     }
 
@@ -300,9 +307,11 @@ export class CollectionExporter extends BaseExporter {
     const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
     const translationMap = new Map<string, Record<string, Record<string, unknown>>>()
     for (const t of translations) {
-      const extra = withCollectionCredits(
-        parseJson(t.extra),
-        credits.get(creditKey(t.collection_id, t.language_id, t.context_id))
+      const extra = asIntroText(
+        withCollectionCredits(
+          parseJson(t.extra),
+          credits.get(creditKey(t.collection_id, t.language_id, t.context_id))
+        )
       )
       const depth = minisite.get(t.collection_id)
       if (depth !== undefined) {
@@ -446,44 +455,6 @@ export function minisiteDepths(
 }
 
 /**
- * Returns the ids of every collection that is an unpublished legacy
- * exhibition (extra.legacy_exhibition.show === 'n' on any of its translation
- * rows) plus all of its descendants (themes, pages). Exported for unit tests.
- */
-export function computeUnpublishedExhibitionSubtree(
-  collections: Pick<CollectionRow, 'id' | 'parent_id'>[],
-  translations: Pick<CollectionTranslationRow, 'collection_id' | 'extra'>[]
-): Set<string> {
-  const excluded = new Set<string>()
-  for (const t of translations) {
-    const extra = parseJson(t.extra) as Record<string, unknown> | null
-    const legacy = extra?.legacy_exhibition as Record<string, unknown> | undefined
-    if (typeof legacy?.show === 'string' && legacy.show.trim().toLowerCase() === 'n') {
-      excluded.add(t.collection_id)
-    }
-  }
-  if (excluded.size === 0) return excluded
-
-  const childrenByParent = new Map<string, string[]>()
-  for (const c of collections) {
-    if (!c.parent_id) continue
-    if (!childrenByParent.has(c.parent_id)) childrenByParent.set(c.parent_id, [])
-    childrenByParent.get(c.parent_id)!.push(c.id)
-  }
-  const queue = [...excluded]
-  while (queue.length > 0) {
-    const id = queue.pop()!
-    for (const childId of childrenByParent.get(id) ?? []) {
-      if (!excluded.has(childId)) {
-        excluded.add(childId)
-        queue.push(childId)
-      }
-    }
-  }
-  return excluded
-}
-
-/**
  * Pivots caption/override fields (item_name, item_date, item_dynasty,
  * item_location, item_museum, detail_name, detail_justification — each a
  * language-keyed map) into a per-language caption record.
@@ -617,4 +588,18 @@ function parseJson(raw: unknown): unknown | null {
   } catch {
     return null
   }
+}
+
+/**
+ * A collection text's introduction under the key this site reads,
+ * `intro_text`. shared/collection-columns.mjs restores the `introduction`
+ * column as `intro_text` only on a text with a `mwnf3:` legacy key, else as
+ * `introduction`; on this site it is the same introduction either way.
+ */
+export function asIntroText<T>(extra: T): T {
+  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return extra
+  const record = extra as Record<string, unknown>
+  if (record['introduction'] === undefined || record['intro_text'] !== undefined) return extra
+  const { introduction, ...rest } = record
+  return { ...rest, intro_text: introduction } as T
 }

@@ -87,6 +87,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 | On the site | In the panel |
 |---|---|
 | The item sheet | The item's translation in the *Discover Baroque Art* context ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
+| The short text on the item sheet and in search | The translation's **Short description**. Imported records still hold theirs in a second translation in the *Explore Islamic Art Collections* context, used when **Short description** is empty. |
 | A monument's special features | Its **detail** items, with their translations and pictures. |
 | An exhibition's or a theme's texts | The collection's **Translations**; its visible **Contributors** as credits. |
 | The objects of an exhibition page, in order | The theme's **Items** tab (placements). |
@@ -96,7 +97,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 
 ## Things to know
 
-- **Special features.** A monument's **detail** items are shown inside its sheet, never as items of their own. A detail without a parent monument is not shown.
+- **Special features.** A monument's **detail** items are shown inside its sheet, never as items of their own. A detail without a **Parent item** is not shown: set it on the detail.
 - **Exhibition captions** also print the **Artist** and the **Material** of the placement's **Caption of the item**.
 - **Related exhibition trails.** An item sheet lists the Travels trails the item is an entry of.
 - **Hiding an exhibition.** **Draft** on an exhibition hides it and everything under it.
