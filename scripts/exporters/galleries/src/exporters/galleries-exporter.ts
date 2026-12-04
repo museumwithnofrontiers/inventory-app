@@ -25,6 +25,8 @@ export interface HubGallery {
   backward_compatibility: string
   slug: string | null
   legacy_host: string | null
+  /** The gallery's website, ready to link (pass 1, I9); null when it has none. */
+  url: string | null
   names: Record<string, string>
   languages: string[]
   image_path: string | null
@@ -112,6 +114,7 @@ export class GalleriesExporter extends BaseExporter {
             backward_compatibility: gallery.backward_compatibility,
             slug: anchor.slug ?? null,
             legacy_host: anchor.host ?? null,
+            url: this.context.siteUrlByCollection.get(gallery.id) ?? null,
             names,
             languages: Object.keys(names).sort(),
             image_path: chrome.image ?? null,
