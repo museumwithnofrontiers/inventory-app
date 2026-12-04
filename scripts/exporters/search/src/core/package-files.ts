@@ -5,6 +5,7 @@
 
 import { createHash } from 'crypto'
 import { SLUG, type Site } from '../../../shared/sites.mjs'
+import { ISO_LANGUAGE_CODES } from '../../../shared/iso-codes.mjs'
 import { SCHEMA, type SearchDocument } from './documents.js'
 
 export const PACKAGE_NAME = '@museumwnf/search-data'
@@ -22,7 +23,10 @@ export interface SiteEntry {
  * The whitelist of sites: the only slugs the search site turns into links,
  * and the only origins it links to. Built from the instance files alone.
  */
-export function sitesFile(sites: Site[]): { schema: string; sites: SiteEntry[] } {
+export function sitesFile(
+  sites: Site[],
+  documents: SearchDocument[] = []
+): { schema: string; sites: SiteEntry[]; filter_sites: string[] } {
   const entries = sites.map(site => {
     if (!SLUG.test(site.slug)) throw new Error(`Site slug ${JSON.stringify(site.slug)} is not a valid slug.`)
     let origin: URL
@@ -44,7 +48,42 @@ export function sitesFile(sites: Site[]): { schema: string; sites: SiteEntry[] }
     }
   })
   entries.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
-  return { schema: SCHEMA, sites: entries }
+  // The sites a visitor can narrow a search to, in the order the search site
+  // lists them: those at least one result opens in, by name. The search site
+  // only displays this list.
+  const linked = new Set(documents.flatMap(doc => doc.sites.map(link => link.site)))
+  const filterSites = entries
+    .filter(entry => linked.has(entry.slug))
+    .sort((a, b) => a.name.localeCompare(b.name, 'en') || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
+    .map(entry => entry.slug)
+  return { schema: SCHEMA, sites: entries, filter_sites: filterSites }
+}
+
+export interface LanguageDetail {
+  /** The two-letter key the documents use (ISO 639-1). */
+  code: string
+  /** The inventory's language id (ISO 639-3). */
+  id: string
+  /** The language's name in itself. */
+  name: string
+}
+
+/** Each two-letter code → the inventory's ISO 639-3 id. */
+const LANGUAGE_IDS = new Map(Object.entries(ISO_LANGUAGE_CODES as Record<string, string>).map(([id, code]) => [code, id]))
+
+/** The package's languages with their ISO 639-3 id and their own name, so the search site and service map nothing. */
+export function languageDetails(codes: string[]): LanguageDetail[] {
+  return codes.map(code => {
+    const id = LANGUAGE_IDS.get(code)
+    if (id === undefined) throw new Error(`Language code '${code}' has no ISO 639-3 id.`)
+    let name = code
+    try {
+      name = new Intl.DisplayNames([code], { type: 'language' }).of(code) ?? code
+    } catch {
+      // A runtime without the language's data keeps the code.
+    }
+    return { code, id, name }
+  })
 }
 
 export interface Manifest {
@@ -52,6 +91,8 @@ export interface Manifest {
   name: string
   generatedAt: string
   languages: string[]
+  /** `languages` with each one's ISO 639-3 id and its own name. */
+  language_details: LanguageDetail[]
   counts: {
     documents: number
     excluded_no_site: number
@@ -76,11 +117,13 @@ export function manifestFile(
   }
   const sorted = (record: Record<string, number>) =>
     Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+  const languages = Object.keys(byLanguage).sort()
   return {
     schema: SCHEMA,
     name: PACKAGE_NAME,
     generatedAt: new Date().toISOString(),
-    languages: Object.keys(byLanguage).sort(),
+    languages,
+    language_details: languageDetails(languages),
     counts: {
       documents: documents.length,
       excluded_no_site: excludedNoSite,
