@@ -36,7 +36,7 @@ import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import { resolveScope } from '../core/scope.js'
 import type { ExportContext } from '../core/types.js'
-import { loadSites } from '../../../shared/sites.mjs'
+import { loadSites, type Site } from '../../../shared/sites.mjs'
 import { loadHomeSites } from '../core/home-sites.js'
 import {
   ManifestExporter,
@@ -47,7 +47,14 @@ import {
   TagExporter,
   ReferenceExporter,
   TrailExporter,
+  SiteViewExporter,
 } from '../exporters/index.js'
+
+/** The purpose of the collection the Travels site's tree hangs from (its instance file). */
+function travelsRootPurpose(sites: Site[]): string | null {
+  const rule = sites.find(site => site.slug === 'travels')?.rule
+  return rule && rule.type === 'tree' ? rule.rootPurpose : null
+}
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
@@ -155,7 +162,8 @@ program
 
         // Every publication, its trails and the items it references.
         logger.info('Resolving the publications...')
-        const scope = await resolveScope(db)
+        const sites = loadSites()
+        const scope = await resolveScope(db, { trailsRootPurpose: travelsRootPurpose(sites) })
         console.log(
           chalk.green(
             `  ✓ ${scope.publicationIds.length} publications, ${scope.trailIds.length} trails, ` +
@@ -173,7 +181,7 @@ program
           baseUrl: options.baseUrl,
           logger,
           homeSites: loadHomeSites(),
-          sites: loadSites(),
+          sites,
         }
 
         const exporters = [
@@ -185,6 +193,8 @@ program
           new TagExporter(context),
           new ReferenceExporter(context),
           new TrailExporter(context),
+          // Last: it adds the site's view to the files the others wrote.
+          new SiteViewExporter(context),
         ]
 
         const results = []
