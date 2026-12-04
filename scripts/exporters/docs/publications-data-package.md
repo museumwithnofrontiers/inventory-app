@@ -26,6 +26,30 @@ The editions legacy hides (`visible` false, D-P2) ship nowhere, nor do their
 covers, pages and PDFs. The editions' shop links (`extra.shop_links`) are
 never exported (D-P8).
 
+A linked collection is a trail only when it is an exhibition trail in the
+Travels site's tree (the collection with the purpose its instance file names,
+`item_scope.root_purpose`): any other collection an editor links gets no
+trail link, since Travels would not show it.
+
+## Ready to display (pass 1)
+
+The website holds no business rule: every choice it made from the data is
+made here and shipped as its result (`src/core/site-view.ts`, written by the
+last step of the export, `SiteViewExporter`). Those fields are marked
+*display* below:
+
+- a book's languages, the language it opens in and its versions per language;
+- a version's texts, its own first and the book's otherwise, under display
+  names;
+- a tile per book and language;
+- the categories with their books in order;
+- the search: the choices of its selects, and the values each book is matched
+  on.
+
+No legacy key or legacy code is read to build the package. Older fields stay
+until the website no longer reads them; each is marked *superseded* with the
+field that replaces it.
+
 ## File layout
 
 ```
@@ -51,12 +75,24 @@ Translations keep the layout of every package, `translations/<entity>.<lang>.jso
 - `kind: "publications"`, `rights`, `languages` (every language in the
   database), as every package.
 - `site.key: "publications"`; `site.languages`: the languages of the
-  publications' translations, with their native labels; `site.names`: empty,
-  as legacy names no site for the books in its data (the website's name is
-  its own text); `site.origin`: the site's address, from its instance file
-  (see *Links to other sites*).
-- `projects`: the publications' projects (IAM, AMA, AMT, GPA, ISL), each with
-  its `home_site`.
+  publications' translations, with their native labels; `site.names`: the
+  site's name from its instance file (`{ "en": "MWNF Books" }`); `site.origin`:
+  the site's address, from its instance file (see *Links to other sites*).
+- *display* `site.categories`: the site's lists in menu order,
+  `{ slug, category, publication_ids }`: `new` (no book yet: the model has no
+  flag for it), `virtual-museum-books`, `travel-books`, `educational-books`,
+  `other-books`; `category` is the `publications.json` value the list holds, and
+  `publication_ids` its books by their country's English name (none first),
+  then in display order.
+- *display* `site.search_options`: the choices of the search's selects,
+  `language`, `country`, `subject`, `publisher` as `{ value, label }` sorted by
+  English label, and `type` as `{ value, key }` (`key` names the website's own
+  text for the format).
+- *display* `site.language_names`: each language a book or version is in,
+  by its own name (its code in capitals where the database has none).
+- `projects`: the publications' projects, each with its `home_site` and its
+  `name` per language, from the project's root collection (the collection
+  with no parent in the project's context).
 
 ## publications.json
 
@@ -64,7 +100,7 @@ One record per work:
 
 | Field | |
 |---|---|
-| `id`, `backward_compatibility`, `internal_name` | `backward_compatibility` is `mwnf3:bookbase:{id}`: a website turns legacy's `book/{id}/{lang}` address into the publication's page with it |
+| `id`, `backward_compatibility`, `internal_name` | `backward_compatibility` is `mwnf3:bookbase:{id}`; no website reads it, and it is to be removed |
 | `category` | `exhibition-trail`, `virtual-museum`, `educational`, `gallery`, `other` |
 | `project_id`, `country_id`, `language` | `language` is the work's main language code |
 | `status`, `display_order`, `extra` | `extra`: the work's legacy columns kept there (`region`, `date`, `legacy_category`) |
@@ -73,6 +109,11 @@ One record per work:
 | `documents` | the work's PDFs that belong to no edition: `{ id, kind, url, language }`, `kind` `sample` or `credits` |
 | `edition_ids`, `tag_ids`, `trail_ids`, `catalogue_item_ids` | the ids of its records in `editions.json`, `tags.json`, `trails.json` and `references.json`, in order |
 | `languages` | the codes it has a translation in |
+| *display* `category_slug` | the address of its list in `site.categories`, or null |
+| *display* `available_languages`, `default_language` | the languages it has a version in (those of its texts when it has no version), sorted; the one its page opens in: its main language where available, else the first |
+| *display* `edition_ids_by_language` | per available language, its versions newest year first, then in their order |
+| *display* `tiles` | per available language, `{ edition_id, cover, title, subtitle, author, formats }`: the first version's cover and texts, the book's texts where the version has none, the book's own cover only with no version in that language; `formats` the versions' bindings, once each |
+| *display* `search` | what the search matches: `titles` and `authors` (folded: lower case, no accents) of its texts in every language and of its versions' own texts, `isbns` (digits), `languages`, `formats`, `publishers`, `country`, `subjects` (tag ids) |
 
 Renditions are `/pub/{path}` URLs on the image base URL, burned like every
 attached image (D-P5). Documents are `/doc/{uuid}.pdf` URLs (ADR 004). A
@@ -88,6 +129,12 @@ three credit lines as printed, `author_credit`, `photography_credit`,
 `coordination_credit`. The text is the publication's project's context, the
 default context for a work without a project (D-P7).
 
+*display*: every publication also carries `country` and `project`, its
+country's and project's names in that language (English where there is
+none), so a book with no text in a language still has an entry there; and a
+book with texts there carries `display`, the texts its page prints when it has
+no version, in the shape of an edition's `display`.
+
 ## editions.json
 
 One record per shown version (one language × publisher × format × edition):
@@ -101,13 +148,25 @@ D-P9), keyed by legacy column (`description2` is legacy's "About this book",
 `description1` its "More about this book", `local_coordinator` its editors),
 `''` where the edition has none of a text the publication has, and a count
 legacy wrote as more than a number (`count_images`: "868 + a DVD with 55,000
-supplementary digital images") whole; or null.
+supplementary digital images") whole; or null. *superseded* by `display`.
+
+*display*: `display`, the texts the version's page prints, its own first and
+its book's in its language otherwise: `{ title, subtitle, about, more_about,
+note, authors, photographers, editors, pages, images, plans }`; `sample_url`
+and `credits_url`, its sample and credits PDFs, or null.
 
 ## tags.json
 
 The subjects, themes and target readers the publications carry:
 `{ id, internal_name, category, language, description }`, `category` one of
 `subject`, `theme`, `audience`.
+
+## countries.json
+
+Every country: `{ id, code, internal_name }`, `id` its ISO 3166-1 alpha-3 id
+and `code` its alpha-2 code derived from it (`shared/iso-codes.mjs`), null for
+an id that is no ISO country (`xxx`, `zzz`). Never the legacy code: until
+pass 1 `code` was legacy's (`gbr` was `uk`, `pse` was `pa`).
 
 ## references.json
 

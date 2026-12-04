@@ -111,6 +111,10 @@ in `extra` (which go once it does):
 - `countries`: its countries (`collection_country`) by ISO-3 id, in display
   order: the twin of `country_ids`, which holds legacy two-letter codes.
 
+A link to a collection with no legacy key (one an editor made in the panel)
+ships in `related` only: the legacy lists can't name it, so they leave it out,
+and the export goes on.
+
 | Where | `extra` key | What it is |
 |---|---|---|
 | the root | `explore_home` | the home banners and the featured partnerships ("Site records" in `explore-legacy-analysis.md`, local research file) |

@@ -5,6 +5,14 @@ import { exhibitionSiteCollectionIds } from '../core/site.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
+/**
+ * The legacy keys the shared restoreItemColumns puts back into `extra` for
+ * texts the package ships under their model names instead (short_description,
+ * original_name, archival_reference, holder_original_name, external_notice,
+ * region, catalogue_references).
+ */
+const LEGACY_TWIN_KEYS = new Set(['description2', 'third_name', 'archival', 'holding_institution_org', 'notice_c', 'province', 'linkcatalogs'])
+
 /** The item texts' `extra` keys whose value is keyed by language. */
 const LANGUAGE_KEYED_EXTRA = new Set(['structured_bibliography', 'disabled_structured_bibliography'])
 
@@ -538,6 +546,8 @@ export class ItemExporter extends BaseExporter {
           // The record's own credit columns: legacy's sheet prints the credit
           // table only (the galleries print these).
           if (k === 'credits_as_written') continue
+          // Shipped under its model name (above).
+          if (LEGACY_TWIN_KEYS.has(k)) continue
           // The bibliographies are keyed by language, written as the package writes it (#2394).
           if (fields[k] == null) fields[k] = LANGUAGE_KEYED_EXTRA.has(k) ? rekeyIfMap(v, languageKey) : v
         }

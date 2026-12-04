@@ -54,7 +54,7 @@ On the **Links** tab, in **Tags**: **Attach** or **Detach** the tags. The site s
 
 ### Link a book to a trail or to items
 
-On the **Links** tab: **Collections** for the trails or exhibitions it accompanies, **Items** for the items it catalogues. **Attach** adds one, **Detach** removes it.
+On the **Links** tab: **Collections** for the trails it accompanies, **Items** for the items it catalogues. **Attach** adds one, **Detach** removes it. Only an exhibition trail of the Travels site counts as a trail: another collection attached here gets no link.
 
 ## What makes up the site
 
@@ -63,7 +63,7 @@ On the **Links** tab: **Collections** for the trails or exhibitions it accompani
 - its **editions**, one per language and format (print, print on demand, e-book…);
 - its **covers** and **sample pages** (images);
 - its **sample** and **credits** PDFs (documents);
-- the **trails** it accompanies (its **Collections**) and the **items** it catalogues. Those are shown as references: their name, picture and a link to the site that shows them.
+- the **trails** it accompanies (its **Collections**) and the **items** it catalogues. They go into the site's data as references (name, picture, a link to the site that shows them), but the Books site's pages don't show them yet.
 
 ## What the site shows, and where it comes from
 
