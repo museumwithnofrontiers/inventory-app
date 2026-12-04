@@ -1,4 +1,5 @@
 import type { ExportResult } from '../core/types.js'
+import { isoCountryCode } from '../../../shared/iso-codes.mjs'
 import { BaseExporter } from './base-exporter.js'
 import { GLOBAL_TIMELINE_LIKE_PATTERNS } from './timeline-exporter.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
@@ -132,6 +133,9 @@ export class CountryExporter extends BaseExporter {
     const output = countries.map(country => ({
       id: country.id,
       code: country.backward_compatibility,
+      // ISO 3166-1 alpha-2, derived from the inventory's ISO-3 id (pass 1):
+      // what a site puts in its URLs instead of the legacy code.
+      iso_code: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))
 

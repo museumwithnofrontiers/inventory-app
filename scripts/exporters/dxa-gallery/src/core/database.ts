@@ -8,12 +8,15 @@ interface GalleryRow {
   backward_compatibility: string
   type: string
   draft?: number | boolean | null
+  context_id: string | null
   extra: unknown
 }
 
 interface MemberRow {
   item_id: string
   project_id: string | null
+  /** The lowest Display order of the member's placements in the gallery's tree, or null. */
+  placement_order?: number | null
 }
 
 interface ProjectRow {
@@ -61,7 +64,7 @@ export class Database {
    */
   async resolveGallery(collectionId: string): Promise<Gallery> {
     const rows = await this.query<GalleryRow>(
-      `SELECT id, backward_compatibility, type, draft, extra
+      `SELECT id, backward_compatibility, type, draft, context_id, extra
        FROM collections
        WHERE id = ?`,
       [collectionId]
@@ -98,6 +101,7 @@ export class Database {
     return {
       id: row.id,
       backwardCompatibility: row.backward_compatibility,
+      contextId: row.context_id ?? null,
       slug: anchor.slug ?? null,
       host: anchor.host ?? null,
       mwnf3ProjectId,
@@ -153,24 +157,41 @@ export class Database {
   }
 
   /**
-   * The gallery's item universe: the members of its collection.
+   * The gallery's item universe: the objects and monuments placed in its
+   * collection tree (collection-site's R1–R2).
    *
-   * Legacy computed this as an OR predicate — items of the gallery's native
-   * mwnf3 project UNION items listed in the six `thg_gallery_*` link tables.
-   * The importer materializes that union in `collection_item`
-   * (museumwithnofrontiers/inventory-app#1517, gap G1), so membership is a plain join here.
+   * The tree is the gallery and every collection below it, a draft collection
+   * left out with its subtree. A placed picture or detail stands for its object
+   * or monument. Legacy's membership union (native project ∪ the six
+   * `thg_gallery_*` link tables) is what the importer placed in the gallery
+   * itself (museumwithnofrontiers/inventory-app#1517, gap G1), so a gallery
+   * with no sub-collection reads exactly as before.
    *
    * 'picture' children are excluded: they ship as `images` on their parent.
+   * `placement_order` is the member's lowest placement Display order, which
+   * orders `items.json` when an editor set one.
    */
   async resolveMembers(collectionId: string): Promise<MemberRow[]> {
     return this.query<MemberRow>(
-      `SELECT i.id AS item_id, i.project_id
-       FROM collection_item ci
-       JOIN items i ON i.id = ci.item_id
-       WHERE ci.collection_id = ?
-         AND i.type IN ('object', 'monument')
-         AND ${itemShipped('i')}
-       ORDER BY i.type, i.display_order, i.internal_name`,
+      `WITH RECURSIVE tree AS (
+         SELECT id FROM collections WHERE id = ?
+         UNION ALL
+         SELECT c.id FROM collections c JOIN tree t ON c.parent_id = t.id
+         WHERE NOT (c.draft <=> 1)
+       )
+       SELECT m.id AS item_id, m.project_id, MIN(p.placement_order) AS placement_order
+       FROM (
+         SELECT CASE WHEN i.type IN ('picture', 'detail') THEN i.parent_id ELSE i.id END AS member_id,
+                ci.display_order AS placement_order
+         FROM collection_item ci
+         JOIN tree t ON t.id = ci.collection_id
+         JOIN items i ON i.id = ci.item_id
+       ) p
+       JOIN items m ON m.id = p.member_id
+       WHERE m.type IN ('object', 'monument')
+         AND ${itemShipped('m')}
+       GROUP BY m.id, m.project_id, m.type, m.display_order, m.internal_name
+       ORDER BY m.type, m.display_order, m.internal_name`,
       [collectionId]
     )
   }

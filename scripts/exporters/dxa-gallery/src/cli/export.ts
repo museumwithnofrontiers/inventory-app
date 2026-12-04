@@ -194,6 +194,9 @@ program
           gallery,
           siteKey: instance.slug,
           memberItemIds: members.map(m => m.item_id),
+          memberPlacementOrder: new Map(
+            members.filter(m => m.placement_order != null).map(m => [m.item_id, Number(m.placement_order)])
+          ),
           itemOwnContextIds: ownContextIds,
           siteCollectionIds: loadSiteCollectionIds(),
           homeSites: loadHomeSites(),
