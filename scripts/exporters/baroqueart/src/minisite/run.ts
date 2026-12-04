@@ -17,6 +17,7 @@ import {
 } from '../exporters/index.js'
 import { loadMinisiteInstance } from './instance.js'
 import { resolveScope } from './scope.js'
+import { loadSiteInstance } from '../core/site-instance.js'
 
 export interface MinisiteOptions {
   force: boolean
@@ -35,9 +36,10 @@ export interface MinisiteOptions {
  * mini-site never shows is left out: dynasties (its captions print the
  * item's own dynasty text) and timelines.
  */
-export async function runMinisite(ref: string, options: MinisiteOptions, projectKeys: string[]): Promise<void> {
+export async function runMinisite(ref: string, options: MinisiteOptions): Promise<void> {
   const logger = new Logger('Minisite')
   const instance = loadMinisiteInstance(ref)
+  const site = loadSiteInstance()
   const outputBaseDir = resolve(process.cwd(), options.outputDir)
   const outputDir = resolve(outputBaseDir, instance.slug)
   const registry = options.npmRegistry || process.env['NPM_REGISTRY'] || 'https://registry.npmjs.org'
@@ -53,7 +55,7 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
     outputDir,
     dataPackagesDir: resolve(process.cwd(), options.dataPackages),
     packageName: instance.packageName,
-    projectKeys,
+    siteName: instance.name,
     logger,
     author: process.env['PACKAGE_AUTHOR'],
     license: process.env['PACKAGE_LICENSE'],
@@ -74,9 +76,8 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
     const context: ExportContext = {
       db,
       outputDir,
-      projectIds: await db.resolveProjectIds(projectKeys),
-      contextIds: await db.resolveContextIds(projectKeys),
-      projectKeys,
+      ...(await db.resolveSiteScope(site.projectIds)),
+      siteName: site.name,
       baseUrl: options.baseUrl,
       logger,
       scope,
