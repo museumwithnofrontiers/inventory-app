@@ -16,7 +16,7 @@ function fakeDb(answer: (sql: string, params: Params) => unknown[] | undefined):
 }
 
 const tree = [
-  { id: 'root', parent_id: null, type: 'collection', purpose: 'travels-root', display_order: 1, internal_name: 'root' },
+  { id: 'root', parent_id: null, type: 'collection', purpose: 'travels-root', context_id: 'travels-context', display_order: 1, internal_name: 'root' },
   { id: 'trail-b', parent_id: 'root', type: 'exhibition trail', purpose: null, display_order: 2, internal_name: 'b' },
   { id: 'trail-a', parent_id: 'root', type: 'exhibition trail', purpose: null, display_order: 1, internal_name: 'a' },
   { id: 'itinerary', parent_id: 'trail-a', type: 'itinerary', purpose: null, display_order: 1, internal_name: 'i' },
@@ -32,7 +32,6 @@ describe('the Travels scope', () => {
     const asked: string[] = []
     const db = fakeDb((sql, params) => {
       asked.push(sql)
-      if (sql.includes('FROM contexts')) return [{ id: 'travels-context' }]
       if (sql.includes('FROM collections')) return tree
       if (sql.includes('FROM collection_item') && params.includes('location')) return [{ id: 'monument', project_id: 'iam' }]
       if (sql.includes('FROM collection_item') && params.includes('trail-a')) {
@@ -57,10 +56,12 @@ describe('the Travels scope', () => {
       contextIds: ['travels-context', 'iam-context'],
     })
     expect(scope.entriesByTrail.get('trail-a')).toEqual(['isl-object', 'isl-monument'])
+    // The site's context is its root's own: no legacy key is read to find it.
+    expect(asked.some(sql => sql.includes('backward_compatibility') || sql.includes('FROM contexts'))).toBe(false)
   })
 
   it('refuses a database with no Travels root', async () => {
-    const db = fakeDb(sql => (sql.includes('FROM contexts') ? [{ id: 'travels-context' }] : []))
+    const db = fakeDb(() => [])
     await expect(resolveScope(db)).rejects.toThrow(/travels-root/)
   })
 })
