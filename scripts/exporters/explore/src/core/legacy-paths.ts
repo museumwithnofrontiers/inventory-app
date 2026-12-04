@@ -9,12 +9,12 @@
  *
  * - `manifest.legacy_paths`: per legacy kind, legacy id → collection id, a
  *   lookup frozen at cutover for the old addresses;
- * - `scope_ids` beside each site record's `scope`, and `targets` beside a
- *   banner's legacy fields.
+ * - `scope_ids` in place of each site record's legacy scope lists, and
+ *   `targets` in place of a banner's legacy `country` and `location`.
  *
  * An Explore monument has no collection or record of its own yet (pass 2,
- * G2), so a monument id stays legacy: in `scope.monuments` and a banner's
- * `monument`.
+ * G2), so a monument id stays legacy: `scope.monuments` is the one list left
+ * in `scope`, and a banner keeps its `monument`.
  */
 
 /** The legacy kinds an address or a scope names, as the collections' legacy keys spell them. */
@@ -64,8 +64,9 @@ const resolve = (paths: LegacyPaths, kind: LegacyKind, id: unknown): string | nu
 
 /**
  * A site record with its scope resolved: `scope_ids`, each list by
- * collection id, ids that ship nowhere left out; `monuments` stays legacy and
- * has no counterpart. A banner also gets `targets` (`country`, `location`).
+ * collection id, ids that ship nowhere left out; `scope` keeps only
+ * `monuments`, legacy, which has no counterpart. A banner's `country` and
+ * `location` become `targets`, by collection id.
  */
 function withIds(record: unknown, paths: LegacyPaths): unknown {
   if (!isObject(record)) return record
@@ -78,11 +79,17 @@ function withIds(record: unknown, paths: LegacyPaths): unknown {
       if (!Array.isArray(values)) continue
       ids[list] = [...new Set(values.map(value => resolve(paths, kind, value)).filter((id): id is string => !!id))]
     }
-    out = { ...out, scope_ids: ids }
+    const { scope: _legacy, ...rest } = out
+    out = {
+      ...rest,
+      ...(Array.isArray(scope['monuments']) ? { scope: { monuments: scope['monuments'] } } : {}),
+      scope_ids: ids,
+    }
   }
   if ('country' in record || 'location' in record) {
+    const { country: _country, location: _location, ...rest } = out
     out = {
-      ...out,
+      ...rest,
       targets: {
         country: resolve(paths, 'country', record['country']),
         location: resolve(paths, 'location', record['location']),

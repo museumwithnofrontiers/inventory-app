@@ -37,7 +37,7 @@ describe('withScopeIds', () => {
     { id: 'it-97', backward_compatibility: 'mwnf3_explore:itinerary:97' },
   ])
 
-  it('resolves every site record scope to ids beside the legacy one; monuments have none', () => {
+  it('resolves every site record scope to ids in place of the legacy lists; monuments stay', () => {
     const extra = {
       explore_home: {
         featured_partnerships: [
@@ -56,16 +56,15 @@ describe('withScopeIds', () => {
         featured_partnerships: [
           {
             id: 8,
-            scope: { themes: [1], countries: ['tr', 'xx'], territories: [8], itineraries: [97, 97] },
             scope_ids: { themes: ['theme-1'], countries: ['tr'], territories: ['region-8'], itineraries: ['it-97'] },
           },
         ],
         banners: [
-          { id: 1, country: 'cz', location: 280, monument: 433, targets: { country: 'cz', location: 'loc-280' } },
+          { id: 1, monument: 433, targets: { country: 'cz', location: 'loc-280' } },
         ],
       },
       explore_travel: {
-        books: [{ id: 1, scope: { locations: [280], monuments: [1114] }, scope_ids: { locations: ['loc-280'] } }],
+        books: [{ id: 1, scope: { monuments: [1114] }, scope_ids: { locations: ['loc-280'] } }],
         accommodation_categories: [{ code: 'H', order: 1 }],
       },
       days: 3,

@@ -80,12 +80,6 @@ with the differences below.
   instance file that lists the project in its `project_ids`, or null: the
   "MWNF Database Search" opens such a record on that site's item page, as
   legacy opened it on its own site (#2424).
-- `trail_projects`: the Exhibition Trails projects of the shipped Travels
-  records, keyed by the code their keys carry
-  (`mwnf3_travels:monument:<code>:…`), each with its `name` per language, the
-  translations of the collection named like the project (`mwnf3:projects:<code>`,
-  legacy's `mwnf3.projectnames`). Legacy named a Travels record "In <project>
-  Exhibition Trails" (#2424).
 - `legacy_paths` (pass 1, S14): legacy's address ids, per kind
   (`thematiccycle`, `country`, `region`, `location`, `itinerary`), each to
   the id of the collection that ships, e.g. `{ "location": { "337": "<uuid>" } }`.
@@ -109,33 +103,26 @@ them. Each record adds `map_zoom` and `extra` to the standalone shape, and
 each membership in `items` keeps its `extra`: Explore keeps its structure
 there.
 
-Pass 1 (legacy-free) adds, on every collection record, the same relations as
-the model holds them, by id, for the site to read instead of the legacy lists
-in `extra` (which go once it does):
+Every collection record carries its relations as the model holds them, by id
+(pass 1). No legacy id list goes into `extra`:
 
 - `related`: the collections it links to, by kind (`location`, `territory`,
   `theme`, `additional_region`, `historical_background`), each list in its
-  display order and holding only shipped collections; `{}` for none. It is
-  the language-neutral twin of the English text's `location_ids`,
-  `territory_ids`, `theme_ids`, `additional_regions` and of the collection's
-  `historical_background`.
+  display order and holding only shipped collections; `{}` for none. It
+  replaced legacy's `location_ids`, `territory_ids`, `theme_ids`,
+  `additional_regions` and `historical_background` lists.
 - `countries`: its countries (`collection_country`) by ISO-3 id, in display
-  order: the twin of `country_ids`, which holds legacy two-letter codes.
-
-A link to a collection with no legacy key (one an editor made in the panel)
-ships in `related` only: the legacy lists can't name it, so they leave it out,
-and the export goes on.
+  order. It replaced `country_ids` (legacy two-letter codes).
 
 | Where | `extra` key | What it is |
 |---|---|---|
 | the root | `explore_home` | the home banners and the featured partnerships ("Site records" in `explore-legacy-analysis.md`, local research file) |
 | the root | `explore_travel` | the travel layer: books, tours, accommodations and their categories, guided visits, useful websites. A Travel Book (`books[]`) that names its publication (`publication_id`) also carries `publication: { site, path, url }`, the publication's page on the Publications site (M14 D5, #2539; `shared/sites.mjs`). The tour teasers (`tours[]`) stay as legacy has them while travels.museumwnf.org serves the tours (D-T4) |
-| a location | `historical_background` | the keys (`backward_compatibility`) of the Travels locations whose introduction it shows, in order ("Historical background" in `explore-legacy-analysis.md`, local research file); each ships after the tree |
 | an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171) |
 | a location's membership | `explore_monument_ids` | the Explore monument ids the member stands for |
 | a location's membership | `explore_geo` | each of those monuments' position, by id: `{ latitude, longitude, map_zoom }` (G12, #2161). The member's own `latitude`/`longitude` are its own database's, when it has any: a map reads this |
 | a location's membership | `explore_museums` | the museums those monuments are, by id: their partners' keys (`backward_compatibility`), in legacy's order (G19, #2177). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own |
-| an itinerary's membership | `mn_order`, `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc` | the monument's place and texts in the itinerary |
+| an itinerary's membership | `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc` | the monument's texts in the itinerary; its place is the membership's `display_order` |
 | an itinerary's membership | `explore_monument_id`, `location_id` | the Explore monument the member (its Travels record) stands for, and the location legacy files it under in the itinerary (G17, #2171) |
 
 A country, a territory and a location carry their position in `latitude`,
@@ -149,9 +136,7 @@ location's first monument instead.
 The translations (`translations/collections.<lang>.json`) carry the title and
 description and their `extra`: a location's `how_to_reach`, `info`, `contact`,
 `prepared_by`; a Travels location's `author`, `about` and `prepared_by`; a
-theme's `country_ids` and `country_texts`; an itinerary's `location_ids` (in
-legacy's order, G17, #2171),
-`country_ids`, `territory_ids`, `duration`, `local_team`, `author`,
+theme's `country_texts`; an itinerary's `duration`, `local_team`, `author`,
 `introd_type`, `et_title`, `et_introduction` (G11, #2160).
 
 Only legacy's texts are shipped (G14, #2163): the root's title is its
@@ -161,12 +146,12 @@ section introductions, are the site's own labels, carried by its i18n.
 
 **Which page shows a site record** (banners, partnerships, travel layer) is
 the rule of the analysis doc's "Site records" section, applied by the site
-from each record's `scope`. Each record with a `scope` also carries
-`scope_ids` (pass 1, S8): the same lists (`themes`, `countries`,
-`territories`, `locations`, `itineraries`) by collection id, ids that ship
-nowhere left out. `scope.monuments` has no counterpart and stays legacy (G2).
-A banner also carries `targets`: its `country` and `location` by collection id
-(S19); its `monument` stays legacy.
+from each record's `scope_ids` (pass 1, S8): its lists (`themes`,
+`countries`, `territories`, `locations`, `itineraries`) by collection id,
+ids that ship nowhere left out. `scope` keeps only `monuments`, legacy
+Explore monument ids, which have no record of their own yet (G2). A banner
+names its place by `targets` (`country`, `location`, collection ids, S19); its
+`monument` stays legacy.
 
 ## items.json
 

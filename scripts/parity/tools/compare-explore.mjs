@@ -53,6 +53,7 @@ const texts = (entity, key, names, descs) => {
 // A country's name is the country reference's (countries.json, by legacy code), which the site
 // prints (explore.js `nameOf`); its collection's title is never shown.
 const countryEntity = new Map(P.read('countries.json').filter((c) => c.code).map((c) => [c.code, c]));
+const countryCode = new Map(P.read('countries.json').filter((c) => c.code).map((c) => [c.id, c.code]));
 for (const c of countries) {
   const key = `mwnf3_explore:country:${c.countryId}`;
   const col = C.get(key);
@@ -66,7 +67,9 @@ themeDetails.forEach((t) => {
   const key = `mwnf3_explore:thematiccycle:${t.themeId}`;
   texts('theme', key, byLang(t.themeName), byLang(t.themeDescription));
   const c = C.get(key);
-  const pk = new Set((tr(c, 'en').extra?.country_ids ?? c?.extra?.country_ids ?? []).map(String));
+  // The package names a theme's countries by ISO-3 id (`countries`); legacy by
+  // its own code, which countries.json keeps as `code`.
+  const pk = new Set((c?.countries ?? []).map((id) => countryCode.get(id)).filter(Boolean).map(String));
   const lk = (t.countries ?? []).map((x) => x.countryId);
   R.field('theme', 'countries', lk.length === pk.size && lk.every((x) => pk.has(x)) ? { verdict: 'same' } : { verdict: 'different', legacy: lk.join(' '), pkg: [...pk].join(' ') }, key);
 });
