@@ -172,7 +172,11 @@ export class CollectionExporter extends BaseExporter {
     const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
     // The relations legacy kept as id lists are the model's now (M16 E3); the
     // collection's and its English text's `extra` get them back.
-    const relations = await loadCollectionRelations((sql, params) => this.db.query(sql, params), collectionIds)
+    // A link to a collection with no legacy key stays out of the legacy lists
+    // (`related` below ships it by id) instead of failing the export.
+    const relations = await loadCollectionRelations((sql, params) => this.db.query(sql, params), collectionIds, {
+      onUnkeyed: 'skip',
+    })
     // collection_id -> lang_code -> fields. A collection translated in two
     // contexts keeps the first row, the sort above deciding.
     const byLang = new Map<string, Record<string, unknown>>()
