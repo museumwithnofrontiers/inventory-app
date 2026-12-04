@@ -29,73 +29,43 @@ export class Database {
   }
 
   /**
-   * Resolve project UUIDs from the user-supplied legacy project keys.
+   * The site's scope from inventory concepts only: the projects the site is
+   * home to (its instance file's `project_ids`), each project's context
+   * (`projects.context_id`), and the collection that represents the primary
+   * project — the one collection of that context with no parent.
    *
-   * The user supplies short keys like "ISL". The inventory DB stores these as
-   * backward_compatibility = "mwnf3:projects:ISL". This method builds the
-   * lookup values and returns the matching project UUIDs.
+   * Ids come back in argument order: `projectIds[0]` is the primary project.
    */
-  async resolveProjectIds(projectKeys: string[]): Promise<string[]> {
-    const bcValues = projectKeys.map(k => `mwnf3:projects:${k}`)
-    const placeholders = bcValues.map(() => '?').join(', ')
-
-    const rows = await this.query<{ id: string; backward_compatibility: string }>(
-      `SELECT id, backward_compatibility FROM projects WHERE backward_compatibility IN (${placeholders})`,
-      bcValues
+  async resolveSiteScope(projectIds: string[]): Promise<SiteScope> {
+    if (projectIds.length === 0) throw new Error('The site names no project (instance file `project_ids`)')
+    const placeholders = projectIds.map(() => '?').join(', ')
+    const rows = await this.query<{ id: string; context_id: string | null }>(
+      `SELECT id, context_id FROM projects WHERE id IN (${placeholders})`,
+      projectIds
     )
+    const byId = new Map(rows.map(r => [r.id, r]))
+    const missing = projectIds.filter(id => !byId.has(id))
+    if (missing.length > 0) throw new Error(`Projects not found: ${missing.join(', ')}`)
+    const noContext = projectIds.filter(id => !byId.get(id)!.context_id)
+    if (noContext.length > 0) throw new Error(`Projects without a context: ${noContext.join(', ')}`)
+    const contextIds = projectIds.map(id => byId.get(id)!.context_id as string)
 
-    if (rows.length === 0) {
+    const roots = await this.query<{ id: string }>(
+      `SELECT id FROM collections WHERE context_id = ? AND parent_id IS NULL ORDER BY id`,
+      [contextIds[0]!]
+    )
+    if (roots.length !== 1) {
       throw new Error(
-        `No projects found. Looked for: ${bcValues.join(', ')}\n` +
-          `Run: SELECT backward_compatibility FROM projects; to list available projects.`
+        `Expected one root collection (no parent) in context ${contextIds[0]}, found ${roots.length}`
       )
     }
-
-    if (rows.length < projectKeys.length) {
-      const found = new Set(rows.map(r => r.backward_compatibility))
-      const missing = bcValues.filter(v => !found.has(v))
-      throw new Error(`Projects not found for: ${missing.join(', ')}`)
-    }
-
-    // Return ids in ARGUMENT order, not DB order: callers pair
-    // projectIds[i] with projectKeys[i] (e.g. partner-exporter), and the
-    // IN (...) query gives no ordering guarantee.
-    const idByBc = new Map(rows.map(r => [r.backward_compatibility, r.id]))
-    return bcValues.map(bc => idByBc.get(bc)!)
+    return { projectIds, contextIds, rootCollectionId: roots[0]!.id }
   }
+}
 
-  /**
-   * Resolve context UUIDs for the given project keys.
-   *
-   * Each legacy project (e.g. "ISL") has a corresponding context row whose
-   * backward_compatibility matches the project: "mwnf3:projects:ISL".
-   * Item translations must be filtered to these context IDs so that
-   * explore-context translations (mwnf3_explore:context) are excluded.
-   */
-  async resolveContextIds(projectKeys: string[]): Promise<string[]> {
-    const bcValues = projectKeys.map(k => `mwnf3:projects:${k}`)
-    const placeholders = bcValues.map(() => '?').join(', ')
-
-    const rows = await this.query<{ id: string; backward_compatibility: string }>(
-      `SELECT id, backward_compatibility FROM contexts WHERE backward_compatibility IN (${placeholders})`,
-      bcValues
-    )
-
-    if (rows.length === 0) {
-      throw new Error(
-        `No contexts found. Looked for: ${bcValues.join(', ')}\n` +
-          `Run: SELECT backward_compatibility FROM contexts; to list available contexts.`
-      )
-    }
-
-    if (rows.length < projectKeys.length) {
-      const found = new Set(rows.map(r => r.backward_compatibility))
-      const missing = bcValues.filter(v => !found.has(v))
-      throw new Error(`Contexts not found for: ${missing.join(', ')}`)
-    }
-
-    // Same argument-order guarantee as resolveProjectIds.
-    const idByBc = new Map(rows.map(r => [r.backward_compatibility, r.id]))
-    return bcValues.map(bc => idByBc.get(bc)!)
-  }
+export interface SiteScope {
+  projectIds: string[]
+  contextIds: string[]
+  /** The collection that represents the primary project: its context's only parentless collection. */
+  rootCollectionId: string
 }

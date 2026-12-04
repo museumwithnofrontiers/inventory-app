@@ -15,7 +15,6 @@ interface ProjectNameRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
   site_url: string | null
   related_database_url: string | null
   artistic_introduction_url: string | null
@@ -58,7 +57,6 @@ export class ManifestExporter extends BaseExporter {
 
     const manifest = {
       generatedAt: new Date().toISOString(),
-      projectKeys: this.context.projectKeys,
       projectIds: this.context.projectIds,
       version: '1.0.0',
       // Keep in sync with scripts/exporters/docs/LICENSE.md.template, the
@@ -79,8 +77,7 @@ export class ManifestExporter extends BaseExporter {
       // Every project referenced by anything this package ships — for a
       // project-scoped exporter that is exactly the exported project(s)
       // themselves (items/partners/collections/timelines never reference a
-      // project outside `this.projectIds`). Additive: `projectKeys`/
-      // `projectIds` above stay untouched (epic #1727 phase 2).
+      // project outside `this.projectIds`) (epic #1727 phase 2).
       projects: await this.buildProjectsSection(this.projectIds),
     }
 
@@ -126,7 +123,6 @@ export class ManifestExporter extends BaseExporter {
     languages: { code: string; label: string }[]
     names: Record<string, string>
     root_collection_id: string
-    legacy_url: string | null
     parent: { key: string; names: Record<string, string> }
   }> {
     const rows = await this.db.query<LanguageNameRow & { code: string; title: string | null }>(
@@ -145,30 +141,27 @@ export class ManifestExporter extends BaseExporter {
       languages: titled.map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() })),
       names: Object.fromEntries(titled.map(row => [row.code, row.title as string])),
       root_collection_id: scope.rootCollectionId,
-      legacy_url: scope.legacyUrl,
       parent: { key: scope.parentKey, names: await this.siteNames() },
     }
   }
 
   /**
    * The name of the primary project per language, read from the collection
-   * that represents the project: the importer gives that collection the
-   * project's own `backward_compatibility` (`mwnf3:projects:<KEY>`).
+   * that represents the project: the one collection of the project's context
+   * with no parent (`context.rootCollectionId`).
    */
   private async siteNames(): Promise<Record<string, string>> {
-    const primary = this.projectIds[0]
-    if (!primary) return {}
+    const root = this.context.rootCollectionId
+    if (!root) return {}
     const rows = await this.db.query<ProjectNameRow>(
       // Row order is unspecified; sorted so `site.names`' key order is
       // byte-identical across two exports of one database.
       `SELECT ${isoLanguageSql('l.id')} AS language_id, ct.title
        FROM collection_translations ct
-       JOIN collections c ON c.id = ct.collection_id
-       JOIN projects p ON p.backward_compatibility = c.backward_compatibility
        JOIN languages l ON l.id = ct.language_id
-       WHERE p.id = ? AND ${isoLanguageSql('l.id')} IS NOT NULL
+       WHERE ct.collection_id = ? AND ${isoLanguageSql('l.id')} IS NOT NULL
        ORDER BY ${isoLanguageSql('l.id')}`,
-      [primary]
+      [root]
     )
     const names: Record<string, string> = {}
     for (const row of rows) {
@@ -179,9 +172,9 @@ export class ManifestExporter extends BaseExporter {
 
   /**
    * `manifest.projects` — one entry per referenced project UUID, keyed by
-   * that UUID (epic #1727 phase 2). `name` comes from the sibling Collection's
-   * translations, joined by matching `backward_compatibility` — `Project`
-   * itself carries no translations. The three URL columns come straight off
+   * that UUID (epic #1727 phase 2). `name` comes from the translations of the
+   * collection that represents the project — the one collection of the
+   * project's context with no parent; `Project` itself carries no translations. The three URL columns come straight off
    * `projects` (nullable, populated at import time — epic #1727 phase 1,
    * #1753/#1756).
    */
@@ -194,7 +187,7 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectRow>(
         // Row order is unspecified; sorted so `manifest.projects`' key order
         // is byte-identical across two exports of one database.
-        `SELECT id, backward_compatibility, site_url, related_database_url, artistic_introduction_url
+        `SELECT id, site_url, related_database_url, artistic_introduction_url
          FROM projects
          WHERE id IN (${ph})
          ORDER BY id`,
@@ -205,7 +198,7 @@ export class ManifestExporter extends BaseExporter {
         // is byte-identical across two exports of one database.
         `SELECT p.id AS project_id, ct.language_id, ct.title
          FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
+         JOIN collections c ON c.context_id = p.context_id AND c.parent_id IS NULL
          JOIN collection_translations ct ON ct.collection_id = c.id
          WHERE p.id IN (${ph})
          ORDER BY p.id, ct.language_id`,

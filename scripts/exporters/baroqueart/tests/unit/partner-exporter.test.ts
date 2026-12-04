@@ -80,7 +80,8 @@ describe('PartnerExporter — shared partner shape', () => {
     outputDir,
     projectIds: ['project-isl'],
     contextIds: ['context-isl'],
-    projectKeys: ['ISL'],
+    rootCollectionId: 'root',
+    siteName: 'Discover Islamic Art',
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},

@@ -54,7 +54,8 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     outputDir,
     projectIds: ['bar-project-uuid'],
     contextIds: ['bar-context-uuid'],
-    projectKeys: ['BAR'],
+    rootCollectionId: 'root',
+    siteName: 'Discover Baroque Art',
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
