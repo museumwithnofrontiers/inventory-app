@@ -4,7 +4,6 @@ import { BaseExporter, parseJson } from './base-exporter.js'
 interface PublicationRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
   category: string
   project_id: string | null
   project_context_id: string | null
@@ -111,7 +110,7 @@ export class PublicationExporter extends BaseExporter {
 
     const [publications, translations, editions, images, documents, tags] = await Promise.all([
       this.db.query<PublicationRow>(
-        `SELECT p.id, p.internal_name, p.backward_compatibility, p.category, p.project_id,
+        `SELECT p.id, p.internal_name, p.category, p.project_id,
                 pr.context_id AS project_context_id, p.country_id, p.language_id, p.status,
                 p.display_order, p.extra
          FROM publications p
@@ -213,7 +212,6 @@ export class PublicationExporter extends BaseExporter {
         const covers = imagesOf(p.id, 'cover')
         return {
           id: p.id,
-          backward_compatibility: p.backward_compatibility,
           internal_name: p.internal_name,
           category: p.category,
           project_id: p.project_id,

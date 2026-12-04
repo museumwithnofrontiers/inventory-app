@@ -145,6 +145,7 @@ describe('the site view exporter', () => {
     })
     const [e] = read('editions.json')
     expect(e).toMatchObject({ sample_url: 'sample.pdf', credits_url: null, display: { title: 'The Umayyads', authors: 'B', pages: 200 } })
+    expect(e).not.toHaveProperty('texts')
     expect(read('translations/publications.en.json').p1).toMatchObject({
       title: 'The Umayyads',
       country: 'Jordan',

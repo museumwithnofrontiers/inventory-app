@@ -46,9 +46,10 @@ last step of the export, `SiteViewExporter`). Those fields are marked
 - the search: the choices of its selects, and the values each book is matched
   on.
 
-No legacy key or legacy code is read to build the package. Older fields stay
-until the website no longer reads them; each is marked *superseded* with the
-field that replaces it.
+No legacy key or legacy code is read to build the package, and none is
+shipped: no record carries `backward_compatibility`, and an edition's raw
+`texts` are replaced by its `display` (both removed in 1.0.9, once the website
+read only the ready-made fields).
 
 ## File layout
 
@@ -100,7 +101,7 @@ One record per work:
 
 | Field | |
 |---|---|
-| `id`, `backward_compatibility`, `internal_name` | `backward_compatibility` is `mwnf3:bookbase:{id}`; no website reads it, and it is to be removed |
+| `id`, `internal_name` | |
 | `category` | `exhibition-trail`, `virtual-museum`, `educational`, `gallery`, `other` |
 | `project_id`, `country_id`, `language` | `language` is the work's main language code |
 | `status`, `display_order`, `extra` | `extra`: the work's legacy columns kept there (`region`, `date`, `legacy_category`) |
@@ -138,17 +139,16 @@ no version, in the shape of an edition's `display`.
 ## editions.json
 
 One record per shown version (one language × publisher × format × edition):
-`id`, `publication_id`, `backward_compatibility`, `language`, `format`
+`id`, `publication_id`, `language`, `format`
 (`print`, `print-on-demand`, `ebook`), `edition`, `publish_year`, `isbn`,
 `publisher` (text, D-P4), `page_count`, `image_count`, `plan_count`,
 `dimensions`, `binding`, `display_order`, `cover` (its cover rendition, or
-null), `documents` (its sample and credits PDFs) and `texts`: the edition's
-own texts where they differ from the publication's (`extra.legacy_texts`,
-D-P9), keyed by legacy column (`description2` is legacy's "About this book",
-`description1` its "More about this book", `local_coordinator` its editors),
-`''` where the edition has none of a text the publication has, and a count
-legacy wrote as more than a number (`count_images`: "868 + a DVD with 55,000
-supplementary digital images") whole; or null. *superseded* by `display`.
+null) and `documents` (its sample and credits PDFs). The edition's own texts,
+where they differ from the publication's (`extra.legacy_texts`, D-P9), are
+folded into its `display`: `''` where the edition has none of a text the
+publication has, and a count legacy wrote as more than a number
+(`count_images`: "868 + a DVD with 55,000 supplementary digital images")
+whole.
 
 *display*: `display`, the texts the version's page prints, its own first and
 its book's in its language otherwise: `{ title, subtitle, about, more_about,
@@ -176,7 +176,6 @@ The catalogue items and the trail entries, as references only:
 {
   "id": "…",
   "type": "object",
-  "backward_compatibility": "mwnf3:objects:ISL:jo:Mus01:12",
   "names": { "en": "…", "fr": "…" },
   "picture": "https://inventory.metanull.eu/pub/….jpg",
   "sites": [
@@ -200,8 +199,7 @@ does not exist".
 
 ## trails.json
 
-The trails the publications accompany: `{ id, backward_compatibility,
-titles, subtitles, site, path, url, entry_ids }`, its page on the Travels
+The trails the publications accompany: `{ id, titles, subtitles, site, path, url, entry_ids }`, its page on the Travels
 site and its entries (their ids in `references.json`).
 
 ## Links to other sites

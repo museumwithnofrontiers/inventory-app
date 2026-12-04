@@ -15,7 +15,8 @@ export class TrailExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting trails.json...')
     const links = await trailLinks((sql, params) => this.db.query(sql, params), this.scope.trailIds, this.sites)
-    const output = links.map(link => ({
+    // The shared links carry legacy keys; the Books package ships none.
+    const output = links.map(({ backward_compatibility: _legacy, ...link }) => ({
       ...link,
       entry_ids: this.scope.entriesByTrail.get(link.id) ?? [],
     }))

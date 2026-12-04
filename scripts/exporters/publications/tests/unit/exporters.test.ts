@@ -174,7 +174,6 @@ describe('the Publications exporters', () => {
     expect(read('trails.json')).toEqual([
       {
         id: 't1',
-        backward_compatibility: 'mwnf3_travels:trail:IAM:jo:1',
         titles: { en: 'The Umayyads' },
         subtitles: {},
         site: 'travels',
