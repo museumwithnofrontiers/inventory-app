@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { BaseExporter } from './base-exporter.js'
+import { exhibitionSiteCollectionIds } from '../core/site.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
@@ -64,6 +65,8 @@ interface ItemTranslationRow {
   obtention: string | null
   bibliography: string | null
   extra: unknown
+  /** Sharing History's display status, `extra.sh_display_status` ('N' = illustration only). */
+  sh_display_status: string | null
   author_name: string | null
   copy_editor_name: string | null
   translator_name: string | null
@@ -82,7 +85,23 @@ interface PictureTranslationRow {
   picture_id: string
   language_id: string
   caption: string | null // description field on picture item translations
-  extra: unknown // JSON: { photographer, copyright }
+}
+
+/** A picture's image (its first, as the sheets show one) and the credits it holds. */
+export interface PictureImageRow {
+  picture_id: string
+  image_id: string
+  photographer: string | null
+  credit: string | null
+  copyright: string | null
+}
+
+/** The image's own credits in one language (`image_translations`). */
+export interface ImageTranslationRow {
+  image_id: string
+  language_id: string
+  photographer: string | null
+  copyright: string | null
 }
 
 interface ItemDynastyRow {
@@ -130,8 +149,8 @@ interface ItemThgGalleryRow {
 
 /**
  * Whether any of an item's translation rows — across every context it
- * carries, not just its "own" one — is stamped
- * legacy_display_status: 'N' by the importer's SH-specific step.
+ * carries, not just its "own" one — has Sharing History's display status 'N'
+ * (`extra.sh_display_status`, "illustration only").
  *
  * The flag is a Sharing History concept and always lives on the item's SH
  * context row specifically. An item's "own" context (used elsewhere for
@@ -141,8 +160,36 @@ interface ItemThgGalleryRow {
  * entirely and wrongly treats an HB/HCR-only item as fully public.
  * Exported for unit tests.
  */
-export function isHbHcrOnly(rows: Pick<ItemTranslationRow, 'extra'>[]): boolean {
-  return rows.some((r) => (parseJson(r.extra) as Record<string, unknown> | null)?.legacy_display_status === 'N')
+export function isHbHcrOnly(rows: Pick<ItemTranslationRow, 'sh_display_status'>[]): boolean {
+  return rows.some(r => r.sh_display_status === 'N')
+}
+
+/**
+ * Each picture's credits per language, as its sheet prints them: where the
+ * image has its own credit in some language (`image_translations`), each
+ * language gets its own, and a language left empty stays empty; otherwise
+ * every language gets the image's (`item_images.photographer`; `credit`, else
+ * `copyright` without the "© " the importer added for the burn).
+ */
+export function pictureCredits(
+  image: PictureImageRow | undefined,
+  translations: ImageTranslationRow[],
+  languageId: string
+): { photographer: string | null; copyright: string | null } {
+  if (!image) return { photographer: null, copyright: null }
+  const own = translations.find(t => t.language_id === languageId)
+  const perLanguage = (field: 'photographer' | 'copyright') => translations.some(t => t[field] !== null)
+  const text = (value: string | null) => (value !== null && value !== '' ? value : null)
+  const imageCopyright = text(image.credit) ?? withoutCopyrightMark(text(image.copyright))
+  return {
+    photographer: perLanguage('photographer') ? (own?.photographer ?? null) : text(image.photographer),
+    copyright: perLanguage('copyright') ? (own?.copyright ?? null) : imageCopyright,
+  }
+}
+
+function withoutCopyrightMark(copyright: string | null): string | null {
+  if (copyright === null) return null
+  return copyright.startsWith('© ') ? copyright.slice(2) : copyright
 }
 
 export class ItemExporter extends BaseExporter {
@@ -222,6 +269,7 @@ export class ItemExporter extends BaseExporter {
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
               it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              JSON_UNQUOTE(JSON_EXTRACT(it.extra, '$.sh_display_status')) AS sh_display_status,
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
               ${creditList('translator')} AS translator_name,
@@ -239,7 +287,7 @@ export class ItemExporter extends BaseExporter {
     //   - items.display_order  → position in the gallery
     //   - item_images.path     → the file path
     //   - item_translations.description (caption, per language)
-    //   - item_translations.extra JSON { photographer, copyright }
+    //   - item_images / image_translations: photographer and credit
     const pictureItems = await this.db.query<PictureItemRow>(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
               pic.display_order, ii.path, ii.alt_text
@@ -262,18 +310,49 @@ export class ItemExporter extends BaseExporter {
     )
 
     let pictureTranslations: PictureTranslationRow[] = []
+    const pictureImages = new Map<string, PictureImageRow>()
+    const imageTranslations = new Map<string, ImageTranslationRow[]>()
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-      pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
-        // Row order is unspecified; sorted so the `captions` key order below is
-        // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
-         FROM item_translations
-         WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
-         ORDER BY picture_id, language_id`,
-        pictureIds
-      ))
+      const picturePh = this.placeholders(pictureIds.length)
+      const [texts, images] = await Promise.all([
+        this.db.query<PictureTranslationRow>(
+          // Row order is unspecified; sorted so the `captions` key order below is
+          // byte-identical across two exports of one database.
+          `SELECT item_id AS picture_id, language_id, description AS caption
+           FROM item_translations
+           WHERE item_id IN (${picturePh}) AND ${textShipped('item_translations')}
+           ORDER BY picture_id, language_id`,
+          pictureIds
+        ),
+        // The credits are the picture's first image's.
+        this.db.query<PictureImageRow>(
+          `SELECT item_id AS picture_id, id AS image_id, photographer, credit, copyright
+           FROM item_images
+           WHERE item_id IN (${picturePh})
+           ORDER BY item_id, display_order, id`,
+          pictureIds
+        ),
+      ])
+      pictureTranslations = texts
+      for (const image of images) {
+        if (!pictureImages.has(image.picture_id)) pictureImages.set(image.picture_id, image)
+      }
+      const imageIds = [...pictureImages.values()].map(image => image.image_id)
+      const rows = await this.db.query<ImageTranslationRow>(
+        `SELECT image_id, language_id, photographer, copyright
+         FROM image_translations
+         WHERE image_type = 'item_image' AND image_id IN (${this.placeholders(imageIds.length)})
+         ORDER BY image_id, language_id, id`,
+        imageIds
+      )
+      for (const row of rows) {
+        if (!imageTranslations.has(row.image_id)) imageTranslations.set(row.image_id, [])
+        imageTranslations.get(row.image_id)!.push(row)
+      }
     }
+
+    const exhibitionSites = exhibitionSiteCollectionIds()
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
     const [dynastyLinks, tagLinks, glossaryLinks, artistLinks, thgGalleryLinks, mediaRows, itemItemLinks] = await Promise.all([
@@ -321,17 +400,20 @@ export class ItemExporter extends BaseExporter {
       // ThgGalleryMwnf3{Object,Monument}Importer (phase-10) attaching the item
       // to the gallery's own `collection_item` row. THG's own collection tree
       // is intentionally never exported (out of scope, separate site) — this
-      // is a lightweight, scoped-by-prefix lookup, not a full THG export.
+      // is a lightweight lookup of the galleries (the collections under the
+      // galleries root, purpose 'galleries-root', and the exhibitions with a
+      // site of their own, which began as galleries), not a full THG export.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
          FROM collection_item ci
          JOIN collections c ON c.id = ci.collection_id
+         LEFT JOIN collections galleries_root ON galleries_root.id = c.parent_id AND galleries_root.purpose = 'galleries-root'
          LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           AND (galleries_root.id IS NOT NULL OR c.id IN (${this.placeholders(Math.max(exhibitionSites.length, 1))}))
          ORDER BY ci.item_id, c.internal_name, c.id`,
-        itemIds
+        [...itemIds, ...(exhibitionSites.length > 0 ? exhibitionSites : [''])]
       ),
       // Audio/video media attached to items (links of type audio or video, M16 F3) — legacy
       // objects_video/monuments_video, already imported via ItemMediaImporter.
@@ -384,7 +466,7 @@ export class ItemExporter extends BaseExporter {
     // Items whose legacy display_status is 'N' ("HB/HCR illustration only" —
     // excluded from database search and PC browse by the legacy site). The
     // importer's sh-item-display-status step stamps
-    // item_translations.extra.legacy_display_status; items.json surfaces it
+    // item_translations.extra.sh_display_status; items.json surfaces it
     // as a top-level display_status field ('A' default / 'N').
     const hbHcrOnlyItems = new Set<string>()
 
@@ -436,6 +518,8 @@ export class ItemExporter extends BaseExporter {
       }
       if (extra) {
         for (const [k, v] of Object.entries(extra)) {
+          // The display status (read from sh_display_status above), which the
+          // shared restoreItemColumns renames in `extra`.
           if (k === 'legacy_display_status') continue
           // The record's own credit columns: legacy's sheet prints the credit
           // table only (the galleries print these).
@@ -469,11 +553,10 @@ export class ItemExporter extends BaseExporter {
       if (!picTransMap.has(t.picture_id)) picTransMap.set(t.picture_id, {})
       const code = langCodeMap.get(t.language_id)
       if (!code) continue
-      const extra = parseJson(t.extra) as Record<string, string> | null
+      const image = pictureImages.get(t.picture_id)
       picTransMap.get(t.picture_id)![code] = {
         caption: t.caption,
-        photographer: extra?.photographer ?? null,
-        copyright: extra?.copyright ?? null,
+        ...pictureCredits(image, image ? (imageTranslations.get(image.image_id) ?? []) : [], t.language_id),
       }
     }
 
@@ -501,13 +584,9 @@ export class ItemExporter extends BaseExporter {
       imageMap.get(pic.item_id)!.push({
         url: this.imageUrl(pic.path),
         display_order: pic.display_order,
-        // The languages the sheet shows the picture in: legacy's Sharing History
-        // sheet prints a picture only where its row in that language has a
-        // photographer or a copyright (database_item.php), not merely a row.
-        languages: Object.entries(perLang)
-          .filter(([, t]) => !!(t.photographer || t.copyright))
-          .map(([lang]) => lang)
-          .sort(),
+        // The languages the picture has texts in; its credits ship per
+        // language where it has them.
+        languages: Object.keys(perLang).sort(),
         captions,
         photographers,
         copyrights,

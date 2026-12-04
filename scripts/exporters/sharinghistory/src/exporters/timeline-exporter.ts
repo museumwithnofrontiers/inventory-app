@@ -1,18 +1,15 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { loadSiteConfiguration } from '../../../shared/site-configuration.mjs'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface TimelineRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
   country_id: string | null
   collection_id: string | null
   extra: unknown
-  exhibition_show: string | null
-  collection_draft?: number | boolean | null
-  legacy_exhibition_held?: number | boolean | null
+  /** The bound collection's `draft`: 1, 0 (mysql2 gives a number). */
+  collection_draft: number | boolean | null
 }
 
 interface TimelineEventRow {
@@ -65,35 +62,17 @@ export class TimelineExporter extends BaseExporter {
 
     // Timelines are scoped to a project the same way collections are: via the
     // collection's context_id chain to the project. SH timelines are per
-    // (country × exhibition), each bound to its exhibition collection
-    // (bc mwnf3_sharing_history:sh_hcr:country:{cc}:exhibition:{id}).
+    // (country × exhibition), each bound to its exhibition collection.
     //
-    // exhibition_show carries the bound exhibition's legacy show flag: legacy
-    // exhibition 2 "Political Context" is hidden (show='n') but its 300+ HCR
-    // rows ARE public — they are the legacy "Permanent Collection timeline"
-    // (sentinel exhibition_id=2, modules/hcr_result.php). Timelines bound to
-    // an unpublished exhibition are therefore exported with
-    // collection_id: null = project-level / Permanent Collection timelines,
-    // so they never dangle on a collection that collections.json excludes.
+    // A timeline bound to a draft exhibition (the political context) is public
+    // all the same: it is the site's "Permanent Collection" timeline. It ships
+    // with collection_id: null, so it never dangles on a collection that
+    // collections.json does not ship whole.
     //
-    // t.extra carries the per-language timeline bibliography
-    // (importShBibliography) and is exported verbatim.
+    // t.extra carries the per-language timeline bibliography and is exported verbatim.
     const timelines = await this.db.query<TimelineRow>(
-      `SELECT t.id, t.internal_name, t.backward_compatibility, t.country_id, t.collection_id,
-              t.extra,
-              -- The show flag is \`n\` for a draft collection (M17 A1), for an
-              -- exhibition that has \`legacy_exhibition\` (site configuration in
-              -- the instance files since M16 E4b, see below); one the importer
-              -- left in \`extra\` is read there.
-              (SELECT JSON_UNQUOTE(JSON_EXTRACT(ct.extra, '$.legacy_exhibition.show'))
-               FROM collection_translations ct
-               WHERE ct.collection_id = t.collection_id
-                 AND JSON_EXTRACT(ct.extra, '$.legacy_exhibition.show') IS NOT NULL
-               LIMIT 1) AS exhibition_show,
-              (SELECT c2.draft FROM collections c2 WHERE c2.id = t.collection_id) AS collection_draft,
-              EXISTS (SELECT 1 FROM collection_translations ct2
-                      WHERE ct2.collection_id = t.collection_id
-                        AND JSON_EXTRACT(ct2.extra, '$.legacy_exhibition') IS NOT NULL) AS legacy_exhibition_held
+      `SELECT t.id, t.internal_name, t.country_id, t.collection_id, t.extra,
+              (SELECT c2.draft FROM collections c2 WHERE c2.id = t.collection_id) AS collection_draft
        FROM timelines t
        WHERE t.collection_id IN (
          SELECT c.id FROM collections c
@@ -104,14 +83,6 @@ export class TimelineExporter extends BaseExporter {
        ORDER BY t.country_id, t.internal_name`,
       this.projectIds
     )
-
-    for (const t of timelines) {
-      if (t.exhibition_show !== null || t.collection_id === null) continue
-      const site = loadSiteConfiguration().get(t.collection_id)?.translation_extra?.['legacy_exhibition']
-      if (site || Number(t.legacy_exhibition_held) === 1) {
-        t.exhibition_show = Number(t.collection_draft) === 1 ? 'n' : 'y'
-      }
-    }
 
     if (timelines.length === 0) {
       await this.writeJson('timelines.json', [])
@@ -259,7 +230,7 @@ export class TimelineExporter extends BaseExporter {
       // Unpublished-exhibition timelines become project-level ("Permanent
       // Collection") timelines: collection_id null (see the scoping comment
       // in export()).
-      const isPermanentCollection = t.exhibition_show?.trim().toLowerCase() === 'n'
+      const isPermanentCollection = Number(t.collection_draft) === 1
       return {
         id: t.id,
         internal_name: t.internal_name,
