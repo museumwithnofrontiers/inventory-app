@@ -4,9 +4,9 @@ import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 /**
  * What the Travels package ships, resolved once and shared by every exporter.
  *
- * Travels is the Exhibition Trails of travels.museumwnf.org: a collection
- * tree in the Travels context under the site root (purpose `travels-root`) —
- * trails, their itineraries, the itineraries' locations — and the monuments
+ * Travels is the Exhibition Trails of travels.museumwnf.org: the collection
+ * tree under the site root (purpose `travels-root`), whose own context is the
+ * site's — trails, their itineraries, the itineraries' locations — and the monuments
  * the locations hold, which are the site's own items. Legacy shows the whole
  * tree, so unlike Explore's (whose exporter this forks) nothing in it is
  * hidden.
@@ -35,7 +35,6 @@ export interface TravelsScope {
   contextIds: string[]
 }
 
-export const TRAVELS_CONTEXT_KEY = 'mwnf3_travels:context'
 export const TRAVELS_ROOT_PURPOSE = 'travels-root'
 export const TRAIL_TYPE = 'exhibition trail'
 
@@ -81,18 +80,12 @@ export function shippedTree(rootId: string, collections: TreeCollection[]): Tree
 const marks = (values: unknown[]) => values.map(() => '?').join(', ')
 
 export async function resolveScope(db: Pick<Database, 'query'>): Promise<TravelsScope> {
-  const contexts = await db.query<{ id: string }>(`SELECT id FROM contexts WHERE backward_compatibility = ?`, [
-    TRAVELS_CONTEXT_KEY,
-  ])
-  const travelsContextId = contexts[0]?.id
-  if (!travelsContextId) throw new Error(`The Travels context (${TRAVELS_CONTEXT_KEY}) is missing`)
-
-  const rows = await db.query<TreeCollection & { purpose: string | null }>(
-    `SELECT id, parent_id, type, purpose, display_order, internal_name
+  // The site is the tree under its root, found by its purpose, and the
+  // site's context is the root's own: no legacy key names either (pass 1).
+  const rows = await db.query<TreeCollection & { purpose: string | null; context_id: string | null }>(
+    `SELECT id, parent_id, type, purpose, context_id, display_order, internal_name
      FROM collections
-     WHERE context_id = ?
-     ORDER BY id`,
-    [travelsContextId]
+     ORDER BY id`
   )
   // A draft collection and everything under it ship nowhere (M17 B3).
   const drafts = await loadDraftCollectionIds((sql, params) => db.query(sql, params))
@@ -101,6 +94,8 @@ export async function resolveScope(db: Pick<Database, 'query'>): Promise<Travels
     throw new Error(`Expected one collection with purpose '${TRAVELS_ROOT_PURPOSE}', found ${roots.length}`)
   }
   const rootId = roots[0]!.id
+  const travelsContextId = roots[0]!.context_id
+  if (!travelsContextId) throw new Error(`The Travels root (purpose '${TRAVELS_ROOT_PURPOSE}') has no context`)
   const tree = shippedTree(
     rootId,
     rows.filter(r => !drafts.has(r.id))

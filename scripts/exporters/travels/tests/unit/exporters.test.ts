@@ -35,6 +35,7 @@ describe('travels exporter run list', () => {
       [
         'CollectionExporter',
         'CountryExporter',
+        'DisplayExporter',
         'GlossaryExporter',
         'ItemExporter',
         'LanguageExporter',

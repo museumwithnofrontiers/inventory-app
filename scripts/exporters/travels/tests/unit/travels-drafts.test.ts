@@ -10,7 +10,7 @@ function fakeDb(answer: (sql: string, params: Params) => unknown[] | undefined):
 }
 
 const tree = [
-  { id: 'root', parent_id: null, type: 'collection', purpose: 'travels-root', display_order: 1, internal_name: 'root', draft: 0 },
+  { id: 'root', parent_id: null, type: 'collection', purpose: 'travels-root', context_id: 'travels-context', display_order: 1, internal_name: 'root', draft: 0 },
   { id: 'trail-a', parent_id: 'root', type: 'exhibition trail', purpose: null, display_order: 1, internal_name: 'a', draft: 0 },
   { id: 'trail-b', parent_id: 'root', type: 'exhibition trail', purpose: null, display_order: 2, internal_name: 'b', draft: 1 },
   { id: 'itinerary', parent_id: 'trail-b', type: 'itinerary', purpose: null, display_order: 1, internal_name: 'i', draft: 0 },
@@ -22,7 +22,6 @@ describe('drafts in the Travels scope (M17 B3)', () => {
     const asked: string[] = []
     const db = fakeDb((sql, params) => {
       asked.push(sql)
-      if (sql.includes('FROM contexts')) return [{ id: 'travels-context' }]
       if (sql.includes('FROM collections')) return tree
       if (sql.includes('FROM collection_item') && params.includes('trail-a')) {
         return [{ collection_id: 'trail-a', item_id: 'isl-object' }]

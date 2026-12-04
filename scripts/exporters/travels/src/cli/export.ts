@@ -49,6 +49,7 @@ import {
   CollectionExporter,
   ReferenceExporter,
   GlossaryExporter,
+  DisplayExporter,
 } from '../exporters/index.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
@@ -189,6 +190,8 @@ program
           new CollectionExporter(context),
           new ReferenceExporter(context),
           new GlossaryExporter(context),
+          // Last: adds to the files above what the website displays as it is.
+          new DisplayExporter(context),
         ]
 
         const results = []
