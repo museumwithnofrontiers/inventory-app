@@ -13,9 +13,10 @@ docker compose run --rm exporter search --force --publish --base-url https://inv
 ## What it writes (`mwnf.search/1`)
 
 - `documents/<0-f>.ndjson`: one document per item that a site shows, sorted by id and split by the id's first character. A detail with no page of its own opens on its monument's page. Items that no site shows are left out, and the manifest counts them.
-  - **Reference numbers:** `id`, `backward_compatibility`, `mwnf_reference`, `owner_reference`.
-  - **Sites:** `sites` as `{site, path}`, the home site first, by the shared rule in `../shared/sites.mjs`.
-  - **The first picture**, as a `/pub` rendition.
+  - **Reference numbers:** `id`, `mwnf_reference`, `owner_reference`. No legacy key: packages before 1.1.0 carried `backward_compatibility`, which the schema still accepts.
+  - **Dates:** `start_date`, `end_date`, and `date_to`, the last year they cover (the end, else the start).
+  - **Sites:** `sites` as `{site, path, name, url}`, the home site first, by the shared rule in `../shared/sites.mjs`. `name` is the instance file's name; `url` is the page's address (origin, `/#`, path).
+  - **The first picture**, as a `/pub` rendition: the first picture item's image, else the item's own first image.
   - **Tags of no language**, in `tags`.
   - **`texts` per language:**
     - the name the item's own site gives it, and every other name;
@@ -24,9 +25,12 @@ docker compose run --rm exporter search --force --publish --base-url https://inv
     - keywords, materials and that language's tags;
     - partner and country names.
 
+    The descriptive fields come from the translation's own columns, never from `extra`. Every language of the model that has an ISO 639-1 code is exported, not a fixed list.
+  - **`display_language`:** for every language of the package, the language of texts a result shows when the site is in it: that one, else English, else the first with a name.
+
   Bibliography, credits and copyright are left out.
-- `sites.json`: every instance file's slug, name, kind, parent, origin and item route. It is the only list of slugs the search site accepts and of addresses it links to.
-- `manifest.json`: the counts per type and language, and every shard's SHA-256.
+- `sites.json`: every instance file's slug, name, kind, parent, origin and item route. It is the only list of slugs the search site accepts and of addresses it links to. `filter_sites` lists the sites a search can be narrowed to: those at least one result opens in, by name.
+- `manifest.json`: the counts per type and language, every shard's SHA-256, and `language_details`: each language's ISO 639-1 code, ISO 639-3 id and its name in itself.
 
 The schema is `schema/mwnf.search-1.schema.json`. `schema/validate.mjs` checks a package folder against it with no dependency:
 
