@@ -10,6 +10,7 @@ import {
   type Names,
   type SiteSettings,
   type Texts,
+  withoutLegacyExtra,
 } from '../core/display.js'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
@@ -125,7 +126,7 @@ export class DisplayExporter extends BaseExporter {
       const current = texts[lang] ?? {}
       const merged: Record<string, unknown> = {}
       for (const [id, text] of Object.entries(current))
-        merged[id] = { ...text, ...(fields[id] ?? {}) }
+        merged[id] = withoutLegacyExtra({ ...text, ...(fields[id] ?? {}) })
       await this.writeJson(`translations/collections.${lang}.json`, merged)
     }
     await this.writeJson('manifest.json', { ...manifest, travels: display.manifest })

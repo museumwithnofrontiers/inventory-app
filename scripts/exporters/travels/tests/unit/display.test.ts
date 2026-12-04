@@ -7,6 +7,7 @@ import {
   slugOf,
   toRoman,
   type DisplayInput,
+  withoutLegacyExtra,
 } from '../../src/core/display.js'
 
 const IAM = 'iam-project'
@@ -232,5 +233,18 @@ describe('the display stage', () => {
     expect([1, 4, 9, 14].map(toRoman)).toEqual(['I', 'IV', 'IX', 'XIV'])
     expect(lines('Pedro Dias  \nDalila Rodrigues\n\n')).toEqual(['Pedro Dias', 'Dalila Rodrigues'])
     expect(slugOf('Islamic Art in the Mediterranean')).toBe('islamic-art-in-the-mediterranean')
+  })
+})
+
+describe('the legacy extra keys', () => {
+  it('drops the keys the named fields replace, and an extra left empty', () => {
+    const trail = {
+      title: 'IFRIQIYA',
+      subtitle: 'Thirteen Centuries',
+      extra: { subtitle: 'Thirteen Centuries', region_territory: 'all', curated_by: 'A', photo_by: 'B', local_coordinator: 'C' },
+    }
+    expect(withoutLegacyExtra(trail)).toEqual({ title: 'IFRIQIYA', subtitle: 'Thirteen Centuries', extra: { local_coordinator: 'C' } })
+    expect(withoutLegacyExtra({ title: 'x', extra: { subtitle: 's' } })).toEqual({ title: 'x' })
+    expect(withoutLegacyExtra({ title: 'x' })).toEqual({ title: 'x' })
   })
 })
