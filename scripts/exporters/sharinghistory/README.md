@@ -139,10 +139,9 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
 - **Texts under their model names** — an item text ships
   `short_description`, `original_name`, `archival_reference`,
   `holder_original_name`, `external_notice`, `region` and
-  `catalogue_references` from their columns. The same texts still ship under
-  their legacy keys (`description2`, `third_name`, `archival`,
-  `holding_institution_org`, `notice_c`, `province`, `linkcatalogs`) until
-  the sites read the new names; then the legacy keys go. `second_name` stays
+  `catalogue_references` from their columns. Their legacy keys (`description2`,
+  `third_name`, `archival`, `holding_institution_org`, `notice_c`,
+  `province`, `linkcatalogs`) no longer ship. `second_name` stays
   until `alternate_name` has one meaning.
 - **Ready-to-display item fields** — `searchable` is false for an
   illustration-only item (`display_status` 'N'), and `thumbnail_url` is the
