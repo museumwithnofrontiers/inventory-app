@@ -324,8 +324,10 @@ export class ItemExporter extends BaseExporter {
       // galleries that also feature this item, already linked via
       // ThgGalleryMwnf3{Object,Monument}Importer (phase-10) attaching the item
       // to the gallery's own `collection_item` row. THG's own collection tree
-      // is intentionally never exported (out of scope, separate site) — this
-      // is a lightweight, scoped-by-prefix lookup, not a full THG export.
+      // is intentionally never exported (out of scope, separate site). The
+      // galleries are the children of the roots that share the context of the
+      // collection of purpose `galleries-root` (as the baroqueart exporter
+      // finds them); no legacy key is read.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
@@ -333,7 +335,11 @@ export class ItemExporter extends BaseExporter {
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           AND c.parent_id IN (
+             SELECT r.id FROM collections r
+             JOIN collections g ON g.purpose = 'galleries-root' AND g.context_id = r.context_id
+             WHERE r.parent_id IS NULL
+           )
          ORDER BY ci.item_id, c.internal_name, c.id`,
         itemIds
       ),

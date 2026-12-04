@@ -32,6 +32,9 @@ interface PartnerTranslationRow {
   description: string | null
   city_display: string | null
   address_notes: string | null
+  address_line_1: string | null
+  address_line_2: string | null
+  postal_code: string | null
   contact_website: string | null
   contact_phone: string | null
   contact_fax: string | null
@@ -162,6 +165,7 @@ export class PartnerExporter extends BaseExporter {
         // byte-identical (also makes the "first row wins" extra-fields pick below deterministic).
         // The visit information (M16 D1) goes back into extra under its legacy keys.
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
+                address_line_1, address_line_2, postal_code,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
                 ${visitInformationSelect('partner_translations', 'partner_id')},
                 ${partnerColumnsSelect('partner_translations')}
@@ -252,6 +256,11 @@ export class PartnerExporter extends BaseExporter {
           description: t.description,
           city: t.city_display,
           address: t.address_notes,
+          // The structured address (the panel's Address fields), next to the
+          // free-text `address` (additive; omitted when empty).
+          address_line_1: t.address_line_1,
+          address_line_2: t.address_line_2,
+          postal_code: t.postal_code,
           how_to_reach: textOrNull(museum?.how_to_reach),
           opening_hours: textOrNull(museum?.opening_hours),
           website: t.contact_website,
