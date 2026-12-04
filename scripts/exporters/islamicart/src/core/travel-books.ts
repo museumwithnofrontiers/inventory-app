@@ -8,11 +8,13 @@ import type { Database } from './database.js'
  * whose country is the item's — the MWNF Travel Book of that country — in
  * the books' order (their legacy id). Legacy reads it for every item, of
  * Islamic Art and of Explore Islamic Art Collections alike, by its country
- * alone: the Travel Books are IAM's, not ISL's ("ISL read as IAM").
+ * alone: the Travel Books are another project's (legacy IAM), which the
+ * site's instance file names by id (`travel_books_project_id`).
  *
- * The rule lives here, once (D-P10): nothing stores it per item.
+ * The rule lives here, once (D-P10): nothing stores it per item. The books'
+ * order still follows their legacy id until `publications.display_order`
+ * is set (the cutover).
  */
-export const TRAVEL_BOOK_PROJECT = 'mwnf3:projects:IAM'
 
 interface TravelBookRow {
   id: string
@@ -41,15 +43,15 @@ export function firstBookByCountry(rows: TravelBookRow[]): Map<string, string> {
 /** Each country's Travel Book, linked to its page on the Publications site. */
 export async function travelBooksByCountry(
   db: Pick<Database, 'query'>,
+  projectId: string,
   sites: Site[] = loadSites()
 ): Promise<Map<string, PageLink>> {
   const rows = await db.query<TravelBookRow>(
     `SELECT p.id, p.country_id, p.backward_compatibility
      FROM publications p
-     JOIN projects pr ON pr.id = p.project_id
-     WHERE pr.backward_compatibility = ? AND p.country_id IS NOT NULL
+     WHERE p.project_id = ? AND p.country_id IS NOT NULL
      ORDER BY p.id`,
-    [TRAVEL_BOOK_PROJECT]
+    [projectId]
   )
   const byCountry = firstBookByCountry(rows)
   const links = await publicationLinks((sql, params) => db.query(sql, params), [...new Set(byCountry.values())], sites)
