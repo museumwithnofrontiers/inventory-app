@@ -19,7 +19,6 @@
     { "why": "Portuguese", "lang": "pt", "q": "mesquita", "name": "Mesquita" },
     { "why": "MWNF reference number", "lang": "en", "q": "UK 163", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" },
     { "why": "Holder's inventory number", "lang": "en", "q": "E.208:3926-1994", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" },
-    { "why": "Legacy key", "lang": "en", "q": "mwnf3_sharing_history:sh_objects:awe:uk:163", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" },
     { "why": "Inventory UUID", "lang": "en", "q": "000c7f50-ff95-5a24-b26f-2c2401107ffd", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" }
   ]
 }
