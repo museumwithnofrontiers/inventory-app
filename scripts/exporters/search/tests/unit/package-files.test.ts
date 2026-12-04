@@ -83,6 +83,22 @@ describe('the instance files', () => {
   })
 })
 
+describe('sitesFile, the sites to filter by', () => {
+  it('lists the sites at least one result opens in, by name', () => {
+    const sites = [
+      site({ slug: 'islamicart', name: 'Discover Islamic Art' }),
+      site({ slug: 'baroqueart', name: 'Discover Baroque Art' }),
+      site({ slug: 'ceramics', name: 'Ceramics' }),
+      site({ slug: 'search', kind: 'search', name: 'Search' }),
+    ]
+    const docs = [
+      { sites: [{ site: 'islamicart' }, { site: 'ceramics' }] },
+      { sites: [{ site: 'baroqueart' }] },
+    ] as never
+    expect(sitesFile(sites, docs).filter_sites).toEqual(['ceramics', 'baroqueart', 'islamicart'])
+  })
+})
+
 describe('manifestFile', () => {
   it('counts documents per type and language and hashes each shard', () => {
     const shards = new Map([
@@ -103,6 +119,8 @@ describe('manifestFile', () => {
       sites: 90,
     })
     expect(m.languages).toEqual(['ar', 'en'])
+    expect(m.language_details.map(l => [l.code, l.id])).toEqual([['ar', 'ara'], ['en', 'eng']])
+    expect(m.language_details[1].name).toBe('English')
     expect(m.shards[0]).toMatchObject({ file: 'documents/0.ndjson', documents: 0 })
     expect(m.shards[1]).toMatchObject({ file: 'documents/a.ndjson', documents: 2 })
     expect(m.shards[1].sha256).toMatch(/^[0-9a-f]{64}$/)
