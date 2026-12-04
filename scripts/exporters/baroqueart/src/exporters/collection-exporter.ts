@@ -1,7 +1,17 @@
 import type { ExportResult } from '../core/types.js'
-import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
-import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
+import {
+  creditKey,
+  loadCollectionCredits,
+  withCollectionCredits,
+} from '../../../shared/credits.mjs'
+import {
+  collectionColumnsSelect,
+  restoreCollectionColumns,
+} from '../../../shared/collection-columns.mjs'
+import {
+  placementTranslationsSelect,
+  restorePlacementTranslations,
+} from '../../../shared/placement-translations.mjs'
 import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
 import { restoreSiteTranslations } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
@@ -18,7 +28,6 @@ interface CollectionRow {
   type: string
   purpose: string | null
   internal_name: string
-  backward_compatibility: string | null
   parent_id: string | null
   display_order: number | null
   country_id: string | null
@@ -138,12 +147,14 @@ export class CollectionExporter extends BaseExporter {
     const scope = this.context.scope
 
     // The project roots are left out (shared/project-roots.mjs, M16 J5).
-    const rootIds = scope ? new Set<string>() : await projectRootIds((sql, params) => this.db.query(sql, params), this.projectIds)
+    const rootIds = scope
+      ? new Set<string>()
+      : await projectRootIds((sql, params) => this.db.query(sql, params), this.projectIds)
 
     // A mini-site's package holds its own subtree only.
     const collections = dropProjectRoots(
       await this.db.query<CollectionRow>(
-        `SELECT c.id, c.type, c.purpose, c.internal_name, c.backward_compatibility,
+        `SELECT c.id, c.type, c.purpose, c.internal_name,
                 c.parent_id, c.display_order, c.country_id, c.latitude, c.longitude
          FROM collections c
          WHERE ${
@@ -169,15 +180,17 @@ export class CollectionExporter extends BaseExporter {
     const languageKey = languageKeyer(langCodeMap)
 
     const [allTranslations, images, itemLinks, detailViews, glossaryLinks] = await Promise.all([
-      this.db.query<CollectionTranslationRow>(
-        // Row order is unspecified; sorted so two exports of one database are byte-identical.
-        `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
+      this.db
+        .query<CollectionTranslationRow>(
+          // Row order is unspecified; sorted so two exports of one database are byte-identical.
+          `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
          ${collectionColumnsSelect('collection_translations')}
          FROM collection_translations
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id`,
-        collectionIds
-      ).then(restoreCollectionColumns)
+          collectionIds
+        )
+        .then(restoreCollectionColumns)
         .then(restoreSiteTranslations)
         .then(rows => restoreCollectionFlags((sql, params) => this.db.query(sql, params), rows)),
       this.db.query<CollectionImageRow>(
@@ -214,10 +227,17 @@ export class CollectionExporter extends BaseExporter {
            AND ${itemShipped('i')}
            AND ((i.type IN ('object', 'monument') AND i.project_id IN (${ph}))
              OR (i.type = 'picture' AND parent.type IN ('object', 'monument') AND parent.project_id IN (${ph}))${
-               scope ? `\n             OR (i.type = 'picture' AND i.parent_id IS NULL AND i.project_id IN (${ph}))` : ''
+               scope
+                 ? `\n             OR (i.type = 'picture' AND i.parent_id IS NULL AND i.project_id IN (${ph}))`
+                 : ''
              })
          ORDER BY ci.collection_id, ci.display_order, ci.variant_order, ci.item_id`,
-        [...collectionIds, ...this.projectIds, ...this.projectIds, ...(scope ? this.projectIds : [])]
+        [
+          ...collectionIds,
+          ...this.projectIds,
+          ...this.projectIds,
+          ...(scope ? this.projectIds : []),
+        ]
       ),
       // A placement's detail views ship inside it, as its `details`: the
       // pictures legacy showed in its place, each with its own texts.
@@ -283,9 +303,7 @@ export class CollectionExporter extends BaseExporter {
     const publishedCollections = collections.filter(c => !excludedIds.has(c.id))
     const translations = allTranslations.filter(t => !excludedIds.has(t.collection_id))
     if (excludedIds.size > 0) {
-      this.logger.info(
-        `Excluding ${excludedIds.size} draft collection(s) and their subtrees`
-      )
+      this.logger.info(`Excluding ${excludedIds.size} draft collection(s) and their subtrees`)
     }
 
     // An exhibition that is a mini-site of its own (inventory-app#2359)
@@ -296,15 +314,23 @@ export class CollectionExporter extends BaseExporter {
     // mini-site's package's.
     const minisite = scope
       ? new Map<string, number>()
-      : minisiteDepths(publishedCollections, loadMinisiteInstances(SITE_KEY).map(i => i.collectionId))
+      : minisiteDepths(
+          publishedCollections,
+          loadMinisiteInstances(SITE_KEY).map(i => i.collectionId)
+        )
     if (minisite.size > 0) {
-      this.logger.info(`Keeping titles and page placements only of ${minisite.size} mini-site collection(s)`)
+      this.logger.info(
+        `Keeping titles and page placements only of ${minisite.size} mini-site collection(s)`
+      )
     }
 
     // collection_id -> lang_code -> fields
     // The collection credits are Contributors now (M16 I5); each translation's
     // `extra` gets them back under their keys, as the packages ship them.
-    const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
+    const credits = await loadCollectionCredits(
+      (sql, params) => this.db.query(sql, params),
+      collectionIds
+    )
     const translationMap = new Map<string, Record<string, Record<string, unknown>>>()
     for (const t of translations) {
       const extra = asIntroText(
@@ -375,7 +401,9 @@ export class CollectionExporter extends BaseExporter {
       if (!itemMap.has(link.collection_id)) itemMap.set(link.collection_id, [])
       const entries = itemMap.get(link.collection_id)!
       if (depth === undefined) {
-        const views = viewsOf.get(detailViewKey(link.collection_id, link.display_order, link.variant_order)) ?? []
+        const views =
+          viewsOf.get(detailViewKey(link.collection_id, link.display_order, link.variant_order)) ??
+          []
         entries.push(buildCollectionItemEntry(link, imageUrlFn, views, languageKey))
       } else if (!entries.some(e => e.id === link.item_id)) {
         entries.push({ id: link.item_id, display_order: link.display_order, variant_order: null })
@@ -386,7 +414,9 @@ export class CollectionExporter extends BaseExporter {
     // membership per item, so those views have no placement of their own and
     // ship under one made for them.
     const placedKeys = new Set(
-      itemLinks.map(link => detailViewKey(link.collection_id, link.display_order, link.variant_order))
+      itemLinks.map(link =>
+        detailViewKey(link.collection_id, link.display_order, link.variant_order)
+      )
     )
     for (const placement of unplacedDetailViews(viewsOf, placedKeys)) {
       const depth = minisite.get(placement.collection_id)
@@ -394,12 +424,20 @@ export class CollectionExporter extends BaseExporter {
       if (!itemMap.has(placement.collection_id)) itemMap.set(placement.collection_id, [])
       const entries = itemMap.get(placement.collection_id)!
       if (depth === undefined) {
-        entries.push(buildCollectionItemEntry(placement, imageUrlFn, viewsOf.get(placement.key)!, languageKey))
+        entries.push(
+          buildCollectionItemEntry(placement, imageUrlFn, viewsOf.get(placement.key)!, languageKey)
+        )
       } else if (!entries.some(e => e.id === placement.item_id)) {
-        entries.push({ id: placement.item_id, display_order: placement.display_order, variant_order: null })
+        entries.push({
+          id: placement.item_id,
+          display_order: placement.display_order,
+          variant_order: null,
+        })
       }
       entries.sort(
-        (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0) || (a.variant_order ?? 0) - (b.variant_order ?? 0)
+        (a, b) =>
+          (a.display_order ?? 0) - (b.display_order ?? 0) ||
+          (a.variant_order ?? 0) - (b.variant_order ?? 0)
       )
     }
 
@@ -408,7 +446,8 @@ export class CollectionExporter extends BaseExporter {
       type: c.type,
       purpose: c.purpose,
       internal_name: c.internal_name,
-      backward_compatibility: c.backward_compatibility,
+      // The key stays in the shape; the legacy value no longer ships (pass 1).
+      backward_compatibility: null,
       parent_id: c.parent_id,
       country_id: c.country_id,
       display_order: c.display_order,

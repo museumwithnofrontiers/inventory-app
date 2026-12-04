@@ -1,10 +1,10 @@
 import type { ExportResult } from '../core/types.js'
+import { isoCountryCode } from '../../../shared/iso-codes.mjs'
 import { BaseExporter } from './base-exporter.js'
 
 interface CountryRow {
   id: string
   internal_name: string
-  backward_compatibility: string
 }
 
 interface CountryTranslationRow {
@@ -22,7 +22,7 @@ export class CountryExporter extends BaseExporter {
     this.logger.info('Exporting countries.json...')
 
     const countries = await this.db.query<CountryRow>(
-      `SELECT id, internal_name, backward_compatibility FROM countries ORDER BY id`
+      `SELECT id, internal_name FROM countries ORDER BY id`
     )
     // Row order is unspecified; sorted so two exports of one database are byte-identical.
     const translations = await this.db.query<CountryTranslationRow>(
@@ -56,7 +56,10 @@ export class CountryExporter extends BaseExporter {
 
     const output = countries.map(country => ({
       id: country.id,
-      code: country.backward_compatibility,
+      // ISO 3166-1 alpha-2 of the ISO-3 id, no longer the legacy code (pass 1);
+      // `iso2` names it as the other exporters do.
+      code: isoCountryCode(country.id),
+      iso2: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))
 
