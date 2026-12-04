@@ -123,6 +123,27 @@ describe('CollectionExporter', () => {
     // travels-loc is not in the scope, so its link is left out.
     expect(output[1]).toMatchObject({ related: { location: ['root'] }, countries: ['aut'] })
   })
+
+  it('ships a link to a collection with no legacy key in `related` only, without failing', async () => {
+    const unkeyed = {
+      query: async (sql: string, params?: (string | number | null)[]) => {
+        // The shared loader's query: the linked collection was made in the panel.
+        if (sql.includes('JOIN collections rc')) {
+          return [{ collection_id: 'loc', kind: 'location', related_collection_id: 'root', backward_compatibility: null }]
+        }
+        return db.query(sql, params)
+      },
+    } as unknown as Database
+
+    await new CollectionExporter(
+      contextWith(unkeyed, outputDir, scopeWith({ collectionIds: ['root', 'loc'], itemIds: ['item-1'] }))
+    ).export()
+
+    const output = JSON.parse(readFileSync(join(outputDir, 'collections.json'), 'utf-8'))
+    expect(output[1].related).toEqual({ location: ['root'] })
+    const english = JSON.parse(readFileSync(join(outputDir, 'translations', 'collections.en.json'), 'utf-8'))
+    expect(english.loc.extra).not.toHaveProperty('location_ids')
+  })
 })
 
 /**

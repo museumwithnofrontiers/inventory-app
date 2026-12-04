@@ -197,9 +197,12 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
   // The relations legacy kept as id lists are the model's now (M16 E3): the
   // collection's and its English text's `extra` get them back, as the tree
   // reads them (`location_ids`, `historical_background`).
+  // A link to a collection made in the panel has no legacy key: the legacy
+  // lists leave it out, and `related` (the model's relations by id) keeps it.
   const relations = await loadCollectionRelations(
     (sql, params) => db.query(sql, params),
-    rows.map(r => r.id)
+    rows.map(r => r.id),
+    { onUnkeyed: 'skip' }
   )
   // A theme's `legacy_status` is its `draft` flag now (M17 A1): `i` for a draft.
   const model = await loadModelRelations(db, rows.map(r => r.id))
