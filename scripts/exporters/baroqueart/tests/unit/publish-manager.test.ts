@@ -44,7 +44,7 @@ function manager(outputDir = exportDir(), dataPackages = dataPackagesDir(), lice
     outputDir,
     dataPackagesDir: dataPackages,
     packageName: '@museumwnf/baroqueart-data',
-    projectKeys: ['ISL'],
+    siteName: 'Discover Baroque Art',
     logger: new Logger('test'),
     registry: 'https://registry.npmjs.org',
     license,

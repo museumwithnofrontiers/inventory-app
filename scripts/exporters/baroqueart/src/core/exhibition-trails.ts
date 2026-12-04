@@ -9,11 +9,13 @@ import type { Database } from './database.js'
  * "<title> - <subtitle>" and linked to its page, now on the Travels site.
  *
  * The importer keeps those entries as the trails' own members
- * (`collection_item`), so this reads the stored relation: the Travels trails
- * the item belongs to. Explore's own trails share the collection type, never
- * the Travels context.
+ * (`collection_item`), so this reads the stored relation: the trails under
+ * the Travels site's root (the collection of purpose `travels-root`, as
+ * instances/travels.json's `item_scope` names it) that the item belongs to.
+ * Explore's own trails share the collection type, never that tree. Each item's
+ * trails come in the trails' display order.
  */
-export const TRAVELS_CONTEXT_KEY = 'mwnf3_travels:context'
+export const TRAVELS_ROOT_PURPOSE = 'travels-root'
 
 export async function trailsByItem(
   db: Pick<Database, 'query'>,
@@ -23,15 +25,19 @@ export async function trailsByItem(
   const out = new Map<string, TrailLink[]>()
   if (itemIds.length === 0) return out
   const rows = await db.query<{ item_id: string; collection_id: string }>(
-    `SELECT ci.item_id, ci.collection_id
+    `WITH RECURSIVE travels (id) AS (
+       SELECT id FROM collections WHERE purpose = ?
+       UNION ALL
+       SELECT c.id FROM collections c JOIN travels t ON c.parent_id = t.id
+     )
+     SELECT ci.item_id, ci.collection_id
      FROM collection_item ci
      JOIN collections c ON c.id = ci.collection_id
-     JOIN contexts ctx ON ctx.id = c.context_id
+     JOIN travels t ON t.id = c.id
      WHERE c.type = 'exhibition trail'
-       AND ctx.backward_compatibility = ?
        AND ci.item_id IN (${itemIds.map(() => '?').join(', ')})
-     ORDER BY ci.item_id, c.backward_compatibility, c.id`,
-    [TRAVELS_CONTEXT_KEY, ...itemIds]
+     ORDER BY ci.item_id, c.display_order, c.id`,
+    [TRAVELS_ROOT_PURPOSE, ...itemIds]
   )
   if (rows.length === 0) return out
   const links = await trailLinks((sql, params) => db.query(sql, params), [...new Set(rows.map(r => r.collection_id))], sites)

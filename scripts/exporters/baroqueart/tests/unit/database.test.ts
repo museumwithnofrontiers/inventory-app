@@ -3,47 +3,41 @@ import { describe, expect, it, vi } from 'vitest'
 import { Database } from '../../src/core/database.js'
 
 /**
- * resolveProjectIds / resolveContextIds must return ids in ARGUMENT order:
- * callers pair projectIds[i] with projectKeys[i] (partner-exporter.ts), while
- * the underlying `IN (...)` query gives no ordering guarantee — the DB is free
- * to return rows in any order.
+ * The site's scope comes from inventory ids only (pass 1): the projects its
+ * instance file names, each project's context, and the one parentless
+ * collection of the primary project's context.
  */
-describe('Database.resolveProjectIds', () => {
-  it('returns ids in argument order even when the DB returns rows in another order', async () => {
+describe('Database.resolveSiteScope', () => {
+  const dbWith = (projects: unknown[], roots: unknown[]) => {
     const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      // DB order deliberately reversed vs the argument order below
-      { id: 'epm-uuid', backward_compatibility: 'mwnf3:projects:EPM' },
-      { id: 'isl-uuid', backward_compatibility: 'mwnf3:projects:ISL' },
-    ])
-
-    const ids = await db.resolveProjectIds(['ISL', 'EPM'])
-
-    expect(ids).toEqual(['isl-uuid', 'epm-uuid'])
-  })
-
-  it('throws when a requested project is missing', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      { id: 'isl-uuid', backward_compatibility: 'mwnf3:projects:ISL' },
-    ])
-
-    await expect(db.resolveProjectIds(['ISL', 'EPM'])).rejects.toThrow(
-      'Projects not found for: mwnf3:projects:EPM'
+    vi.spyOn(db, 'query').mockImplementation(async (sql: string) =>
+      (sql.includes('FROM projects') ? projects : roots) as never
     )
+    return db
+  }
+
+  it('returns contexts in argument order and the root collection', async () => {
+    const db = dbWith(
+      [
+        { id: 'p2', context_id: 'c2' },
+        { id: 'p1', context_id: 'c1' },
+      ],
+      [{ id: 'root-1' }]
+    )
+    expect(await db.resolveSiteScope(['p1', 'p2'])).toEqual({
+      projectIds: ['p1', 'p2'],
+      contextIds: ['c1', 'c2'],
+      rootCollectionId: 'root-1',
+    })
   })
-})
 
-describe('Database.resolveContextIds', () => {
-  it('returns ids in argument order even when the DB returns rows in another order', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      { id: 'epm-ctx-uuid', backward_compatibility: 'mwnf3:projects:EPM' },
-      { id: 'isl-ctx-uuid', backward_compatibility: 'mwnf3:projects:ISL' },
-    ])
+  it('throws when a project is missing', async () => {
+    const db = dbWith([{ id: 'p1', context_id: 'c1' }], [{ id: 'root-1' }])
+    await expect(db.resolveSiteScope(['p1', 'p2'])).rejects.toThrow('Projects not found: p2')
+  })
 
-    const ids = await db.resolveContextIds(['ISL', 'EPM'])
-
-    expect(ids).toEqual(['isl-ctx-uuid', 'epm-ctx-uuid'])
+  it('throws unless exactly one root collection exists', async () => {
+    const db = dbWith([{ id: 'p1', context_id: 'c1' }], [{ id: 'a' }, { id: 'b' }])
+    await expect(db.resolveSiteScope(['p1'])).rejects.toThrow('Expected one root collection')
   })
 })

@@ -45,13 +45,13 @@ import {
   GlossaryExporter,
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
+import { loadSiteInstance } from '../core/site-instance.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
 // Dataset identity — hardcoded on purpose. This fork exports exactly one
 // dataset; there are no scope arguments to pass or get wrong.
 const SUBDIRECTORY = 'baroqueart'
-const PROJECT_KEYS = ['BAR']
 const PACKAGE_NAME = '@museumwnf/baroqueart-data'
 
 const program = new Command()
@@ -103,7 +103,7 @@ program
     }) => {
       if (options.minisite) {
         try {
-          await runMinisite(options.minisite, options, PROJECT_KEYS)
+          await runMinisite(options.minisite, options)
           process.exit(0)
         } catch (err) {
           console.error(chalk.red(`\n${err instanceof Error ? err.message : String(err)}\n`))
@@ -111,14 +111,14 @@ program
         }
       }
       const subdirectory = SUBDIRECTORY
-      const projectKeys = PROJECT_KEYS
+      const site = loadSiteInstance()
       const logger = new Logger('Exporter')
 
       console.log(chalk.bold('='.repeat(70)))
       console.log(chalk.bold.cyan('MWNF STATIC DATA EXPORTER'))
       console.log(chalk.bold('='.repeat(70)))
       console.log(chalk.gray(`Start time:    ${new Date().toISOString()}`))
-      console.log(chalk.gray(`Project keys:  ${projectKeys.join(', ')}`))
+      console.log(chalk.gray(`Projects:      ${site.projectIds.join(', ')}`))
       console.log(chalk.gray(`Subdirectory:  ${subdirectory}`))
       console.log(chalk.gray(`Force:         ${options.force ? 'YES' : 'NO'}`))
       console.log('')
@@ -144,7 +144,7 @@ program
         outputDir,
         dataPackagesDir: resolve(process.cwd(), options.dataPackages),
         packageName: PACKAGE_NAME,
-        projectKeys,
+        siteName: site.name,
         logger,
         author: process.env['PACKAGE_AUTHOR'],
         license: process.env['PACKAGE_LICENSE'],
@@ -172,17 +172,11 @@ program
         await db.connect()
         console.log(chalk.green('  ✓ Database connected'))
 
-        // Resolve project IDs from the provided backward_compatibility keys
-        logger.info(`Resolving project IDs for: ${projectKeys.join(', ')}`)
-        const projectIds = await db.resolveProjectIds(projectKeys)
-        console.log(chalk.green(`  ✓ Found ${projectIds.length} project(s)`))
-
-        // Resolve context IDs — same keys, but contexts table.
-        // Used to filter item_translations to only the right project context,
-        // excluding explore-context translations that would otherwise overwrite.
-        logger.info(`Resolving context IDs for: ${projectKeys.join(', ')}`)
-        const contextIds = await db.resolveContextIds(projectKeys)
-        console.log(chalk.green(`  ✓ Found ${contextIds.length} context(s)`))
+        // The site's projects (instance file), their contexts and the
+        // collection that represents the primary project — inventory ids only.
+        logger.info(`Resolving the site scope for: ${site.projectIds.join(', ')}`)
+        const { projectIds, contextIds, rootCollectionId } = await db.resolveSiteScope(site.projectIds)
+        console.log(chalk.green(`  ✓ ${projectIds.length} project(s), root collection ${rootCollectionId}`))
         console.log('')
 
         const context: ExportContext = {
@@ -190,7 +184,8 @@ program
           outputDir,
           projectIds,
           contextIds,
-          projectKeys,
+          rootCollectionId,
+          siteName: site.name,
           baseUrl: options.baseUrl,
           logger,
         }

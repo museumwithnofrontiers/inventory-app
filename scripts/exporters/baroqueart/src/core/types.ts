@@ -6,7 +6,10 @@ export interface ExportContext {
   outputDir: string
   projectIds: string[]
   contextIds: string[]
-  projectKeys: string[]
+  /** The collection that represents the primary project (Database.resolveSiteScope). */
+  rootCollectionId: string
+  /** The site's display name, from its instance file. */
+  siteName: string
   baseUrl: string
   logger: Logger
   /** Set for a mini-site package: the records of one collection subtree only. */
