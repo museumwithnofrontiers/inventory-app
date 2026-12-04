@@ -16,6 +16,7 @@ import {
   PartnerExporter,
 } from '../exporters/index.js'
 import { loadMinisiteInstance } from './instance.js'
+import { instanceProjectIds } from '../core/site.js'
 import { resolveScope } from './scope.js'
 
 export interface MinisiteOptions {
@@ -67,6 +68,7 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
   const db = new Database()
   try {
     await db.connect()
+    const projectIds = instanceProjectIds()
     const scope = await resolveScope(db, instance)
     logger.info(
       `Scope: ${scope.collectionIds.length} collections, ${scope.itemIds.length} items, ${scope.partnerIds.length} partners`
@@ -74,8 +76,8 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
     const context: ExportContext = {
       db,
       outputDir,
-      projectIds: await db.resolveProjectIds(projectKeys),
-      contextIds: await db.resolveContextIds(projectKeys),
+      projectIds,
+      contextIds: await db.resolveContextIds(projectIds),
       projectKeys,
       baseUrl: options.baseUrl,
       logger,
