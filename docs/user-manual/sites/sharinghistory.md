@@ -107,7 +107,8 @@ A mini-site is one exhibition published as a site of its own: the exhibition col
 
 ## Things to know
 
-- **Draft works differently here.** The site reads Draft only on the exhibitions that have their settings in the instance files. A draft exhibition is not removed: it keeps its titles and placements, marked unpublished, and its national contexts are left out. Its timelines become Permanent Collection timelines. On any other collection (a theme, a chapter, a section page, a National Context, or an exhibition created in the panel), Draft hides nothing. Ask the team to take such a collection off the site.
+- **Draft works differently here.** A Draft collection, and everything under it, is not removed from the site: it keeps its titles and placements, marked unpublished, and its national contexts are left out. A timeline bound to a Draft exhibition becomes a Permanent Collection timeline. This holds for any collection under **Sharing History**, an exhibition created in the panel included. Ask the team if a collection must leave the site entirely.
+- **A picture's languages.** A picture of an item is shown in every language it has a text in (its **Translations**). Its photographer and credit are the image's (**Images** → **Edit**), or the ones in the image's own translations where it has them.
 - **Illustration-only items.** Some items are marked "Historical Background illustration only": they are left out of the search and of the Permanent Collection, but the exhibition, National Context, Historical Background and timeline pages that use them still show them. The mark came with the import (`sh_display_status` in the item's Sharing History texts) and is not in the panel. Ask the team to change it.
 - **Historical Background captions added in the panel.** The captions are read only from the image texts that came with the import. A caption added in the panel doesn't reach the site. Ask the team.
 
