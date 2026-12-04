@@ -5,10 +5,29 @@
 
 import { resolveItemSites, type Query, type Site } from '../../../shared/sites.mjs'
 import { resolveItemPages } from '../../../shared/pages.mjs'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
 import type { BuildInput, ItemRow, NameRow, TagRow, TranslationRow } from './documents.js'
-import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
+import { ISO_LANGUAGE_CODES } from '../../../shared/iso-codes.mjs'
+
+/**
+ * A SQL expression giving the ISO 639-1 code of the language id in `column`,
+ * for every language that has one, or NULL. Every language of the model is
+ * searched, as collection-site publishes every language: no fixed list of
+ * legacy's languages. The literals are the ISO table's own constants.
+ */
+export function languageCodeSql(column: string): string {
+  const cases = Object.entries(ISO_LANGUAGE_CODES as Record<string, string>)
+    .map(([id, code]) => `WHEN '${id}' THEN '${code}'`)
+    .join(' ')
+  return `(CASE ${column} ${cases} END)`
+}
+
+/** The text columns the documents read, by their own names (no `extra`, no legacy key). */
+const TEXT_COLUMNS = [
+  'name', 'alternate_name', 'description', 'type', 'holder', 'owner', 'dates', 'location', 'place_of_production',
+  'provenance', 'original_name', 'short_description', 'dynasty', 'artist', 'workshop', 'patrons', 'architects',
+  'scribe', 'region', 'history', 'artist_period_of_activity', 'keywords', 'materials',
+]
 
 /** The item types that have a page of their own on a site. Pictures are an item's images, not results. */
 export const SEARCHED_TYPES = ['object', 'monument', 'detail']
@@ -30,7 +49,7 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   const q = <T>(sql: string, params?: (string | number | null)[]) => query(sql, params) as Promise<T[]>
 
   const items = await q<ItemRow>(
-    `SELECT id, type, parent_id, backward_compatibility, mwnf_reference, owner_reference,
+    `SELECT id, type, parent_id, mwnf_reference, owner_reference,
             start_date, end_date, partner_id, country_id
      FROM items WHERE type IN (${marks(SEARCHED_TYPES)}) AND ${itemShipped('items')} ORDER BY id`,
     SEARCHED_TYPES
@@ -42,23 +61,21 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   const pictures = new Map<string, string>()
   for (const part of chunks(ids)) {
     translations.push(
-      ...restoreItemColumns(await q<TranslationRow>(
-        `SELECT it.item_id, ${isoLanguageSql('l.id')} AS language, it.context_id,
-                p.context_id AS own_context_id, it.name, it.alternate_name, it.description, it.type,
-                it.holder, it.owner, it.dates, it.location, it.place_of_production, it.provenance, it.extra,
-                ${itemColumnsSelect('it')}
+      ...(await q<TranslationRow>(
+        `SELECT it.item_id, ${languageCodeSql('l.id')} AS language, it.context_id,
+                p.context_id AS own_context_id, ${TEXT_COLUMNS.map(c => `it.${c}`).join(', ')}
          FROM item_translations it
          JOIN items i ON i.id = it.item_id
          JOIN languages l ON l.id = it.language_id
          LEFT JOIN projects p ON p.id = i.project_id
-         WHERE it.item_id IN (${marks(part)}) AND ${isoLanguageSql('l.id')} IS NOT NULL AND ${textShipped('it')}
-         ORDER BY it.item_id, ${isoLanguageSql('l.id')}, it.context_id, it.id`,
+         WHERE it.item_id IN (${marks(part)}) AND ${languageCodeSql('l.id')} IS NOT NULL AND ${textShipped('it')}
+         ORDER BY it.item_id, ${languageCodeSql('l.id')}, it.context_id, it.id`,
         part
       ))
     )
     tags.push(
       ...(await q<TagRow>(
-        `SELECT itg.item_id, t.description AS label, ${isoLanguageSql('l.id')} AS language
+        `SELECT itg.item_id, t.description AS label, ${languageCodeSql('l.id')} AS language
          FROM item_tag itg
          JOIN tags t ON t.id = itg.tag_id
          LEFT JOIN languages l ON l.id = t.language_id
@@ -82,19 +99,28 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
       part
     )
     for (const row of rows) if (!pictures.has(row.item_id)) pictures.set(row.item_id, row.path)
+    // An item with no picture item shows its own first image (its Images tab),
+    // as collection-site does, so a record made in the panel has a picture.
+    const own = await q<{ item_id: string; path: string }>(
+      `SELECT ii.item_id, ii.path FROM item_images ii
+       WHERE ii.item_id IN (${marks(part)})
+       ORDER BY ii.item_id, ii.display_order, ii.id`,
+      part
+    )
+    for (const row of own) if (!pictures.has(row.item_id)) pictures.set(row.item_id, row.path)
   }
 
   const partners = await q<NameRow>(
-    `SELECT pt.partner_id AS id, ${isoLanguageSql('l.id')} AS language, pt.name
+    `SELECT pt.partner_id AS id, ${languageCodeSql('l.id')} AS language, pt.name
      FROM partner_translations pt JOIN languages l ON l.id = pt.language_id
-     WHERE ${isoLanguageSql('l.id')} IS NOT NULL
-     ORDER BY pt.partner_id, ${isoLanguageSql('l.id')}, pt.context_id, pt.id`
+     WHERE ${languageCodeSql('l.id')} IS NOT NULL
+     ORDER BY pt.partner_id, ${languageCodeSql('l.id')}, pt.context_id, pt.id`
   )
   const countries = await q<NameRow>(
-    `SELECT ct.country_id AS id, ${isoLanguageSql('l.id')} AS language, ct.name
+    `SELECT ct.country_id AS id, ${languageCodeSql('l.id')} AS language, ct.name
      FROM country_translations ct JOIN languages l ON l.id = ct.language_id
-     WHERE ${isoLanguageSql('l.id')} IS NOT NULL
-     ORDER BY ct.country_id, ${isoLanguageSql('l.id')}, ct.id`
+     WHERE ${languageCodeSql('l.id')} IS NOT NULL
+     ORDER BY ct.country_id, ${languageCodeSql('l.id')}, ct.id`
   )
 
   // Which sites show each item, then which page of each opens it: Explore opens
@@ -102,5 +128,6 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   const shown = await resolveItemSites(query, ids, sites)
   const parents = new Map(items.map(i => [i.id, i.parent_id]))
   const siteLinks = await resolveItemPages(query, shown, sites, parents)
-  return { items, translations, tags, partners, countries, pictures, sites: siteLinks, baseUrl }
+  const siteNames = new Map(sites.map(site => [site.slug, site.name ?? site.slug]))
+  return { items, translations, tags, partners, countries, pictures, sites: siteLinks, siteNames, baseUrl }
 }
