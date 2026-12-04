@@ -85,7 +85,8 @@ describe('ItemExporter — materials', () => {
     outputDir,
     projectIds: ['bar-project-uuid'],
     contextIds: ['bar-context-uuid'],
-    projectKeys: ['BAR'],
+    rootCollectionId: 'root',
+    siteName: 'Discover Baroque Art',
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
