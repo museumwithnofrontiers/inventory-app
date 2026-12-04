@@ -42,7 +42,21 @@ function group(rows: { key: string; value: string }[]): Map<string, string[]> {
   return out
 }
 
-export async function resolveScope(db: Query): Promise<PublicationsScope> {
+/** The type of the collections the Travels site opens at `/trail/:id`. */
+export const TRAIL_TYPE = 'exhibition trail'
+
+export interface ScopeOptions {
+  /**
+   * The purpose of the collection the Travels site's tree hangs from (its
+   * instance file's `item_scope.root_purpose`). When given, a book's linked
+   * collection is a trail only if it is an exhibition trail in that tree:
+   * any other collection an editor links is no Travels trail and gets no
+   * link. When left out, every linked collection counts.
+   */
+  trailsRootPurpose?: string | null
+}
+
+export async function resolveScope(db: Query, options: ScopeOptions = {}): Promise<PublicationsScope> {
   const publications = await db.query<{ id: string; project_id: string | null }>(
     `SELECT id, project_id FROM publications
      ORDER BY display_order IS NULL, display_order, internal_name, id`
@@ -62,7 +76,24 @@ export async function resolveScope(db: Query): Promise<PublicationsScope> {
   // A draft trail (or one under a draft) ships nowhere, and a draft item is
   // no catalogue item or trail entry (M17 B3).
   const drafts = await loadDraftCollectionIds((sql, params) => db.query(sql, params))
-  const trailRows = allTrailRows.filter(r => !drafts.has(r.value))
+  const linked = [...new Set(allTrailRows.map(r => r.value))]
+  const travelsTrails = options.trailsRootPurpose && linked.length > 0
+    ? new Set(
+        (
+          await db.query<{ id: string }>(
+            `WITH RECURSIVE up (origin, id, parent_id, purpose) AS (
+               SELECT c.id, c.id, c.parent_id, c.purpose FROM collections c
+               WHERE c.id IN (${marks(linked)}) AND c.type = ?
+               UNION ALL
+               SELECT up.origin, p.id, p.parent_id, p.purpose FROM up JOIN collections p ON p.id = up.parent_id
+             )
+             SELECT DISTINCT origin AS id FROM up WHERE purpose = ?`,
+            [...linked, TRAIL_TYPE, options.trailsRootPurpose]
+          )
+        ).map(r => r.id)
+      )
+    : null
+  const trailRows = allTrailRows.filter(r => !drafts.has(r.value) && (travelsTrails === null || travelsTrails.has(r.value)))
   const trailsByPublication = group(trailRows)
   const catalogueByPublication = group(catalogueRows)
   const trailIds = [...new Set(trailRows.map(r => r.value))].sort()

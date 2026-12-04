@@ -64,7 +64,7 @@ export class EditionExporter extends BaseExporter {
         ids
       ),
       this.db.query<ImageRow>(
-        `SELECT publication_id, publication_edition_id, kind, path, alt_text, display_order, extra
+        `SELECT publication_id, publication_edition_id, kind, path, alt_text, photographer, display_order
          FROM publication_images
          WHERE publication_id IN (${ph}) AND kind = 'cover' AND publication_edition_id IS NOT NULL
          ORDER BY publication_edition_id, display_order, path`,
