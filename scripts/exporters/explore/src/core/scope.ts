@@ -1,11 +1,11 @@
 import type { Database } from './database.js'
+import { loadModelRelations } from './model-relations.js'
 import {
   loadCollectionRelations,
   withCollectionRelations,
   withTranslationRelations,
 } from '../../../shared/collection-relations.mjs'
 import { loadCollectionFlags, withCollectionFlags } from '../../../shared/collection-flags.mjs'
-import { exploreMonumentsSelect, restoreExploreMonuments } from '../../../shared/explore-monuments.mjs'
 import { withSiteCollectionExtra, withSiteTranslationExtra } from '../../../shared/site-configuration.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
@@ -33,15 +33,14 @@ export interface ExploreScope {
   /** The projects those items belong to. */
   projectIds: string[]
   /**
-   * The partners (by key) of the museums the tree's monuments are: a location
-   * membership names them in `explore_museums` (G19).
+   * The partners (by id) of the museums the tree's monuments are: the
+   * partners of a location membership's Explore monuments (G19).
    */
-  museumKeys: string[]
+  museumIds: string[]
   /** The Explore context, then every other context the items are translated in. */
   contextIds: string[]
 }
 
-export const EXPLORE_CONTEXT_KEY = 'mwnf3_explore:context'
 export const EXPLORE_ROOT_PURPOSE = 'explore-root'
 
 export interface TreeCollection {
@@ -55,6 +54,8 @@ export interface TreeCollection {
   extra: Record<string, unknown> | null
   /** The English translation's `extra`, parsed. */
   english_extra: Record<string, unknown> | null
+  /** The collections it links to, by kind, in display order (`collection_collection`). */
+  related?: Record<string, string[]>
 }
 
 function objectAt(value: unknown, key: string): Record<string, unknown> | null {
@@ -76,9 +77,10 @@ function objectAt(value: unknown, key: string): Record<string, unknown> | null {
  * Every other collection of the tree is shown.
  */
 export function isShown(collection: TreeCollection, parent: TreeCollection | null): boolean {
-  if (collection.type === 'theme') {
-    return collection.english_extra?.['legacy_status'] === 'e'
-  }
+  // A draft theme never reaches here: drafts and their subtrees are left out
+  // before the tree is walked. Every other theme shows (pass 1: the model's
+  // Draft, not legacy's `legacy_status`).
+  if (collection.type === 'theme') return true
   const itinerary = objectAt(collection.extra, 'explore_itinerary')
   // The old Explore site's itineraries (legacy `itineraries`,
   // `mwnf3_explore:old_itinerary:*`) are not the live site's, and carry no
@@ -95,8 +97,7 @@ export function isShown(collection: TreeCollection, parent: TreeCollection | nul
   // of legacy's. A sub-itinerary shows with its itinerary.
   if (itinerary && parent && objectAt(parent.extra, 'explore_itinerary') === null) {
     if (itinerary['type'] === '4') return true
-    const locations = collection.english_extra?.['location_ids']
-    return Array.isArray(locations) && locations.length > 0
+    return (collection.related?.['location']?.length ?? 0) > 0
   }
   return true
 }
@@ -133,19 +134,16 @@ export function shippedTree(rootId: string, collections: TreeCollection[]): Tree
 }
 
 /**
- * The keys of the Travels locations whose introductions the tree's locations
- * show as their historical background, in the order the tree names them.
+ * The Travels locations whose introductions the tree's locations show as
+ * their historical background (`collection_collection` kind
+ * `historical_background`), each once, in the order the tree names them.
  */
-export function backgroundKeys(tree: TreeCollection[]): string[] {
-  const keys = new Set<string>()
+export function backgroundIds(tree: TreeCollection[]): string[] {
+  const ids = new Set<string>()
   for (const collection of tree) {
-    const background = collection.extra?.['historical_background']
-    if (!Array.isArray(background)) continue
-    for (const key of background) {
-      if (typeof key === 'string') keys.add(key)
-    }
+    for (const id of collection.related?.['historical_background'] ?? []) ids.add(id)
   }
-  return [...keys]
+  return [...ids]
 }
 
 function parse(raw: unknown): Record<string, unknown> | null {
@@ -159,12 +157,18 @@ function parse(raw: unknown): Record<string, unknown> | null {
 }
 
 export async function resolveScope(db: Database): Promise<ExploreScope> {
-  const contexts = await db.query<{ id: string }>(
-    `SELECT id FROM contexts WHERE backward_compatibility = ?`,
-    [EXPLORE_CONTEXT_KEY]
+  // The site is the collection of purpose `explore-root` and its tree; its
+  // context is the root's own (pass 1: no legacy context key).
+  const roots = await db.query<{ id: string; context_id: string | null }>(
+    `SELECT id, context_id FROM collections WHERE purpose = ? ORDER BY id`,
+    [EXPLORE_ROOT_PURPOSE]
   )
-  const exploreContextId = contexts[0]?.id
-  if (!exploreContextId) throw new Error(`The Explore context (${EXPLORE_CONTEXT_KEY}) is missing`)
+  if (roots.length !== 1) {
+    throw new Error(`Expected one collection with purpose '${EXPLORE_ROOT_PURPOSE}', found ${roots.length}`)
+  }
+  const rootId = roots[0]!.id
+  const exploreContextId = roots[0]!.context_id
+  if (!exploreContextId) throw new Error(`The Explore root (${rootId}) has no context`)
 
   const rows = await db.query<{
     id: string
@@ -189,13 +193,6 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
   // A draft collection and everything under it ship nowhere (M17 B3). A draft
   // theme is also one `isShown` hides (its `legacy_status` is `i`).
   const drafts = await loadDraftCollectionIds((sql, params) => db.query(sql, params))
-  const roots = rows.filter(r => r.purpose === EXPLORE_ROOT_PURPOSE)
-  if (roots.length !== 1) {
-    throw new Error(
-      `Expected one collection with purpose '${EXPLORE_ROOT_PURPOSE}', found ${roots.length}`
-    )
-  }
-  const rootId = roots[0]!.id
 
   // The relations legacy kept as id lists are the model's now (M16 E3): the
   // collection's and its English text's `extra` get them back, as the tree
@@ -205,6 +202,7 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
     rows.map(r => r.id)
   )
   // A theme's `legacy_status` is its `draft` flag now (M17 A1): `i` for a draft.
+  const model = await loadModelRelations(db, rows.map(r => r.id))
   const flags = await loadCollectionFlags(
     (sql, params) => db.query(sql, params),
     rows.map(r => r.id)
@@ -221,6 +219,7 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
         purpose: r.purpose,
         display_order: r.display_order,
         internal_name: r.internal_name,
+        related: model.get(r.id)?.related ?? {},
         extra: parse(withCollectionRelations(withSiteCollectionExtra(r.extra, r.id), own)),
         english_extra:
           r.english_id === null
@@ -238,24 +237,11 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
   const treeIds = tree.map(c => c.id)
 
   // A location's historical background is a Travels location's introduction
-  // (`historical_background`, the analysis doc's "Historical background"),
-  // and the Travels locations are no part of the Explore tree: they ship
-  // after it, reached by their key.
-  const keys = backgroundKeys(tree)
-  const backgrounds =
-    keys.length === 0
-      ? []
-      : await db.query<{ id: string; backward_compatibility: string }>(
-          `SELECT id, backward_compatibility FROM collections
-           WHERE backward_compatibility IN (${keys.map(() => '?').join(', ')})
-           ORDER BY id`,
-          keys
-        )
-  const backgroundByKey = new Map(backgrounds.map(c => [c.backward_compatibility, c.id]))
-  const backgroundIds = keys
-    .map(key => backgroundByKey.get(key))
-    .filter((id): id is string => id !== undefined && !treeIds.includes(id) && !drafts.has(id))
-  const collectionIds = [...treeIds, ...backgroundIds]
+  // (the analysis doc's "Historical background"), and the Travels locations
+  // are no part of the Explore tree: they ship after it, reached by their
+  // `historical_background` link.
+  const backgrounds = backgroundIds(tree).filter(id => !treeIds.includes(id) && !drafts.has(id))
+  const collectionIds = [...treeIds, ...backgrounds]
 
   const ph = treeIds.map(() => '?').join(', ')
   const members = await db.query<{ id: string; project_id: string | null }>(
@@ -317,23 +303,20 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
   const itemContextIds = translated.map(c => c.context_id).filter(c => c !== exploreContextId)
 
   // A monument legacy shows as a museum names the museum on its location
-  // membership: the museum's partner ships, for its texts and pictures.
-  // The museums are the partners of the membership's Explore monuments (M16
-  // C4), or still in `extra` where one didn't resolve.
-  const memberships = restoreExploreMonuments(
-    await db.query<{ extra: unknown }>(
-      `SELECT cm.extra, ${exploreMonumentsSelect('cm')} FROM collection_item cm
-       WHERE cm.collection_id IN (${ph})
-         AND ${itemIdShipped('cm.item_id', 'dr_cm')}
-         AND (cm.extra LIKE ? OR EXISTS (
-           SELECT 1 FROM collection_item_explore_monuments sm
-           JOIN collection_item_explore_monument_partner sp ON sp.collection_item_explore_monument_id = sm.id
-           WHERE sm.collection_item_id = cm.id))
-       ORDER BY cm.collection_id, cm.item_id`,
-      [...treeIds, '%"explore_museums"%']
-    )
+  // membership: the museum's partner ships, for its texts and pictures. The
+  // museums are the partners of the membership's Explore monuments (M16 C4),
+  // by partner id.
+  const museums = await db.query<{ partner_id: string }>(
+    `SELECT DISTINCT sp.partner_id
+     FROM collection_item cm
+     JOIN collection_item_explore_monuments sm ON sm.collection_item_id = cm.id
+     JOIN collection_item_explore_monument_partner sp ON sp.collection_item_explore_monument_id = sm.id
+     WHERE cm.collection_id IN (${ph})
+       AND ${itemIdShipped('cm.item_id', 'dr_cm')}
+     ORDER BY sp.partner_id`,
+    treeIds
   )
-  const museumKeys = [...new Set(memberships.flatMap(m => museumKeysOf(parse(m.extra))))].sort()
+  const museumIds = museums.map(m => m.partner_id)
 
   return {
     exploreContextId,
@@ -341,16 +324,7 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
     collectionIds,
     itemIds,
     projectIds,
-    museumKeys,
+    museumIds,
     contextIds: [exploreContextId, ...itemContextIds],
   }
-}
-
-/** The partner keys a location membership's `explore_museums` names. */
-export function museumKeysOf(extra: Record<string, unknown> | null): string[] {
-  const museums = objectAt(extra, 'explore_museums')
-  if (!museums) return []
-  return Object.values(museums)
-    .flatMap(keys => (Array.isArray(keys) ? keys : []))
-    .filter((key): key is string => typeof key === 'string')
 }
