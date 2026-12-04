@@ -84,7 +84,7 @@ describe('the Publications exporters', () => {
         [
           { publication_id: 'p1', publication_edition_id: 'e-fr', kind: 'cover', path: 'fr.jpg', alt_text: null, display_order: 1, extra: null },
           { publication_id: 'p1', publication_edition_id: 'e-hidden', kind: 'cover', path: 'hidden.jpg', alt_text: null, display_order: 2, extra: null },
-          { publication_id: 'p1', publication_edition_id: 'e-en', kind: 'cover', path: 'en.jpg', alt_text: 'Cover', display_order: 3, extra: { photographer: 'C' } },
+          { publication_id: 'p1', publication_edition_id: 'e-en', kind: 'cover', path: 'en.jpg', alt_text: 'Cover', photographer: 'C', display_order: 3 },
           { publication_id: 'p1', publication_edition_id: null, kind: 'page', path: 'page1.jpg', alt_text: null, display_order: 1, extra: null },
         ],
       ],

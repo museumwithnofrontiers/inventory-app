@@ -12,7 +12,6 @@ interface LanguageNameRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
   site_url: string | null
   related_database_url: string | null
   artistic_introduction_url: string | null
@@ -42,9 +41,8 @@ export interface ProjectEntry {
  * `site` is what the website needs at boot: the languages the publications
  * are written in, in switcher order, each with its native label, and the
  * site's address (`origin`, from its instance file), without which
- * viewer-core keeps legacy's links (#2482). Legacy names no site of its own
- * for the books in its data, so `site.names` is empty and the website's name
- * comes from its own texts. `kind` names the package's shape
+ * viewer-core keeps legacy's links (#2482). `site.names` holds the site's
+ * name from its instance file. `kind` names the package's shape
  * (`scripts/exporters/docs/publications-data-package.md`).
  */
 export class ManifestExporter extends BaseExporter {
@@ -75,7 +73,7 @@ export class ManifestExporter extends BaseExporter {
       site: {
         key: SITE_KEY,
         languages: await this.siteLanguages(),
-        names: {},
+        names: this.siteNames(),
         origin: siteOf(SITE_KEY, this.sites).origin,
       },
       languages: langRows.map(r => r.code),
@@ -87,6 +85,15 @@ export class ManifestExporter extends BaseExporter {
     this.logger.success(`manifest.json (${manifest.site.languages.map(l => l.code).join(', ')})`)
 
     return { file: 'manifest.json', count: 1 }
+  }
+
+  /**
+   * The site's name, from its instance file (`instances/publications.json`),
+   * in English: the instance file names a site in one language.
+   */
+  private siteNames(): Record<string, string> {
+    const site = siteOf(SITE_KEY, this.sites)
+    return site.name && site.name !== site.slug ? { en: site.name } : {}
   }
 
   /**
@@ -116,8 +123,9 @@ export class ManifestExporter extends BaseExporter {
   /**
    * `manifest.projects` — one entry per publication project UUID, keyed by
    * that UUID, as in every package (epic #1727 phase 2). `name` comes from the
-   * sibling Collection's translations, joined by matching
-   * `backward_compatibility` — `Project` itself carries no translations.
+   * translations of the project's root collection, the collection with no
+   * parent in the project's context: `Project` itself carries no
+   * translations.
    */
   protected async buildProjectsSection(projectIds: string[]): Promise<Record<string, ProjectEntry>> {
     if (projectIds.length === 0) return {}
@@ -128,7 +136,7 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectRow>(
         // Row order is unspecified; sorted so `manifest.projects`' key order
         // is byte-identical across two exports of one database.
-        `SELECT id, backward_compatibility, site_url, related_database_url, artistic_introduction_url
+        `SELECT id, site_url, related_database_url, artistic_introduction_url
          FROM projects
          WHERE id IN (${ph})
          ORDER BY id`,
@@ -137,9 +145,11 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectTitleRow>(
         // Row order is unspecified; sorted so each project's `name` key order
         // is byte-identical across two exports of one database.
+        // The project's root collection: the collection with no parent in the
+        // project's own context. No legacy key is read.
         `SELECT p.id AS project_id, ct.language_id, ct.title
          FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
+         JOIN collections c ON c.context_id = p.context_id AND c.parent_id IS NULL
          JOIN collection_translations ct ON ct.collection_id = c.id
          WHERE p.id IN (${ph})
          ORDER BY p.id, ct.language_id`,

@@ -26,6 +26,15 @@ the site's note is [`../instances/publications.md`](../instances/publications.md
 - **Hidden editions.** A version legacy hides (`visible` false) ships
   nowhere, nor do its cover, pages and PDFs. The editions' shop links are
   never exported (D-P8).
+- **Ready to display.** The website applies no business rule of its own: a
+  book's languages and versions in order, a version's texts, its tiles, the
+  categories with their books and the search's choices and values are worked
+  out here (`src/core/site-view.ts`) and added to the package by the last
+  step of the export (`src/exporters/site-view-exporter.ts`).
+- **No legacy data.** Projects are named from their root collection,
+  countries carry the ISO code derived from their ISO-3 id, and a linked
+  collection is a trail only if it is an exhibition trail of the Travels
+  tree. No legacy key or legacy code is read.
 
 It started as a copy of the `explore` exporter's skeleton (database, logger,
 publishing); its exporters are its own (see *Why forked per dataset* in
