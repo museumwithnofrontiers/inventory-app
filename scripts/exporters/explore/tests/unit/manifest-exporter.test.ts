@@ -22,7 +22,7 @@ function exporterWith(
     if (sql.includes('lt.name')) return rows.siteLanguages ?? []
     if (sql.includes('FROM items')) return rows.trailKeys ?? []
     if (sql.includes('c.backward_compatibility IN')) return rows.trailTitles ?? []
-    if (sql.includes('FROM projects p')) return rows.projectTitles ?? []
+    if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
     if (sql.includes('ct.collection_id = ?')) return rows.names ?? []
     if (sql.includes('FROM projects')) return rows.projects ?? []
     if (sql.includes('FROM languages')) return rows.languages ?? []
