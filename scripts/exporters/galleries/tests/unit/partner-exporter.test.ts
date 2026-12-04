@@ -20,6 +20,7 @@ describe('PartnerExporter', () => {
     longitude: null,
     map_zoom: null,
     monument_item_id: null,
+    featured: 0,
   })
 
   const routes = (overrides: Route[] = []): Route[] => [
@@ -41,7 +42,6 @@ describe('PartnerExporter', () => {
           contact_phone: null,
           contact_fax: null,
           contact_email_general: null,
-          extra: { portal_display: 'n', contact_person_1: { name: 'A' } },
         },
         {
           partner_id: 'swiss',
@@ -54,7 +54,6 @@ describe('PartnerExporter', () => {
           contact_phone: null,
           contact_fax: null,
           contact_email_general: null,
-          extra: null,
         },
         {
           partner_id: 'caramulo',
@@ -67,11 +66,11 @@ describe('PartnerExporter', () => {
           contact_phone: null,
           contact_fax: null,
           contact_email_general: null,
-          extra: null,
         },
       ],
     ],
     [/FROM partner_images/, () => []],
+    [/FROM partner_contacts/, () => [{ partner_id: 'swiss', name: 'A', title: null, email: null, phone: null, fax: null }]],
     [/FROM links\s+WHERE linkable_type = 'partner'/, () => []],
     [/FROM partner_logos/, () => [{ partner_id: 'swiss', path: 'logo.jpg', logo_type: 'primary', alt_text: null, display_order: 1 }]],
     [/cp\.parent_partner_id IS NOT NULL/, () => []],
@@ -132,6 +131,34 @@ describe('PartnerExporter', () => {
     expect(levels?.params[0]).toBe('galleries-project-uuid')
   })
 
+  it('ships the Featured flag and every contact person, in their order (pass 1)', async () => {
+    const db = fakeDb(
+      routes([
+        [/FROM partners\s+WHERE id IN/, () => [{ ...partnerRow('caramulo', 'prt'), featured: 1 }, partnerRow('swiss', 'che')]],
+        [
+          /FROM partner_contacts/,
+          () => [
+            { partner_id: 'swiss', name: 'A', title: 'Director', email: null, phone: null, fax: null },
+            { partner_id: 'swiss', name: 'B', title: null, email: 'b@example.test', phone: null, fax: null },
+            { partner_id: 'swiss', name: 'C', title: null, email: null, phone: '+41', fax: null },
+          ],
+        ],
+      ])
+    )
+    await new PartnerExporter(context(db, out.dir)).export()
+
+    const partners = out.read('partners.json') as Record<string, unknown>[]
+    expect(partners[0]).toMatchObject({ id: 'caramulo', featured: true, contact_persons: [] })
+    expect(partners[1]?.['featured']).toBe(false)
+    expect(partners[1]?.['contact_persons']).toEqual([
+      { name: 'A', title: 'Director' },
+      { name: 'B', email: 'b@example.test' },
+      { name: 'C', phone: '+41' },
+    ])
+    // The key order MySQL gives a JSON object, as the package always carried.
+    expect(Object.keys((partners[1]?.['contact_persons'] as object[])[1]!)).toEqual(['name', 'email'])
+  })
+
   it('fails loudly when the partner project has no museum', async () => {
     const db = fakeDb(routes([[/FROM partners WHERE project_id = \?/, () => []]]))
     await expect(new PartnerExporter(context(db, out.dir)).export()).rejects.toThrow(/no museum/)
@@ -156,6 +183,7 @@ describe('parent_id (M16 J2)', () => {
       ]],
       [/FROM partner_translations/, () => []],
       [/FROM partner_images/, () => []],
+      [/FROM partner_contacts/, () => []],
       [/FROM links\s+WHERE linkable_type = 'partner'/, () => []],
       [/FROM partner_logos/, () => []],
       [/cp\.collection_type = 'project'/, () => []],

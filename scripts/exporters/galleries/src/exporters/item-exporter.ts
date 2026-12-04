@@ -5,21 +5,6 @@ import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-colu
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
-// A Sharing History record shown in a gallery or exhibition: the fields the
-// galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
-// Its second description is the sheet's short description; its materials and
-// artist line sit in extra. Its dimensions are in the column, like a mwnf3 record's.
-function sharingHistorySheet(extra: Record<string, unknown> | null): Record<string, unknown> {
-  const text = (key: string) => (typeof extra?.[key] === 'string' ? (extra[key] as string) : null)
-  return {
-    short_description: text('description2'),
-    // The artist as this language writes it ("Unknown", "Inconnu"). The
-    // record has no artist entity, so the name lives on the translation.
-    artist: text('artist'),
-    materials: text('materials') ? [text('materials')] : [],
-  }
-}
-
 // The credit roles: item_translation_author's role → the package's key.
 const CREDIT_ROLES = {
   author: 'author',
@@ -264,9 +249,9 @@ export class ItemExporter extends BaseExporter {
            -- A custom exhibition photo is the exhibition's picture, not one of the item's own.
            AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                            WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-           -- The item's own pictures, which carry its project: an Explore record merged
-           -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-           AND pic.project_id <=> parent.project_id
+           -- Every non-draft picture child, whatever its project: the hub's
+           -- members are MWNF Galleries records, which merge no other project's
+           -- record (pass 1, I15: the project test was an Explore rule).
            AND pic.parent_id IN (${itemPh})
            AND ${itemShipped('pic')}
          ORDER BY pic.parent_id, pic.display_order, pic.id`,
@@ -347,7 +332,10 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN collection_translations ct
            ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           -- Galleries and exhibitions, by type: only those with a website of
+           -- their own are kept (buildGalleryMap). Pass 1, I8: the same set as
+           -- the thematic-gallery legacy-key prefix this replaces.
+           AND c.type IN ('gallery', 'exhibition')
            -- Legacy names only the galleries a link table lists, never the one
            -- a record belongs to through its project alone.
            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ci.extra, '$.membership')), '') <> 'project'
@@ -374,16 +362,6 @@ export class ItemExporter extends BaseExporter {
       if (bucket) bucket.push(creditName(row))
       else credits.set(key, [creditName(row)])
     }
-    const sharingHistoryIds = new Set(
-      items.filter(item => item.backward_compatibility?.startsWith('mwnf3_sharing_history:')).map(item => item.id)
-    )
-    // dxa-api returns a Sharing History monument's credit columns in lower case
-    // (`translationby`), which its client, reading `translationBy`, never finds:
-    // the galleries print no column credit for those records.
-    const noColumnCredits = new Set(
-      items.filter(item => sharingHistoryIds.has(item.id) && item.type === 'monument').map(item => item.id)
-    )
-
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
     for (const row of translations) {
       const code = langCodeMap.get(row.language_id)
@@ -409,8 +387,6 @@ export class ItemExporter extends BaseExporter {
     }
 
     const translationMap = new Map<string, Record<string, Record<string, unknown>>>()
-    // item_id -> lang_code -> artist, for the Sharing History records.
-    const sharingHistoryArtists = new Map<string, Map<string, string>>()
     for (const [key, rows] of translationsByItemLang) {
       const separator = key.indexOf(' ')
       const itemId = key.slice(0, separator)
@@ -475,9 +451,7 @@ export class ItemExporter extends BaseExporter {
         ...creditFields(
           ownRow.id,
           credits,
-          noColumnCredits.has(itemId)
-            ? null
-            : ((extra?.['credits_as_written'] as unknown as Record<string, string> | undefined) ?? null)
+          (extra?.['credits_as_written'] as unknown as Record<string, string> | undefined) ?? null
         ),
         // The Material(s) / Technique(s) line and the keywords as the record
         // writes them, which legacy prints: one entry each, so the language's
@@ -485,15 +459,6 @@ export class ItemExporter extends BaseExporter {
         // keyword tags are shared across records.
         keywords: extra?.['keywords'] ? [extra['keywords']] : [],
         materials: extra?.['materials'] ? [extra['materials']] : [],
-      }
-      if (sharingHistoryIds.has(itemId)) {
-        Object.assign(byLang[code]!, sharingHistorySheet(extra))
-        const artist = extra?.['artist']
-        if (artist) {
-          const byCode = sharingHistoryArtists.get(itemId) ?? new Map<string, string>()
-          byCode.set(code, artist)
-          sharingHistoryArtists.set(itemId, byCode)
-        }
       }
       translationMap.set(itemId, byLang)
     }
@@ -558,7 +523,7 @@ export class ItemExporter extends BaseExporter {
       tag_ids: facetTagIds.get(item.id) ?? [],
       dynasty_ids: dynastyMap.get(item.id) ?? [],
       glossary_ids: glossaryMap.get(item.id) ?? [],
-      artist_names: artistMap.get(item.id) ?? sharingHistoryArtistNames(sharingHistoryArtists.get(item.id)),
+      artist_names: artistMap.get(item.id) ?? [],
       media: mediaMap.get(item.id) ?? [],
       related_items: relatedMap.get(item.id) ?? [],
       gallery_references: galleryMap.get(item.id) ?? [],
@@ -740,18 +705,6 @@ interface RelatedEntry {
   project_id: string | null
   in_package: boolean
   justifications: Record<string, string>
-}
-
-/**
- * The item-level artist of a Sharing History record, which the sheets print
- * from `artist_names`. Taken from one translation, English when there is one,
- * as the importer takes an mwnf3 object's artist entity from one translation;
- * each language's own spelling stays on its translation as `artist`.
- */
-export function sharingHistoryArtistNames(byCode: Map<string, string> | undefined): string[] {
-  if (!byCode || byCode.size === 0) return []
-  const code = byCode.has('en') ? 'en' : [...byCode.keys()].sort()[0]!
-  return [byCode.get(code)!]
 }
 
 function groupBy<T, V>(rows: T[], key: (row: T) => string, value: (row: T) => V): Map<string, V[]> {
