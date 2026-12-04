@@ -242,9 +242,11 @@ gallery deltas:
   listed them in.
 - **`gallery_references`** replaces the legacy `galleries` array of
   constructed URLs: the thematic galleries and exhibitions featuring this
-  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, name}`
-  (`site`: the website's own slug, from its instance file; `url`: the item's
-  page on that site, ready to link, null when it has none),
+  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, item_url, name}`
+  (`site`: the website's own slug, from its instance file; `url`: that
+  site's home page, the same field the galleries hub package ships;
+  `item_url`: the item's page on that site, which the sheet links; both
+  null when the site has no instance file),
   the exporting gallery itself included, as legacy's "On display in" named
   it (inventory-app#2423). A thematic gallery or exhibition is a collection
   under the galleries root (purpose `galleries-root`), or under the
