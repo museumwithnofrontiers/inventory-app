@@ -38,6 +38,12 @@ export interface ExportContext {
    * trailing slash: the link the package ships ready (pass 1, I9).
    */
   siteUrlByCollection: ReadonlyMap<string, string>
+  /**
+   * An item's page on the website built from a collection (its instance
+   * file's `item_path`, `shared/sites.mjs` `siteLink`), or null when the
+   * collection has no website: the shared viewer's `item_url` (pass 1).
+   */
+  itemUrlOf: (collectionId: string, itemId: string) => string | null
   baseUrl: string
   logger: Logger
 }
