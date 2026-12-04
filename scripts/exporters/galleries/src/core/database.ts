@@ -36,17 +36,18 @@ export class Database {
     return rows as T[]
   }
 
-  /** The hub's own collection, by its backward-compatibility key. */
-  async resolveHub(backwardCompatibility: string): Promise<Hub> {
+  /**
+   * The hub's own collection, by its inventory UUID. Its legacy key is read
+   * only because the package still carries it (`backward_compatibility`).
+   */
+  async resolveHub(id: string): Promise<Hub> {
     const rows = await this.query<{ id: string; backward_compatibility: string }>(
-      `SELECT id, backward_compatibility FROM collections WHERE backward_compatibility = ?`,
-      [backwardCompatibility]
+      `SELECT id, backward_compatibility FROM collections WHERE id = ?`,
+      [id]
     )
     const row = rows[0]
     if (!row) {
-      throw new Error(
-        `Hub collection not found: ${backwardCompatibility} — check that the importer's phase 10 ran against this database.`
-      )
+      throw new Error(`Hub collection not found: ${id} — check that the importer's phase 10 ran against this database.`)
     }
     return { id: row.id, backwardCompatibility: row.backward_compatibility }
   }
@@ -73,56 +74,58 @@ export class Database {
   }
 
   /**
-   * Per-item project key and own-project context, for the member items: the
-   * context selects each record's canonical translation, as in the
-   * dxa-gallery exporter.
+   * Each member item's own-project context, which selects its canonical
+   * translation, as in the dxa-gallery exporter.
    */
-  async resolveItemProjects(members: MemberRow[]): Promise<{
-    projectKeys: Map<string, string>
-    ownContextIds: Map<string, string>
-  }> {
-    const projectKeys = new Map<string, string>()
+  async resolveOwnContexts(members: MemberRow[]): Promise<Map<string, string>> {
     const ownContextIds = new Map<string, string>()
-
     const projectIds = [...new Set(members.map(m => m.project_id).filter((p): p is string => !!p))]
-    if (projectIds.length === 0) return { projectKeys, ownContextIds }
+    if (projectIds.length === 0) return ownContextIds
 
     const placeholders = projectIds.map(() => '?').join(', ')
-    const projects = await this.query<{ id: string; backward_compatibility: string | null; context_id: string | null }>(
-      `SELECT id, backward_compatibility, context_id
-       FROM projects
-       WHERE id IN (${placeholders})`,
+    const projects = await this.query<{ id: string; context_id: string | null }>(
+      `SELECT id, context_id FROM projects WHERE id IN (${placeholders})`,
       projectIds
     )
-
-    const keyByProject = new Map<string, string>()
-    const contextByProject = new Map<string, string>()
-    for (const project of projects) {
-      const key = project.backward_compatibility?.split(':').pop()
-      if (key) keyByProject.set(project.id, key)
-      if (project.context_id) contextByProject.set(project.id, project.context_id)
-    }
-
+    const contextByProject = new Map(
+      projects.filter(p => p.context_id).map(p => [p.id, p.context_id as string] as const)
+    )
     for (const member of members) {
-      if (!member.project_id) continue
-      const key = keyByProject.get(member.project_id)
-      if (key) projectKeys.set(member.item_id, key)
-      const contextId = contextByProject.get(member.project_id)
+      const contextId = member.project_id ? contextByProject.get(member.project_id) : undefined
       if (contextId) ownContextIds.set(member.item_id, contextId)
     }
-
-    return { projectKeys, ownContextIds }
+    return ownContextIds
   }
 
-  /** Inventory UUID of a project, by its backward-compatibility key. */
-  async resolveProjectId(backwardCompatibility: string): Promise<string> {
-    const rows = await this.query<{ id: string }>(
-      `SELECT id FROM projects WHERE backward_compatibility = ?`,
-      [backwardCompatibility]
+  /**
+   * The partner project's objects and monuments that the hub leaves out, by
+   * reason (pass 1, I18): nothing is dropped silently. `held_elsewhere` is
+   * held by no museum of the directory; `draft` is a draft, or under one.
+   */
+  async outOfScopeItems(projectId: string): Promise<{ reason: string; n: number }[]> {
+    const rows = await this.query<{ reason: string; n: number | string }>(
+      `SELECT CASE
+                WHEN NOT (${itemShipped('i')}) THEN 'draft'
+                ELSE 'held_elsewhere'
+              END AS reason, COUNT(*) AS n
+       FROM items i
+       LEFT JOIN partners p ON p.id = i.partner_id
+       WHERE i.project_id = ?
+         AND i.type IN ('object', 'monument')
+         AND (NOT COALESCE(p.project_id = ? AND p.type = 'museum', FALSE) OR NOT (${itemShipped('i')}))
+       GROUP BY reason
+       ORDER BY reason`,
+      [projectId, projectId]
     )
+    return rows.map(row => ({ reason: row.reason, n: Number(row.n) }))
+  }
+
+  /** A project's inventory UUID, checked to exist. */
+  async resolveProjectId(id: string): Promise<string> {
+    const rows = await this.query<{ id: string }>(`SELECT id FROM projects WHERE id = ?`, [id])
     const row = rows[0]
     if (!row) {
-      throw new Error(`Project not found: ${backwardCompatibility}`)
+      throw new Error(`Project not found: ${id}`)
     }
     return row.id
   }
