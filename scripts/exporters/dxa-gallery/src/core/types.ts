@@ -38,6 +38,8 @@ export interface Gallery {
   /** Collection UUID. */
   id: string
   backwardCompatibility: string
+  /** The gallery collection's own context: its texts come first (collection-site's R3). */
+  contextId?: string | null
   /**
    * Legacy slug from `thg_gallery.link` — the DB slug. NOT necessarily the
    * site slug: an instance file's `slug` (used for the output directory, the
@@ -68,6 +70,11 @@ export interface ExportContext {
   siteKey: string
   /** Item UUIDs of the gallery's membership union (native project ∪ link tables). */
   memberItemIds: string[]
+  /**
+   * Item UUID → its lowest placement Display order in the gallery's tree, for
+   * the members an editor ordered (none on today's data).
+   */
+  memberPlacementOrder?: ReadonlyMap<string, number>
   /** Item UUID → context UUID of the item's OWN project, for translation selection. */
   itemOwnContextIds: Map<string, string>
   /**
