@@ -124,8 +124,8 @@ The same skeleton as a gallery package's (`dxa-gallery-data-package.md`):
   - `names`: the hub's name per language, from gallery 45's collection translations ("Thematic Galleries" in English, as legacy titles it).
 - `projects`: one entry per project UUID that the partners belong to (`GALLERIES` today), in the standard shape viewer-core's `projectLabel` and `projectLinks` read.
 
-Source: the collection `mwnf3_thematic_gallery:thg_gallery:45`
-(`gallery_galleries`) and its `collection_translations`, the same reads
+Source: the hub's collection (`gallery_galleries`, legacy's gallery 45,
+named by its UUID in `src/cli/export.ts`) and its `collection_translations`, the same reads
 `dxa-gallery`'s `ManifestExporter` makes for a gallery.
 
 ## galleries.json
@@ -191,14 +191,19 @@ The museums of the `GALLERIES` project:
 
 ```sql
 SELECT p.* FROM partners p
-JOIN projects pr ON pr.id = p.project_id
-WHERE pr.backward_compatibility = 'mwnf3:projects:GALLERIES'
+WHERE p.project_id = ?   -- the MWNF Galleries project's UUID
   AND p.type = 'museum'
 ```
 
-That's 8 on staging, exactly legacy's 8. The query names the project by its
-key, as `dxa-gallery`'s instance file names its collection. The exporter
-takes that key from its own configuration, never from the website.
+That's 8 on staging, exactly legacy's 8. The exporter takes the project's
+UUID from its own configuration, never from the website, and never a legacy
+key.
+
+`featured` is the partner's Featured flag (`partners.featured`), and
+`contact_persons` every contact person of the partner (`partner_contacts`,
+in its order), each with only the fields it has. The project's name in
+`manifest.projects` comes from the project's root collection: the
+collection of the project's context that has no parent.
 
 **Record shape:** the same as `dxa-gallery`'s `partners.json`, and so is
 `translations/partners.<lang>.json`, which carries every language the
