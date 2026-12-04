@@ -59,17 +59,17 @@ is optional — omit it to auto-increment instead; see
 One JSON file per entity type, plus a manifest and per-language translation
 files, written to `output/baroqueart/`:
 
-| File                                      | Exporter             | Contents                                                                                                                                                                                                                                         |
-| ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`                           | `ManifestExporter`   | Metadata about the export itself (project UUIDs, generated-at timestamp, available languages); `site` (languages and names). No legacy project code. Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive) |
-| `languages.json`                          | `LanguageExporter`   | Language reference data                                                                                                                                                                                                                          |
-| `countries.json`                          | `CountryExporter`    | Country reference data + translations                                                                                                                                                                                                            |
-| `timelines.json` / `timeline_events.json` | `TimelineExporter`   | Per-country BAR timelines and their events                                                                                                                                                                                                       |
-| `partners.json`                           | `PartnerExporter`    | Museums/institutions + translations + images. One shape across every dataset (museumwithnofrontiers/inventory-app#1699): `level`/`parent_id`/`project_uuids`, plus `item_count`/`featured`; translations carry `address` (free text) and, when set, the structured `address_line_1`, `address_line_2`, `postal_code`                                                                     |
+| File                                      | Exporter             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `manifest.json`                           | `ManifestExporter`   | Metadata about the export itself (project UUIDs, generated-at timestamp, available languages); `site` (languages and names). No legacy project code. Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive)                                                                                                                                                                  |
+| `languages.json`                          | `LanguageExporter`   | Language reference data                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `countries.json`                          | `CountryExporter`    | Country reference data + translations                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `timelines.json` / `timeline_events.json` | `TimelineExporter`   | Per-country BAR timelines and their events                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `partners.json`                           | `PartnerExporter`    | Museums/institutions + translations + images. One shape across every dataset (museumwithnofrontiers/inventory-app#1699): `level`/`parent_id`/`project_uuids`, plus `item_count`/`featured`; translations carry `address` (free text) and, when set, the structured `address_line_1`, `address_line_2`, `postal_code`                                                                                                                                            |
 | `items.json`                              | `ItemExporter`       | Items (objects/monuments), with images, tag links, related-item links; monument details are embedded as `details[]` on the parent monument, never as top-level rows (#1515 — the legacy site only ever showed them inline as "Special Features"); legacy's "Related exhibition trails" as `exhibition_trails`, the Travels trails the item is an entry of, each with its page on the Travels site (`src/core/exhibition-trails.ts`; not in a mini-site package) |
-| `collections.json`                        | `CollectionExporter` | Collections (project, exhibitions root + exhibitions), with images and item membership                                                                                                                                                           |
-| `glossary.json`                           | `GlossaryExporter`   | Glossary terms used by BAR content + translations                                                                                                                                                                                                |
-| `translations/<entity>.<lang>.json`       | (several)            | Per-language translation fields, lazy-loadable separately                                                                                                                                                                                        |
+| `collections.json`                        | `CollectionExporter` | Collections (project, exhibitions root + exhibitions), with images and item membership                                                                                                                                                                                                                                                                                                                                                                          |
+| `glossary.json`                           | `GlossaryExporter`   | Glossary terms used by BAR content + translations                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `translations/<entity>.<lang>.json`       | (several)            | Per-language translation fields, lazy-loadable separately                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 There is deliberately **no `dynasties.json`** (see above).
 
@@ -106,6 +106,21 @@ Other scoping rules, all on inventory concepts:
 - an item's `short_description` is the text's Short description field, or
   else the Explore Islamic Art Collections context's row, where the importer
   filed Baroque Art's short texts.
+
+### Site fields
+
+What the site used to work out for itself ships ready, added by
+`SiteFieldsExporter` (the last step) to the records the other exporters
+wrote, never from a legacy key (`src/core/site-fields.ts`):
+
+| Field               | On              | What it is                                                                                                                                                                                                                   |
+| ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sort_rank`         | `items[]`       | The Permanent Collection order, 1 first: start date (none first), then the MWNF reference (letters, then number), then the id. Legacy broke ties within a start year by its own key; this breaks them by the MWNF reference. |
+| `holder_partner_id` | `items[]`       | The partner the holder text links to; null for an associated partner (legacy gave no link).                                                                                                                                  |
+| `on_display_in`     | `items[]`       | `[{ exhibition_id, theme_id, url }]`: the first page of each exhibition and theme that places the item, linked on the exhibition's mini-site (`url` null without one).                                                       |
+| `url`               | `collections[]` | Under the exhibitions root: an exhibition's mini-site home, a theme's first page, a page. Null elsewhere. The addresses come from the mini-site instance files (`../instances/baroqueart-*.json`).                           |
+| `item_ids`          | `partners[]`    | A museum's objects, an institution's monuments, in `sort_rank` order.                                                                                                                                                        |
+| `profile_languages` | `partners[]`    | The partner's languages whose text has a description.                                                                                                                                                                        |
 
 Still legacy-coded, until pass 2 moves the data: that last fallback finds the
 Explore Islamic Art Collections context by its legacy code.
@@ -145,15 +160,15 @@ npm run export -- --force --output-dir /tmp/export --base-url https://cdn.exampl
 npm run export -- --force --publish --data-packages ../data-packages --base-url https://inventory.metanull.eu
 ```
 
-| Option                       | Description                                                                                       |
-| ---------------------------- | ------------------------------------------------------------------------------------------------- |
-| `--force`                    | Overwrite the output directory if it already exists (refuses to run otherwise)                    |
-| `--output-dir <path>`        | Base output directory (default: `output`, relative to cwd)                                        |
-| `--base-url <url>`           | Base URL prepended to image paths (default: `BASE_URL` env var, then `./images`)                  |
+| Option                       | Description                                                                                                  |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `--force`                    | Overwrite the output directory if it already exists (refuses to run otherwise)                               |
+| `--output-dir <path>`        | Base output directory (default: `output`, relative to cwd)                                                   |
+| `--base-url <url>`           | Base URL prepended to image paths (default: `BASE_URL` env var, then `./images`)                             |
 | `--publish`                  | Stage the export, with the next version, into the data-packages checkout for its release workflow to publish |
-| `--data-packages <path>` | The data-packages checkout (default: `DATA_PACKAGES_DIR` env var) |
-| `--package-version <semver>` | Set an explicit version instead of auto-incrementing                                              |
-| `--npm-registry <url>`       | The registry asked for the latest published version (default: `NPM_REGISTRY` env var, then npmjs) |
+| `--data-packages <path>`     | The data-packages checkout (default: `DATA_PACKAGES_DIR` env var)                                            |
+| `--package-version <semver>` | Set an explicit version instead of auto-incrementing                                                         |
+| `--npm-registry <url>`       | The registry asked for the latest published version (default: `NPM_REGISTRY` env var, then npmjs)            |
 
 See [`NPM_PUBLISH.md`](NPM_PUBLISH.md) for the full publishing workflow —
 versions, package structure, how data-packages publishes,

@@ -39,6 +39,7 @@ describe('baroqueart exporter run list', () => {
         'LanguageExporter',
         'ManifestExporter',
         'PartnerExporter',
+        'SiteFieldsExporter',
         'TimelineExporter',
       ].sort()
     )
