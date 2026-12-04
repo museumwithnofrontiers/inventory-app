@@ -26,6 +26,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { locationDisplayOrder } from '../../utils/travels-order.js';
 import type { ImportResult } from '../../core/types.js';
 
 /**
@@ -147,6 +148,8 @@ export class TravelsLocationImporter extends BaseImporter {
             language_id: this.defaultLanguageId,
             parent_id: itineraryId,
             type: 'location',
+            // Legacy's number is the location's place in its itinerary.
+            display_order: locationDisplayOrder(legacy.number),
             latitude: null,
             longitude: null,
             map_zoom: null,
