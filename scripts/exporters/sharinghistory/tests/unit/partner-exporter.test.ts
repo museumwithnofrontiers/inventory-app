@@ -22,7 +22,7 @@ describe('PartnerExporter — shared partner shape', () => {
   let outputDir: string
   let queries: { sql: string; params: unknown }[]
 
-  const partnerRow = (id: string, name: string) => ({
+  const partnerRow = (id: string, name: string, featured: number | null = 0, city: string | null = null) => ({
     id,
     type: 'museum',
     internal_name: name,
@@ -32,9 +32,11 @@ describe('PartnerExporter — shared partner shape', () => {
     longitude: null,
     map_zoom: 16,
     monument_item_id: null,
+    featured,
+    city,
   })
 
-  const translationRow = (partnerId: string, extra: unknown = null) => ({
+  const translationRow = (partnerId: string) => ({
     partner_id: partnerId,
     language_id: 'eng',
     name: `Partner ${partnerId}`,
@@ -45,12 +47,23 @@ describe('PartnerExporter — shared partner shape', () => {
     contact_phone: null,
     contact_fax: null,
     contact_email_general: null,
-    extra,
+  })
+
+  const contactRow = (partnerId: string, displayOrder: number, fields: Record<string, string>) => ({
+    partner_id: partnerId,
+    display_order: displayOrder,
+    name: null,
+    title: null,
+    email: null,
+    phone: null,
+    fax: null,
+    ...fields,
   })
 
   const stubDb = (rows: {
     partners: unknown[]
     translations: unknown[]
+    contacts?: unknown[]
     levels?: unknown[]
     parents?: unknown[]
     itemCounts?: unknown[]
@@ -66,6 +79,7 @@ describe('PartnerExporter — shared partner shape', () => {
           ]
         }
         if (sql.includes('FROM partner_translations')) return rows.translations
+        if (sql.includes('FROM partner_contacts')) return rows.contacts ?? []
         if (sql.includes('FROM partner_images')) return []
         if (sql.includes('FROM partner_logos')) return []
         if (sql.includes('cp.level, proj.id AS project_id')) return rows.levels ?? []
@@ -129,24 +143,22 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.item_count).toBe(0)
   })
 
-  it('reads featured from the portal_display extra flag, case-insensitively', async () => {
+  it('reads featured from the partner featured column', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
-      translations: [
-        translationRow('partner-a', { portal_display: 'Y' }),
-        translationRow('partner-b', { portal_display: 'n' }),
-      ],
+      partners: [partnerRow('partner-a', 'A', 1), partnerRow('partner-b', 'B', 0)],
+      translations: [translationRow('partner-a'), translationRow('partner-b')],
     })
     await new PartnerExporter(context(db)).export()
 
     const output = readOutput()
     expect(output.find(p => p.id === 'partner-a')?.featured).toBe(true)
     expect(output.find(p => p.id === 'partner-b')?.featured).toBe(false)
+    expect(queries.find(q => q.sql.includes('FROM partners p'))?.sql).toContain('p.featured')
   })
 
-  it('defaults featured to false when the extra has no portal flag at all', async () => {
+  it('defaults featured to false when the column is null', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A')],
+      partners: [partnerRow('partner-a', 'A', null)],
       translations: [translationRow('partner-a')],
     })
     await new PartnerExporter(context(db)).export()
@@ -154,23 +166,16 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.featured).toBe(false)
   })
 
-  it('still carries contact persons and extra URLs from the same extra object as portal_display', async () => {
+  it('reads the city from the partner own city column, not a translation', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A')],
-      translations: [
-        translationRow('partner-a', {
-          portal_display: 'y',
-          contact_person_1: { name: 'Jane Curator' },
-          urls: [{ url: 'https://example.test/more' }],
-        }),
-      ],
+      partners: [partnerRow('partner-a', 'A', 0, 'Roma'), partnerRow('partner-b', 'B')],
+      translations: [{ ...translationRow('partner-a'), city_display: 'Rome' }, translationRow('partner-b')],
     })
     await new PartnerExporter(context(db)).export()
 
-    const output = readOutput()[0]
-    expect(output?.featured).toBe(true)
-    expect(output?.contact_persons).toEqual([{ name: 'Jane Curator' }])
-    expect(output?.additional_urls).toEqual([{ url: 'https://example.test/more' }])
+    const output = readOutput()
+    expect(output.find(p => p.id === 'partner-a')?.city).toBe('Roma')
+    expect(output.find(p => p.id === 'partner-b')?.city).toBeNull()
   })
 
   it('lists the languages each partner has a translation in, sorted', async () => {
@@ -201,9 +206,11 @@ describe('PartnerExporter — shared partner shape', () => {
   it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
-      translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+      translations: [translationRow('partner-a'), translationRow('partner-b')],
+      contacts: [
+        contactRow('partner-a', 1, { name: 'First' }),
+        contactRow('partner-a', 2, { name: 'Second', email: 'second@example.test' }),
+        contactRow('partner-b', 2, { name: 'Only the second' }),
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -211,7 +218,9 @@ describe('PartnerExporter — shared partner shape', () => {
     const output = readOutput()
     const a = output.find(p => p.id === 'partner-a')
     const b = output.find(p => p.id === 'partner-b')
-    expect(a?.contact_persons).toEqual([{ name: 'First' }, { name: 'Second' }])
+    expect(a?.contact_persons).toEqual([{ name: 'First' }, { name: 'Second', email: 'second@example.test' }])
+    // Only the fields a contact has, in MySQL JSON key order (shorter keys first)
+    expect(Object.keys(a?.contact_persons[1] ?? {})).toEqual(['name', 'email'])
     expect(b?.contact_persons).toEqual([{ name: 'Only the second' }])
     // The list is the only key: contact_person_1/_2 are gone (inventory-app#2007)
     expect(b).not.toHaveProperty('contact_person_1')
