@@ -21,7 +21,7 @@ describe('drafts in the Explore scope (M17 B3)', () => {
     const db = {
       query: async (sql: string) => {
         asked.push(sql)
-        if (sql.includes('FROM contexts')) return [{ id: 'explore-context' }]
+        if (sql.includes('WHERE purpose = ?')) return [{ id: 'root', context_id: 'explore-context' }]
         if (sql.includes('SELECT id, parent_id, draft FROM collections')) {
           return [
             { id: 'root', parent_id: null, draft: 0 },

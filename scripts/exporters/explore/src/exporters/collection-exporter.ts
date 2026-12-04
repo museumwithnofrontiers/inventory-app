@@ -8,6 +8,7 @@ import { loadCollectionRelations, withCollectionRelations, withTranslationRelati
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
+import { loadModelRelations } from '../core/model-relations.js'
 
 /**
  * A collection text's `extra` with the language of each theme's country text
@@ -219,6 +220,10 @@ export class CollectionExporter extends BaseExporter {
       })
     }
 
+    // Pass 1: the relations as the model holds them, by id, beside the legacy
+    // lists in `extra` (which go once the site reads these).
+    const model = await loadModelRelations(this.db, collectionIds)
+    const shipped = new Set(collectionIds)
     const byId = new Map(collections.map(c => [c.id, c]))
     const output = collectionIds
       .map(id => byId.get(id))
@@ -239,6 +244,12 @@ export class CollectionExporter extends BaseExporter {
           withCollectionRelations(withSiteCollectionExtra(parseJson(c.extra), c.id), relations.get(c.id)),
           publications
         ),
+        related: Object.fromEntries(
+          Object.entries(model.get(c.id)?.related ?? {})
+            .map(([kind, ids]) => [kind, ids.filter(id => shipped.has(id))] as const)
+            .filter(([, ids]) => ids.length > 0)
+        ),
+        countries: model.get(c.id)?.countries ?? [],
         images: imageMap.get(c.id) ?? [],
         items: itemMap.get(c.id) ?? [],
       }))

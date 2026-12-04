@@ -122,15 +122,15 @@ export class PartnerExporter extends BaseExporter {
     // monuments are, whose texts and pictures legacy shows as the monument's
     // (G19). Their tier and group still come from the curated hierarchy of the
     // monuments' projects, where one has them.
-    const museumKeys = this.scope.museumKeys
+    const museumIds = this.scope.museumIds
     const reached = [
       ...(itemIds.length > 0
         ? [
             `p.id IN (SELECT partner_id FROM items WHERE id IN (${itemPh}) AND partner_id IS NOT NULL)`,
           ]
         : []),
-      ...(museumKeys.length > 0
-        ? [`p.backward_compatibility IN (${this.placeholders(museumKeys.length)})`]
+      ...(museumIds.length > 0
+        ? [`p.id IN (${this.placeholders(museumIds.length)})`]
         : []),
     ]
     const partners =
@@ -143,7 +143,7 @@ export class PartnerExporter extends BaseExporter {
              FROM partners p
              WHERE ${reached.join(' OR ')}
              ORDER BY p.type, p.internal_name, p.id`,
-            [...itemIds, ...museumKeys]
+            [...itemIds, ...museumIds]
           )
 
     if (partners.length === 0) {
