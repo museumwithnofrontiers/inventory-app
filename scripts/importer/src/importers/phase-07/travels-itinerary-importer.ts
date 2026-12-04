@@ -26,6 +26,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { itineraryDisplayOrder } from '../../utils/travels-order.js';
 import type { ImportResult } from '../../core/types.js';
 
 /**
@@ -161,6 +162,8 @@ export class TravelsItineraryImporter extends BaseImporter {
             language_id: this.defaultLanguageId,
             parent_id: trailId,
             type: 'itinerary',
+            // Legacy's number (I, II, …) is the itinerary's place in its trail.
+            display_order: itineraryDisplayOrder(legacy.number),
             extra: days !== null ? JSON.stringify({ days }) : null,
             latitude: null,
             longitude: null,
