@@ -45,7 +45,7 @@ interface Manifest {
  *   `default_language`, `edition_ids_by_language` (newest year first), its
  *   `tiles` per language and its `search` values;
  * - editions.json: each version's `display` texts and its `sample_url` and
- *   `credits_url`;
+ *   `credits_url`, in place of the version's raw `texts`;
  * - translations/publications.<lang>.json: every book's `country` and
  *   `project` names in that language (English where it has none), and the
  *   `display` texts of a book that has texts there;
@@ -127,11 +127,14 @@ export class SiteViewExporter extends BaseExporter {
     await this.writeJson('publications.json', outPublications)
 
     // editions.json
-    const outEditions = editions.map(edition => ({
-      ...edition,
-      display: displayText(edition.language ? bookText(edition.publication_id, edition.language) : {}, edition),
-      ...documentUrls(edition),
-    }))
+    const outEditions = editions.map(full => {
+      const { texts: _texts, ...edition } = full
+      return {
+        ...edition,
+        display: displayText(full.language ? bookText(full.publication_id, full.language) : {}, full),
+        ...documentUrls(full),
+      }
+    })
     await this.writeJson('editions.json', outEditions)
 
     // translations/publications.<lang>.json

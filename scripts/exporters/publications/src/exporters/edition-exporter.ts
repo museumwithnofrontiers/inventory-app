@@ -17,7 +17,6 @@ interface EditionRow {
   dimensions: string | null
   binding: string | null
   display_order: number | null
-  backward_compatibility: string | null
   extra: unknown
 }
 
@@ -57,8 +56,7 @@ export class EditionExporter extends BaseExporter {
     const [editions, covers, documents] = await Promise.all([
       this.db.query<EditionRow>(
         `SELECT id, publication_id, language_id, format, edition, publish_year, isbn, publisher,
-                page_count, image_count, plan_count, dimensions, binding, display_order,
-                backward_compatibility, extra
+                page_count, image_count, plan_count, dimensions, binding, display_order, extra
          FROM publication_editions
          WHERE publication_id IN (${ph}) AND visible = 1`,
         ids
@@ -96,7 +94,6 @@ export class EditionExporter extends BaseExporter {
       return {
         id: e.id,
         publication_id: e.publication_id,
-        backward_compatibility: e.backward_compatibility,
         language: langCodeMap.get(e.language_id) ?? null,
         format: e.format,
         edition: e.edition,
@@ -113,6 +110,7 @@ export class EditionExporter extends BaseExporter {
         documents: documents
           .filter(d => d.publication_edition_id === e.id && isServableDocument(d.path))
           .map(d => toDocument(d, langCodeMap, path => this.documentUrl(path))),
+        // Read by the site view, which turns it into `display` and drops it.
         texts: editionTexts(parseJson(e.extra)),
       }
     })
