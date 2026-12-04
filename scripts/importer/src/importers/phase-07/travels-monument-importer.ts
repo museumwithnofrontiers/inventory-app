@@ -27,6 +27,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { monumentDisplayOrders } from '../../utils/travels-order.js';
 import type { ImportResult } from '../../core/types.js';
 import { transformTravelsMonument } from '../../domain/transformers/travels-monument-transformer.js';
 
@@ -98,6 +99,11 @@ export class TravelsMonumentImporter extends BaseImporter {
       // Group monuments by non-lang keys
       const groups = this.groupMonuments(monuments);
       this.logInfo(`Grouped into ${groups.length} unique monuments`);
+
+      // Each monument's place in its location, as legacy listed them.
+      const locationKey = (g: TravelMonumentGroup) =>
+        `${g.project_id}:${g.country}:${g.trail_id}:${g.itinerary_id}:${g.location_id}`;
+      const displayOrders = monumentDisplayOrders(groups, locationKey, g => `${locationKey(g)}:${g.number}`);
 
       for (const group of groups) {
         try {
@@ -175,6 +181,7 @@ export class TravelsMonumentImporter extends BaseImporter {
           await this.context.strategy.writeCollectionItem({
             collection_id: locationId,
             item_id: itemId,
+            display_order: displayOrders.get(`${locationKey(group)}:${group.number}`) ?? null,
           });
 
           result.imported++;
