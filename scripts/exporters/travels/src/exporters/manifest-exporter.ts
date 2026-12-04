@@ -12,7 +12,6 @@ interface LanguageNameRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
   site_url: string | null
   related_database_url: string | null
   artistic_introduction_url: string | null
@@ -136,9 +135,9 @@ export class ManifestExporter extends BaseExporter {
 
   /**
    * `manifest.projects` — one entry per item project UUID, keyed by
-   * that UUID, as in every package (epic #1727 phase 2). `name` comes from the
-   * sibling Collection's translations, joined by matching
-   * `backward_compatibility` — `Project` itself carries no translations.
+   * that UUID, as in every package (epic #1727 phase 2). `name` is the
+   * project's own name per language (`project_translations`, edited in the
+   * panel); no legacy key is read.
    */
   protected async buildProjectsSection(projectIds: string[]): Promise<Record<string, ProjectEntry>> {
     if (projectIds.length === 0) return {}
@@ -149,7 +148,7 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectRow>(
         // Row order is unspecified; sorted so `manifest.projects`' key order
         // is byte-identical across two exports of one database.
-        `SELECT id, backward_compatibility, site_url, related_database_url, artistic_introduction_url
+        `SELECT id, site_url, related_database_url, artistic_introduction_url
          FROM projects
          WHERE id IN (${ph})
          ORDER BY id`,
@@ -158,12 +157,10 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectTitleRow>(
         // Row order is unspecified; sorted so each project's `name` key order
         // is byte-identical across two exports of one database.
-        `SELECT p.id AS project_id, ct.language_id, ct.title
-         FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
-         JOIN collection_translations ct ON ct.collection_id = c.id
-         WHERE p.id IN (${ph})
-         ORDER BY p.id, ct.language_id`,
+        `SELECT project_id, language_id, name AS title
+         FROM project_translations
+         WHERE project_id IN (${ph})
+         ORDER BY project_id, language_id`,
         projectIds
       ),
     ])

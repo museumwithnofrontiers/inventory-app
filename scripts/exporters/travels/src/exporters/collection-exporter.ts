@@ -23,6 +23,7 @@ interface CollectionRow {
   latitude: string | null
   longitude: string | null
   map_zoom: number | null
+  days: number | null
   extra: unknown
 }
 
@@ -111,7 +112,7 @@ export class CollectionExporter extends BaseExporter {
       await Promise.all([
         this.db.query<CollectionRow>(
           `SELECT id, type, purpose, internal_name, backward_compatibility, parent_id,
-                  display_order, country_id, latitude, longitude, map_zoom, extra
+                  display_order, country_id, latitude, longitude, map_zoom, days, extra
            FROM collections
            WHERE id IN (${colPh})`,
           collectionIds
@@ -268,6 +269,7 @@ export class CollectionExporter extends BaseExporter {
         latitude: c.latitude !== null ? parseFloat(c.latitude) : null,
         longitude: c.longitude !== null ? parseFloat(c.longitude) : null,
         map_zoom: c.map_zoom,
+        days: c.days,
         extra: withCollectionRelations(withSiteCollectionExtra(parseJson(c.extra), c.id), relations.get(c.id)),
         images: imageMap.get(c.id) ?? [],
         items: itemMap.get(c.id) ?? [],
