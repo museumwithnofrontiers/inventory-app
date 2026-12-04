@@ -11,7 +11,16 @@ export interface CollectionRelations {
   days: number | null
 }
 
-export function loadCollectionRelations(query: Query, collectionIds: string[]): Promise<Map<string, CollectionRelations>>
+export interface LoadCollectionRelationsOptions {
+  /** A link to a collection with no legacy key: fail the export (default) or leave it out of the legacy lists. */
+  onUnkeyed?: 'throw' | 'skip'
+}
+
+export function loadCollectionRelations(
+  query: Query,
+  collectionIds: string[],
+  options?: LoadCollectionRelationsOptions
+): Promise<Map<string, CollectionRelations>>
 
 export function withCollectionRelations(extra: unknown, relations: CollectionRelations | undefined): unknown
 

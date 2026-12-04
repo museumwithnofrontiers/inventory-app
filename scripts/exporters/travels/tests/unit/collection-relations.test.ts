@@ -118,6 +118,32 @@ describe('loadCollectionRelations', () => {
     })
     expect(map.has('c2')).toBe(false)
   })
+
+  describe('a link to a collection with no legacy key', () => {
+    const query = vi.fn(async (sql: string) => {
+      if (sql.includes('FROM collections c')) {
+        return [{ id: 'c1', context_id: 'x', cover_item_id: null, cover_backward_compatibility: null, days: null }]
+      }
+      if (sql.includes('FROM collection_collection')) {
+        return [
+          { collection_id: 'c1', kind: 'location', related_collection_id: 'l1', backward_compatibility: 'mwnf3_explore:location:9' },
+          { collection_id: 'c1', kind: 'location', related_collection_id: 'new', backward_compatibility: null },
+        ]
+      }
+      return []
+    })
+
+    it('fails the export by default, naming the collection', async () => {
+      await expect(loadCollectionRelations(query, ['c1'])).rejects.toThrow(
+        'Collection c1: its location link to new has no legacy key'
+      )
+    })
+
+    it("is left out of the legacy lists with { onUnkeyed: 'skip' }", async () => {
+      const map = await loadCollectionRelations(query, ['c1'], { onUnkeyed: 'skip' })
+      expect(map.get('c1')?.links).toEqual({ location: ['mwnf3_explore:location:9'] })
+    })
+  })
 })
 
 describe('country codes', () => {
