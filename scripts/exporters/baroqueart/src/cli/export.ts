@@ -43,6 +43,7 @@ import {
   ItemExporter,
   CollectionExporter,
   GlossaryExporter,
+  SiteFieldsExporter,
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
 import { loadSiteInstance } from '../core/site-instance.js'
@@ -201,6 +202,8 @@ program
           new ItemExporter(context),
           new CollectionExporter(context),
           new GlossaryExporter(context),
+          // Last: adds the site's derived fields to the files the others wrote.
+          new SiteFieldsExporter(context),
         ]
 
         const results = []
