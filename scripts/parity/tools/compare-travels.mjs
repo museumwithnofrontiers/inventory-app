@@ -95,12 +95,13 @@ for (const [key, langs] of trails) {
     const [title, subtitle, region] = headerLines(desc);
     R.field('trail', 'title', compare(title, t.title), where);
     R.field('trail', 'subtitle', compare(subtitle, t.subtitle), where);
-    R.field('trail', 'region', compare((region ?? '').replace(/<b>[\s\S]*?<\/b>/, ''), t.region_territory), where);
+    R.field('trail', 'region', compare((region ?? '').replace(/<b>[\s\S]*?<\/b>/, ''), t.region), where);
     R.field('trail', 'description', compare(descContent(desc), t.description), where);
     const cur = descContent(await page(`travel_et_trailDetail.php?id=${id}&fl=cur`));
     const parts = cur.split(/<strong>[\s\S]*?<\/strong>/).slice(1);
-    R.field('trail', 'curated_by', compare(parts[0], t.curated_by), where);
-    R.field('trail', 'photo_by', compare(parts[1], t.photo_by), where);
+    // The package's credits, one person a line (the display stage's named field).
+    R.field('trail', 'curated_by', compare(parts[0], (t.credits?.curators ?? []).join('\n')), where);
+    R.field('trail', 'photo_by', compare(parts[1], (t.credits?.photographers ?? []).join('\n')), where);
     if (lang === [...langs][0] || lang === 'en') {
       const books = bookIds(desc).map((id) => `mwnf3:bookbase:${id}`);
       const pkgBooks = (trail.publications ?? []).map((p) => p.backward_compatibility);
