@@ -203,6 +203,18 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(queries.find(q => q.sql.includes('FROM partner_translations'))?.sql).toContain('contact_fax')
   })
 
+  it('ships the address lines and postal code in its translations', async () => {
+    const db = stubDb({
+      partners: [partnerRow('partner-a', 'A')],
+      translations: [{ ...translationRow('partner-a'), address_line_1: 'Via Example 1', address_line_2: null, postal_code: '00100' }],
+    })
+    await new PartnerExporter(context(db)).export()
+
+    const en = JSON.parse(readFileSync(join(outputDir, 'translations', 'partners.en.json'), 'utf-8')) as Record<string, Record<string, string>>
+    expect(en['partner-a']).toMatchObject({ address_line_1: 'Via Example 1', postal_code: '00100' })
+    expect(en['partner-a']).not.toHaveProperty('address_line_2')
+  })
+
   it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
