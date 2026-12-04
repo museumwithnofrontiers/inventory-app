@@ -17,9 +17,9 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     // buildLangCodeMap's own unconditional `id`
     // select — distinct from the top-level `languages` list query below.
     if (sql.startsWith('SELECT id FROM languages')) return rows.langCodeMap ?? []
-    // The primary-project-name lookup (siteNames) and the projects-section
-    // title lookup (buildProjectsSection) both join collection_translations,
-    // but only the latter starts from `projects p` — check it first.
+    // The projects-section title lookup (buildProjectsSection) joins
+    // collection_translations from `projects p`; the site-name lookup
+    // (siteNames) reads collection_translations of the root collection.
     if (sql.includes('JOIN collection_translations')) return rows.projectTitles ?? []
     if (sql.includes('FROM collection_translations')) return rows.names
     if (sql.includes('FROM projects')) return rows.projects ?? []
@@ -31,7 +31,8 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     outputDir: '/tmp/none',
     projectIds: ['isl-uuid', 'epm-uuid'],
     contextIds: ['isl-context', 'epm-context'],
-    projectKeys: ['ISL', 'EPM'],
+    rootCollectionId: 'root-collection',
+    siteName: 'Discover Islamic Art',
     baseUrl: 'https://example.org',
     logger: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() } as unknown as ExportContext['logger'],
   }
@@ -72,7 +73,8 @@ describe('ManifestExporter', () => {
       rights: { rights_holder: string; terms_url: string; attribution: string }
     }
     expect(manifest.languages).toEqual(['en', 'fr', 'fa'])
-    expect(manifest.projectKeys).toEqual(['ISL', 'EPM'])
+    // No legacy project codes in the package (pass 1).
+    expect(manifest.projectKeys).toBeUndefined()
     expect(manifest.site.key).toBe('baroqueart')
     expect(manifest.site.languages).toEqual([
       { code: 'ar', label: 'AR' },
@@ -84,8 +86,7 @@ describe('ManifestExporter', () => {
 
   // Epic #1727 phase 2: the manifest carries one `projects` entry per
   // referenced project UUID — for a project-scoped exporter that is exactly
-  // `context.projectIds`, additive alongside the untouched `projectKeys`/
-  // `projectIds` arrays.
+  // `context.projectIds`, next to the `projectIds` array.
   it('builds manifest.projects with per-language names and the three URL columns', async () => {
     const context = contextWith({
       languages: [],
@@ -140,8 +141,8 @@ describe('ManifestExporter', () => {
         }
       >
     }
-    // Additive: the legacy arrays stay untouched.
-    expect(manifest.projectKeys).toEqual(['ISL', 'EPM'])
+    // No legacy project codes in the package (pass 1).
+    expect(manifest.projectKeys).toBeUndefined()
     expect(manifest.projectIds).toEqual(['isl-uuid', 'epm-uuid'])
     expect(manifest.projects).toEqual({
       'isl-uuid': {

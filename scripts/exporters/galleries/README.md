@@ -22,11 +22,12 @@ partners' MWNF Galleries objects, with their sheets (Pascal, 2026-11-06,
 |---|---|
 | `manifest.json` | The hub's name and UI languages, from its own collection (legacy gallery 45), and `projects` naming the partners' project |
 | `gallery.json` | The hub's own record in a gallery package's shape: names, banner picture, the object the banner shows |
-| `galleries.json` | Every visible gallery under the galleries root, by English name |
+| `galleries.json` | Every visible gallery under the galleries root, by English name, with its website `url` ready to link |
 | `partners.json`, `translations/partners.<lang>.json` | The museums of the `GALLERIES` project, legacy's hub partner list, in the shared partner shape, with the objects each holds (`item_count`) and its project badge (`own_project`) |
 | `countries.json`, `translations/countries.<lang>.json` | The partners' countries |
 | `items.json`, `tags.json`, `dynasties.json`, `glossary.json`, `timelines.json`, `timeline_events.json` and their translations | The partners' objects (`Database.resolveHubMembers`), in a gallery package's shape, by copies of the dxa-gallery exporters |
 | `languages.json` | The languages any shipped text uses |
+| `legacy_paths.json` | galleries.museumwnf.org's partner and object addresses, resolved to this package's records, so the website redirects them without legacy keys |
 
 ## Why a standalone exporter
 

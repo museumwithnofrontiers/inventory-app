@@ -23,6 +23,7 @@ import { Database } from '../core/database.js'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import { loadHomeSites, loadSiteCollectionIds } from '../core/instance.js'
+import { loadSites, siteOf } from '../../../shared/sites.mjs'
 import type { ExportContext } from '../core/types.js'
 import {
   ManifestExporter,
@@ -36,6 +37,7 @@ import {
   ItemExporter,
   GlossaryExporter,
   GalleryRecordExporter,
+  LegacyPathsExporter,
 } from '../exporters/index.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
@@ -51,6 +53,12 @@ const SITE_KEY = 'galleries'
 const PACKAGE_NAME = '@museumwnf/galleries-data'
 const HUB_COLLECTION_ID = '8c8fbadc-b7ac-5ffc-8285-4c1ebb23dd98'
 const PARTNER_PROJECT_ID = 'a0817323-79ca-53fc-95ac-9f65ee2fcbac'
+
+/** Each site collection's website address, from the instance files (`shared/sites.mjs`). */
+function siteUrls(bySiteCollection: ReadonlyMap<string, string>): Map<string, string> {
+  const sites = loadSites()
+  return new Map([...bySiteCollection].map(([collectionId, slug]) => [collectionId, `${siteOf(slug, sites).origin}/`]))
+}
 
 const program = new Command()
 
@@ -166,6 +174,7 @@ program
         }
         console.log('')
 
+        const homeSites = loadHomeSites()
         const context: ExportContext = {
           db,
           outputDir,
@@ -175,7 +184,8 @@ program
           siteCollectionIds: loadSiteCollectionIds(),
           memberItemIds: members.map(m => m.item_id),
           itemOwnContextIds: ownContextIds,
-          homeSites: loadHomeSites(),
+          homeSites,
+          siteUrlByCollection: siteUrls(homeSites.bySiteCollection),
           baseUrl: options.baseUrl,
           logger,
         }
@@ -192,6 +202,7 @@ program
           new TimelineExporter(context),
           new ItemExporter(context),
           new GlossaryExporter(context),
+          new LegacyPathsExporter(context),
         ]
 
         const results = []
