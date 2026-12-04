@@ -157,8 +157,12 @@ describe('the display stage', () => {
   it('lists the countries of the listed trails per language, sorted by their names there, the menu without its hidden ones', () => {
     const display = buildDisplay(input())
     expect(display.manifest.countries['en']!.map(c => c.id)).toEqual(['dza', 'tun'])
-    expect(display.manifest.menu_countries['en']).toEqual([{ id: 'tun', name: 'Tunisia' }])
-    expect(display.manifest.menu_countries['fr']).toEqual([{ id: 'tun', name: 'Tunisie' }])
+    expect(display.manifest.menu_countries['en']).toEqual([
+      { id: 'tun', name: 'Tunisia', trail_ids: ['trail-tn'] },
+    ])
+    expect(display.manifest.menu_countries['fr']).toEqual([
+      { id: 'tun', name: 'Tunisie', trail_ids: ['trail-tn'] },
+    ])
     expect(display.manifest.books_url).toBe('https://x/publications/')
   })
 

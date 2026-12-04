@@ -102,8 +102,8 @@ export interface DisplayOutput {
   /** `manifest.travels`. */
   manifest: {
     themes: Theme[]
-    countries: Record<string, { id: string; name: string }[]>
-    menu_countries: Record<string, { id: string; name: string }[]>
+    countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
+    menu_countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
     books_url: string | null
   }
 }
@@ -349,14 +349,21 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
     }
   }
 
+  // Each country's listed trails, in tree order.
+  const trailsOfCountry = new Map<string, string[]>()
+  for (const c of collections) {
+    if (c.type !== TRAIL_TYPE || !c.country_id || out.get(c.id)?.['listed'] !== true) continue
+    trailsOfCountry.set(c.country_id, [...(trailsOfCountry.get(c.country_id) ?? []), c.id])
+  }
   const countryList = (ids: string[]) => {
-    const perLanguage: Record<string, { id: string; name: string }[]> = {}
+    const perLanguage: Record<string, { id: string; name: string; trail_ids: string[] }[]> = {}
     for (const lang of siteLanguages) {
       const collator = new Intl.Collator(lang)
       perLanguage[lang] = ids
         .map(id => ({
           id,
           name: input.countryNames[lang]?.[id] ?? input.countryNames['en']?.[id] ?? '',
+          trail_ids: trailsOfCountry.get(id) ?? [],
         }))
         .sort((a, b) => collator.compare(a.name, b.name))
     }

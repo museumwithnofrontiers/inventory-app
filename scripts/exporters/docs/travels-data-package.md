@@ -64,7 +64,7 @@ below.
   trail_ids }` (a theme is the project of a listed trail's monuments; `style`
   is the instance file's name for its colours, or null; `trail_ids` its listed
   trails in tree order); `countries` and `menu_countries`, per site language
-  the `{ id, name }` of the listed trails' countries sorted by their name in that
+  the `{ id, name, trail_ids }` of the listed trails' countries sorted by their name in that
   language, the menu's without the instance file's hidden countries;
   `books_url`, the Publications site's address.
 
