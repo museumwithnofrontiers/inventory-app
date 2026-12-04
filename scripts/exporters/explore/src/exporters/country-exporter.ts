@@ -1,4 +1,5 @@
 import type { ExportResult } from '../core/types.js'
+import { isoCountryCode } from '../../../shared/iso-codes.mjs'
 import { BaseExporter } from './base-exporter.js'
 
 interface CountryRow {
@@ -56,7 +57,10 @@ export class CountryExporter extends BaseExporter {
 
     const output = countries.map(country => ({
       id: country.id,
+      // Legacy's two-letter code, kept while the site still reads it (pass 1:
+      // `iso2` is the ISO 3166-1 alpha-2 code of the ISO-3 id).
       code: country.backward_compatibility,
+      iso2: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))
 

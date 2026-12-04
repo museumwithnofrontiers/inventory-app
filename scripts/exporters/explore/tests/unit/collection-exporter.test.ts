@@ -68,6 +68,17 @@ describe('CollectionExporter', () => {
         ]
       }
       if (sql.includes('FROM collection_images')) return []
+      // The model's relations (pass 1), read by id: not the shared loader's
+      // query, which joins the related collection for its legacy key.
+      if (sql.includes('FROM collection_collection') && !sql.includes('JOIN collections rc')) {
+        return [
+          { collection_id: 'loc', kind: 'historical_background', related_collection_id: 'travels-loc' },
+          { collection_id: 'loc', kind: 'location', related_collection_id: 'root' },
+        ]
+      }
+      if (sql.includes('FROM collection_country') && !sql.includes('cc.')) {
+        return [{ collection_id: 'loc', country_id: 'aut' }]
+      }
       return []
     },
   } as unknown as Database
@@ -100,6 +111,17 @@ describe('CollectionExporter', () => {
       readFileSync(join(outputDir, 'translations', 'collections.en.json'), 'utf-8')
     )
     expect(english).toEqual({ loc: { title: 'Innsbruck', extra: { showOnMonument: true } } })
+  })
+
+  it('ships the relations by id and the countries by ISO-3 id, keeping only shipped collections', async () => {
+    await new CollectionExporter(
+      contextWith(db, outputDir, scopeWith({ collectionIds: ['root', 'loc'], itemIds: ['item-1'] }))
+    ).export()
+
+    const output = JSON.parse(readFileSync(join(outputDir, 'collections.json'), 'utf-8'))
+    expect(output[0]).toMatchObject({ related: {}, countries: [] })
+    // travels-loc is not in the scope, so its link is left out.
+    expect(output[1]).toMatchObject({ related: { location: ['root'] }, countries: ['aut'] })
   })
 })
 
