@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { trailsByItem, TRAVELS_CONTEXT_KEY } from '../../src/core/exhibition-trails.js'
+import { trailsByItem, TRAVELS_ROOT_PURPOSE } from '../../src/core/exhibition-trails.js'
 import type { Site } from '../../../shared/sites.mjs'
 
 /**
@@ -28,7 +28,7 @@ describe('the exhibition trails of an item', () => {
       },
     }
     const trails = await trailsByItem(db, ['o1', 'o2'], sites)
-    expect(asked[0]).toEqual([TRAVELS_CONTEXT_KEY, 'o1', 'o2'])
+    expect(asked[0]).toEqual([TRAVELS_ROOT_PURPOSE, 'o1', 'o2'])
     expect(trails.get('o1')).toEqual([
       {
         id: 't1',
