@@ -101,6 +101,7 @@ dynasties.json
 glossary.json
 timelines.json
 timeline_events.json
+legacy_paths.json
 translations/
   partners.<lang>.json
   countries.<lang>.json
@@ -139,6 +140,7 @@ Every gallery under the galleries root that legacy shows, as an array:
     "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:4",
     "slug": "amulets_and_talismans",          // legacy key, verbatim
     "legacy_host": "https://amulets.museumwnf.org",
+    "url": "https://museumwithnofrontiers.github.io/amulets/",
     "names": { "en": "Amulets and Talismans", "ar": "…" },
     "languages": ["ar", "en", "es", "fr"],     // the gallery's UI languages
     "image_path": "thematic_gallery/thg_galleries/4/1.jpg",
@@ -177,9 +179,13 @@ package's `gallery.json`.
   without an importer change. If a curated order ever diverges from
   alphabetical, importing `sort_order` becomes a story of its own.
 
-**Links:** `legacy_host` is a reference, never a built URL (decision Q3).
-The website links a gallery the way the gallery sites link their siblings
-(viewer-core `useGalleryData`): to its `legacy_host`.
+**Links:** `url` is the gallery's website, ready to link: its instance
+file's `origin`, else its GitHub Pages address, with a trailing slash
+(`shared/sites.mjs`). The website links it as it comes, with no knowledge
+of hosts. `legacy_host` is legacy's host, kept until the website no longer
+reads it (pass 1: additive first, removed in a later release).
+
+Each item's `gallery_references[]` carries the same `url` beside `site`.
 
 **Featured:** `featured` keeps its documented meaning (`featured = 'A'`),
 but the hub's featured block reproduces legacy's actual behaviour: 4
@@ -220,6 +226,10 @@ The fields the hub needs:
 - **`project_uuids`:** the `GALLERIES` project, which `manifest.projects`
   names ("MWNF Galleries").
 - **`logos`, `images`**, the translated profile fields, and the contact fields.
+  A translation carries `address` (the Address notes) and, where the
+  partner has them, `address_line_1`, `address_line_2` and
+  `postal_code`. `contact_persons` is every contact person, in the
+  partner's order.
 - **`featured`:** kept for shape compatibility. The hub's carousel picks 3
   of the 8 at random, as legacy does.
 
@@ -232,6 +242,24 @@ partner's `level` in it, the shape dxa-gallery's partners carry
 A count of 0 is also what makes viewer-core's partner record
 (`record/partners.js`) omit both the object count and the objects link. So
 legacy's "View objects" disappears without any hub-specific rule.
+
+## legacy_paths.json
+
+galleries.museumwnf.org's addresses for a partner and an object, resolved to
+the records of this package, so the website redirects them without knowing
+any legacy key:
+
+```jsonc
+{
+  "partners": { "be/Mus07": "<partner uuid>" },          // /partner/<db>/<country>/<museum>
+  "items": { "GALLERIES/sw/Mus01/14": "<item uuid>" }    // /database-item/<db>/<country>/<museum>/<number>
+}
+```
+
+The exporter cuts each address out of the record's imported key
+(`mwnf3:museums:<museum>:<country>`, `mwnf3:objects:<db>:<country>:<museum>:<number>`),
+for the partners and objects this package ships. A record made in the panel
+has no legacy address and is not listed. Staging: 8 partners, 199 objects.
 
 ## countries.json
 
