@@ -67,6 +67,13 @@ interface ItemTranslationRow {
   extra: unknown
   /** Sharing History's display status, `extra.sh_display_status` ('N' = illustration only). */
   sh_display_status: string | null
+  model_short_description: string | null
+  model_original_name: string | null
+  model_archival_reference: string | null
+  model_holder_original_name: string | null
+  model_external_notice: string | null
+  model_region: string | null
+  model_catalogue_references: string | null
   author_name: string | null
   copy_editor_name: string | null
   translator_name: string | null
@@ -239,7 +246,7 @@ export class ItemExporter extends BaseExporter {
     // monument cross-cataloged under both ISL and EPM projects gets one row
     // per context, by design — contexts are additive, not overlapping
     // duplicates). Used below to know which row is the item's primary
-    // translation vs. a secondary one (see short_description handling).
+    // translation vs. a secondary one (the own row supplies every field).
     const itemProjectIds = [...new Set(items.map(i => i.project_id).filter((p): p is string => !!p))]
     const itemOwnContext = new Map<string, string>()
     if (itemProjectIds.length > 0) {
@@ -270,6 +277,7 @@ export class ItemExporter extends BaseExporter {
               it.method_for_datation, it.method_for_provenance,
               it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
               JSON_UNQUOTE(JSON_EXTRACT(it.extra, '$.sh_display_status')) AS sh_display_status,
+              it.short_description AS model_short_description, it.original_name AS model_original_name, it.archival_reference AS model_archival_reference, it.holder_original_name AS model_holder_original_name, it.external_notice AS model_external_notice, it.region AS model_region, it.catalogue_references AS model_catalogue_references,
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
               ${creditList('translator')} AS translator_name,
@@ -448,12 +456,8 @@ export class ItemExporter extends BaseExporter {
     // item_id -> lang_code -> translation fields
     // Group rows by item_id+language first: an item can have more than one
     // context row for the same language (own project context + e.g. EPM).
-    // These are combined, not merged with overwrite — the own-context row
-    // supplies every field, and a second context's row (when present)
-    // contributes only its description, as `short_description` (by
-    // convention: the primary/own context holds the long description, a
-    // secondary context like EPM holds the short one). See Epic 11 in the
-    // islamicart parity backlog / memory `project_context_semantics`.
+    // The own-context row supplies every field; `short_description` is that
+    // row's own column (no Sharing History item has a second context's text).
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
     for (const t of translations) {
       const code = langCodeMap.get(t.language_id)
@@ -478,7 +482,6 @@ export class ItemExporter extends BaseExporter {
 
       const ownContext = itemOwnContext.get(itemId)
       const ownRow = (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
-      const otherRow = rows.find(r => r !== ownRow)
 
       // Fields without a dedicated column live in item_translations.extra
       // JSON. Unlike the mwnf3 forks (fixed key list), the SH importer stores
@@ -495,7 +498,18 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
-        short_description: otherRow?.description ?? null,
+        // The text's own short description (legacy `description2`, still
+        // shipped under that key too until the sites read this one).
+        short_description: ownRow.model_short_description,
+        // The model's names for the texts the package also ships under their
+        // legacy keys (third_name, archival, holding_institution_org,
+        // notice_c, province, linkcatalogs) until the sites read these.
+        original_name: ownRow.model_original_name,
+        archival_reference: ownRow.model_archival_reference,
+        holder_original_name: ownRow.model_holder_original_name,
+        external_notice: ownRow.model_external_notice,
+        region: ownRow.model_region,
+        catalogue_references: ownRow.model_catalogue_references,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -676,6 +690,9 @@ export class ItemExporter extends BaseExporter {
       country_id: item.country_id,
       project_id: item.project_id,
       display_status: hbHcrOnlyItems.has(item.id) ? 'N' : 'A',
+      // Whether database search and the Permanent Collection list the item:
+      // not an illustration-only one (display_status 'N').
+      searchable: !hbHcrOnlyItems.has(item.id),
       owner_reference: item.owner_reference,
       mwnf_reference: item.mwnf_reference,
       start_date: item.start_date,
@@ -683,6 +700,8 @@ export class ItemExporter extends BaseExporter {
       latitude: item.latitude !== null ? parseFloat(item.latitude) : null,
       longitude: item.longitude !== null ? parseFloat(item.longitude) : null,
       images: imageMap.get(item.id) ?? [],
+      // The item's tile picture: its first image.
+      thumbnail_url: imageMap.get(item.id)?.[0]?.url ?? null,
       dynasty_ids: dynastyMap.get(item.id) ?? [],
       related_items: (relatedMap.get(item.id) ?? []).map(targetId => ({
         id: targetId,
