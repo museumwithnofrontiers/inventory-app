@@ -21,7 +21,6 @@ const item = (id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   id,
   type: 'object',
   parent_id: null,
-  backward_compatibility: `mwnf3:objects:ISL:${id.slice(0, 4)}`,
   mwnf_reference: 'EG 12',
   owner_reference: 'Inv.no. 46/1980',
   start_date: 868,
@@ -46,7 +45,19 @@ const tr = (itemId: string, language: string, extra: Partial<TranslationRow> = {
   location: null,
   place_of_production: null,
   provenance: null,
-  extra: null,
+  original_name: null,
+  short_description: null,
+  dynasty: null,
+  artist: null,
+  workshop: null,
+  patrons: null,
+  architects: null,
+  scribe: null,
+  region: null,
+  history: null,
+  artist_period_of_activity: null,
+  keywords: null,
+  materials: null,
   ...extra,
 })
 
@@ -58,21 +69,56 @@ const input = (over: Partial<BuildInput> = {}): BuildInput => ({
   countries: [],
   pictures: new Map(),
   sites: new Map([[A, [{ site: 'islamicart', path: `/item/${A}`, url: `https://x.test/islamicart/#/item/${A}` }]]]),
+  siteNames: new Map([['islamicart', 'Discover Islamic Art']]),
   baseUrl: 'https://inventory.example',
   ...over,
 })
 
+const LINK_A = { site: 'islamicart', path: `/item/${A}`, name: 'Discover Islamic Art', url: `https://x.test/islamicart/#/item/${A}` }
+
 describe('buildDocuments', () => {
-  it('carries the reference numbers, the picture and the sites as slug and route', () => {
+  it('carries the reference numbers, the picture and each site as slug, route, name and address', () => {
     const { documents } = buildDocuments(input({ pictures: new Map([[A, 'abc.jpg']]) }))
     expect(documents).toHaveLength(1)
     const doc = documents[0]
     expect(doc.id).toBe(A)
-    expect(doc.backward_compatibility).toBe('mwnf3:objects:ISL:a111')
     expect(doc.mwnf_reference).toBe('EG 12')
     expect(doc.owner_reference).toBe('Inv.no. 46/1980')
     expect(doc.picture).toBe('https://inventory.example/pub/abc.jpg')
-    expect(doc.sites).toEqual([{ site: 'islamicart', path: `/item/${A}` }])
+    expect(doc.sites).toEqual([LINK_A])
+  })
+
+  it('ships no legacy key', () => {
+    const { documents } = buildDocuments(input())
+    expect(documents[0]).not.toHaveProperty('backward_compatibility')
+  })
+
+  it('gives the last year the dates cover: the end, else the start', () => {
+    const { documents } = buildDocuments(
+      input({
+        items: [item(A), item(B, { end_date: null }), item(C, { start_date: null, end_date: null })],
+        sites: new Map([A, B, C].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: '' }]])),
+      })
+    )
+    expect(documents.map(d => d.date_to)).toEqual([905, 868, null])
+  })
+
+  it('chooses, for every language of the package, the language a result shows its texts in', () => {
+    const { documents } = buildDocuments(
+      input({
+        items: [item(A), item(B)],
+        sites: new Map([A, B].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: '' }]])),
+        translations: [
+          tr(A, 'en', { name: 'Bowl' }),
+          tr(A, 'fr', { name: 'Coupe' }),
+          tr(B, 'ar', { name: 'زبدية' }),
+          tr(B, 'de', { name: null }),
+        ],
+      })
+    )
+    // The package's languages are ar, de, en and fr.
+    expect(documents[0].display_language).toEqual({ ar: 'en', de: 'en', en: 'en', fr: 'fr' })
+    expect(documents[1].display_language).toEqual({ ar: 'ar', de: 'ar', en: 'ar', fr: 'ar' })
   })
 
   it('leaves out an item no site shows, and counts it', () => {
@@ -87,7 +133,7 @@ describe('buildDocuments', () => {
     const orphan = item(C, { type: 'detail', parent_id: null })
     const { documents, excludedNoSite } = buildDocuments(input({ items: [monument, detail, orphan] }))
     expect(documents.map(d => d.id)).toEqual([A, B])
-    expect(documents[1].sites).toEqual([{ site: 'islamicart', path: `/item/${A}` }])
+    expect(documents[1].sites).toEqual([LINK_A])
     expect(excludedNoSite).toBe(1)
   })
 
@@ -105,37 +151,43 @@ describe('buildDocuments', () => {
     expect(en.names).toEqual(['Gallery title', 'Alias'])
   })
 
-  it('keeps descriptions and the descriptive extra fields, and leaves out credits and bibliography', () => {
+  it('reads the descriptive columns by their own names, and leaves out credits and bibliography', () => {
     const { documents } = buildDocuments(
       input({
         translations: [
           tr(A, 'ar', {
             name: 'خمس قطع من النسيج.',
+            alternate_name: 'نسيج',
+            original_name: 'Textile',
             description: 'خمس قطع من نسيج الصوف',
             location: 'القاهرة',
-            extra: JSON.stringify({
-              description2: 'تعدَّدت مصانع النسيج',
-              keywords: 'زخرفة حيوانية؛ صوف',
-              materials: ['صوف'],
-              dynasty: 'العصر الطولوني',
-              copyright: '© someone',
-              photographer: 'Somebody',
-              credits_as_written: 'author',
-            }),
+            region: 'مصر السفلى',
+            short_description: 'تعدَّدت مصانع النسيج',
+            keywords: 'زخرفة حيوانية؛ صوف',
+            materials: 'صوف',
+            dynasty: 'العصر الطولوني',
+            artist: 'Ahmad',
+            workshop: 'Tiraz',
+            scribe: 'Ali',
+            dates: '9th century',
+            artist_period_of_activity: '868–905',
+            history: 'Found in Fustat',
           }),
         ],
       })
     )
     const ar = documents[0].texts['ar']
     expect(ar.name).toBe('خمس قطع من النسيج.')
+    expect(ar.names).toEqual(['نسيج', 'Textile'])
     expect(ar.description).toEqual(['خمس قطع من نسيج الصوف'])
     expect(ar.short_description).toEqual(['تعدَّدت مصانع النسيج'])
     expect(ar.keywords).toEqual(['زخرفة حيوانية؛ صوف'])
     expect(ar.materials).toEqual(['صوف'])
     expect(ar.dynasty).toEqual(['العصر الطولوني'])
-    expect(ar.place).toEqual(['القاهرة'])
-    expect(JSON.stringify(documents[0])).not.toContain('Somebody')
-    expect(JSON.stringify(documents[0])).not.toContain('© someone')
+    expect(ar.artist).toEqual(['Ahmad', 'Tiraz', 'Ali'])
+    expect(ar.place).toEqual(['القاهرة', 'مصر السفلى'])
+    expect(ar.dates).toEqual(['9th century', '868–905'])
+    expect(ar.history).toEqual(['Found in Fustat'])
   })
 
   it('puts a tag in its own language, and a tag of no language on the document', () => {

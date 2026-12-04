@@ -17,7 +17,6 @@ export interface ItemRow {
   id: string
   type: string
   parent_id: string | null
-  backward_compatibility: string | null
   mwnf_reference: string | null
   owner_reference: string | null
   start_date: number | null
@@ -41,8 +40,19 @@ export interface TranslationRow {
   location: string | null
   place_of_production: string | null
   provenance: string | null
-  /** The translation's `extra` column: a JSON object, as text or already parsed. */
-  extra: string | Record<string, unknown> | null
+  original_name: string | null
+  short_description: string | null
+  dynasty: string | null
+  artist: string | null
+  workshop: string | null
+  patrons: string | null
+  architects: string | null
+  scribe: string | null
+  region: string | null
+  history: string | null
+  artist_period_of_activity: string | null
+  keywords: string | null
+  materials: string | null
 }
 
 export interface TagRow {
@@ -81,48 +91,66 @@ export interface Texts {
   country: string | null
 }
 
+/** One page that opens the item. */
+export interface DocumentLink {
+  site: string
+  path: string
+  /** The site's name, from its instance file. */
+  name: string
+  /** The page's address, `<origin>/#<path>`. */
+  url: string
+}
+
 export interface SearchDocument {
   id: string
   type: string
   parent_id: string | null
-  backward_compatibility: string | null
   mwnf_reference: string | null
   owner_reference: string | null
   start_date: number | null
   end_date: number | null
+  /** The last year the item's dates cover: `end_date`, else `start_date`. */
+  date_to: number | null
   partner_id: string | null
   country_id: string | null
   /** The item's first picture, a `/pub` rendition; null when it has none. */
   picture: string | null
-  /** The sites that show the item, its home site first: a slug and the page's route. */
-  sites: { site: string; path: string }[]
+  /** The sites that show the item, its home site first: slug, route, the site's name and the page's address. */
+  sites: DocumentLink[]
   /** The languages of `texts`, sorted. */
   languages: string[]
   /** The item's tags that belong to no language. */
   tags: string[]
   texts: Record<string, Texts>
+  /**
+   * For every language of the package, the language of `texts` a result shows
+   * when the site is displayed in it: that language, else English, else the
+   * first with a name. The site shows that language's texts as they are.
+   */
+  display_language: Record<string, string>
 }
 
 /**
- * The `extra` keys that describe the item. Credits, copyright, contacts,
- * links, bibliography and legacy bookkeeping are left out (ADR 005).
+ * The `item_translations` columns that describe the item, and the list each
+ * feeds, in the order they are added. Credits, copyright, contacts, links and
+ * bibliography are left out (ADR 005). Read by their own names: nothing here
+ * goes through `extra` or a legacy key.
  */
-const EXTRA_FIELDS: Record<string, keyof Texts> = {
-  second_name: 'names',
-  third_name: 'names',
-  description2: 'short_description',
-  dynasty: 'dynasty',
-  artist: 'artist',
-  workshop: 'artist',
-  patrons: 'artist',
-  architects: 'artist',
-  scriber: 'artist',
-  province: 'place',
-  history: 'history',
-  period_activity: 'dates',
-  keywords: 'keywords',
-  materials: 'materials',
-}
+const COLUMN_FIELDS: [keyof TranslationRow, keyof Texts][] = [
+  ['original_name', 'names'],
+  ['short_description', 'short_description'],
+  ['dynasty', 'dynasty'],
+  ['artist', 'artist'],
+  ['workshop', 'artist'],
+  ['patrons', 'artist'],
+  ['architects', 'artist'],
+  ['scribe', 'artist'],
+  ['region', 'place'],
+  ['history', 'history'],
+  ['artist_period_of_activity', 'dates'],
+  ['keywords', 'keywords'],
+  ['materials', 'materials'],
+]
 
 /** The strings in a value: a string itself, or the strings of an array or object, depth first. */
 export function stringsOf(value: unknown): string[] {
@@ -133,17 +161,6 @@ export function stringsOf(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(stringsOf)
   if (value !== null && typeof value === 'object') return Object.values(value).flatMap(stringsOf)
   return []
-}
-
-function parseExtra(extra: TranslationRow['extra']): Record<string, unknown> {
-  if (extra === null) return {}
-  if (typeof extra === 'object') return extra
-  try {
-    const parsed: unknown = JSON.parse(extra)
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
 }
 
 function push(list: string[], values: string[]): void {
@@ -196,7 +213,20 @@ export interface BuildInput {
   pictures: Map<string, string>
   /** Item id → the sites that show it. */
   sites: Map<string, SiteLink[]>
+  /** Site slug → the site's name, from its instance file. */
+  siteNames?: Map<string, string>
   baseUrl: string
+}
+
+/**
+ * The language of `texts` a result shows in `language`: that one, else
+ * English, else the first that has a name (the platform's rule, ADR 005);
+ * with no name at all, its first language.
+ */
+export function displayLanguage(texts: Record<string, Texts>, languages: string[], language: string): string {
+  if (texts[language]?.name) return language
+  if (texts['en']?.name) return 'en'
+  return languages.find(l => texts[l]?.name) ?? languages[0] ?? language
 }
 
 export interface BuildResult {
@@ -226,9 +256,8 @@ export function buildDocuments(input: BuildInput): BuildResult {
     push(t.holder, [...stringsOf(row.holder), ...stringsOf(row.owner)])
     push(t.dates, stringsOf(row.dates))
     push(t.place, [...stringsOf(row.location), ...stringsOf(row.place_of_production), ...stringsOf(row.provenance)])
-    const extra = parseExtra(row.extra)
-    for (const [key, field] of Object.entries(EXTRA_FIELDS)) {
-      push(t[field] as string[], stringsOf(extra[key]))
+    for (const [column, field] of COLUMN_FIELDS) {
+      push(t[field] as string[], stringsOf(row[column]))
     }
     texts.set(row.item_id, byLang)
   }
@@ -274,19 +303,26 @@ export function buildDocuments(input: BuildInput): BuildResult {
       id: item.id,
       type: item.type,
       parent_id: item.parent_id,
-      backward_compatibility: item.backward_compatibility,
       mwnf_reference: item.mwnf_reference,
       owner_reference: item.owner_reference,
       start_date: item.start_date,
       end_date: item.end_date,
+      date_to: item.end_date ?? item.start_date,
       partner_id: item.partner_id,
       country_id: item.country_id,
       picture: picture ? `${input.baseUrl}/pub/${picture}` : null,
-      sites: links.map(link => ({ site: link.site, path: link.path })),
+      sites: links.map(link => ({ site: link.site, path: link.path, name: input.siteNames?.get(link.site) ?? link.site, url: link.url })),
       languages,
       tags: commonTags.get(item.id) ?? [],
       texts: docTexts,
+      display_language: {},
     })
+  }
+  // Every result can be shown in every language of the package, so the site
+  // never chooses between texts.
+  const packageLanguages = [...new Set(documents.flatMap(doc => doc.languages))].sort()
+  for (const doc of documents) {
+    for (const lang of packageLanguages) doc.display_language[lang] = displayLanguage(doc.texts, doc.languages, lang)
   }
   return { documents, excludedNoSite }
 }
