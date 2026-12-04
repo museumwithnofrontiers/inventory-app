@@ -2,7 +2,8 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { travelBooksByCountry } from '../core/travel-books.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
-import { compareRelated, type RelatedOrderKey } from '../core/order.js'
+import { compareCatalogue, compareRelated, type RelatedOrderKey } from '../core/order.js'
+import { exportFilename, showsCountry } from '../core/site-rules.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
 // The monument's address: its visit information's (M16 D1), else what the
@@ -746,6 +747,26 @@ export class ItemExporter extends BaseExporter {
       targets.sort((a, b) => compareRelated(orderKeyById.get(a)!, orderKeyById.get(b)!))
     }
 
+    // The catalogue order (src/core/order.ts), shipped as each item's
+    // `sort_key` (its position, from 1) so the website sorts by one number.
+    const projectRank = (projectId: string | null): number => {
+      const rank = projectId ? this.projectIds.indexOf(projectId) : -1
+      return rank === -1 ? this.projectIds.length : rank
+    }
+    const sortKeyById = new Map(
+      items
+        .map(item => ({
+          id: item.id,
+          start_date: item.start_date === null ? null : Number(item.start_date),
+          project_rank: projectRank(item.project_id),
+          country_id: item.country_id,
+          partner_name: item.partner_id ? (partnerNames.get(item.partner_id) ?? null) : null,
+          internal_name: item.internal_name,
+        }))
+        .sort(compareCatalogue)
+        .map((key, index) => [key.id, index + 1])
+    )
+
     // Legacy's "Related MWNF Travel Book", on the Islamic Art site's own
     // sheet: a mini-site's package has none.
     const travelBooksProject = this.context.site.travelBooksProjectId
@@ -779,6 +800,11 @@ export class ItemExporter extends BaseExporter {
       media: mediaMap.get(item.id) ?? [],
       languages: Object.keys(translationMap.get(item.id) ?? {}).sort(),
       ...(travelBooks ? { travel_book: (item.country_id ? travelBooks.get(item.country_id) : undefined) ?? null } : {}),
+      // Additive (pass 1, site pillar): what the website used to work out
+      // from the legacy key or its own rules.
+      sort_key: sortKeyById.get(item.id) ?? null,
+      show_country: showsCountry(item),
+      export_filename: exportFilename(item),
     }))
 
     await this.writeJson('items.json', output)
