@@ -99,7 +99,7 @@ files, written to `output/sharinghistory/`:
 | `countries.json` | `CountryExporter` | Country reference data + translations |
 | `timelines.json` / `timeline_events.json` | `TimelineExporter` | Per-(country × exhibition) SH timelines (+ Permanent Collection timelines with `collection_id: null`), events with images, item links and legacy captions |
 | `partners.json` | `PartnerExporter` | SH partners (flat tiers via `level`: `partner` / `associated_partner`) + translations + logos + images. One shape across every dataset (museumwithnofrontiers/inventory-app#1699): `level`/`parent_id`/`project_uuids`, plus `item_count`/`featured` |
-| `items.json` | `ItemExporter` | Items (objects/monuments), with `display_status`, images, media/documents, related-item links |
+| `items.json` | `ItemExporter` | Items (objects/monuments), with `display_status` and `searchable`, images and `thumbnail_url`, media/documents, related-item links |
 | `collections.json` | `CollectionExporter` | Project, exhibitions root, exhibitions → themes → subthemes, Historical Background and National Context collections — with images, item membership, justifications |
 | `glossary.json` | `GlossaryExporter` | Glossary terms used by SH content + translations |
 | `translations/<entity>.<lang>.json` | (several) | Per-language translation fields, lazy-loadable separately |
@@ -136,6 +136,17 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   has them. A picture's `languages` are the languages of its texts.
 - **Illustration-only items** — `display_status` is read from
   `sh_display_status` in the Sharing History text's `extra` (no column yet).
+- **Texts under their model names** — an item text ships
+  `short_description`, `original_name`, `archival_reference`,
+  `holder_original_name`, `external_notice`, `region` and
+  `catalogue_references` from their columns. The same texts still ship under
+  their legacy keys (`description2`, `third_name`, `archival`,
+  `holding_institution_org`, `notice_c`, `province`, `linkcatalogs`) until
+  the sites read the new names; then the legacy keys go. `second_name` stays
+  until `alternate_name` has one meaning.
+- **Ready-to-display item fields** — `searchable` is false for an
+  illustration-only item (`display_status` 'N'), and `thumbnail_url` is the
+  item's first image.
 - **Thematic galleries on a sheet** — the galleries under the galleries root
   (`purpose = 'galleries-root'`) and the exhibitions with a site of their own
   (instance files of kind `exhibition`).
