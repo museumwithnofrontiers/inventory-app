@@ -346,4 +346,19 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(owner?.project_uuids).toEqual(['project-awe'])
     expect(owner).not.toHaveProperty('project_ids')
   })
+
+  it('ships the structured address next to the free-text one', async () => {
+    const db = stubDb({
+      partners: [partnerRow('partner-a', 'A')],
+      translations: [
+        { ...translationRow('partner-a'), address_notes: 'Opposite the mosque', address_line_1: '1 Kasbah Street', address_line_2: null, postal_code: '1008' },
+      ],
+    })
+    await new PartnerExporter(context(db)).export()
+
+    const texts = JSON.parse(readFileSync(join(outputDir, 'translations/partners.en.json'), 'utf-8'))
+    expect(texts['partner-a']).toMatchObject({ address: 'Opposite the mosque', address_line_1: '1 Kasbah Street', postal_code: '1008' })
+    expect(texts['partner-a']).not.toHaveProperty('address_line_2')
+    expect(queries.find(q => q.sql.includes('FROM partner_translations'))?.sql).toContain('address_line_1, address_line_2, postal_code')
+  })
 })

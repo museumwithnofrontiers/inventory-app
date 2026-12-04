@@ -118,7 +118,9 @@ reads today stays until it reads these.
 Explore's item shape, without Explore's `filters` and its apart `explore`
 row. A monument's text is its Travels row, whatever its project.
 `short_description` is that row's own Short description, else a second
-context's description.
+context's description. An item's `thg_galleries` are the galleries of the
+Galleries site (children of the roots sharing the `galleries-root`
+collection's context) that hold it.
 
 ## references.json
 
@@ -130,5 +132,7 @@ the item on that site (no mini-site).
 ## partners.json, glossary.json, countries.json, languages.json
 
 Explore's. The partners are the holders of the shipped monuments and the
-trails' starting points. A country's `code` is the ISO 3166-1 alpha-2 code of
+trails' starting points. A partner's texts carry the structured address
+(`address_line_1`, `address_line_2`, `postal_code`) next to the free-text
+`address`, each omitted when empty. A country's `code` is the ISO 3166-1 alpha-2 code of
 its ISO-3 id (null for `xxx` and `zzz`), no longer its legacy code.
