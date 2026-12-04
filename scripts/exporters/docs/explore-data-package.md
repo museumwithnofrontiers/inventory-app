@@ -73,9 +73,10 @@ with the differences below.
 - `site.names`: the Explore root's title per language: legacy's dictionary
   word `explore_mwnf` ("EXPLORE with MWNF"), in English, Spanish and Italian
   (G14, #2163).
-- `projects`: the projects the shipped items belong to (Discover Islamic Art,
-  Discover Baroque Art, Sharing History). Travels records and native Explore
-  monuments belong to none. Each names its `home_site`, the slug of the
+- `projects`: the projects the shipped items belong to, by id (Discover
+  Islamic Art, Discover Baroque Art, Sharing History, and the Exhibition
+  Trails projects of the Travels records, such as Islamic Art in the
+  Mediterranean). Native Explore monuments belong to none. Each names its `home_site`, the slug of the
   instance file that lists the project in its `project_ids`, or null: the
   "MWNF Database Search" opens such a record on that site's item page, as
   legacy opened it on its own site (#2424).
@@ -96,6 +97,19 @@ first named: their parents are not shipped, so no walk of the tree reaches
 them. Each record adds `map_zoom` and `extra` to the standalone shape, and
 each membership in `items` keeps its `extra`: Explore keeps its structure
 there.
+
+Pass 1 (legacy-free) adds, on every collection record, the same relations as
+the model holds them, by id, for the site to read instead of the legacy lists
+in `extra` (which go once it does):
+
+- `related`: the collections it links to, by kind (`location`, `territory`,
+  `theme`, `additional_region`, `historical_background`), each list in its
+  display order and holding only shipped collections; `{}` for none. It is
+  the language-neutral twin of the English text's `location_ids`,
+  `territory_ids`, `theme_ids`, `additional_regions` and of the collection's
+  `historical_background`.
+- `countries`: its countries (`collection_country`) by ISO-3 id, in display
+  order: the twin of `country_ids`, which holds legacy two-letter codes.
 
 | Where | `extra` key | What it is |
 |---|---|---|
@@ -177,7 +191,10 @@ shows when a monument is the museum.
 ## glossary.json, countries.json, languages.json
 
 As in every package. The glossary is the entries a spelling of the shipped
-items or collections references.
+items or collections references. A country is keyed by its ISO-3 `id`;
+`iso2` is its ISO 3166-1 alpha-2 code, derived from that id (pass 1). `code`
+is legacy's two-letter code, which differs from ISO for 37 countries (`gbr`:
+`uk`, not `gb`) and is kept only while the site still reads it.
 
 ## Numbers (staging, 2026-09-29)
 
