@@ -86,12 +86,23 @@ with the differences below.
   translations of the collection named like the project (`mwnf3:projects:<code>`,
   legacy's `mwnf3.projectnames`). Legacy named a Travels record "In <project>
   Exhibition Trails" (#2424).
+- `legacy_paths` (pass 1, S14): legacy's address ids, per kind
+  (`thematiccycle`, `country`, `region`, `location`, `itinerary`), each to
+  the id of the collection that ships, e.g. `{ "location": { "337": "<uuid>" } }`.
+  The site resolves an old address (`/themes/t-1/c-es/tr-8/l-337`) through it,
+  without building a legacy key. It is frozen at cutover: a collection made in
+  the panel has no legacy address. An address's monument (`m-557`) still
+  resolves through the memberships, since an Explore monument has no record of
+  its own yet (pass 2, G2).
 
 ## collections.json
 
 The tree, parents first, siblings in display order: the root, its three
 sections, then themes (in legacy's order, G9, #2155), countries,
-territories, locations, itineraries and sub-itineraries. After the tree, the
+territories, locations, itineraries and sub-itineraries. Itineraries have no
+display order of their own yet: siblings among them follow legacy's
+`explore_itinerary.order` (pass 1, S6), so a sub-itinerary's place in the
+package is its number. After the tree, the
 Travels locations the historical backgrounds name, in the order they are
 first named: their parents are not shipped, so no walk of the tree reaches
 them. Each record adds `map_zoom` and `extra` to the standalone shape, and
@@ -150,7 +161,12 @@ section introductions, are the site's own labels, carried by its i18n.
 
 **Which page shows a site record** (banners, partnerships, travel layer) is
 the rule of the analysis doc's "Site records" section, applied by the site
-from each record's `scope`.
+from each record's `scope`. Each record with a `scope` also carries
+`scope_ids` (pass 1, S8): the same lists (`themes`, `countries`,
+`territories`, `locations`, `itineraries`) by collection id, ids that ship
+nowhere left out. `scope.monuments` has no counterpart and stays legacy (G2).
+A banner also carries `targets`: its `country` and `location` by collection id
+(S19); its `monument` stays legacy.
 
 ## items.json
 

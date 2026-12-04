@@ -107,6 +107,12 @@ export function isShown(collection: TreeCollection, parent: TreeCollection | nul
  * order: the root and every descendant legacy shows. A hidden collection
  * hides its whole subtree.
  */
+function itineraryOrder(collection: TreeCollection): number {
+  const order = objectAt(collection.extra, 'explore_itinerary')?.['order']
+  const value = order === null || order === undefined || order === '' ? Number.NaN : Number(order)
+  return Number.isFinite(value) ? value : Number.MAX_SAFE_INTEGER
+}
+
 export function shippedTree(rootId: string, collections: TreeCollection[]): TreeCollection[] {
   const byId = new Map(collections.map(c => [c.id, c]))
   const children = new Map<string, TreeCollection[]>()
@@ -114,8 +120,12 @@ export function shippedTree(rootId: string, collections: TreeCollection[]): Tree
     if (!c.parent_id) continue
     children.set(c.parent_id, [...(children.get(c.parent_id) ?? []), c])
   }
+  // An Explore itinerary has no display order of its own yet: its legacy
+  // order (`explore_itinerary.order`) ranks it among its siblings (pass 1,
+  // S6), so the site keeps the package's order.
   const order = (a: TreeCollection, b: TreeCollection) =>
     (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER) ||
+    itineraryOrder(a) - itineraryOrder(b) ||
     a.internal_name.localeCompare(b.internal_name) ||
     a.id.localeCompare(b.id)
 
