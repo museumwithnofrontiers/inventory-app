@@ -87,7 +87,8 @@ export interface PartnerLogo {
 export interface Partner {
   id: string
   type: string
-  backward_compatibility: string | null
+  /** Always null: the shared shape keeps the key, no legacy value ships. */
+  backward_compatibility: null
   country_id: string | null
   latitude: number | null
   longitude: number | null

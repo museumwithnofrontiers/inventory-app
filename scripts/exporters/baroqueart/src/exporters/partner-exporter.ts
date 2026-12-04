@@ -16,7 +16,6 @@ interface PartnerRow {
   id: string
   type: string
   internal_name: string
-  backward_compatibility: string | null
   country_id: string | null
   latitude: string | null
   longitude: string | null
@@ -125,13 +124,13 @@ export class PartnerExporter extends BaseExporter {
     const scope = this.context.scope
     const partners = await this.db.query<PartnerRow>(
       scope
-        ? `SELECT p.id, p.type, p.internal_name, p.backward_compatibility,
+        ? `SELECT p.id, p.type, p.internal_name,
                   p.country_id, p.latitude, p.longitude, p.map_zoom,
                   CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id
            FROM partners p
            WHERE p.id IN (${this.placeholders(Math.max(scope.partnerIds.length, 1))})
            ORDER BY p.type, p.internal_name`
-        : `SELECT DISTINCT p.id, p.type, p.internal_name, p.backward_compatibility,
+        : `SELECT DISTINCT p.id, p.type, p.internal_name,
               p.country_id, p.latitude, p.longitude, p.map_zoom,
               CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id
        FROM partners p
@@ -321,7 +320,8 @@ export class PartnerExporter extends BaseExporter {
     const output: Partner[] = partners.map(p => ({
       id: p.id,
       type: p.type,
-      backward_compatibility: p.backward_compatibility,
+      // The key stays in the shared shape; the legacy value no longer ships (pass 1).
+      backward_compatibility: null,
       country_id: p.country_id,
       latitude: p.latitude !== null ? parseFloat(p.latitude) : null,
       longitude: p.longitude !== null ? parseFloat(p.longitude) : null,
