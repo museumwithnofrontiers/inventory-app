@@ -16,7 +16,8 @@
  *
  * Steps (a failure at any step leaves the live index untouched):
  *   1. the package is checked against mwnf.search/1, shard SHA-256 included;
- *   2. `items_build` is created with settings.json, expanded to the package's languages;
+ *   2. `items_build` is created with settings.json, expanded to the package's languages,
+ *      each with the locale of its ISO 639-3 id (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
  *   4. the count is checked against the manifest and probes.json is run;
  *   5. `items_build` is swapped with `items`, and what was live becomes `items_previous`.
@@ -41,20 +42,53 @@ export const PREVIOUS = 'items_previous'
 export const STATE = 'search_state'
 
 /**
+ * The locales Meilisearch accepts (its ISO 639-3 codes). A language outside
+ * this list gets no locale: Meilisearch detects its script itself.
+ */
+export const MEILI_LOCALES = new Set([
+  'afr', 'aka', 'amh', 'ara', 'aze', 'bel', 'ben', 'bul', 'cat', 'ces', 'cmn', 'dan', 'deu', 'ell', 'eng', 'epo',
+  'est', 'fin', 'fra', 'guj', 'heb', 'hin', 'hrv', 'hun', 'hye', 'ind', 'ita', 'jav', 'jpn', 'kan', 'kat', 'khm',
+  'kor', 'lat', 'lav', 'lit', 'mal', 'mar', 'mkd', 'mya', 'nep', 'nld', 'nob', 'ori', 'pan', 'pes', 'pol', 'por',
+  'ron', 'rus', 'sin', 'slk', 'slv', 'sna', 'spa', 'srp', 'swe', 'tam', 'tel', 'tgl', 'tha', 'tuk', 'tur', 'ukr',
+  'urd', 'uzb', 'vie', 'yid', 'zul',
+])
+
+/**
+ * Each language's Meilisearch locale, from the manifest's `language_details`
+ * (ISO 639-3 ids): the id itself, or settings.json's `locale_overrides` where
+ * Meilisearch names the language otherwise (zho is cmn, fas is pes). A
+ * package without `language_details` (before 1.1.0) gets no locales.
+ *
+ * @param {any} manifest the package's manifest.json
+ * @param {Record<string, string>} [overrides] ISO 639-3 id → Meilisearch locale
+ * @returns {Record<string, string>} two-letter code → locale
+ */
+export function localesOf(manifest, overrides = {}) {
+  /** @type {Record<string, string>} */
+  const locales = {}
+  for (const { code, id } of manifest.language_details ?? []) {
+    const locale = overrides[id] ?? id
+    if (MEILI_LOCALES.has(locale)) locales[code] = locale
+  }
+  return locales
+}
+
+/**
  * Meilisearch settings from settings.json: every `texts.*.` field expanded
  * to each language, in order.
  *
  * @param {any} template settings.json
  * @param {string[]} languages the package's languages
+ * @param {Record<string, string>} [locales] each language's locale (localesOf)
  */
-export function expandSettings(template, languages) {
+export function expandSettings(template, languages, locales = {}) {
   /** @param {string[]} fields */
   const PATTERN = 'texts.*.'
   const expand = fields =>
     fields.flatMap(f => (f.startsWith(PATTERN) ? languages.map(l => `texts.${l}.${f.slice(PATTERN.length)}`) : [f]))
   const localizedAttributes = languages
-    .filter(l => template.locales[l])
-    .map(l => ({ attributePatterns: [`texts.${l}.*`], locales: [template.locales[l]] }))
+    .filter(l => locales[l])
+    .map(l => ({ attributePatterns: [`texts.${l}.*`], locales: [locales[l]] }))
   return {
     searchableAttributes: expand(template.searchable),
     displayedAttributes: expand(template.displayed),
@@ -234,7 +268,8 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
   log(`loading ${version}${why}: ${documents} documents in ${manifest.languages.length} languages`)
   await meili.drop(BUILD)
   await meili.create(BUILD)
-  await meili.wait(await meili.request('PATCH', `/indexes/${BUILD}/settings`, expandSettings(settings, manifest.languages)))
+  const locales = localesOf(manifest, settings.locale_overrides)
+  await meili.wait(await meili.request('PATCH', `/indexes/${BUILD}/settings`, expandSettings(settings, manifest.languages, locales)))
   for (const shard of manifest.shards) {
     if (shard.documents === 0) continue
     const raw = readFileSync(join(dir, shard.file), 'utf-8')
@@ -246,7 +281,7 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
     await meili.drop(BUILD)
     throw new Error(`${BUILD} holds ${stats.numberOfDocuments} documents, the manifest says ${documents}`)
   }
-  const failures = await runProbes(meili, BUILD, probes, settings.locales)
+  const failures = await runProbes(meili, BUILD, probes, locales)
   if (failures.length > 0) {
     await meili.drop(BUILD)
     throw new Error(`probes failed, the live index is unchanged:\n  ${failures.join('\n  ')}`)
