@@ -42,15 +42,15 @@ dotenv.config({ path: resolve(process.cwd(), '.env') })
 
 // Dataset identity — hardcoded on purpose, as in every standalone exporter:
 // this exporter makes exactly one package, so there is no scope argument to
-// pass or get wrong.
-//  - The hub's own collection is legacy gallery 45, which dxa-api served the
-//    hub as. Its name, languages and i18n groups are the hub's.
-//  - The partner directory is the museums of the GALLERIES project, legacy's
-//    own hub partner list.
+// pass or get wrong. Both are inventory UUIDs, never a legacy key (pass 1,
+// the hub's readiness assessment I1):
+//  - The hub's own collection (legacy gallery 45, which dxa-api served the
+//    hub as). Its name, languages and i18n groups are the hub's.
+//  - The partner project, MWNF Galleries: the directory is its museums.
 const SITE_KEY = 'galleries'
 const PACKAGE_NAME = '@museumwnf/galleries-data'
-const HUB_COLLECTION = 'mwnf3_thematic_gallery:thg_gallery:45'
-const PARTNER_PROJECT = 'mwnf3:projects:GALLERIES'
+const HUB_COLLECTION_ID = '8c8fbadc-b7ac-5ffc-8285-4c1ebb23dd98'
+const PARTNER_PROJECT_ID = 'a0817323-79ca-53fc-95ac-9f65ee2fcbac'
 
 const program = new Command()
 
@@ -93,8 +93,8 @@ program
       console.log(chalk.bold.cyan('MWNF STATIC DATA EXPORTER — GALLERIES HUB'))
       console.log(chalk.bold('='.repeat(70)))
       console.log(chalk.gray(`Start time:    ${new Date().toISOString()}`))
-      console.log(chalk.gray(`Hub:           ${HUB_COLLECTION}`))
-      console.log(chalk.gray(`Partners of:   ${PARTNER_PROJECT}`))
+      console.log(chalk.gray(`Hub:           ${HUB_COLLECTION_ID}`))
+      console.log(chalk.gray(`Partners of:   ${PARTNER_PROJECT_ID}`))
       console.log(chalk.gray(`Force:         ${options.force ? 'YES' : 'NO'}`))
       console.log('')
 
@@ -147,14 +147,23 @@ program
         await db.connect()
         console.log(chalk.green('  ✓ Database connected'))
 
-        const hub = await db.resolveHub(HUB_COLLECTION)
-        const partnerProjectId = await db.resolveProjectId(PARTNER_PROJECT)
+        const hub = await db.resolveHub(HUB_COLLECTION_ID)
+        const partnerProjectId = await db.resolveProjectId(PARTNER_PROJECT_ID)
         console.log(chalk.green(`  ✓ Hub collection ${hub.id}, partner project ${partnerProjectId}`))
 
         // The hub's objects, legacy's "View objects" (#2425).
         const members = await db.resolveHubMembers(partnerProjectId)
-        const { ownContextIds } = await db.resolveItemProjects(members)
+        const ownContextIds = await db.resolveOwnContexts(members)
         console.log(chalk.green(`  ✓ ${members.length} objects of the hub's partners`))
+        // Readiness: what the scope rules leave out, so an editor's record
+        // that misses the hub is named, not silently dropped.
+        for (const { reason, n } of await db.outOfScopeItems(partnerProjectId)) {
+          const why =
+            reason === 'draft'
+              ? 'draft (or under a draft)'
+              : "not held by a museum of the partner project's directory"
+          console.log(chalk.yellow(`  ! ${n} object(s) of the partner project left out: ${why}`))
+        }
         console.log('')
 
         const context: ExportContext = {
