@@ -689,6 +689,8 @@ export class ItemExporter extends BaseExporter {
         // The website's own slug (its instance file's), which a site links to
         // as a sibling of its own address.
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,
+        // That website's address, ready to link (pass 1, I9).
+        url: this.context.siteUrlByCollection.get(row.collection_id) ?? null,
         name: row.title ?? row.internal_name,
       }
       const bucket = result.get(row.item_id)

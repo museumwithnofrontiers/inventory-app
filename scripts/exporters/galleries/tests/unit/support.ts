@@ -63,6 +63,7 @@ export function context(db: Database, outputDir: string): ExportContext {
     memberItemIds: [],
     itemOwnContextIds: new Map(),
     homeSites: { byProject: new Map(), bySiteCollection: new Map(), exhibitionSites: new Map() },
+    siteUrlByCollection: new Map([['carpets', 'https://example.test/carpets/']]),
     baseUrl: 'https://example.test',
     logger: silentLogger,
   }

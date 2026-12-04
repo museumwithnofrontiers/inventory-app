@@ -32,6 +32,12 @@ export interface ExportContext {
   itemOwnContextIds: ReadonlyMap<string, string>
   /** Where each project's and site collection's records live (`loadHomeSites`). */
   homeSites: HomeSites
+  /**
+   * Collection UUID → the address of the website built from it (its
+   * instance file's `origin`, else its GitHub Pages address), with a
+   * trailing slash: the link the package ships ready (pass 1, I9).
+   */
+  siteUrlByCollection: ReadonlyMap<string, string>
   baseUrl: string
   logger: Logger
 }

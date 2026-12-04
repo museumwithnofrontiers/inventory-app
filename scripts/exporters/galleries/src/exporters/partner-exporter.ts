@@ -32,6 +32,9 @@ interface PartnerTranslationRow {
   description: string | null
   city_display: string | null
   address_notes: string | null
+  address_line_1: string | null
+  address_line_2: string | null
+  postal_code: string | null
   contact_website: string | null
   contact_phone: string | null
   contact_fax: string | null
@@ -121,7 +124,7 @@ export class PartnerExporter extends BaseExporter {
       this.db.query<PartnerTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
-                contact_website, contact_phone, contact_fax, contact_email_general
+                address_line_1, address_line_2, postal_code, contact_website, contact_phone, contact_fax, contact_email_general
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -199,6 +202,10 @@ export class PartnerExporter extends BaseExporter {
           description: row.description,
           city: row.city_display,
           address: row.address_notes,
+          // The structured address, beside the notes (pass 1, I17).
+          address_line_1: row.address_line_1,
+          address_line_2: row.address_line_2,
+          postal_code: row.postal_code,
           website: row.contact_website,
           phone: row.contact_phone,
           fax: row.contact_fax,
