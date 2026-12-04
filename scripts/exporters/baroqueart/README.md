@@ -14,7 +14,9 @@ per dataset lives under `scripts/exporters/<dataset>`).
 
 The package is shaped by what the Baroque Art dataset actually contains:
 
-- **Single project key** — hardcoded to `BAR`; there is no companion project.
+- **Single project** — the project UUID in `../instances/baroqueart.json`
+  (`project_ids`); there is no companion project. No legacy code is read to
+  find it (pass 1 of the legacy-free work).
 - **No dynasties** — the Baroque Art dataset has no dynasty entity, so there
   is no `dynasties.json` and no `translations/dynasties.*`.
 - **Exhibitions root** — the collection export includes the per-project
@@ -43,7 +45,7 @@ npm run export -- `
 ```
 
 The dataset scope is hardcoded — this exporter is single-purpose and takes
-no scope arguments: it always exports the `BAR` project to
+no scope arguments: it always exports the project its instance file names to
 `output/baroqueart/` as `@museumwnf/baroqueart-data`. Image URLs in the
 exported JSON are built from
 `BASE_URL` in `.env` (or `--base-url`). `--publish` writes the
@@ -59,11 +61,11 @@ files, written to `output/baroqueart/`:
 
 | File                                      | Exporter             | Contents                                                                                                                                                                                                                                         |
 | ----------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `manifest.json`                           | `ManifestExporter`   | Metadata about the export itself (project keys, generated-at timestamp, available languages). Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive) |
+| `manifest.json`                           | `ManifestExporter`   | Metadata about the export itself (project UUIDs, generated-at timestamp, available languages); `site` (languages and names). No legacy project code. Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive) |
 | `languages.json`                          | `LanguageExporter`   | Language reference data                                                                                                                                                                                                                          |
 | `countries.json`                          | `CountryExporter`    | Country reference data + translations                                                                                                                                                                                                            |
 | `timelines.json` / `timeline_events.json` | `TimelineExporter`   | Per-country BAR timelines and their events                                                                                                                                                                                                       |
-| `partners.json`                           | `PartnerExporter`    | Museums/institutions + translations + images. One shape across every dataset (museumwithnofrontiers/inventory-app#1699): `level`/`parent_id`/`project_uuids`, plus `item_count`/`featured`                                                                     |
+| `partners.json`                           | `PartnerExporter`    | Museums/institutions + translations + images. One shape across every dataset (museumwithnofrontiers/inventory-app#1699): `level`/`parent_id`/`project_uuids`, plus `item_count`/`featured`; translations carry `address` (free text) and, when set, the structured `address_line_1`, `address_line_2`, `postal_code`                                                                     |
 | `items.json`                              | `ItemExporter`       | Items (objects/monuments), with images, tag links, related-item links; monument details are embedded as `details[]` on the parent monument, never as top-level rows (#1515 — the legacy site only ever showed them inline as "Special Features"); legacy's "Related exhibition trails" as `exhibition_trails`, the Travels trails the item is an entry of, each with its page on the Travels site (`src/core/exhibition-trails.ts`; not in a mini-site package) |
 | `collections.json`                        | `CollectionExporter` | Collections (project, exhibitions root + exhibitions), with images and item membership                                                                                                                                                           |
 | `glossary.json`                           | `GlossaryExporter`   | Glossary terms used by BAR content + translations                                                                                                                                                                                                |
@@ -77,11 +79,36 @@ below) but are there for CDN/static-hosting use.
 
 ### Project scoping
 
-The export is scoped to the hardcoded project key `BAR`, resolved against
-`projects.backward_compatibility` (`mwnf3:projects:{KEY}`) — nothing else in
-the database is exported. The same key resolves a matching set of context
-IDs, used internally to exclude explore-context translations from
-overwriting the canonical project translations for items/collections.
+The export is scoped with inventory ids only (`Database.resolveSiteScope`):
+
+- the project is the UUID in `../instances/baroqueart.json` (`project_ids`);
+- its context is the project's `context_id`, used to read the project's own
+  texts and to exclude Explore-context translations;
+- the collection that represents the project (its names in
+  `manifest.site.names` and `manifest.projects`) is the one collection of
+  that context with no parent.
+
+Other scoping rules, all on inventory concepts:
+
+- a collection marked Draft, and everything under it, is left out (legacy's
+  `show = 'n'` is no longer read);
+- a monument detail belongs to the item its `parent_id` names; a detail with
+  no exported parent is dropped with a warning (no legacy-key recovery);
+- an item's "Related exhibition trails" are the trails under the Travels
+  root (purpose `travels-root`), in their display order;
+- the galleries that also show an item are the children of the root
+  collections in the context of the `galleries-root` collection;
+- a placement's picture is its picture item, or else its **Picture shown**
+  (`collection_item.picture_item_id`);
+- a placement's description and a collection's introduction ship under the
+  keys the site reads (`detail_justification` → `justification`,
+  `intro_text`) whatever the record's legacy key;
+- an item's `short_description` is the text's Short description field, or
+  else the Explore Islamic Art Collections context's row, where the importer
+  filed Baroque Art's short texts.
+
+Still legacy-coded, until pass 2 moves the data: that last fallback finds the
+Explore Islamic Art Collections context by its legacy code.
 
 ## Configure
 

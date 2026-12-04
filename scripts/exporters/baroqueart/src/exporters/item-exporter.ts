@@ -226,28 +226,18 @@ export class ItemExporter extends BaseExporter {
       scope ? itemIds : this.projectIds
     )
 
-    // Some details were imported with parent_id = null (the importer logs
-    // "Parent monument not found" and keeps going). Their legacy key still
-    // names the parent monument, so recover the link via
-    // backward_compatibility; anything still unresolved is dropped with a
-    // warning — parent-less details are never exported.
-    const {
-      byParent: detailsByParent,
-      orphans: orphanDetails,
-      recovered: recoveredDetails,
-    } = resolveDetailParents(detailRows, items)
-    if (recoveredDetails.length > 0) {
-      this.logger.info(
-        `Recovered ${recoveredDetails.length} detail(s) with parent_id=null via backward_compatibility`
-      )
-    }
+    // A detail belongs to the item its parent_id names. A detail with no
+    // exported parent (some were imported with parent_id = null) is dropped
+    // with a warning — parent-less details are never exported; an editor
+    // gives it a parent with the panel's Parent item.
+    const { byParent: detailsByParent, orphans: orphanDetails } = resolveDetailParents(detailRows, items)
     if (orphanDetails.length > 0) {
       const sample = orphanDetails
         .slice(0, 5)
-        .map(d => d.backward_compatibility ?? d.id)
+        .map(d => d.id)
         .join(', ')
       this.logger.warning(
-        `Dropping ${orphanDetails.length} orphan detail(s) with no resolvable parent monument (e.g. ${sample})`
+        `Dropping ${orphanDetails.length} orphan detail(s) with no exported parent (e.g. ${sample})`
       )
     }
     const embeddedDetails = [...detailsByParent.values()].flat()
@@ -429,7 +419,9 @@ export class ItemExporter extends BaseExporter {
       // ThgGalleryMwnf3{Object,Monument}Importer (phase-10) attaching the item
       // to the gallery's own `collection_item` row. THG's own collection tree
       // is intentionally never exported (out of scope, separate site) — this
-      // is a lightweight, scoped-by-prefix lookup, not a full THG export.
+      // is a lightweight lookup, not a full THG export. The galleries site's
+      // galleries and exhibitions are the children of the root collections in
+      // the context of its `galleries-root` collection.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
@@ -437,7 +429,11 @@ export class ItemExporter extends BaseExporter {
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           AND c.parent_id IN (
+             SELECT r.id FROM collections r
+             JOIN collections g ON g.purpose = 'galleries-root' AND g.context_id = r.context_id
+             WHERE r.parent_id IS NULL
+           )
          ORDER BY ci.item_id, c.internal_name, c.id`,
         itemIds
       ),
@@ -518,7 +514,10 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownIsEpm ? null : ownRow.description,
-        short_description: otherRow?.description ?? null,
+        // The Short description field (`short_description`, restored as
+        // `extra.description2`) wins; else the EPM-context row, where the
+        // importer filed Baroque Art's short texts (pass 2 moves them).
+        short_description: extra?.description2 ?? otherRow?.description ?? null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -837,58 +836,26 @@ interface DetailEntry {
 }
 
 /**
- * Derives the parent monument's backward_compatibility key from a detail's:
- * mwnf3:monument_details:P:C:I:M:D → mwnf3:monuments:P:C:I:M.
- * Returns null when the key is not a monument_details key.
- */
-export function parentKeyForDetail(detailKey: string | null): string | null {
-  if (!detailKey) return null
-  const parts = detailKey.split(':')
-  if (parts.length !== 7 || parts[1] !== 'monument_details') return null
-  return [parts[0], 'monuments', parts[2], parts[3], parts[4], parts[5]].join(':')
-}
-
-/**
- * Assigns each detail to a parent item present in the export. Resolution
- * order: the detail's own parent_id when it points at an exported item,
- * else the parent monument derived from the detail's backward_compatibility
- * key (recovers importer-side "Parent monument not found" rows whose parent
- * was imported later). Details resolving to neither are returned as orphans
- * — the caller must drop them, never export them parent-less.
+ * Assigns each detail to its parent item, by the detail's own parent_id, when
+ * that parent is in the export. Details whose parent is not are returned as
+ * orphans — the caller must drop them, never export them parent-less.
  */
 export function resolveDetailParents(
   details: DetailRow[],
-  parents: { id: string; backward_compatibility: string | null }[]
-): { byParent: Map<string, DetailRow[]>; orphans: DetailRow[]; recovered: DetailRow[] } {
+  parents: { id: string }[]
+): { byParent: Map<string, DetailRow[]>; orphans: DetailRow[] } {
   const parentIds = new Set(parents.map(p => p.id))
-  const parentIdByKey = new Map(
-    parents
-      .filter(p => p.backward_compatibility !== null)
-      .map(p => [p.backward_compatibility as string, p.id])
-  )
-
   const byParent = new Map<string, DetailRow[]>()
   const orphans: DetailRow[] = []
-  const recovered: DetailRow[] = []
   for (const detail of details) {
-    let parentId =
-      detail.parent_id !== null && parentIds.has(detail.parent_id) ? detail.parent_id : null
-    if (parentId === null) {
-      const parentKey = parentKeyForDetail(detail.backward_compatibility)
-      const resolvedId = parentKey !== null ? parentIdByKey.get(parentKey) : undefined
-      if (resolvedId !== undefined) {
-        parentId = resolvedId
-        recovered.push(detail)
-      }
-    }
-    if (parentId === null) {
+    if (detail.parent_id === null || !parentIds.has(detail.parent_id)) {
       orphans.push(detail)
       continue
     }
-    if (!byParent.has(parentId)) byParent.set(parentId, [])
-    byParent.get(parentId)!.push(detail)
+    if (!byParent.has(detail.parent_id)) byParent.set(detail.parent_id, [])
+    byParent.get(detail.parent_id)!.push(detail)
   }
-  return { byParent, orphans, recovered }
+  return { byParent, orphans }
 }
 
 interface MediaEntry {
