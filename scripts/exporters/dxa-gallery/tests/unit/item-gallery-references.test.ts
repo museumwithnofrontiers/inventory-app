@@ -107,7 +107,7 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     memberItemIds: ['item-a'],
     itemOwnContextIds: new Map([['item-a', 'awe-context-uuid']]),
     siteCollectionIds: new Set([SELF, WITH_SITE]),
-    homeSites: { byProject: new Map(), bySiteCollection: new Map(), exhibitionSites: new Map() },
+    homeSites: { byProject: new Map([['awe-project-uuid', 'sharinghistory']]), bySiteCollection: new Map(), exhibitionSites: new Map() },
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
@@ -143,7 +143,7 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
   it("names each reference's website by its instance slug", async () => {
     const db = stubDb({ galleries: [galleryRow(SELF, 'Carpets'), galleryRow(WITH_SITE, 'Glass')] })
     const ctx = context(db)
-    ctx.homeSites = { byProject: new Map(), bySiteCollection: new Map([[SELF, 'carpets'], [WITH_SITE, 'glass']]), exhibitionSites: new Map() }
+    ctx.homeSites = { byProject: new Map([['awe-project-uuid', 'sharinghistory']]), bySiteCollection: new Map([[SELF, 'carpets'], [WITH_SITE, 'glass']]), exhibitionSites: new Map() }
     await new ItemExporter(ctx).export()
 
     const references = readItem().gallery_references as Array<Record<string, unknown>>

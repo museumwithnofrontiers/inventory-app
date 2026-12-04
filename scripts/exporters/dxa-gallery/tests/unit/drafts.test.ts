@@ -16,7 +16,7 @@ describe('drafts in the gallery scope (M17 B3)', () => {
     const db = new Database()
     const query = vi.spyOn(db, 'query').mockResolvedValue([])
     await db.resolveMembers('gallery-uuid')
-    expect(query.mock.calls[0]?.[0]).toContain(itemShipped('i'))
+    expect(query.mock.calls[0]?.[0]).toContain(itemShipped('m'))
   })
 
   it('refuses a draft gallery: it ships nowhere', async () => {
