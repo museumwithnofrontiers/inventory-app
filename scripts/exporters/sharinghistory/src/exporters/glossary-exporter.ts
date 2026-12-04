@@ -5,7 +5,6 @@ import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
 interface GlossaryRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
 }
 
 interface GlossaryTranslationRow {
@@ -95,7 +94,7 @@ export class GlossaryExporter extends BaseExporter {
 
     const usedPh = this.placeholders(usedIds.length)
     const entries = await this.db.query<GlossaryRow>(
-      `SELECT id, internal_name, backward_compatibility FROM glossaries
+      `SELECT id, internal_name FROM glossaries
        WHERE id IN (${usedPh})
        ORDER BY internal_name`,
       usedIds.map(r => r.id)
