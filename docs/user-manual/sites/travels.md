@@ -87,6 +87,10 @@ Travels
 |---|---|
 | A trail's, an itinerary's, a location's texts | Their **Translations**: **Title**, **Subtitle**, **Introduction**, **Duration** (a trail's), and their **Contributors** (curated by, local coordinator, photo by, author, prepared by). |
 | An itinerary's number of days | The itinerary's **Days** field. |
+| The order of the trails, of a trail's itineraries and of an itinerary's locations | Their **Display order**. |
+| An itinerary's number (I, II, III…) | Its place among its trail's itineraries, by **Display order**. |
+| A trail's curators and photographers | The trail's **Contributors** *curated by* and *photo by* that have **Visible** on, one person a line. |
+| A trail's theme, and the theme's name | The project of the trail's first monument, and that project's name in its **Translations**. |
 | A monument's text | The monument's translation in the **Travels** context, whatever its project. Without one, its translation in its own project's context. |
 | The order of a location's monuments | The location's placements, in display order. |
 | How to reach a location | The location's **Visit information** tab. |
@@ -102,4 +106,4 @@ Travels
 
 ## Settings outside the panel
 
-The instance file (`travels.json`) only says which part of the tree is the site's. The labels, menus and pages are in the website repository. The development team changes them on request.
+The instance file (`travels.json`) says which part of the tree is the site's, and holds the site's few settings (`site_settings`): the projects whose trails the lists leave out (as legacy left out the GPA trail), the colours a theme's pages are drawn in, and the countries the menu leaves out (Algeria, as legacy's menu did). The labels and the page layouts are in the website repository. The development team changes both on request.

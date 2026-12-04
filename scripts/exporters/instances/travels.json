@@ -4,5 +4,10 @@
   "name": "MWNF Travel",
   "exporter": "travels",
   "package_name": "@museumwnf/travels-data",
-  "item_scope": { "root_purpose": "travels-root", "member_of": ["location"] }
+  "item_scope": { "root_purpose": "travels-root", "member_of": ["location"] },
+  "site_settings": {
+    "hidden_project_ids": ["62d92dd8-dcc2-5958-b362-66cb605c7fa4"],
+    "theme_styles": { "5e1440b4-2988-5fb5-baf2-e86093d5360f": "yellow" },
+    "menu_hidden_country_ids": ["dza"]
+  }
 }
