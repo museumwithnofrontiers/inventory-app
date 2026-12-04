@@ -3,6 +3,7 @@ import { bannerRefToBackwardCompatibility } from '../core/banner-reference.js'
 import { BaseExporter } from './base-exporter.js'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
+import { GALLERIES_ROOT_PURPOSE, siteHomeUrl } from '../core/site-urls.js'
 
 interface GalleryTranslationRow {
   collection_id: string
@@ -68,6 +69,10 @@ export class GalleryExporter extends BaseExporter {
       legacy_host: this.gallery.host,
       mwnf3_project_id: this.gallery.mwnf3ProjectId,
       project_id: this.gallery.projectId,
+      // The site's own slug and home page, from its instance file (pass 1):
+      // what a page links to instead of the legacy host.
+      site: this.context.siteKey,
+      url: siteHomeUrl(this.context.siteKey),
       // The UI languages the gallery actually shipped in (thg_gallery_lang).
       languages: Object.keys(names).sort(),
       names,
@@ -140,14 +145,17 @@ export class GalleryExporter extends BaseExporter {
    * never constructs a target URL. Resolution is a later, separate mechanism.
    */
   private async exportSiblings(langCodeMap: Map<string, string>): Promise<unknown[]> {
+    // The other galleries under the galleries root, as the hub lists them, in
+    // the root's Display order, then by id (pass 1: no legacy key).
     const allSiblings = await this.db.query<SiblingRow>(
-      `SELECT id, backward_compatibility, extra
-       FROM collections
-       WHERE type = 'gallery'
-         AND id <> ?
-         AND backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
-       ORDER BY backward_compatibility`,
-      [this.gallery.id]
+      `SELECT g.id, g.backward_compatibility, g.extra
+       FROM collections g
+       JOIN collections root ON root.id = g.parent_id
+       WHERE root.purpose = ?
+         AND g.type = 'gallery'
+         AND g.id <> ?
+       ORDER BY g.display_order IS NULL, g.display_order, g.id`,
+      [GALLERIES_ROOT_PURPOSE, this.gallery.id]
     )
 
     // A draft gallery (or one under a draft) ships nowhere: no sibling (M17 B3).
@@ -199,10 +207,14 @@ export class GalleryExporter extends BaseExporter {
         const anchor =
           parseJson<{ thg_gallery?: Record<string, unknown> }>(withSiteCollectionExtra(sibling.extra, sibling.id))?.thg_gallery ?? {}
         const chrome = chromeById.get(sibling.id) ?? {}
+        const site = this.context.homeSites.bySiteCollection.get(sibling.id) ?? null
         return {
           id: sibling.id,
           backward_compatibility: sibling.backward_compatibility,
           slug: (anchor['slug'] as string | undefined) ?? null,
+          // The sibling's own site and home page, ready to link (pass 1).
+          site,
+          url: siteHomeUrl(site),
           // Imported metadata, NOT a resolved link (decision Q3).
           legacy_host: (anchor['host'] as string | undefined) ?? null,
           names: namesById.get(sibling.id) ?? {},
