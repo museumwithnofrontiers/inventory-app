@@ -2,14 +2,24 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { travelBooksByCountry } from '../core/travel-books.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import { compareRelated, type RelatedOrderKey } from '../core/order.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
-// The monument's address, which the importer files with its visitor contact
-// details (extra.monument_contact.address).
-function monumentAddress(extra: unknown): string | null {
+// The monument's address: its visit information's (M16 D1), else what the
+// importer left with its visitor contact details (extra.monument_contact.address).
+function monumentAddress(visitAddress: string | null, extra: unknown): string | null {
+  if (typeof visitAddress === 'string') return visitAddress
   const parsed = parseJson(extra) as { monument_contact?: { address?: unknown } } | null
   const address = parsed?.monument_contact?.address
   return typeof address === 'string' ? address : null
+}
+
+// A text with a column of its own (M16): the column as written, else what the
+// importer left in `extra` under the legacy key.
+function columnText(column: string | null, extra: Record<string, unknown> | null, key: string): string | null {
+  if (typeof column === 'string') return column
+  const value = extra?.[key]
+  return typeof value === 'string' ? value : null
 }
 // Every person credited in one role on a translation row, in order, as legacy
 // prints them: joined with ", ". On an Arabic row legacy's sheet prints only the
@@ -98,6 +108,26 @@ interface ItemTranslationRow {
   obtention: string | null
   bibliography: string | null
   extra: unknown
+  /** The texts with a column of their own (M16 B1–B5, F1, F3), read as they are. */
+  short_description: string | null
+  region: string | null
+  history: string | null
+  patrons: string | null
+  architects: string | null
+  workshop: string | null
+  artist: string | null
+  dynasty: string | null
+  artist_birth_date: string | null
+  artist_birth_place: string | null
+  artist_death_date: string | null
+  artist_death_place: string | null
+  scribe: string | null
+  image_rights: string | null
+  keywords: string | null
+  materials: string | null
+  catalogue_references: string | null
+  catalogue_link: string | null
+  visit_address: string | null
   author_name: string | null
   copy_editor_name: string | null
   translator_name: string | null
@@ -175,10 +205,9 @@ export class ItemExporter extends BaseExporter {
     const ph = this.placeholders(this.projectIds.length)
 
     // Exclude 'picture' child items — those are exported as images on their
-    // parent. 'detail' is excluded for symmetry with the baroqueart exporter
-    // (museumwithnofrontiers/inventory-app#1515: the legacy sites never displayed
-    // monument details as items); ISL/EPM have zero detail rows, so this
-    // changes no data.
+    // parent. A detail ships as an item of its own, with its parent's id
+    // (collection-site's rule R2): a detail made in the panel is a record of
+    // the site. ISL/EPM have no detail rows today.
     // A mini-site's package holds the items its subtree places only — and,
     // among them, the custom exhibition photos placed with no item behind
     // them, each a picture of its own with no parent.
@@ -192,10 +221,16 @@ export class ItemExporter extends BaseExporter {
               owner_reference, mwnf_reference, start_date, end_date,
               display_order, latitude, longitude
        FROM items
-       WHERE ${scope ? `id IN (${this.placeholders(Math.max(scope.itemIds.length, 1))})` : `project_id IN (${ph})`}
-         AND (type IN ('object', 'monument')${scope ? ` OR (type = 'picture' AND parent_id IS NULL)` : ''})
+       WHERE ${
+         scope
+           ? `id IN (${this.placeholders(Math.max(scope.itemIds.length, 1))})
+         AND (type IN ('object', 'monument', 'detail') OR (type = 'picture' AND parent_id IS NULL))`
+           : `(project_id IN (${ph}) AND type IN ('object', 'monument'))
+          OR (type = 'detail' AND parent_id IN (
+                SELECT own.id FROM (SELECT id FROM items WHERE project_id IN (${ph}) AND type IN ('object', 'monument')) own))`
+       }
        ORDER BY type, display_order, internal_name`,
-      scope ? (scope.itemIds.length > 0 ? scope.itemIds : ['']) : this.projectIds
+      scope ? (scope.itemIds.length > 0 ? scope.itemIds : ['']) : [...this.projectIds, ...this.projectIds]
     )).filter(i => !draftItemIds.has(i.id))
 
     if (items.length === 0) {
@@ -238,7 +273,7 @@ export class ItemExporter extends BaseExporter {
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
-    const translations = restoreItemColumns(await this.db.query<ItemTranslationRow>(
+    const translations = await this.db.query<ItemTranslationRow>(
       // Row order is unspecified; sorted so two exports of one database are
       // byte-identical (also fixes which row `rows[0]` picks below when an
       // item's own context is not among its translation rows).
@@ -247,7 +282,16 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              it.provenance, it.obtention, it.bibliography, it.extra,
+              it.short_description, it.region, it.history, it.patrons, it.architects, it.workshop,
+              it.artist, it.dynasty, it.artist_birth_date, it.artist_birth_place, it.artist_death_date,
+              it.artist_death_place, it.scribe, it.image_rights, it.keywords, it.materials,
+              it.catalogue_references,
+              (SELECT l.url FROM links l WHERE l.linkable_type = 'item' AND l.linkable_id = it.item_id
+                AND l.type = 'catalogue' AND l.language_id = it.language_id
+                ORDER BY l.display_order, l.id LIMIT 1) AS catalogue_link,
+              (SELECT vi.address FROM visit_information vi WHERE vi.item_id = it.item_id
+                AND vi.language_id = it.language_id AND vi.context_id = it.context_id LIMIT 1) AS visit_address,
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
               ${creditList('translator')} AS translator_name,
@@ -258,7 +302,7 @@ export class ItemExporter extends BaseExporter {
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
       [...itemIds, ...contextIds]
-    ))
+    )
 
     // ── 2. Images via picture child items ────────────────────────────────────
     // Each image is a child item of type 'picture'. It carries:
@@ -296,6 +340,7 @@ export class ItemExporter extends BaseExporter {
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
+    const galleryRoots = this.context.site.thematicGalleryRootIds
     const [
       dynastyLinks,
       tagLinks,
@@ -346,12 +391,11 @@ export class ItemExporter extends BaseExporter {
          ORDER BY ai.item_id, a.name`,
         itemIds
       ),
-      // THG (Thematic Gallery) cross-references — a separate legacy project's
-      // galleries that also feature this item, already linked via
-      // ThgGalleryMwnf3{Object,Monument}Importer (phase-10) attaching the item
-      // to the gallery's own `collection_item` row. THG's own collection tree
-      // is intentionally never exported (out of scope, separate site) — this
-      // is a lightweight, scoped-by-prefix lookup, not a full THG export.
+      // Thematic Gallery cross-references — the galleries of a separate site
+      // that also feature this item, through the gallery's own
+      // `collection_item` row. The galleries are the children of the roots the
+      // instance file names (`thematic_gallery_root_ids`); their tree is never
+      // exported here (separate site) — a lightweight lookup, not a full export.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
@@ -359,9 +403,9 @@ export class ItemExporter extends BaseExporter {
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           AND c.parent_id IN (${this.placeholders(Math.max(galleryRoots.length, 1))})
          ORDER BY ci.item_id, c.internal_name, c.id`,
-        itemIds
+        [...itemIds, ...(galleryRoots.length > 0 ? galleryRoots : [''])]
       ),
       // Audio/video media attached to items (links of type audio or video, M16 F3) — legacy
       // objects_video/monuments_video, already imported via ItemMediaImporter.
@@ -457,7 +501,16 @@ export class ItemExporter extends BaseExporter {
       // Each key is only ever set by the importer for the item type it applies
       // to (history/patrons/architects: monuments; workshop/scriber/binding_desc/
       // catalogue_holding_link/linkcatalogs: objects), so no type gating is needed here.
-      const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, string> | null) : null
+      const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, unknown> | null) : null
+      const text = (column: keyof ItemTranslationRow, key: string): string | null =>
+        columnText(ownRow[column] as string | null, extra, key)
+      // The short description has a column of its own (M16 B1); until the
+      // texts are moved there (the cutover), a secondary context's row holds it.
+      const shortDescription =
+        ownRow.short_description ?? (ownIsSecondary ? ownRow.description : (otherRow?.description ?? null))
+      const materials = text('materials', 'materials')
+      const keywords = text('keywords', 'keywords')
+      const catalogueLink = ownRow.catalogue_link || (typeof extra?.catalogue_holding_link === 'string' ? extra.catalogue_holding_link : null)
       const ownCredits = ownRow.translation_id ? creditIds.get(ownRow.translation_id) : undefined
       for (const ids of Object.values(ownCredits ?? {})) ids.forEach(id => creditedAuthorIds.add(id))
 
@@ -466,7 +519,7 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownIsSecondary ? null : ownRow.description,
-        short_description: ownIsSecondary ? ownRow.description : (otherRow?.description ?? null),
+        short_description: shortDescription,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -477,9 +530,9 @@ export class ItemExporter extends BaseExporter {
         // monument's address, location and province; the results tile and a
         // mini-site's caption the location and province alone).
         location: ownRow.location,
-        province: extra?.province ?? null,
+        province: text('region', 'province'),
         // A mini-site never printed the address.
-        address: scope ? null : monumentAddress(ownRow.extra),
+        address: scope ? null : monumentAddress(ownRow.visit_address, ownRow.extra),
         dimensions: ownRow.dimensions,
         place_of_production: ownRow.place_of_production,
         method_for_datation: ownRow.method_for_datation,
@@ -487,36 +540,36 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        history: extra?.history ?? null,
-        patrons: extra?.patrons ?? null,
-        architects: extra?.architects ?? null,
-        workshop: extra?.workshop ?? null,
+        history: text('history', 'history'),
+        patrons: text('patrons', 'patrons'),
+        architects: text('architects', 'architects'),
+        workshop: text('workshop', 'workshop'),
         // The artist line as this language's sheet prints it. The record's
         // `artist_names` come from one language row and stand for none.
-        artist: extra?.artist ?? null,
+        artist: text('artist', 'artist'),
         // The free-text Period / Dynasty line legacy prints on the sheet.
-        dynasty: extra?.dynasty ?? null,
+        dynasty: text('dynasty', 'dynasty'),
         // The artist's life data, per language, as this sheet prints it after the artist line.
-        artist_birthdate: extra?.artist_birthdate ?? null,
-        artist_birthplace: extra?.artist_birthplace ?? null,
-        artist_deathdate: extra?.artist_deathdate ?? null,
-        artist_deathplace: extra?.artist_deathplace ?? null,
-        scriber: extra?.scriber ?? null,
-        binding_desc: extra?.binding_desc ?? null,
+        artist_birthdate: text('artist_birth_date', 'artist_birthdate'),
+        artist_birthplace: text('artist_birth_place', 'artist_birthplace'),
+        artist_deathdate: text('artist_death_date', 'artist_deathdate'),
+        artist_deathplace: text('artist_death_place', 'artist_deathplace'),
+        scriber: text('scribe', 'scriber'),
+        binding_desc: typeof extra?.binding_desc === 'string' ? extra.binding_desc : null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
-        copyright: extra?.copyright ?? null,
-        catalogue_holding_link: extra?.catalogue_holding_link ?? null,
-        linkcatalogs: extra?.linkcatalogs ?? null,
+        copyright: text('image_rights', 'copyright'),
+        catalogue_holding_link: catalogueLink,
+        linkcatalogs: text('catalogue_references', 'linkcatalogs'),
         // The Material(s) / Technique(s) line as the record writes it, which
         // legacy prints. The material tags are shared across records and gather
         // every material tag on the item, so they print terms the record doesn't have.
-        materials: extra?.materials ? [extra.materials] : [],
+        materials: materials ? [materials] : [],
         // The keywords column as the record writes it, in the page's language:
         // the shared keyword tags give every record one spelling ("Marmól" for
         // "Mármol") and lose the Arabic list separator.
-        keywords: extra?.keywords ? [extra.keywords] : [],
+        keywords: keywords ? [keywords] : [],
         author: ownRow.author_name,
         copy_editor: ownRow.copy_editor_name,
         translator: ownRow.translator_name,
@@ -663,23 +716,40 @@ export class ItemExporter extends BaseExporter {
       }
     }
 
-    // Legacy listed an item's related records in its link table's index
-    // order: database_item.php reads them by the item's key with no ORDER BY,
-    // and the unique index on both keys returns them by the related record's
-    // key. The links carry no order of their own, so the related records
-    // follow their legacy keys.
-    const legacyKeyById = new Map(items.map(item => [item.id, item.backward_compatibility]))
+    // The links carry no order of their own yet (inventory-app#2791): the
+    // related records are ordered by type, country, holding partner and name
+    // (src/core/order.ts).
+    const relatedPartnerIds = [...new Set(items.map(item => item.partner_id).filter((id): id is string => !!id))]
+    const partnerNames = new Map(
+      relatedPartnerIds.length === 0
+        ? []
+        : (
+            await this.db.query<{ id: string; internal_name: string }>(
+              `SELECT id, internal_name FROM partners WHERE id IN (${this.placeholders(relatedPartnerIds.length)})`,
+              relatedPartnerIds
+            )
+          ).map(p => [p.id, p.internal_name])
+    )
+    const orderKeyById = new Map<string, RelatedOrderKey>(
+      items.map(item => [
+        item.id,
+        {
+          id: item.id,
+          type: item.type,
+          country_id: item.country_id,
+          partner_name: item.partner_id ? (partnerNames.get(item.partner_id) ?? null) : null,
+          internal_name: item.internal_name,
+        },
+      ])
+    )
     for (const targets of relatedMap.values()) {
-      targets.sort(
-        (a, b) =>
-          compareLegacyLinkOrder(legacyKeyById.get(a), legacyKeyById.get(b)) ||
-          (a < b ? -1 : a > b ? 1 : 0)
-      )
+      targets.sort((a, b) => compareRelated(orderKeyById.get(a)!, orderKeyById.get(b)!))
     }
 
     // Legacy's "Related MWNF Travel Book", on the Islamic Art site's own
     // sheet: a mini-site's package has none.
-    const travelBooks = scope ? null : await travelBooksByCountry(this.db)
+    const travelBooksProject = this.context.site.travelBooksProjectId
+    const travelBooks = scope || !travelBooksProject ? null : await travelBooksByCountry(this.db, travelBooksProject)
 
     const output = items.map(item => ({
       id: item.id,
@@ -793,32 +863,4 @@ function parseJson(raw: unknown): unknown | null {
   } catch {
     return null
   }
-}
-
-/**
- * Orders two related records as legacy's link tables returned them: by type,
- * project, country and museum (or institution) as the tables' case-insensitive
- * collation sorts them, then by number as a number. A record with no legacy
- * key goes after those that have one.
- */
-export function compareLegacyLinkOrder(
-  a: string | null | undefined,
-  b: string | null | undefined
-): number {
-  const ka = legacyLinkKey(a)
-  const kb = legacyLinkKey(b)
-  if (!ka || !kb) return ka ? -1 : kb ? 1 : 0
-  for (let i = 0; i < 4; i++) {
-    const textA = ka[i] as string
-    const textB = kb[i] as string
-    if (textA !== textB) return textA < textB ? -1 : 1
-  }
-  return (ka[4] as number) - (kb[4] as number)
-}
-
-function legacyLinkKey(key: string | null | undefined): [string, string, string, string, number] | null {
-  const match = /^mwnf3:(objects|monuments):([^:]+):([^:]+):([^:]+):(\d+)$/.exec(key ?? '')
-  if (!match) return null
-  const [, type, project, country, museum, number] = match as unknown as string[]
-  return [type, project.toUpperCase(), country.toUpperCase(), museum.toUpperCase(), Number(number)]
 }

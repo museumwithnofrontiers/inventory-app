@@ -32,7 +32,7 @@ The site shows every object and monument of its two projects, so there is nothin
 2. Select **Edit translation** at the end of the row.
 3. Correct the texts (**Basic Text**, **Object Details**, **Artist**…), in Markdown, then **Save changes**.
 
-The short description on the sheet is the **Description** of the item's row in the other of the two contexts: for a *Discover Islamic Art* item, its *Explore Islamic Art Collections* row. Edit that row to change it.
+The short description on the sheet is the row's **Short description**. Where that is empty, the site still shows the **Description** of the item's row in the other of the two contexts (for a *Discover Islamic Art* item, its *Explore Islamic Art Collections* row), as the imported items have it.
 
 ### Add an object to an exhibition page (a mini-site)
 
@@ -76,7 +76,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 ## What makes up the site
 
 - **The items**: every object and monument of the two Discover Islamic Art projects, *Discover Islamic Art* and *Explore Islamic Art Collections*. Adding an object to the site means giving it one of these projects; there is no collection to place it in.
-- **The collections**: every collection in those projects' contexts, under **Discover Islamic Art** in the collection tree:
+- **The collections**: every collection under the two projects' root collections in the collection tree, **Discover Islamic Art** and **Explore Islamic Art Collections**, whatever its context. A new theme belongs to the site once it is placed under them:
   - **Virtual Exhibitions** (purpose *Exhibitions root*): each exhibition is a collection of type **Exhibition**, its themes and pages are child collections of type **Theme**;
   - **Artistic Introduction** (purpose *Artistic introduction root*): a collection with its chapters as **Theme** children.
 - **The partners**: the partners taking part in the projects (participations of type **Project**), with a level and **Visible** on ([Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner)). These came with the import and are read-only in the panel: ask the team to change one.
@@ -93,14 +93,15 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 
 | On the site | In the panel |
 |---|---|
-| The item sheet | The item's translation in its project's context; the item's text in the other of the two contexts gives the short description ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
+| The item sheet | The item's translation in its project's context, its **Short description** included; where that is empty, the item's text in the other of the two contexts gives the short description ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
+| The related objects on a sheet, in order | The item's **Links**: monuments first, then objects, each by country, holding partner and name. |
 | The travel book on a sheet (main site) | The first *Islamic Art in the Mediterranean* publication of the item's country. It is chosen by a rule, not linked by hand. |
 | An exhibition's or a theme's texts | The collection's **Translations**: **Title**, **Subtitle**, **Description**, **Introduction**, **Quote**; its visible **Contributors** as credits. |
 | The objects of an exhibition page, in order | The theme's **Items** tab (placements). |
 | The caption of an object on an exhibition page | The placement's texts: **Caption of the item** (**Name**, **Date**, **Dynasty**, **Location**, **Museum**), **Title** and **Description** ([The placement's texts]({{ '/user-manual/master/collections' | relative_url }}#the-placements-texts)). |
 | The picture shown on an exhibition page | The placement's **Picture shown**; alternatives at the same place are **variants**. |
 | Dynasty pages | **Shared Data → Dynasties**: name, also known as, area, history, dates as written, linked items. |
-| Partners | The projects' participations with a level and **Visible** on. A mini-site credits the partners its instance file names. |
+| Partners | The projects' participations with a level and **Visible** on. A partner's **Featured** flag and its **Contacts** tab (in their order) are what the site shows. A mini-site credits the partners its instance file names. |
 
 ## Things to know
 
@@ -110,8 +111,8 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 
 ## Settings outside the panel
 
-- In the mini-site's instance file (`scripts/exporters/instances/islamicart-<name>.json`): the exhibition collection, the partners credited as curators, the legacy address, and the legacy exhibition settings (portal picture, link, display order).
-- The languages of the main site's language switcher are fixed in the exporter (Arabic, German, Greek, English, Spanish, French, Italian, Portuguese, Swedish, Turkish), each kept only if some item is translated in it. A mini-site offers the languages its exhibition has a title in.
+- In the main site's instance file (`scripts/exporters/instances/islamicart.json`): the two projects and their root collections, the Thematic Galleries' root collections, the travel books' project, and the languages of the language switcher (Arabic, German, Greek, English, Spanish, French, Italian, Portuguese, Swedish, Turkish), each kept only if some item is translated in it.
+- In the mini-site's instance file (`scripts/exporters/instances/islamicart-<name>.json`): the exhibition collection and the partners credited as curators. A mini-site offers the languages its exhibition has a title in.
 - The labels, menus and pages of the sites are in their website repositories.
 
 The development team changes them on request.

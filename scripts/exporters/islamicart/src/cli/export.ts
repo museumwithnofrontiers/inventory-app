@@ -6,10 +6,12 @@
  * for consumption by frontend applications (the new Discover Islamic Art site).
  *
  * This exporter is single-purpose: it always exports the Discover Islamic
- * Art dataset — projects ISL (Discover Islamic Art) and EPM (Explore
- * Islamic Art Collections) together, as `@museumwnf/islamicart-data`. The
- * scope is not configurable: ISL and EPM are one dataset, and an ISL-only
- * export would silently drop the EPM project collection and its partners.
+ * Art dataset — the projects Discover Islamic Art and Explore Islamic Art
+ * Collections together, as `@museumwnf/islamicart-data`. Which records those
+ * are is the site's instance file (`scripts/exporters/instances/islamicart.json`,
+ * src/core/site-instance.ts), by inventory id: the two projects are one
+ * dataset, and exporting one alone would silently drop the other's
+ * collection and partners.
  *
  * Usage:
  *   npm run export -- [options]
@@ -32,6 +34,8 @@ import { Command } from 'commander'
 import chalk from 'chalk'
 
 import { Database } from '../core/database.js'
+import { loadSiteSettings } from '../core/site-instance.js'
+import { siteCollectionIds } from '../core/site-tree.js'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import type { ExportContext } from '../core/types.js'
@@ -50,12 +54,11 @@ import { runMinisite } from '../minisite/run.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
-// Dataset identity — hardcoded on purpose. This fork exports exactly one
-// dataset; there are no scope arguments to pass or get wrong. ISL and EPM
-// must always be exported together (see the header comment).
-const SUBDIRECTORY = 'islamicart'
-const PROJECT_KEYS = ['ISL', 'EPM']
-const PACKAGE_NAME = '@museumwnf/islamicart-data'
+// Dataset identity: this fork exports exactly one dataset, the one its
+// instance file names; there are no scope arguments to pass or get wrong.
+const site = loadSiteSettings()
+const SUBDIRECTORY = site.slug
+const PACKAGE_NAME = site.packageName
 
 const program = new Command()
 
@@ -106,7 +109,7 @@ program
     }) => {
       if (options.minisite) {
         try {
-          await runMinisite(options.minisite, options, PROJECT_KEYS)
+          await runMinisite(options.minisite, options, site)
           process.exit(0)
         } catch (err) {
           console.error(chalk.red(`\n${err instanceof Error ? err.message : String(err)}\n`))
@@ -114,14 +117,13 @@ program
         }
       }
       const subdirectory = SUBDIRECTORY
-      const projectKeys = PROJECT_KEYS
       const logger = new Logger('Exporter')
 
       console.log(chalk.bold('='.repeat(70)))
       console.log(chalk.bold.cyan('MWNF STATIC DATA EXPORTER'))
       console.log(chalk.bold('='.repeat(70)))
       console.log(chalk.gray(`Start time:    ${new Date().toISOString()}`))
-      console.log(chalk.gray(`Project keys:  ${projectKeys.join(', ')}`))
+      console.log(chalk.gray(`Projects:      ${site.projectIds.join(', ')}`))
       console.log(chalk.gray(`Subdirectory:  ${subdirectory}`))
       console.log(chalk.gray(`Force:         ${options.force ? 'YES' : 'NO'}`))
       console.log('')
@@ -147,7 +149,7 @@ program
         outputDir,
         dataPackagesDir: resolve(process.cwd(), options.dataPackages),
         packageName: PACKAGE_NAME,
-        projectKeys,
+        description: site.name,
         logger,
         author: process.env['PACKAGE_AUTHOR'],
         license: process.env['PACKAGE_LICENSE'],
@@ -175,17 +177,13 @@ program
         await db.connect()
         console.log(chalk.green('  ✓ Database connected'))
 
-        // Resolve project IDs from the provided backward_compatibility keys
-        logger.info(`Resolving project IDs for: ${projectKeys.join(', ')}`)
-        const projectIds = await db.resolveProjectIds(projectKeys)
-        console.log(chalk.green(`  ✓ Found ${projectIds.length} project(s)`))
-
-        // Resolve context IDs — same keys, but contexts table.
-        // Used to filter item_translations to only the right project context,
-        // excluding explore-context translations that would otherwise overwrite.
-        logger.info(`Resolving context IDs for: ${projectKeys.join(', ')}`)
-        const contextIds = await db.resolveContextIds(projectKeys)
-        console.log(chalk.green(`  ✓ Found ${contextIds.length} context(s)`))
+        // Each project's context (projects.context_id). Used to filter
+        // item_translations to only the right project context, excluding
+        // explore-context translations that would otherwise overwrite.
+        const projectIds = site.projectIds
+        const contextIds = await db.resolveContextIds(projectIds)
+        const collectionIds = await siteCollectionIds(db, site.rootCollectionIds)
+        console.log(chalk.green(`  ✓ Found ${projectIds.length} project(s), ${contextIds.length} context(s), ${collectionIds.length} collection(s)`))
         console.log('')
 
         const context: ExportContext = {
@@ -193,7 +191,8 @@ program
           outputDir,
           projectIds,
           contextIds,
-          projectKeys,
+          site,
+          siteCollectionIds: collectionIds,
           baseUrl: options.baseUrl,
           logger,
         }

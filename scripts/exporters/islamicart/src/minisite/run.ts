@@ -6,6 +6,8 @@ import { assertNoDraftItems } from '../../../shared/drafts.mjs'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import type { ExportContext } from '../core/types.js'
+import type { SiteSettings } from '../core/site-instance.js'
+import { siteCollectionIds } from '../core/site-tree.js'
 import {
   CollectionExporter,
   CountryExporter,
@@ -35,7 +37,7 @@ export interface MinisiteOptions {
  * mini-site never shows is left out: dynasties (its captions print the
  * item's own dynasty text) and timelines.
  */
-export async function runMinisite(ref: string, options: MinisiteOptions, projectKeys: string[]): Promise<void> {
+export async function runMinisite(ref: string, options: MinisiteOptions, site: SiteSettings): Promise<void> {
   const logger = new Logger('Minisite')
   const instance = loadMinisiteInstance(ref)
   const outputBaseDir = resolve(process.cwd(), options.outputDir)
@@ -53,7 +55,7 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
     outputDir,
     dataPackagesDir: resolve(process.cwd(), options.dataPackages),
     packageName: instance.packageName,
-    projectKeys,
+    description: instance.name,
     logger,
     author: process.env['PACKAGE_AUTHOR'],
     license: process.env['PACKAGE_LICENSE'],
@@ -74,9 +76,10 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
     const context: ExportContext = {
       db,
       outputDir,
-      projectIds: await db.resolveProjectIds(projectKeys),
-      contextIds: await db.resolveContextIds(projectKeys),
-      projectKeys,
+      projectIds: site.projectIds,
+      contextIds: await db.resolveContextIds(site.projectIds),
+      site,
+      siteCollectionIds: await siteCollectionIds(db, site.rootCollectionIds),
       baseUrl: options.baseUrl,
       logger,
       scope,

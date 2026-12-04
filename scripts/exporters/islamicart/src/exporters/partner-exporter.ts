@@ -9,7 +9,7 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
+import { mysqlJsonOrder } from '../../../shared/credits.mjs'
 import { itemIdShipped, itemShipped } from '../../../shared/drafts.mjs'
 
 interface PartnerRow {
@@ -22,6 +22,7 @@ interface PartnerRow {
   longitude: string | null
   map_zoom: number | null
   monument_item_id: string | null
+  featured: number | boolean | null
 }
 
 interface PartnerTranslationRow {
@@ -30,6 +31,9 @@ interface PartnerTranslationRow {
   name: string
   description: string | null
   city_display: string | null
+  address_line_1: string | null
+  address_line_2: string | null
+  postal_code: string | null
   address_notes: string | null
   contact_website: string | null
   contact_phone: string | null
@@ -38,17 +42,19 @@ interface PartnerTranslationRow {
   extra: unknown
 }
 
-// Shape written by the importer's museum/institution transformers into
-// partner_translations.extra. Contact persons, extra URLs and the portal flag
-// are legacy fields on the museum/institution row itself (not per-language),
-// so the same values are duplicated across every language row for a given
-// partner.
+// What is left of the importer's legacy fields in partner_translations.extra:
+// the extra URLs of a partner whose links (M16 F3) are not imported yet.
 interface PartnerExtraFields {
-  contact_person_1?: PartnerContactPerson
-  contact_person_2?: PartnerContactPerson
   urls?: PartnerUrl[]
-  /** Legacy `museums.portal_display` / `institutions.portal_display` — 'y' drives the home page featured strip. */
-  portal_display?: string
+}
+
+interface PartnerContactRow {
+  partner_id: string
+  name: string | null
+  title: string | null
+  email: string | null
+  phone: string | null
+  fax: string | null
 }
 
 interface PartnerImageRow {
@@ -72,7 +78,7 @@ interface PartnerLogoRow {
 interface PartnerLevelRow {
   partner_id: string
   level: string | null
-  project_id: string
+  collection_id: string
 }
 
 // The exported item set this partner shape's item_count sums over mirrors
@@ -100,6 +106,11 @@ export class PartnerExporter extends BaseExporter {
     this.logger.info('Exporting partners.json...')
 
     const ph = this.placeholders(this.projectIds.length)
+    // Each project's participations are on its root collection (the instance
+    // file's `root_collection_ids`, in the projects' order).
+    const rootIds = this.context.site.rootCollectionIds
+    const rootPh = this.placeholders(rootIds.length)
+    const projectByRoot = new Map(rootIds.map((id, i) => [id, this.projectIds[i] as string]))
 
     // Partners listed in the curated legacy hierarchy (partner_museums/partner_institutions
     // and their associated/minor tiers, imported into collection_partner) for these projects.
@@ -122,28 +133,26 @@ export class PartnerExporter extends BaseExporter {
     const partners = await this.db.query<PartnerRow>(
       scope
         ? `SELECT p.id, p.type, p.internal_name, p.backward_compatibility,
-                  p.country_id, p.latitude, p.longitude, p.map_zoom,
+                  p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured,
                   CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id
            FROM partners p
            WHERE p.id IN (${this.placeholders(Math.max(scope.partnerIds.length, 1))})
            ORDER BY p.type, p.internal_name`
         : `SELECT DISTINCT p.id, p.type, p.internal_name, p.backward_compatibility,
-              p.country_id, p.latitude, p.longitude, p.map_zoom,
+              p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured,
               CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id
        FROM partners p
        WHERE EXISTS (
          SELECT 1
          FROM collection_partner cp
-         JOIN collections c ON c.id = cp.collection_id
-         JOIN projects proj ON proj.context_id = c.context_id
          WHERE cp.collection_type = 'project'
            AND cp.visible = true
            AND cp.level IS NOT NULL
            AND cp.partner_id = p.id
-           AND proj.id IN (${ph})
+           AND cp.collection_id IN (${rootPh})
        )
        ORDER BY p.type, p.internal_name`,
-      scope ? (scope.partnerIds.length > 0 ? scope.partnerIds : ['']) : this.projectIds
+      scope ? (scope.partnerIds.length > 0 ? scope.partnerIds : ['']) : rootIds
     )
 
     if (partners.length === 0) {
@@ -156,13 +165,13 @@ export class PartnerExporter extends BaseExporter {
     const partnerPh = this.placeholders(partnerIds.length)
     const langCodeMap = await this.buildLangCodeMap()
 
-    const [partnerTranslations, images, logos, levels, itemCounts] = await Promise.all([
+    const [translations, images, logos, levels, itemCounts, contacts] = await Promise.all([
       this.db.query<PartnerTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical (also makes the "first row wins" extra-fields pick below deterministic).
-        `SELECT partner_id, language_id, name, description, city_display, address_notes,
-                contact_website, contact_phone, contact_fax, contact_email_general, extra,
-                ${partnerColumnsSelect('partner_translations')}
+        `SELECT partner_id, language_id, name, description, city_display,
+                address_line_1, address_line_2, postal_code, address_notes,
+                contact_website, contact_phone, contact_fax, contact_email_general, extra
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -190,16 +199,14 @@ export class PartnerExporter extends BaseExporter {
         // Row order is unspecified; sorted so `project_uuids` is byte-identical
         // across two exports of one database (levelMap's "most prominent tier"
         // pick is already order-independent by rank).
-        `SELECT cp.partner_id, cp.level, proj.id AS project_id
+        `SELECT cp.partner_id, cp.level, cp.collection_id
          FROM collection_partner cp
-         JOIN collections c ON c.id = cp.collection_id
-         JOIN projects proj ON proj.context_id = c.context_id
          WHERE cp.collection_type = 'project'
            AND cp.visible = true
-           AND proj.id IN (${ph})
+           AND cp.collection_id IN (${rootPh})
            AND cp.partner_id IN (${partnerPh})
-         ORDER BY cp.partner_id, proj.id`,
-        [...this.projectIds, ...partnerIds]
+         ORDER BY cp.partner_id, cp.collection_id`,
+        [...rootIds, ...partnerIds]
       ),
       // Same item type/project scope as items.json (ItemExporter) — item_count
       // is meant to answer "how many of the shipped items does this partner
@@ -214,8 +221,22 @@ export class PartnerExporter extends BaseExporter {
          GROUP BY partner_id`,
         [...this.projectIds, ...partnerIds]
       ),
+      // The partner's contact persons (partner_contacts), in their order.
+      this.db.query<PartnerContactRow>(
+        `SELECT partner_id, name, title, email, phone, fax
+         FROM partner_contacts
+         WHERE partner_id IN (${partnerPh})
+         ORDER BY partner_id, display_order, id`,
+        partnerIds
+      ),
     ])
-    const translations = restorePartnerColumns(partnerTranslations)
+    const contactMap = new Map<string, PartnerContactPerson[]>()
+    for (const row of contacts) {
+      const person = contactPerson(row)
+      if (!person) continue
+      if (!contactMap.has(row.partner_id)) contactMap.set(row.partner_id, [])
+      contactMap.get(row.partner_id)!.push(person)
+    }
 
     // The partner each member belongs to in these projects (legacy's associated
     // partners): the project-tier row's parent_partner_id (M16 J2).
@@ -230,7 +251,7 @@ export class PartnerExporter extends BaseExporter {
 
     // partner_id -> lang_code -> fields
     const translationMap = new Map<string, Record<string, Record<string, string | null>>>()
-    // partner_id -> extra JSON fields (contact persons, extra URLs, portal flag)
+    // partner_id -> what is left of legacy's fields in extra (extra URLs)
     // — same across languages, so the first row seen wins.
     // The partner's other websites: its links since M16 F3 (`extra.urls` before).
     const websites = await partnerWebsites((sql, params) => this.db.query(sql, params), partnerIds)
@@ -244,6 +265,9 @@ export class PartnerExporter extends BaseExporter {
           description: t.description,
           city: t.city_display,
           address: t.address_notes,
+          address_line_1: t.address_line_1,
+          address_line_2: t.address_line_2,
+          postal_code: t.postal_code,
           website: t.contact_website,
           phone: t.contact_phone,
           fax: t.contact_fax,
@@ -300,14 +324,18 @@ export class PartnerExporter extends BaseExporter {
     // Partners by project the same way legacy keeps separate pages per
     // project (pm_partner_list.php vs pm_partner_list_eiac.php).
     const projectUuidsMap = new Map<string, Set<string>>()
-    for (const row of levels) {
+    // By partner, then by project id, so `project_uuids` reads alike across exports.
+    const projectOf = (row: PartnerLevelRow): string => projectByRoot.get(row.collection_id) as string
+    const byPartnerThenProject = (a: PartnerLevelRow, b: PartnerLevelRow): number =>
+      a.partner_id !== b.partner_id ? (a.partner_id < b.partner_id ? -1 : 1) : projectOf(a) < projectOf(b) ? -1 : projectOf(a) > projectOf(b) ? 1 : 0
+    for (const row of [...levels].sort(byPartnerThenProject)) {
       if (!row.level) continue
       const current = levelMap.get(row.partner_id)
       if (!current || (LEVEL_RANK[row.level] ?? 99) < (LEVEL_RANK[current] ?? 99)) {
         levelMap.set(row.partner_id, row.level)
       }
       if (!projectUuidsMap.has(row.partner_id)) projectUuidsMap.set(row.partner_id, new Set())
-      projectUuidsMap.get(row.partner_id)!.add(row.project_id)
+      projectUuidsMap.get(row.partner_id)!.add(projectOf(row))
     }
 
     const output: Partner[] = partners.map(p => ({
@@ -325,10 +353,10 @@ export class PartnerExporter extends BaseExporter {
       item_count: itemCountMap.get(p.id) ?? 0,
       // Legacy `showOnPortal`. The home page shows a random subset of the
       // featured partners, so the package ships the flag and the viewer picks.
-      featured: extraMap.get(p.id)?.portal_display?.toLowerCase() === 'y',
+      featured: p.featured === true || Number(p.featured) === 1,
       // Same derivation as each item's languages in items.json
       languages: Object.keys(translationMap.get(p.id) ?? {}).sort(),
-      contact_persons: contactPersons(extraMap.get(p.id)),
+      contact_persons: contactMap.get(p.id) ?? [],
       additional_urls: websites.get(p.id) ?? extraMap.get(p.id)?.urls ?? [],
       images: imageMap.get(p.id) ?? [],
       logos: logoMap.get(p.id) ?? [],
@@ -359,15 +387,17 @@ function parseJson<T>(raw: unknown): T | null {
 }
 
 /**
- * The partner's contact persons in legacy order (person 1 first), leaving
- * out the ones it doesn't have - the way DXA's API builds `contactPerson`.
- * A list keeps that order visible once one of the two is missing, which two
- * nullable keys can't.
+ * One contact person, with only the fields it has, in the key order the
+ * package has always shipped them in (MySQL's JSON key order); null for a
+ * contact with none.
  */
-function contactPersons(extra: PartnerExtraFields | undefined): PartnerContactPerson[] {
-  return [extra?.contact_person_1, extra?.contact_person_2].filter(
-    (person): person is PartnerContactPerson => person != null
-  )
+export function contactPerson(row: Omit<PartnerContactRow, 'partner_id'>): PartnerContactPerson | null {
+  const fields: Record<string, string> = {}
+  for (const key of ['name', 'title', 'email', 'phone', 'fax'] as const) {
+    const value = row[key]
+    if (typeof value === 'string') fields[key] = value
+  }
+  return Object.keys(fields).length > 0 ? (mysqlJsonOrder(fields) as PartnerContactPerson) : null
 }
 
 /**
