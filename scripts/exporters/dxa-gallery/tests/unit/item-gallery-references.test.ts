@@ -150,6 +150,17 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     expect(references.map(r => r.site)).toEqual(['carpets', 'glass'])
   })
 
+  it("links each reference's site home (`url`, as the hub ships it) and the item's page there (`item_url`)", async () => {
+    const db = stubDb({ galleries: [galleryRow(WITH_SITE, 'Glass')] })
+    const ctx = context(db)
+    ctx.homeSites = { byProject: new Map(), bySiteCollection: new Map([[WITH_SITE, 'glass']]), exhibitionSites: new Map() }
+    await new ItemExporter(ctx).export()
+
+    const [reference] = readItem().gallery_references as Array<Record<string, string>>
+    expect(reference!.url).toMatch(/\/glass\/#\/$/)
+    expect(reference!.item_url).toMatch(/\/glass\/#\/item\/item-a$/)
+  })
+
   it("exports a Sharing History record's artist in each language and on the item", async () => {
     const db = stubDb({
       translations: [
