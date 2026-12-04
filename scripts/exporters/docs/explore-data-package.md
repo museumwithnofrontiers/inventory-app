@@ -12,23 +12,25 @@ it for the why of every rule below.
 
 ## Scope
 
-Explore is no project. Its collections live in the Explore context under the
-site root (purpose `explore-root`), and most of its monuments are other
+Explore is no project. Its collections live under the site root (purpose
+`explore-root`), in the root's context (the Explore context), and most of its monuments are other
 databases' records that Explore's locations, themes and itineraries point at
 (decision D3). So the scope (`src/core/scope.ts`) is:
 
 - **the collection tree** under the site root, as legacy shows it:
-  - a theme only when its English translation's `legacy_status` is `e`: the
-    6 live thematic cycles, of 11;
+  - a theme unless it is a draft (the model's Draft; legacy's live thematic
+    cycles are the 6 of 11 not in Draft);
   - an itinerary only when it is Explore's own (`extra.explore_itinerary`),
     never the old site's (`mwnf3_explore:old_itinerary:*`);
   - under the itineraries root, a thematic itinerary (legacy type 4), and a
-    location route (types 1–3) only when it is linked to a location
-    (`location_ids`): legacy reaches a route from its location's page;
+    location route (types 1–3) only when it links to a location
+    (`collection_collection` kind `location`): legacy reaches a route from
+    its location's page;
   - a hidden collection hides its whole subtree;
 - **the Travels locations the historical backgrounds show** (G10, #2156): a
   location's background is their introduction, and they are no part of the
-  Explore tree, so they ship after it, reached by their key;
+  Explore tree, so they ship after it, reached by their
+  `historical_background` link (`collection_collection`);
 - **the items**: the members of those collections, their own details
   (legacy's "Special Features") and the records they link to (their
   "Virtual Museum", Travels and Sharing History related content), one hop out.
@@ -71,9 +73,10 @@ with the differences below.
 - `site.names`: the Explore root's title per language: legacy's dictionary
   word `explore_mwnf` ("EXPLORE with MWNF"), in English, Spanish and Italian
   (G14, #2163).
-- `projects`: the projects the shipped items belong to (Discover Islamic Art,
-  Discover Baroque Art, Sharing History). Travels records and native Explore
-  monuments belong to none. Each names its `home_site`, the slug of the
+- `projects`: the projects the shipped items belong to, by id (Discover
+  Islamic Art, Discover Baroque Art, Sharing History, and the Exhibition
+  Trails projects of the Travels records, such as Islamic Art in the
+  Mediterranean). Native Explore monuments belong to none. Each names its `home_site`, the slug of the
   instance file that lists the project in its `project_ids`, or null: the
   "MWNF Database Search" opens such a record on that site's item page, as
   legacy opened it on its own site (#2424).
@@ -94,6 +97,19 @@ first named: their parents are not shipped, so no walk of the tree reaches
 them. Each record adds `map_zoom` and `extra` to the standalone shape, and
 each membership in `items` keeps its `extra`: Explore keeps its structure
 there.
+
+Pass 1 (legacy-free) adds, on every collection record, the same relations as
+the model holds them, by id, for the site to read instead of the legacy lists
+in `extra` (which go once it does):
+
+- `related`: the collections it links to, by kind (`location`, `territory`,
+  `theme`, `additional_region`, `historical_background`), each list in its
+  display order and holding only shipped collections; `{}` for none. It is
+  the language-neutral twin of the English text's `location_ids`,
+  `territory_ids`, `theme_ids`, `additional_regions` and of the collection's
+  `historical_background`.
+- `countries`: its countries (`collection_country`) by ISO-3 id, in display
+  order: the twin of `country_ids`, which holds legacy two-letter codes.
 
 | Where | `extra` key | What it is |
 |---|---|---|
@@ -175,7 +191,10 @@ shows when a monument is the museum.
 ## glossary.json, countries.json, languages.json
 
 As in every package. The glossary is the entries a spelling of the shipped
-items or collections references.
+items or collections references. A country is keyed by its ISO-3 `id`;
+`iso2` is its ISO 3166-1 alpha-2 code, derived from that id (pass 1). `code`
+is legacy's two-letter code, which differs from ISO for 37 countries (`gbr`:
+`uk`, not `gb`) and is kept only while the site still reads it.
 
 ## Numbers (staging, 2026-09-29)
 

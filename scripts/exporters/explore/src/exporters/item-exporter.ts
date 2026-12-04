@@ -368,7 +368,9 @@ export class ItemExporter extends BaseExporter {
       // ThgGalleryMwnf3{Object,Monument}Importer (phase-10) attaching the item
       // to the gallery's own `collection_item` row. THG's own collection tree
       // is intentionally never exported (out of scope, separate site) — this
-      // is a lightweight, scoped-by-prefix lookup, not a full THG export.
+      // is a lightweight lookup of the galleries and exhibitions under the
+      // Thematic Galleries roots (purposes `galleries-root` and
+      // `exhibitions-root` of that site's context), not a full THG export.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
@@ -376,7 +378,17 @@ export class ItemExporter extends BaseExporter {
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           AND c.type IN ('gallery', 'exhibition')
+           AND c.id IN (
+             WITH RECURSIVE thg (id) AS (
+               SELECT r.id FROM collections r
+               WHERE r.purpose IN ('galleries-root', 'exhibitions-root')
+                 AND r.context_id = (SELECT g.context_id FROM collections g WHERE g.purpose = 'galleries-root' LIMIT 1)
+               UNION ALL
+               SELECT child.id FROM collections child JOIN thg ON child.parent_id = thg.id
+             )
+             SELECT id FROM thg
+           )
          ORDER BY ci.item_id, c.internal_name, c.id`,
         itemIds,
       ),

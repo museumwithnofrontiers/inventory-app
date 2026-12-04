@@ -180,12 +180,11 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectTitleRow>(
         // Row order is unspecified; sorted so each project's `name` key order
         // is byte-identical across two exports of one database.
-        `SELECT p.id AS project_id, ct.language_id, ct.title
-         FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
-         JOIN collection_translations ct ON ct.collection_id = c.id
-         WHERE p.id IN (${ph})
-         ORDER BY p.id, ct.language_id`,
+        // A project's name is its own translation (`project_translations`).
+        `SELECT pt.project_id, pt.language_id, pt.name AS title
+         FROM project_translations pt
+         WHERE pt.project_id IN (${ph})
+         ORDER BY pt.project_id, pt.language_id`,
         projectIds
       ),
     ])

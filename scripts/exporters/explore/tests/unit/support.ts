@@ -17,7 +17,7 @@ export function scopeWith(overrides: Partial<ExploreScope> = {}): ExploreScope {
     collectionIds: ['root'],
     itemIds: [],
     projectIds: [],
-    museumKeys: [],
+    museumIds: [],
     contextIds: ['explore-context'],
     ...overrides,
   }

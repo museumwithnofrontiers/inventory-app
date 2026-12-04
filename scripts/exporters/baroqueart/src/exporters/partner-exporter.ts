@@ -31,6 +31,9 @@ interface PartnerTranslationRow {
   description: string | null
   city_display: string | null
   address_notes: string | null
+  address_line_1: string | null
+  address_line_2: string | null
+  postal_code: string | null
   contact_website: string | null
   contact_phone: string | null
   contact_fax: string | null
@@ -60,7 +63,6 @@ interface PartnerImageRow {
   display_order: number
   copyright: string | null
   photographer: string | null
-  extra: unknown
 }
 
 interface PartnerLogoRow {
@@ -163,6 +165,7 @@ export class PartnerExporter extends BaseExporter {
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical (also makes the "first row wins" extra-fields pick below deterministic).
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
+                address_line_1, address_line_2, postal_code,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
                 ${partnerColumnsSelect('partner_translations')}
          FROM partner_translations
@@ -171,7 +174,7 @@ export class PartnerExporter extends BaseExporter {
         partnerIds
       ),
       this.db.query<PartnerImageRow>(
-        `SELECT partner_id, path, alt_text, display_order, copyright, photographer, extra
+        `SELECT partner_id, path, alt_text, display_order, copyright, photographer
          FROM partner_images
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, display_order`,
@@ -247,6 +250,11 @@ export class PartnerExporter extends BaseExporter {
           description: t.description,
           city: t.city_display,
           address: t.address_notes,
+          // The structured address (the panel's Address fields), next to the
+          // legacy free-text `address` (additive; omitted when empty).
+          address_line_1: t.address_line_1,
+          address_line_2: t.address_line_2,
+          postal_code: t.postal_code,
           website: t.contact_website,
           phone: t.contact_phone,
           fax: t.contact_fax,
@@ -271,14 +279,13 @@ export class PartnerExporter extends BaseExporter {
     const imageMap = new Map<string, PartnerImage[]>()
     for (const img of images) {
       if (!imageMap.has(img.partner_id)) imageMap.set(img.partner_id, [])
-      const extra = img.extra ? parseJson<{ photographer?: string; copyright?: string }>(img.extra) : null
       imageMap.get(img.partner_id)!.push({
         url: this.imageUrl(img.path),
         alt_text: img.alt_text,
         display_order: img.display_order,
-        photographer: img.photographer ?? extra?.photographer ?? null,
+        photographer: img.photographer ?? null,
         // The column holds legacy's text with the mark the burn adds (M16 I4, #2659).
-        copyright: extra?.copyright ?? withoutCopyrightMark(img.copyright),
+        copyright: withoutCopyrightMark(img.copyright),
       })
     }
 
