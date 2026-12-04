@@ -45,6 +45,8 @@ interface ItemTranslationRow {
   name: string
   alternate_name: string | null
   description: string | null
+  /** The row's own Short description column (kept apart from the `extra` restore). */
+  own_short_description: string | null
   type: string | null
   holder: string | null
   owner: string | null
@@ -196,7 +198,7 @@ export class ItemExporter extends BaseExporter {
       // byte-identical (also fixes which row `rows[0]` picks below when an
       // item's own context is not among its translation rows).
       `SELECT it.item_id, it.language_id, it.context_id,
-              it.name, it.alternate_name, it.description,
+              it.name, it.alternate_name, it.description, it.short_description AS own_short_description,
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
@@ -239,7 +241,9 @@ export class ItemExporter extends BaseExporter {
        JOIN items parent ON parent.id = pic.parent_id
        WHERE pic.type = 'picture'
          -- The monument's own pictures, which carry its project. Explore's pictures
-         -- of the same monument (its record merged into this one) are Explore's.
+         -- of the same monument (its record merged into this one) are Explore's,
+         -- including the 13 imported with no project; a picture added in the panel
+         -- needs its monument's project (pass 2: the panel pre-fills it).
          AND pic.project_id <=> parent.project_id
          -- A picture legacy names without a file: its gallery shows nothing for it.
          AND ii.path <> ''
@@ -407,7 +411,9 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
-        short_description: otherRow?.description ?? null,
+        // The text's own Short description, else (as before) another
+        // context's description.
+        short_description: ownRow.own_short_description ?? otherRow?.description ?? null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
