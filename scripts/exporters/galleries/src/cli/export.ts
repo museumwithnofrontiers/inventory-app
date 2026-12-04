@@ -23,7 +23,7 @@ import { Database } from '../core/database.js'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import { loadHomeSites, loadSiteCollectionIds } from '../core/instance.js'
-import { loadSites, siteOf } from '../../../shared/sites.mjs'
+import { loadSites, siteLink, siteOf } from '../../../shared/sites.mjs'
 import type { ExportContext } from '../core/types.js'
 import {
   ManifestExporter,
@@ -54,10 +54,25 @@ const PACKAGE_NAME = '@museumwnf/galleries-data'
 const HUB_COLLECTION_ID = '8c8fbadc-b7ac-5ffc-8285-4c1ebb23dd98'
 const PARTNER_PROJECT_ID = 'a0817323-79ca-53fc-95ac-9f65ee2fcbac'
 
-/** Each site collection's website address, from the instance files (`shared/sites.mjs`). */
+/**
+ * Each site collection's website home page, from the instance files
+ * (`shared/sites.mjs`), in the hash-route form the websites use: the same
+ * `url` the dxa-gallery packages ship (pass1 shared contract).
+ */
 function siteUrls(bySiteCollection: ReadonlyMap<string, string>): Map<string, string> {
   const sites = loadSites()
-  return new Map([...bySiteCollection].map(([collectionId, slug]) => [collectionId, `${siteOf(slug, sites).origin}/`]))
+  return new Map([...bySiteCollection].map(([collectionId, slug]) => [collectionId, `${siteOf(slug, sites).origin}/#/`]))
+}
+
+/** An item's page on a site collection's website, as the dxa-gallery packages ship `item_url`. */
+function itemUrls(bySiteCollection: ReadonlyMap<string, string>): (collectionId: string, itemId: string) => string | null {
+  const sites = loadSites()
+  return (collectionId, itemId) => {
+    const slug = bySiteCollection.get(collectionId)
+    if (!slug) return null
+    const site = siteOf(slug, sites)
+    return siteLink(site, site.itemPath, itemId).url
+  }
 }
 
 const program = new Command()
@@ -186,6 +201,7 @@ program
           itemOwnContextIds: ownContextIds,
           homeSites,
           siteUrlByCollection: siteUrls(homeSites.bySiteCollection),
+          itemUrlOf: itemUrls(homeSites.bySiteCollection),
           baseUrl: options.baseUrl,
           logger,
         }

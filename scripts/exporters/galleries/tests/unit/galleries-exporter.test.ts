@@ -137,7 +137,7 @@ describe('GalleriesExporter', () => {
         backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
         slug: 'carpets',
         legacy_host: 'https://carpets.museumwnf.org',
-        url: 'https://example.test/carpets/',
+        url: 'https://example.test/carpets/#/',
         names: { en: 'Carpets', fr: 'Tapis' },
         languages: ['en', 'fr'],
         image_path: 'thematic_gallery/thg_galleries/x/1.jpg',

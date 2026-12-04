@@ -140,7 +140,7 @@ Every gallery under the galleries root that legacy shows, as an array:
     "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:4",
     "slug": "amulets_and_talismans",          // legacy key, verbatim
     "legacy_host": "https://amulets.museumwnf.org",
-    "url": "https://museumwithnofrontiers.github.io/amulets/",
+    "url": "https://museumwithnofrontiers.github.io/amulets/#/",
     "names": { "en": "Amulets and Talismans", "ar": "…" },
     "languages": ["ar", "en", "es", "fr"],     // the gallery's UI languages
     "image_path": "thematic_gallery/thg_galleries/4/1.jpg",
@@ -179,13 +179,19 @@ package's `gallery.json`.
   without an importer change. If a curated order ever diverges from
   alphabetical, importing `sort_order` becomes a story of its own.
 
-**Links:** `url` is the gallery's website, ready to link: its instance
-file's `origin`, else its GitHub Pages address, with a trailing slash
-(`shared/sites.mjs`). The website links it as it comes, with no knowledge
+**Links:** `url` is the gallery's website home page, ready to link: its
+instance file's `origin`, else its GitHub Pages address, in the hash-route
+form `<origin>/#/` (`shared/sites.mjs`), the same `url` the dxa-gallery
+packages ship. The website links it as it comes, with no knowledge
 of hosts. `legacy_host` is legacy's host, kept until the website no longer
 reads it (pass 1: additive first, removed in a later release).
 
-Each item's `gallery_references[]` carries the same `url` beside `site`.
+Each item's `gallery_references[]` carries the same `url` beside `site`,
+and `item_url`, the item's own page on that website (the instance file's
+`item_path`, `siteLink`), which the shared item sheet links. Each item also
+carries `details`, its details with their names per language
+(`[{ id, internal_name, display_order, names }]`, `[]` when none), in the
+dxa-gallery packages' shape; no viewer reads them yet.
 
 **Featured:** `featured` keeps its documented meaning (`featured = 'A'`),
 but the hub's featured block reproduces legacy's actual behaviour: 4
@@ -265,7 +271,10 @@ has no legacy address and is not listed. Staging: 8 partners, 199 objects.
 
 The countries of the partners, 8 today, with their translations: the
 partners page groups by country name. The shape is `dxa-gallery`'s
-`countries.json`, scoped to partner countries only.
+`countries.json`, scoped to partner countries only. Each country carries
+`iso_code`, its lower-case ISO 3166-1 alpha-2 code derived from the ISO-3
+`id` (`shared/iso-codes.mjs`), beside the legacy `code`, which stays until
+the shared viewer no longer reads it.
 
 ## languages.json
 

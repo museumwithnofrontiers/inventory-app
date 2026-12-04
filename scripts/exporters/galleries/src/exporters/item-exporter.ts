@@ -159,6 +159,14 @@ interface ItemItemLinkRow {
   justification: string | null
 }
 
+/** One detail of an object, as the dxa-gallery packages ship it. */
+interface DetailEntry {
+  id: string
+  internal_name: string
+  display_order: number | null
+  names: Record<string, string>
+}
+
 interface ItemGalleryRow {
   item_id: string
   collection_id: string
@@ -494,6 +502,7 @@ export class ItemExporter extends BaseExporter {
     }
 
     const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
+    const detailMap = await this.buildDetailMap(langCodeMap)
     // A draft gallery or exhibition (or one under a draft) is on no site: not listed (M17 B3).
     const draftCollections = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
     const galleryMap = this.buildGalleryMap(galleryLinks.filter(row => !draftCollections.has(row.collection_id)))
@@ -530,6 +539,9 @@ export class ItemExporter extends BaseExporter {
       // Legacy's "On display in → Exhibition(s)": see exhibition-references.ts.
       exhibition_references: exhibitionMap.get(item.id) ?? [],
       languages: Object.keys(translationMap.get(item.id) ?? {}).sort(),
+      // An object's details, each named per language (pass 1, I16): the same
+      // shape as the dxa-gallery packages; no viewer reads them yet.
+      details: detailMap.get(item.id) ?? [],
     }))
 
     await this.writeJson('items.json', output)
@@ -669,6 +681,50 @@ export class ItemExporter extends BaseExporter {
    * gallery is one of them: legacy's "On display in" named every gallery the
    * item is in, the one showing it included.
    */
+  /**
+   * A member's details, each with its name per language (the detail's own
+   * Project's context first, as for a member) and its display order. The
+   * same query as the dxa-gallery exporter's.
+   */
+  private async buildDetailMap(langCodeMap: Map<string, string>): Promise<Map<string, DetailEntry[]>> {
+    const result = new Map<string, DetailEntry[]>()
+    const rows = await this.db.query<{
+      id: string
+      parent_id: string
+      internal_name: string
+      display_order: number | null
+      language_id: string | null
+      name: string | null
+    }>(
+      // Sorted so two exports of one database are byte-identical, and so the
+      // detail's own project's context row comes first in each language.
+      `SELECT d.id, d.parent_id, d.internal_name, d.display_order, it.language_id, it.name
+       FROM items d
+       LEFT JOIN projects p ON p.id = d.project_id
+       LEFT JOIN item_translations it ON it.item_id = d.id AND ${textShipped('it')}
+       WHERE d.type = 'detail'
+         AND d.parent_id IN (${this.placeholders(this.memberItemIds.length)})
+         AND ${itemShipped('d')}
+       ORDER BY d.parent_id, d.display_order, d.id, it.language_id,
+                CASE WHEN it.context_id = p.context_id THEN 0 ELSE 1 END, it.context_id`,
+      this.memberItemIds
+    )
+    const byId = new Map<string, DetailEntry>()
+    for (const row of rows) {
+      let entry = byId.get(row.id)
+      if (!entry) {
+        entry = { id: row.id, internal_name: row.internal_name, display_order: row.display_order, names: {} }
+        byId.set(row.id, entry)
+        const bucket = result.get(row.parent_id)
+        if (bucket) bucket.push(entry)
+        else result.set(row.parent_id, [entry])
+      }
+      const code = row.language_id ? langCodeMap.get(row.language_id) : undefined
+      if (code && row.name && !(code in entry.names)) entry.names[code] = row.name
+    }
+    return result
+  }
+
   private buildGalleryMap(rows: ItemGalleryRow[]): Map<string, unknown[]> {
     const result = new Map<string, unknown[]>()
     for (const row of rows) {
@@ -691,6 +747,8 @@ export class ItemExporter extends BaseExporter {
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,
         // That website's address, ready to link (pass 1, I9).
         url: this.context.siteUrlByCollection.get(row.collection_id) ?? null,
+        // The item's own page on that website, which the shared item sheet links.
+        item_url: this.context.itemUrlOf(row.collection_id, row.item_id),
         name: row.title ?? row.internal_name,
       }
       const bucket = result.get(row.item_id)
