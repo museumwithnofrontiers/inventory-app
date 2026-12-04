@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, rollback, settingsFingerprint } from '../loader.mjs'
+import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, rollback, settingsFingerprint } from '../loader.mjs'
 import { LOADER_KEY, SEARCH_KEY } from '../keys.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -176,15 +176,30 @@ test('rollback swaps the previous version back, and refuses when there is none',
 })
 
 test('settings expand every texts.* field to each language, with its locale', () => {
-  const s = expandSettings(SETTINGS, ['ar', 'en'])
+  const s = expandSettings(SETTINGS, ['ar', 'en'], { ar: 'ara', en: 'eng' })
   assert.deepEqual(s.searchableAttributes.slice(0, 4), ['texts.ar.name', 'texts.en.name', 'texts.ar.names', 'texts.en.names'])
   assert.ok(s.searchableAttributes.includes('mwnf_reference'))
   assert.deepEqual(s.localizedAttributes, [
     { attributePatterns: ['texts.ar.*'], locales: ['ara'] },
     { attributePatterns: ['texts.en.*'], locales: ['eng'] },
   ])
-  assert.deepEqual(s.typoTolerance.disableOnAttributes, ['mwnf_reference', 'owner_reference', 'backward_compatibility', 'id'])
+  assert.deepEqual(s.typoTolerance.disableOnAttributes, ['mwnf_reference', 'owner_reference', 'id'])
   assert.equal(s.pagination.maxTotalHits, 1000)
+})
+
+test('each language gets the locale of its ISO 639-3 id, as Meilisearch names it', () => {
+  const manifest = {
+    language_details: [
+      { code: 'ar', id: 'ara', name: 'العربية' },
+      { code: 'fa', id: 'fas', name: 'فارسی' },
+      { code: 'sv', id: 'swe', name: 'svenska' },
+      { code: 'zh', id: 'zho', name: '中文' },
+      { code: 'mt', id: 'mlt', name: 'Malti' },
+    ],
+  }
+  // Maltese has no Meilisearch locale: it is left to detection.
+  assert.deepEqual(localesOf(manifest, SETTINGS.locale_overrides), { ar: 'ara', fa: 'pes', sv: 'swe', zh: 'cmn' })
+  assert.deepEqual(localesOf({ languages: ['en'] }, SETTINGS.locale_overrides), {})
 })
 
 test('the public key can only search the items index', () => {
