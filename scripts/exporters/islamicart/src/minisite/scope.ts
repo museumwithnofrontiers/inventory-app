@@ -64,7 +64,6 @@ export async function resolveScope(db: Query, instance: MinisiteInstance): Promi
   return {
     key: instance.slug,
     rootCollectionId: root.id,
-    legacyUrl: instance.legacyUrl,
     parentKey: instance.parent,
     collectionIds,
     itemIds: [...itemIds].sort(),

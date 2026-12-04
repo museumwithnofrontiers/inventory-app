@@ -22,12 +22,30 @@ npm run export -- `
   --base-url https://inventory.metanull.eu
 ```
 
-The dataset scope is hardcoded — this exporter is single-purpose and takes
-no scope arguments: it always exports the projects `ISL` (Discover Islamic
-Art) **and** `EPM` (Explore Islamic Art Collections) together as
-`@museumwnf/islamicart-data`. They are one dataset: an ISL-only export would
-silently drop the EPM project collection and its partners, which is exactly why the keys are not configurable.
-`manifest.json` always lists `"projectKeys": ["ISL", "EPM"]`.
+The site is named by inventory ids, not legacy keys: the exporter takes no
+scope arguments and reads its instance file,
+[`../instances/islamicart.json`](../instances/islamicart.json)
+(`src/core/site-instance.ts`). It always exports the projects Discover Islamic
+Art **and** Explore Islamic Art Collections together as
+`@museumwnf/islamicart-data`; they are one dataset, and the instance file
+lists both (`project_ids`, the primary one first, which is what
+`manifest.json`'s `projectIds` lists).
+
+What the file names, and what the exporter reads from it (pass 1 of the
+legacy-free exporter):
+
+| Field | Read for |
+|---|---|
+| `project_ids` | the items, partners' projects, the project names (`project_translations`) |
+| `root_collection_ids` | one per project, in the same order: the site's collections are these and every collection below them (`src/core/site-tree.ts`); collections, timelines and glossary are scoped to that tree, and the partners to their participations on the roots |
+| `languages` | the ISO 639-3 ids the language switcher may offer (`manifest.site.languages`), where the items carry them |
+| `thematic_gallery_root_ids` | an item sheet's Thematic Galleries: the children of these collections that place the item |
+| `travel_books_project_id` | the project whose publications are the "Related MWNF Travel Book" |
+| `unlinked_timelines`, `dynasty_glossary` | ship the country timelines that belong to no collection, and the glossary terms the dynasty texts link |
+
+The exporter computes on ISO 639-3 / ISO 3166-1 alpha-3 ids; the two-letter
+codes in the package (`code` of a country, the language keys) are derived
+from them when the files are written.
 
 Image URLs in the exported JSON are built from `BASE_URL` in `.env` (or
 `--base-url`). `--publish` writes the export, with the next patch version,
@@ -43,7 +61,7 @@ files, written to `output/islamicart/`:
 
 | File | Exporter | Contents |
 |---|---|---|
-| `manifest.json` | `ManifestExporter` | Metadata about the export itself (project keys, generated-at timestamp, available languages) and `site` — the languages the items carry, in switcher order with native labels, and the project's name per language: what the website reads before it mounts. Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive) |
+| `manifest.json` | `ManifestExporter` | Metadata about the export itself (project ids, generated-at timestamp, available languages; no legacy project keys) and `site` — the languages the items carry, in switcher order with native labels, and the project's name per language: what the website reads before it mounts. Also `projects`: one entry per referenced project UUID, with a per-language name and the three URL columns (epic #1727 phase 2, additive) |
 | `languages.json` | `LanguageExporter` | Language reference data |
 | `countries.json` | `CountryExporter` | Country reference data + translations |
 | `dynasties.json` | `DynastyExporter` | Dynasty reference data + translations |
@@ -144,10 +162,9 @@ schedule.
 
 **Content missing from the package (e.g. the "Explore Islamic Art
 Collections" project or its partners)** — the installed
-package predates the exporter hardcoding its `ISL EPM` scope and was
-exported with `ISL` only; check `manifest.json`'s `projectKeys` (must be
-`["ISL", "EPM"]`) and re-export/republish — the current exporter cannot
-produce a wrongly-scoped package.
+package predates the exporter's fixed two-project scope and was exported
+with Discover Islamic Art only; check `manifest.json`'s `projectIds` (must
+list both projects of `instances/islamicart.json`) and re-export/republish.
 
 **`Output directory already exists`** — pass `--force` to overwrite it, or
 pick a different `--output-dir`.

@@ -53,29 +53,18 @@ export class TimelineExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting timelines.json / timeline_events.json...')
 
-    const ph = this.placeholders(this.projectIds.length)
-
-    // Timelines are scoped to a project the same way collections are: via the
-    // collection's context_id chain to the project. Timelines with no
-    // collection_id are the direct mwnf3 HCR import (per-country history),
-    // which the importer only ever produces for the ISL project — every other
-    // project's timelines (BAR, SH exhibitions, THG) are always bound to a
-    // project-specific collection. So a null collection_id unambiguously means
-    // ISL, not a guess: it's an invariant of how the importer writes this data.
-    const includeUnlinkedIslTimelines = this.context.projectKeys.includes('ISL')
-
+    // Timelines are scoped the same way collections are: a timeline of one of
+    // the site's collections (src/core/site-tree.ts). The country timelines
+    // belong to no collection: they are this site's, and its instance file says
+    // so (`unlinked_timelines`) until they are linked to the site's root.
+    const collectionIds = this.context.siteCollectionIds
     const timelines = await this.db.query<TimelineRow>(
       `SELECT t.id, t.internal_name, t.backward_compatibility, t.country_id, t.collection_id
        FROM timelines t
-       WHERE t.collection_id IN (
-         SELECT c.id FROM collections c
-         WHERE c.context_id IN (
-           SELECT p.context_id FROM projects p WHERE p.id IN (${ph})
-         )
-       )
-       ${includeUnlinkedIslTimelines ? 'OR t.collection_id IS NULL' : ''}
+       WHERE t.collection_id IN (${this.placeholders(Math.max(collectionIds.length, 1))})
+       ${this.context.site.unlinkedTimelines ? 'OR t.collection_id IS NULL' : ''}
        ORDER BY t.country_id, t.internal_name`,
-      this.projectIds
+      collectionIds.length > 0 ? collectionIds : ['']
     )
 
     if (timelines.length === 0) {
@@ -133,7 +122,7 @@ export class TimelineExporter extends BaseExporter {
          FROM timeline_event_item tei
          JOIN items i ON i.id = tei.item_id
          WHERE tei.timeline_event_id IN (${eventPh})
-           AND i.project_id IN (${ph})
+           AND i.project_id IN (${this.placeholders(this.projectIds.length)})
            AND i.type IN ('object', 'monument', 'detail')
            AND ${itemShipped('i')}
          ORDER BY tei.timeline_event_id, tei.display_order`,

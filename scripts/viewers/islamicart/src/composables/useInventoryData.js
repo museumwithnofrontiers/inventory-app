@@ -22,17 +22,18 @@ const defaultLang = (manifestData.languages ?? []).includes('en')
   ? 'en'
   : ((manifestData.languages ?? [])[0] ?? 'en')
 
-// Legacy project key (e.g. 'ISL', 'EPM') by project UUID — manifest.json's
-// projectIds/projectKeys are parallel arrays, one exported project per index.
-const projectKeyById = new Map(
-  (manifestData.projectIds ?? []).map((id, i) => [id, manifestData.projectKeys?.[i]])
-)
+// The exported projects, by UUID: manifest.json's projectIds lists the primary
+// project ("Discover Islamic Art") first, then the companion one ("Explore
+// Islamic Art Collections"). No legacy project key is read.
+const projectIds = manifestData.projectIds ?? []
+const primaryProjectId = projectIds[0] ?? null
+const companionProjectId = projectIds[1] ?? null
 
-// 'ISL' ("Discover Islamic Art") is always the default/primary project; any other
-// exported project (e.g. 'EPM', "Explore Islamic Art Collections") is opt-in —
+// The primary project is always shown; any other exported project is opt-in —
 // mirrors legacy's database.php "Include Explore Islamic Art Collections" checkbox.
-function itemProjectKey(item) {
-  return projectKeyById.get(item.project_id) ?? null
+// An item with no project (none today) counts as primary.
+function isPrimaryProjectItem(item) {
+  return !item.project_id || item.project_id === primaryProjectId || !projectIds.includes(item.project_id)
 }
 
 const enItemTranslations = ref({})
@@ -314,7 +315,9 @@ export function useInventoryData() {
     countryLabel,
     dynastyLabel,
     partnerLabel,
-    itemProjectKey,
+    isPrimaryProjectItem,
+    primaryProjectId,
+    companionProjectId,
     itemById,
     artIntroRoot,
     artIntroThemes,

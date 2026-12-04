@@ -33,6 +33,9 @@ export class GlossaryExporter extends BaseExporter {
     // a spelling) from this project's items, collection text, timeline event or dynasty text; without
     // this every project's export would ship every other project's glossary too.
     const ph = this.placeholders(this.projectIds.length)
+    const siteCollections = this.context.siteCollectionIds
+    const collectionIds = siteCollections.length > 0 ? siteCollections : ['']
+    const collectionPh = this.placeholders(collectionIds.length)
     const scope = this.context.scope
     // A mini-site's package: the entries its own texts reference — its
     // collections' and its items'.
@@ -69,8 +72,7 @@ export class GlossaryExporter extends BaseExporter {
        FROM glossary_spellings gs
        JOIN collection_translation_spelling cts ON cts.spelling_id = gs.id
        JOIN collection_translations ct ON ct.id = cts.collection_translation_id
-       JOIN collections c ON c.id = ct.collection_id
-       WHERE c.context_id IN (SELECT p.context_id FROM projects p WHERE p.id IN (${ph}))
+       WHERE ct.collection_id IN (${collectionPh})
 
        UNION
 
@@ -80,15 +82,12 @@ export class GlossaryExporter extends BaseExporter {
        JOIN timeline_event_translations tet ON tet.id = tets.timeline_event_translation_id
        JOIN timeline_events te ON te.id = tet.timeline_event_id
        JOIN timelines t ON t.id = te.timeline_id
-       WHERE t.collection_id IN (
-         SELECT c.id FROM collections c
-         WHERE c.context_id IN (SELECT p.context_id FROM projects p WHERE p.id IN (${ph}))
-       )
-       ${this.context.projectKeys.includes('ISL') ? 'OR t.collection_id IS NULL' : ''}
+       WHERE t.collection_id IN (${collectionPh})
+       ${this.context.site.unlinkedTimelines ? 'OR t.collection_id IS NULL' : ''}
        ${
-         // The dynasties are ISL's own (see dynasty-exporter.ts), and their
-         // pages link the terms their texts hold.
-         this.context.projectKeys.includes('ISL')
+         // The dynasties are this site's own (see dynasty-exporter.ts), and
+         // their pages link the terms their texts hold.
+         this.context.site.dynastyGlossary
            ? `UNION
 
        SELECT DISTINCT gs.glossary_id AS id
@@ -96,7 +95,7 @@ export class GlossaryExporter extends BaseExporter {
        JOIN dynasty_translation_spelling dts ON dts.spelling_id = gs.id`
            : ''
        }`,
-      [...this.projectIds, ...this.projectIds, ...this.projectIds]
+      [...this.projectIds, ...collectionIds, ...collectionIds]
     )
 
     if (usedIds.length === 0) {
