@@ -4,7 +4,7 @@ import { buildExhibitionReferences } from './exhibition-references.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
-import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, siteItemUrl } from '../core/site-urls.js'
+import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
 
 // A Sharing History record shown in a gallery or exhibition: the fields the
 // galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
@@ -880,8 +880,10 @@ export class ItemExporter extends BaseExporter {
         // The website's own slug (its instance file's), which a site links to
         // as a sibling of its own address.
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,
-        // The item's page on that site, ready to link (inventory-app pass 1).
-        url: siteItemUrl(this.context.homeSites.bySiteCollection.get(row.collection_id), row.item_id),
+        // That site's home page, as the galleries hub package ships it, and
+        // the item's page there, ready to link (inventory-app pass 1).
+        url: siteHomeUrl(this.context.homeSites.bySiteCollection.get(row.collection_id)),
+        item_url: siteItemUrl(this.context.homeSites.bySiteCollection.get(row.collection_id), row.item_id),
         name: row.title ?? row.internal_name,
       }
       const bucket = result.get(row.item_id)
