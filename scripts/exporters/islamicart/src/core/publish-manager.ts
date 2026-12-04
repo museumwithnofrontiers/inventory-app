@@ -20,7 +20,8 @@ export interface PublishConfig {
   /** A checkout of museumwithnofrontiers/data-packages: the package is staged into its packages/ folder. */
   dataPackagesDir: string
   packageName: string
-  projectKeys: string[]
+  /** What the package is, for its package.json and README: the site's name. */
+  description: string
   logger: Logger
   // Package metadata — all optional; omitted fields are left out of package.json
   author?: string
@@ -182,7 +183,7 @@ export class PublishManager {
       version,
       type: 'module',
       private: false,
-      description: `Static data export for ${this.config.projectKeys.join(', ')}`,
+      description: `Static data export for ${this.config.description}`,
       // 'UNLICENSED' would mean "all rights reserved, no permission granted",
       // which contradicts the MWNF legal notice (non-commercial/educational
       // use is permitted). No SPDX identifier matches the notice's terms, so
@@ -217,7 +218,6 @@ export class PublishManager {
   }
 
   generateReadme(packageName: string): string {
-    const projectList = this.config.projectKeys.join(', ')
     // npmjs is npm's own default registry: naming it explicitly in the
     // example would be correct but redundant, so the flag only appears for a
     // genuinely different registry.
@@ -229,7 +229,7 @@ export class PublishManager {
 
     return `# ${packageName}
 
-Static data export — projects: ${projectList}.
+Static data export — ${this.config.description}.
 
 ## Installation
 

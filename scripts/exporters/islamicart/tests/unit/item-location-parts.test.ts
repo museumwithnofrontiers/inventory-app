@@ -7,6 +7,7 @@ import { ItemExporter } from '../../src/exporters/item-exporter.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
+import { TEST_SITE } from './site.js'
 
 /**
  * Legacy printed a record's Location lines from three columns: a monument's
@@ -82,7 +83,8 @@ describe('ItemExporter — location parts', () => {
     outputDir,
     projectIds: ['isl-project-uuid'],
     contextIds: ['isl-context-uuid'],
-    projectKeys: ['ISL'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},

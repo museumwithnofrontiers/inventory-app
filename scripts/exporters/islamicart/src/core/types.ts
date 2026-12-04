@@ -1,12 +1,18 @@
 import type { Database } from './database.js'
 import type { Logger } from './logger.js'
+import type { SiteSettings } from './site-instance.js'
 
 export interface ExportContext {
   db: Database
   outputDir: string
+  /** The site's projects (`site.projectIds`), the primary one first. */
   projectIds: string[]
+  /** Each project's context, in the same order. */
   contextIds: string[]
-  projectKeys: string[]
+  /** The site's settings, from its instance file. */
+  site: SiteSettings
+  /** The site's collections: its root collections and every collection below them (src/core/site-tree.ts). */
+  siteCollectionIds: string[]
   baseUrl: string
   logger: Logger
   /** Set for a mini-site package: the records of one collection subtree only. */
@@ -24,7 +30,6 @@ export interface ExportScope {
   key: string
   /** The collection the mini-site is. */
   rootCollectionId: string
-  legacyUrl: string | null
   /** The site that carried it on legacy. */
   parentKey: string
   collectionIds: string[]
