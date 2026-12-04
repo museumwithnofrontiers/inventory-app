@@ -94,6 +94,12 @@ specification doc. It is prose for humans, read by nothing at export time.
   gallery or exhibition site needs no such list: it is home to its
   collection's own project, read from the database. A project may be listed
   by one site only.
+- `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
+  `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
+  `islamicart.json` only: the site's scope by inventory ids, which the
+  `islamicart` exporter reads in place of legacy keys (see
+  [`../islamicart/README.md`](../islamicart/README.md)). The other readers of
+  a standalone file ignore them.
 - `item_scope` — `kind: "standalone"` only, optional, never with
   `project_ids`: the items of a site that is a collection tree (Explore,
   Travels), for the shared rule below. `root_purpose` is the purpose of the
@@ -190,7 +196,10 @@ Fields, all required unless marked:
   (an exhibition's curators, whose logos its home page shows), so the package
   holds their records.
 - `legacy_url` — optional: the site's address on legacy, written into
-  `manifest.site.legacy_url`.
+  `manifest.site.legacy_url` by the `baroqueart` and `sharinghistory`
+  exporters. The `islamicart`
+  exporter no longer ships it, nor the collection's `legacy_exhibition`
+  extra (pass 1 of its legacy-free export).
 
 Any other field is rejected.
 

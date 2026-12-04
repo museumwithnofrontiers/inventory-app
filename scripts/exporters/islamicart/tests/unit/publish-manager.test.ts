@@ -44,7 +44,7 @@ function manager(outputDir = exportDir(), dataPackages = dataPackagesDir(), lice
     outputDir,
     dataPackagesDir: dataPackages,
     packageName: '@museumwnf/islamicart-data',
-    projectKeys: ['ISL'],
+    description: 'Discover Islamic Art',
     logger: new Logger('test'),
     registry: 'https://registry.npmjs.org',
     license,

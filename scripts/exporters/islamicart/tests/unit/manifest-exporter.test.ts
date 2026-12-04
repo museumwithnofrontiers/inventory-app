@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ManifestExporter } from '../../src/exporters/manifest-exporter.js'
 import type { ExportContext } from '../../src/core/types.js'
+import { TEST_SITE } from './site.js'
 
 /**
  * `manifest.site` is the one thing a website reads before it mounts: the
  * languages it offers, in switcher order with their native labels, and its
  * name per language. For a project website the offered languages are the
- * ones of legacy's switcher that at least one exported item is translated
+ * ones of the instance file's `languages` that at least one exported item is translated
  * in — the manifest's
  * `languages` list is every language in the database, and most of them have
  * no content here.
@@ -18,11 +19,11 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     // buildLangCodeMap's own unconditional `id`
     // select — distinct from the top-level `languages` list query below.
     if (sql.startsWith('SELECT id FROM languages')) return rows.langCodeMap ?? []
-    // The primary-project-name lookup (siteNames) and the projects-section
-    // title lookup (buildProjectsSection) both join collection_translations,
-    // but only the latter starts from `projects p` — check it first.
-    if (sql.includes('JOIN collection_translations')) return rows.projectTitles ?? []
-    if (sql.includes('FROM collection_translations')) return rows.names
+    // The primary project's names (siteNames) and the projects-section names
+    // (buildProjectsSection) both read project_translations; only the former
+    // asks for one project.
+    if (sql.includes('pt.project_id = ?')) return rows.names
+    if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
     if (sql.includes('FROM projects')) return rows.projects ?? []
     if (sql.includes('FROM languages')) return rows.languages
     throw new Error(`Unexpected query: ${sql}`)
@@ -32,7 +33,8 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     outputDir: '/tmp/none',
     projectIds: ['isl-uuid', 'epm-uuid'],
     contextIds: ['isl-context', 'epm-context'],
-    projectKeys: ['ISL', 'EPM'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.org',
     logger: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() } as unknown as ExportContext['logger'],
   }
@@ -69,11 +71,12 @@ describe('ManifestExporter', () => {
     const manifest = written[0] as {
       site: { key: string; languages: unknown[]; names: unknown }
       languages: string[]
-      projectKeys: string[]
+      projectKeys?: string[]
       rights: { rights_holder: string; terms_url: string; attribution: string }
     }
     expect(manifest.languages).toEqual(['en', 'fr', 'fa'])
-    expect(manifest.projectKeys).toEqual(['ISL', 'EPM'])
+    // Pass 1: no legacy project keys; the project ids name the projects.
+    expect(manifest.projectKeys).toBeUndefined()
     expect(manifest.site.key).toBe('islamicart')
     expect(manifest.site.languages).toEqual([
       { code: 'ar', label: 'AR' },
@@ -83,7 +86,7 @@ describe('ManifestExporter', () => {
     expect(manifest.site.names).toEqual({ en: 'Discover Islamic Art', fr: 'Découvrir l’art islamique' })
   })
 
-  it('never offers a language outside legacy’s switcher, even where an item carries it', async () => {
+  it('never offers a language outside the instance file’s list, even where an item carries it', async () => {
     const context = contextWith({
       languages: [{ code: 'en' }, { code: 'he' }],
       itemLanguages: [
@@ -110,8 +113,7 @@ describe('ManifestExporter', () => {
 
   // Epic #1727 phase 2: the manifest carries one `projects` entry per
   // referenced project UUID — for a project-scoped exporter that is exactly
-  // `context.projectIds`, additive alongside the untouched `projectKeys`/
-  // `projectIds` arrays.
+  // `context.projectIds`, alongside the `projectIds` array.
   it('builds manifest.projects with per-language names and the three URL columns', async () => {
     const context = contextWith({
       languages: [],
@@ -154,7 +156,7 @@ describe('ManifestExporter', () => {
     await exporter.export()
 
     const manifest = written[0] as {
-      projectKeys: string[]
+      projectKeys?: string[]
       projectIds: string[]
       projects: Record<
         string,
@@ -166,8 +168,7 @@ describe('ManifestExporter', () => {
         }
       >
     }
-    // Additive: the legacy arrays stay untouched.
-    expect(manifest.projectKeys).toEqual(['ISL', 'EPM'])
+    expect(manifest.projectKeys).toBeUndefined()
     expect(manifest.projectIds).toEqual(['isl-uuid', 'epm-uuid'])
     expect(manifest.projects).toEqual({
       'isl-uuid': {

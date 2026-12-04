@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import { useInventoryData } from '../composables/useInventoryData.js'
 
 const route = useRoute()
-const { partners, countryLabel, partnerLabel } = useInventoryData()
+const { partners, countryLabel, partnerLabel, primaryProjectId, companionProjectId } = useInventoryData()
 
 const filterType = computed(() => (route.query.type === 'institution' ? 'institution' : 'museum'))
 const otherType = computed(() => (filterType.value === 'museum' ? 'institution' : 'museum'))
@@ -22,7 +22,10 @@ const projectLabel = computed(() => (project.value === 'EPM' ? 'Explore Islamic 
 // once the exporter's partner-hierarchy join has been re-published; a
 // partner without a level is treated as a main partner).
 const groupedByCountry = computed(() => {
-  const byType = partners.value.filter(p => p.type === filterType.value && p.project_ids?.includes(project.value))
+  // The route's ?project=ISL|EPM names the list; the partners carry the
+  // projects' UUIDs (project_uuids), the primary project first in the manifest.
+  const projectId = project.value === 'EPM' ? companionProjectId : primaryProjectId
+  const byType = partners.value.filter(p => p.type === filterType.value && p.project_uuids?.includes(projectId))
 
   const countries = new Map()
   for (const p of byType) {
