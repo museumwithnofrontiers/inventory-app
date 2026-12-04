@@ -12,23 +12,25 @@ it for the why of every rule below.
 
 ## Scope
 
-Explore is no project. Its collections live in the Explore context under the
-site root (purpose `explore-root`), and most of its monuments are other
+Explore is no project. Its collections live under the site root (purpose
+`explore-root`), in the root's context (the Explore context), and most of its monuments are other
 databases' records that Explore's locations, themes and itineraries point at
 (decision D3). So the scope (`src/core/scope.ts`) is:
 
 - **the collection tree** under the site root, as legacy shows it:
-  - a theme only when its English translation's `legacy_status` is `e`: the
-    6 live thematic cycles, of 11;
+  - a theme unless it is a draft (the model's Draft; legacy's live thematic
+    cycles are the 6 of 11 not in Draft);
   - an itinerary only when it is Explore's own (`extra.explore_itinerary`),
     never the old site's (`mwnf3_explore:old_itinerary:*`);
   - under the itineraries root, a thematic itinerary (legacy type 4), and a
-    location route (types 1–3) only when it is linked to a location
-    (`location_ids`): legacy reaches a route from its location's page;
+    location route (types 1–3) only when it links to a location
+    (`collection_collection` kind `location`): legacy reaches a route from
+    its location's page;
   - a hidden collection hides its whole subtree;
 - **the Travels locations the historical backgrounds show** (G10, #2156): a
   location's background is their introduction, and they are no part of the
-  Explore tree, so they ship after it, reached by their key;
+  Explore tree, so they ship after it, reached by their
+  `historical_background` link (`collection_collection`);
 - **the items**: the members of those collections, their own details
   (legacy's "Special Features") and the records they link to (their
   "Virtual Museum", Travels and Sharing History related content), one hop out.
