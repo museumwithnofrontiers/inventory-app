@@ -101,7 +101,7 @@ program
         const { documents, excludedNoSite } = buildDocuments(input)
         const shards = shardDocuments(documents)
         for (const [file, content] of shards) writeFileSync(resolve(outputDir, file), content, 'utf-8')
-        const sitesJson = sitesFile(sites)
+        const sitesJson = sitesFile(sites, documents)
         writeFileSync(resolve(outputDir, 'sites.json'), prettyJson(sitesJson), 'utf-8')
         const manifest = manifestFile(documents, shards, excludedNoSite, sitesJson.sites.length)
         writeFileSync(resolve(outputDir, 'manifest.json'), prettyJson(manifest), 'utf-8')
