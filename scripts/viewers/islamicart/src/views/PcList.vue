@@ -8,7 +8,7 @@ const router = useRouter()
 const {
   items, countries, partners, dynasties,
   countryLabel, dynastyLabel, partnerLabel,
-  itemLabel, enItemTranslations, mdInline, itemProjectKey,
+  itemLabel, enItemTranslations, mdInline, isPrimaryProjectItem,
 } = useInventoryData()
 
 const PAGE_SIZE = 20
@@ -93,12 +93,9 @@ const availablePartners = computed(() => {
 const filteredItems = computed(() => {
   let result = items.value
 
-  // 'ISL' (Discover Islamic Art) is always browsed; other projects (e.g. 'EPM',
-  // Explore Islamic Art Collections) are opt-in, matching the Database feature.
-  result = result.filter(item => {
-    const key = itemProjectKey(item)
-    return !key || key === 'ISL' || includeEpm.value
-  })
+  // The primary project (Discover Islamic Art) is always browsed; the other
+  // (Explore Islamic Art Collections) is opt-in, matching the Database feature.
+  result = result.filter(item => isPrimaryProjectItem(item) || includeEpm.value)
 
   if (filterCountry.value) {
     result = result.filter(item => item.country_id === filterCountry.value)

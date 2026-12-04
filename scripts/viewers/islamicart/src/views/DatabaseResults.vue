@@ -8,7 +8,7 @@ const router = useRouter()
 const {
   items, dynasties,
   itemLabel, countryLabel, dynastyLabel,
-  enItemTranslations, mdInline, itemProjectKey,
+  enItemTranslations, mdInline, isPrimaryProjectItem,
   translationsCache, loadLangTranslations,
 } = useInventoryData()
 
@@ -197,10 +197,9 @@ function itemMatches(item, s) {
 const filteredItems = computed(() => {
   const s = search.value
   return items.value.filter(item => {
-    // 'ISL' (Discover Islamic Art) is always searched; other projects (e.g. 'EPM',
-    // Explore Islamic Art Collections) are opt-in via the "Include..." checkbox.
-    const key = itemProjectKey(item)
-    if (key && key !== 'ISL' && !s.includeEpm) return false
+    // The primary project (Discover Islamic Art) is always searched; the other
+    // (Explore Islamic Art Collections) is opt-in via the "Include..." checkbox.
+    if (!isPrimaryProjectItem(item) && !s.includeEpm) return false
     return itemMatches(item, s)
   })
 })

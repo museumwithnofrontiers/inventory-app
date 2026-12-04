@@ -212,7 +212,7 @@ item's id appears in any file it wrote. `/pub` images are untouched.
 
 ```
 output/<dataset>/
-├── manifest.json            # projectIds/projectKeys (parallel arrays), languages, export metadata,
+├── manifest.json            # projectIds (+ projectKeys, parallel; not in islamicart), languages, export metadata,
 │                            #   and projects: name/site_url/related_database_url/
 │                            #   artistic_introduction_url per referenced project UUID (epic #1727 phase 2)
 ├── items.json               # objects, monuments, monument details
@@ -245,7 +245,9 @@ the importer (`exhibitions-root`, `artistic-introduction-root`,
 `backward_compatibility` keys still shipped alongside are informational.
 Exhibitions whose legacy `show` flag is `'n'` (preserved in
 `collection_translations.extra.legacy_exhibition.show`) are excluded from the
-package, as the legacy sites never listed them.
+package, as the legacy sites never listed them. The `islamicart` exporter
+reads no legacy flag: such an exhibition is a draft in the inventory, and
+drafts are left out with their subtrees.
 
 ## Licence (story #1690)
 
