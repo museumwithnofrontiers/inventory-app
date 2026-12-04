@@ -116,6 +116,8 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
   "slug": "amulets_and_talismans",        // thg_gallery.link — NOT the folder name
   "legacy_host": "https://amulets.museumwnf.org",
   "mwnf3_project_id": "AMU",
+  "site": "amulets",                      // the website's slug, from its instance file
+  "url": "https://museumwithnofrontiers.github.io/amulets/#/",  // its home page
   "languages": ["ar", "en", "es", "fr"],  // thg_gallery_lang
   "names": { "en": "Amulets and Talismans", "ar": "…", "es": "…", "fr": "…" },
   "banner_item_id": "<item uuid|null>",   // resolved from the banner_item composite key
@@ -132,6 +134,8 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
     { "id": "<collection uuid>",
       "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:18",
       "slug": "…",                         // thg_gallery.link
+      "site": "ceramics",                  // the sibling website's slug (instance file)
+      "url": "https://museumwithnofrontiers.github.io/ceramics/#/",  // ready to link
       "legacy_host": "https://…|null",     // thg_gallery_url — metadata, not a resolved link
       "names": { "en": "…" },
       "image_path": "…",
@@ -182,10 +186,14 @@ API while building the amulets exporter:
 
 `sibling_galleries` reproduces `/thg/galleries/featured` (4 random siblings in
 legacy — the exporter ships the full active-gallery roster; the viewer picks).
-Per decision Q3 these are **reference objects**: the exporter records identity
-and available metadata (slug, imported host) but does not construct target
-URLs; link resolution is a later, separate mechanism and the viewer degrades
-gracefully where a reference cannot be resolved yet.
+The siblings are the other galleries under the galleries root (purpose
+`galleries-root`), in that root's Display order, then by id; before pass 1
+they came in legacy-key order, which no page showed (the viewer shuffles).
+Each carries the identity and imported metadata (slug, legacy host) of
+decision Q3 plus, since pass 1, `site` and `url`: the sibling's website and
+its home page, from the instance files (`origin`, else the GitHub Pages
+address). The viewer links `url` and falls back to the legacy host for an
+older package (viewer-core 2.25.0).
 
 ## items.json
 
@@ -195,6 +203,16 @@ mwnf_reference, start_date, end_date, lat/long, images[], dynasty_ids,
 related_items, glossary_ids, artist_names, media, languages), with these
 gallery deltas:
 
+- **Membership and order** (pass 1): the members are the objects and
+  monuments placed in the gallery collection or in any collection under it
+  that is not a draft (a picture or detail placed there stands for its
+  parent). The order is the placements' Display order first, for the
+  members an editor ordered, then the item order as before (type, Display
+  order, internal name). On today's data no gallery has a sub-collection or
+  an ordered placement, so both read as before.
+- **`images[]`** are the member's own pictures, whatever project a picture
+  carries (pass 1 dropped the "same project as the item" condition, which
+  removed none on today's data). Custom exhibition pictures stay out.
 - **`tag_ids`** replaces the flat `tags` string list: references into
   `tags.json` so the facet **category** survives (legacy infers
   type/dynasty/subject/material from the tag id — the flat list cannot).
@@ -203,9 +221,11 @@ gallery deltas:
   decision Q3 the package does NOT construct the legacy
   `remote-object`/`remote-monument` URL — a future resolver turns that pair
   into a link, and the viewer omits the link until then.
-- Monument members carry embedded `details[]` (baroqueart 2.0.0 convention)
-  — AMU/DCA have no monument members today, but the shape is specified for
-  the other galleries.
+- Every member carries **`details[]`**: its details (items of type `detail`
+  under it that ship), each `{id, internal_name, display_order, names}` with
+  `names` by language code (the detail's own project's context first), in
+  Display order. No gallery has a monument member today, so every list is
+  empty; the viewer does not show them yet (inventory-app pass 1).
 - **`related_items`** keeps every outgoing link, including targets outside the
   gallery, each with `in_package` saying whether the viewer can open it
   locally, plus `backward_compatibility` and `project_id` for the ones it
@@ -222,10 +242,14 @@ gallery deltas:
   listed them in.
 - **`gallery_references`** replaces the legacy `galleries` array of
   constructed URLs: the thematic galleries and exhibitions featuring this
-  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, name}`
-  (`site`: the website's own slug, from its instance file),
+  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, name}`
+  (`site`: the website's own slug, from its instance file; `url`: the item's
+  page on that site, ready to link, null when it has none),
   the exporting gallery itself included, as legacy's "On display in" named
-  it (inventory-app#2423). Only galleries and exhibitions
+  it (inventory-app#2423). A thematic gallery or exhibition is a collection
+  under the galleries root (purpose `galleries-root`), or under the
+  exhibitions root that shares that root's context, never matched by a
+  legacy key (pass 1). Only galleries and exhibitions
   that have a website are listed, i.e. whose collection an instance file in
   `scripts/exporters/instances/` names: a reference to one with none (e.g.
   "Doubts") would lead nowhere. Legacy's live/hidden `status` is not read
@@ -251,9 +275,11 @@ gallery deltas:
   as **`artist`** (#2233 C22).
 - Translations (`translations/items.<lang>.json`): name, description,
   short_description, object_date, location, provenance, holder line fields —
-  context selection = the item's own project context first (the rule
-  established for islamicart/baroqueart), so a borrowed EPM item shows its
-  EPM texts exactly as legacy does. **EPM is a special case**: legacy keeps the
+  context selection = a text written for this gallery (in the gallery
+  collection's own context) first, then the item's own project context (the
+  rule established for islamicart/baroqueart), then the first row (pass 1; no
+  gallery has a text of its own today, so a borrowed EPM item still shows its
+  EPM texts exactly as legacy does). **EPM is a special case**: legacy keeps the
   short text in `objects.description2`, which the importer files as an
   EPM-context translation, so the EPM row is the short description for every
   item — including EPM-native items, whose long description is then correctly
@@ -279,6 +305,10 @@ gallery deltas:
   heading apart: `description`, `alternate_name` (its "also known as"),
   `short_description` (its second description, `extra.description2`),
   `history` (`extra.history`), and `dimensions` and `artist` from `extra`.
+  A Sharing History record is one whose project is among the projects the
+  Sharing History site is home to (`instances/sharinghistory.json`'s
+  `project_ids`), not one with a legacy key prefix (pass 1; the same 2,636
+  records on today's data).
 - Credits, as dxa-api printed them:
   - `author`, `copy_editor`, `translator` and `translation_copy_editor`, each
     the line joined with ", ";
@@ -359,7 +389,10 @@ even when they hold nothing (legacy MWNF-384, below). Additions:
 `translations/partners.<lang>.json` holds each partner's `name`,
 `description`, `city`, `address`, `website`, `phone`, `fax` and `email`, with
 null fields omitted. `phone` and `fax` are the partner's own numbers,
-repeated in every language.
+repeated in every language. Since pass 1 it also carries the structured
+address beside the one-line `address`: `address_line_1`, `address_line_2`
+and `postal_code`, as the editor entered them (null fields omitted, as
+above); no partner has one yet, and no viewer reads them.
 
 One shape across every dataset (decision D4, museumwithnofrontiers/inventory-app#1699):
 every `partners.json` row carries `level`, `parent_id`, `project_uuids`,
@@ -469,6 +502,12 @@ the rest):
 
 On carpets the three sets are 26 / 26 / 26 and their union is 34: fr, lb, ma,
 pa, sa, sy, tn and ua reach the package only through the timeline.
+
+Each country carries, beside the legacy `code`, **`iso_code`** (pass 1): its
+ISO 3166-1 alpha-2 code in lower case, derived from the inventory's ISO-3 id
+(`shared/iso-codes.mjs`), or null where none exists. A site puts `iso_code`
+in its URLs (`?country=gb`) and still accepts the legacy `code` (`uk`) a
+shared link carries (viewer-core 2.25.0, `countryUrlCode`).
 
 Dynasties only where members actually link them — unlike the islamicart package,
 which ships the whole table because the Discover Islamic Art site has a dynasty

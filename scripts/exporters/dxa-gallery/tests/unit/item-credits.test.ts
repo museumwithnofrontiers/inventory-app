@@ -25,7 +25,7 @@ const gallery: Gallery = {
   chrome: {},
 }
 
-const itemRow = (id: string, backwardCompatibility: string) => ({
+const itemRow = (id: string, backwardCompatibility: string, projectId = 'project-uuid') => ({
   id,
   type: 'object',
   internal_name: id,
@@ -33,7 +33,7 @@ const itemRow = (id: string, backwardCompatibility: string) => ({
   parent_id: null,
   partner_id: null,
   country_id: null,
-  project_id: 'project-uuid',
+  project_id: projectId,
   owner_reference: null,
   mwnf_reference: null,
   start_date: null,
@@ -101,7 +101,8 @@ describe('ItemExporter — credits and Sharing History fields as the galleries p
     memberItemIds,
     itemOwnContextIds: new Map(memberItemIds.map(id => [id, 'own-context-uuid'])),
     siteCollectionIds: new Set(['self-uuid']),
-    homeSites: { byProject: new Map(), bySiteCollection: new Map(), exhibitionSites: new Map() },
+    // Sharing History's records are its site's projects' (instances/sharinghistory.json).
+    homeSites: { byProject: new Map([['awe-project-uuid', 'sharinghistory']]), bySiteCollection: new Map(), exhibitionSites: new Map() },
     baseUrl: 'https://example.test',
     logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
   })
@@ -171,7 +172,7 @@ describe('ItemExporter — credits and Sharing History fields as the galleries p
 
   it("reads a Sharing History record's second description and history where the importer keeps them", async () => {
     const db = stubDb({
-      items: [itemRow('item-c', 'mwnf3_sharing_history:sh_monuments:awe:eg:3')],
+      items: [itemRow('item-c', 'mwnf3_sharing_history:sh_monuments:awe:eg:3', 'awe-project-uuid')],
       translations: [
         translationRow(
           'tr-en',

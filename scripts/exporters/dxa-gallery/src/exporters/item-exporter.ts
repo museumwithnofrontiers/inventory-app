@@ -4,6 +4,7 @@ import { buildExhibitionReferences } from './exhibition-references.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, siteItemUrl } from '../core/site-urls.js'
 
 // A Sharing History record shown in a gallery or exhibition: the fields the
 // galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
@@ -265,9 +266,6 @@ export class ItemExporter extends BaseExporter {
            -- A custom exhibition photo is the exhibition's picture, not one of the item's own.
            AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                            WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-           -- The item's own pictures, which carry its project: an Explore record merged
-           -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-           AND pic.project_id <=> parent.project_id
            AND pic.parent_id IN (${itemPh})
            AND ${itemShipped('pic')}
          ORDER BY pic.parent_id, pic.display_order, pic.id`,
@@ -348,12 +346,19 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN collection_translations ct
            ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           -- The thematic galleries and exhibitions: the collections under the
+           -- galleries root, or under the exhibitions root sharing its context.
+           AND c.type IN ('gallery', 'exhibition')
+           AND c.parent_id IN (
+             SELECT root.id FROM collections root
+             WHERE root.purpose IN (?, ?)
+               AND root.context_id IN (SELECT g.context_id FROM collections g WHERE g.purpose = ?)
+           )
            -- Legacy names only the galleries a link table lists, never the one
            -- a record belongs to through its project alone.
            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ci.extra, '$.membership')), '') <> 'project'
          ORDER BY ci.item_id, c.id`,
-        this.memberItemIds
+        [...this.memberItemIds, GALLERIES_ROOT_PURPOSE, EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE]
       ),
     ])
 
@@ -375,8 +380,13 @@ export class ItemExporter extends BaseExporter {
       if (bucket) bucket.push(creditName(row))
       else credits.set(key, [creditName(row)])
     }
+    // Sharing History's records: those of the projects its site is home to
+    // (instances/sharinghistory.json's `project_ids`), not a legacy key prefix.
+    const sharingHistoryProjects = new Set(
+      [...this.context.homeSites.byProject].filter(([, slug]) => slug === 'sharinghistory').map(([id]) => id)
+    )
     const sharingHistoryIds = new Set(
-      items.filter(item => item.backward_compatibility?.startsWith('mwnf3_sharing_history:')).map(item => item.id)
+      items.filter(item => item.project_id !== null && sharingHistoryProjects.has(item.project_id)).map(item => item.id)
     )
     // dxa-api returns a Sharing History monument's credit columns in lower case
     // (`translationby`), which its client, reading `translationBy`, never finds:
@@ -417,8 +427,14 @@ export class ItemExporter extends BaseExporter {
       const itemId = key.slice(0, separator)
       const code = key.slice(separator + 1)
 
+      // The text written for this gallery (its own context) first, then the
+      // item's Project's, then the first row (collection-site's R3 order).
+      const galleryContextId = this.gallery.contextId
       const ownContextId = this.context.itemOwnContextIds.get(itemId)
-      const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
+      const ownRow =
+        (galleryContextId ? rows.find(r => r.context_id === galleryContextId) : undefined) ??
+        (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ??
+        rows[0]!
       const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
 
       // For an EPM-native item the own row IS the EPM row, and its text is the
@@ -542,6 +558,16 @@ export class ItemExporter extends BaseExporter {
       count => this.placeholders(count)
     )
 
+    // A member an editor ordered in the gallery (a placement's Display order)
+    // comes first, in that order; the rest keep the item order. Stable, so a
+    // gallery with no placement order reads as before.
+    const placementOrder = this.context.memberPlacementOrder ?? new Map<string, number>()
+    if (placementOrder.size > 0) {
+      items.sort((a, b) => (placementOrder.get(a.id) ?? Infinity) - (placementOrder.get(b.id) ?? Infinity))
+    }
+
+    const detailMap = await this.buildDetailMap(langCodeMap)
+
     const output = items.map(item => ({
       id: item.id,
       type: item.type,
@@ -567,6 +593,9 @@ export class ItemExporter extends BaseExporter {
       // Legacy's "On display in → Exhibition(s)": see exhibition-references.ts.
       exhibition_references: exhibitionMap.get(item.id) ?? [],
       languages: Object.keys(translationMap.get(item.id) ?? {}).sort(),
+      // A monument's details (collection-site's R2): never shown by the
+      // gallery viewer yet, shipped so a page can (inventory-app pass 1).
+      details: detailMap.get(item.id) ?? [],
     }))
 
     await this.writeJson('items.json', output)
@@ -653,6 +682,50 @@ export class ItemExporter extends BaseExporter {
     }
 
     return imageMap
+  }
+
+  /**
+   * A member's details, each with its name per language (the detail's own
+   * Project's context first, as for a member) and its display order.
+   */
+  private async buildDetailMap(langCodeMap: Map<string, string>): Promise<Map<string, DetailEntry[]>> {
+    const result = new Map<string, DetailEntry[]>()
+    const ph = this.placeholders(this.memberItemIds.length)
+    const rows = await this.db.query<{
+      id: string
+      parent_id: string
+      internal_name: string
+      display_order: number | null
+      language_id: string | null
+      name: string | null
+    }>(
+      // Sorted so two exports of one database are byte-identical, and so the
+      // detail's own project's context row comes first in each language.
+      `SELECT d.id, d.parent_id, d.internal_name, d.display_order, it.language_id, it.name
+       FROM items d
+       LEFT JOIN projects p ON p.id = d.project_id
+       LEFT JOIN item_translations it ON it.item_id = d.id AND ${textShipped('it')}
+       WHERE d.type = 'detail'
+         AND d.parent_id IN (${ph})
+         AND ${itemShipped('d')}
+       ORDER BY d.parent_id, d.display_order, d.id, it.language_id,
+                CASE WHEN it.context_id = p.context_id THEN 0 ELSE 1 END, it.context_id`,
+      this.memberItemIds
+    )
+    const byId = new Map<string, DetailEntry>()
+    for (const row of rows) {
+      let entry = byId.get(row.id)
+      if (!entry) {
+        entry = { id: row.id, internal_name: row.internal_name, display_order: row.display_order, names: {} }
+        byId.set(row.id, entry)
+        const bucket = result.get(row.parent_id)
+        if (bucket) bucket.push(entry)
+        else result.set(row.parent_id, [entry])
+      }
+      const code = row.language_id ? langCodeMap.get(row.language_id) : undefined
+      if (code && row.name && !(code in entry.names)) entry.names[code] = row.name
+    }
+    return result
   }
 
   /**
@@ -752,9 +825,6 @@ export class ItemExporter extends BaseExporter {
          WHERE pic.type = 'picture'
            AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                            WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-           -- The item's own pictures, which carry its project: an Explore record merged
-           -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-           AND pic.project_id <=> parent.project_id
            AND pic.parent_id IN (${ph})
            AND ${itemShipped('pic')}
          ORDER BY pic.parent_id, pic.display_order, pic.id`,
@@ -810,6 +880,8 @@ export class ItemExporter extends BaseExporter {
         // The website's own slug (its instance file's), which a site links to
         // as a sibling of its own address.
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,
+        // The item's page on that site, ready to link (inventory-app pass 1).
+        url: siteItemUrl(this.context.homeSites.bySiteCollection.get(row.collection_id), row.item_id),
         name: row.title ?? row.internal_name,
       }
       const bucket = result.get(row.item_id)
@@ -818,6 +890,14 @@ export class ItemExporter extends BaseExporter {
     }
     return result
   }
+}
+
+interface DetailEntry {
+  id: string
+  internal_name: string
+  display_order: number | null
+  /** The detail's name by language code. */
+  names: Record<string, string>
 }
 
 interface RelatedEntry {
