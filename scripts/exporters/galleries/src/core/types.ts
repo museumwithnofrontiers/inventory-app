@@ -113,7 +113,7 @@ export interface Partner {
   item_count: number
   /** The partner's own project, the partner project: the badge legacy drew under its name. */
   own_project: PartnerOwnProject | null
-  /** Legacy `portal_display === 'y'`. */
+  /** The partner's Featured flag (`partners.featured`). */
   featured: boolean
   /** Languages the partner has a translation in (codes, sorted). */
   languages: string[]

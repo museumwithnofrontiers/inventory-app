@@ -60,7 +60,7 @@ export class GalleriesExporter extends BaseExporter {
        JOIN collections root ON root.id = g.parent_id
        WHERE root.purpose = ?
          AND g.type = 'gallery'
-       ORDER BY g.backward_compatibility`,
+       ORDER BY g.id`,
       [GALLERIES_ROOT_PURPOSE]
     )
     // A draft gallery (or one under a draft) ships nowhere (M17 B3).
@@ -139,8 +139,8 @@ export class GalleriesExporter extends BaseExporter {
  * Legacy ordered by `thg_gallery.sort_order`, which the importer does not
  * carry. That order was itself English-name A–Z order (checked against the
  * live list on 2026-09-28), so sorting by name reproduces it. A gallery
- * without an English name sorts by its backward-compatibility key, after the
- * named ones.
+ * without an English name sorts after the named ones; ties go by collection
+ * UUID (pass 1, I7: no legacy key).
  */
 export function listedGalleries(
   candidates: { gallery: HubGallery; hidden: boolean }[]
@@ -157,7 +157,7 @@ export function listedGalleries(
       } else if (nameA || nameB) {
         return nameA ? -1 : 1
       }
-      return a.backward_compatibility < b.backward_compatibility ? -1 : 1
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
 }
 

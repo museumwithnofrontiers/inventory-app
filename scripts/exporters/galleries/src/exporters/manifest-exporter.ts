@@ -124,9 +124,10 @@ export class ManifestExporter extends BaseExporter {
   }
 
   /**
-   * `manifest.projects` keyed by project UUID. `name` comes from the sibling
-   * collection's translations, joined by `backward_compatibility` — `projects`
-   * carries no translations — and the URLs straight off `projects`.
+   * `manifest.projects` keyed by project UUID. `name` comes from the
+   * project's root collection — the collection of the project's context that
+   * has no parent — since `projects` carries no translations; the URLs come
+   * straight off `projects`.
    */
   private async buildProjectsSection(projectIds: string[]): Promise<Record<string, ProjectEntry>> {
     const ph = this.placeholders(projectIds.length)
@@ -141,7 +142,7 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectTitleRow>(
         `SELECT p.id AS project_id, ct.language_id, ct.title
          FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
+         JOIN collections c ON c.context_id = p.context_id AND c.parent_id IS NULL
          JOIN collection_translations ct ON ct.collection_id = c.id
          WHERE p.id IN (${ph})
          ORDER BY p.id, ct.language_id`,

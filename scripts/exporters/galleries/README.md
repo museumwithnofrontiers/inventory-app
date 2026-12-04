@@ -32,9 +32,17 @@ partners' MWNF Galleries objects, with their sheets (Pascal, 2026-11-06,
 
 Like [`../islamicart`](../islamicart/README.md), it exports exactly one
 package. So its scope is a set of constants in `src/cli/export.ts`, not an
-instance file's `collection_id`:
-- the hub's own collection, `mwnf3_thematic_gallery:thg_gallery:45`;
-- the partners' project, `mwnf3:projects:GALLERIES`.
+instance file's `collection_id`. Both are inventory UUIDs, never legacy keys:
+- the hub's own collection (`8c8fbadc-…`, legacy's gallery 45);
+- the partners' project, MWNF Galleries (`a0817323-…`).
+
+They stay out of `../instances/galleries.json` on purpose: a `project_ids`
+there would make the hub the home site of every MWNF Galleries record in the
+other gallery packages.
+
+Each run also reports the partner project's objects and monuments that the
+hub leaves out, and why (a draft, or no museum of the directory holds it), so
+that no record is dropped silently.
 
 The galleries themselves are found by the root's `purpose`
 (`galleries-root`), never by a legacy id.

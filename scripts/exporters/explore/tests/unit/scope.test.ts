@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  backgroundKeys,
+  backgroundIds,
   isShown,
   resolveScope,
   shippedTree,
@@ -36,19 +36,18 @@ const itinerary = (id: string, legacyType: string, fields: Partial<TreeCollectio
   })
 
 describe('isShown', () => {
-  it('shows a theme only when legacy marks it live', () => {
-    expect(
-      isShown(collection('t1', 'themes', 'theme', { english_extra: { legacy_status: 'e' } }), null)
-    ).toBe(true)
+  it('shows every theme that is not a draft, whatever its legacy status', () => {
+    // Drafts are left out before the tree is walked (resolveScope).
+    expect(isShown(collection('t1', 'themes', 'theme'), null)).toBe(true)
     expect(
       isShown(collection('t9', 'themes', 'theme', { english_extra: { legacy_status: 'h' } }), null)
-    ).toBe(false)
+    ).toBe(true)
   })
 
   it('shows a thematic itinerary, and a location route only when it has a location', () => {
     expect(isShown(itinerary('1', '4'), itineraryRoot)).toBe(true)
     expect(
-      isShown(itinerary('113', '1', { english_extra: { location_ids: [409] } }), itineraryRoot)
+      isShown(itinerary('113', '1', { related: { location: ['loc-409'] } }), itineraryRoot)
     ).toBe(true)
     expect(isShown(itinerary('141', '3'), itineraryRoot)).toBe(false)
   })
@@ -80,7 +79,7 @@ describe('shippedTree', () => {
       collection('orphan', null, 'itinerary'),
     ])
 
-    expect(tree.map(c => c.id)).toEqual(['root', 'themes', 'countries', 't1', 'at'])
+    expect(tree.map(c => c.id)).toEqual(['root', 'themes', 'countries', 't1', 't9', 'at'])
   })
 
   it('hides the subtree of a hidden collection', () => {
@@ -101,7 +100,7 @@ describe('resolveScope', () => {
   it("ships the tree's members, their details and the records they link to", async () => {
     const db = {
       query: async (sql: string) => {
-        if (sql.includes('FROM contexts')) return [{ id: 'explore-context' }]
+        if (sql.includes('WHERE purpose = ?')) return [{ id: 'root', context_id: 'explore-context' }]
         if (sql.includes('FROM collections c')) {
           return [
             {
@@ -162,21 +161,18 @@ describe('resolveScope', () => {
         purpose: null,
         display_order: null,
         internal_name: 'loc',
-        extra: JSON.stringify({
-          historical_background: ['travels:b', 'travels:a', 'travels:gone'],
-        }),
+        extra: null,
         english_extra: null,
       },
     ]
     const db = {
       query: async (sql: string, params: unknown[] = []) => {
-        if (sql.includes('FROM contexts')) return [{ id: 'explore-context' }]
+        if (sql.includes('WHERE purpose = ?')) return [{ id: 'root', context_id: 'explore-context' }]
         if (sql.includes('FROM collections c')) return tree
-        if (sql.includes('WHERE backward_compatibility IN')) {
-          expect(params).toEqual(['travels:b', 'travels:a', 'travels:gone'])
+        if (sql.includes('FROM collection_collection') && !sql.includes('JOIN collections rc')) {
           return [
-            { id: 'travels-a', backward_compatibility: 'travels:a' },
-            { id: 'travels-b', backward_compatibility: 'travels:b' },
+            { collection_id: 'loc', kind: 'historical_background', related_collection_id: 'travels-b' },
+            { collection_id: 'loc', kind: 'historical_background', related_collection_id: 'travels-a' },
           ]
         }
         if (sql.includes('FROM collection_item ci')) {
@@ -193,10 +189,10 @@ describe('resolveScope', () => {
     expect(scope.collectionIds).toEqual(['root', 'loc', 'travels-b', 'travels-a'])
   })
 
-  it("names the museums the monuments are, once each, from the tree's memberships", async () => {
+  it("names the museums the monuments are by partner id, from the tree's memberships", async () => {
     const db = {
       query: async (sql: string, params: unknown[] = []) => {
-        if (sql.includes('FROM contexts')) return [{ id: 'explore-context' }]
+        if (sql.includes('WHERE purpose = ?')) return [{ id: 'root', context_id: 'explore-context' }]
         if (sql.includes('FROM collections c')) {
           return [
             {
@@ -211,20 +207,9 @@ describe('resolveScope', () => {
             },
           ]
         }
-        if (sql.includes('FROM collection_item cm')) {
-          expect(params).toEqual(['root', '%"explore_museums"%'])
-          return [
-            {
-              extra: JSON.stringify({
-                explore_monument_ids: [1032, 136],
-                explore_museums: {
-                  '1032': ['mwnf3:museums:Mus01:qa'],
-                  '136': ['mwnf3:museums:Mus01_A:pt', 'mwnf3:museums:Mus13:pt'],
-                },
-              }),
-            },
-            { extra: { explore_museums: { '1032': ['mwnf3:museums:Mus01:qa'] } } },
-          ]
+        if (sql.includes('collection_item_explore_monument_partner sp')) {
+          expect(params).toEqual(['root'])
+          return [{ partner_id: 'partner-a' }, { partner_id: 'partner-b' }]
         }
         return []
       },
@@ -232,25 +217,17 @@ describe('resolveScope', () => {
 
     const scope = await resolveScope(db)
 
-    expect(scope.museumKeys).toEqual([
-      'mwnf3:museums:Mus01:qa',
-      'mwnf3:museums:Mus01_A:pt',
-      'mwnf3:museums:Mus13:pt',
-    ])
+    expect(scope.museumIds).toEqual(['partner-a', 'partner-b'])
   })
 })
 
-describe('backgroundKeys', () => {
+describe('backgroundIds', () => {
   it('lists each Travels location once, in the order the tree names them', () => {
-    const location = (id: string, background: unknown) =>
-      collection(id, 'root', 'location', { extra: { historical_background: background } })
+    const location = (id: string, background: string[]) =>
+      collection(id, 'root', 'location', { related: { historical_background: background } })
 
     expect(
-      backgroundKeys([
-        location('a', ['t:1', 't:2']),
-        location('b', ['t:2', 't:3']),
-        location('c', 'not a list'),
-      ])
-    ).toEqual(['t:1', 't:2', 't:3'])
+      backgroundIds([location('a', ['t1', 't2']), location('b', ['t2', 't3']), collection('c', 'root', 'location')])
+    ).toEqual(['t1', 't2', 't3'])
   })
 })
