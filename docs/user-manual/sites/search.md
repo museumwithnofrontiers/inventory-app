@@ -54,7 +54,7 @@ Per language:
 - the partner's and the country's names;
 - the reference numbers, the legacy code and the UUID, which must be typed exactly.
 
-The item's first picture is shown in the result, not searched. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
+The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
 ## Things to know
 
