@@ -7,6 +7,7 @@ import { PartnerExporter } from '../../src/exporters/partner-exporter.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext, Partner } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
+import { TEST_SITE } from './site.js'
 
 /**
  * Every dataset's partners.json carries the same five fields — level,
@@ -22,8 +23,9 @@ describe('PartnerExporter — shared partner shape', () => {
   let outputDir: string
   let queries: { sql: string; params: unknown }[]
 
-  const partnerRow = (id: string, name: string) => ({
+  const partnerRow = (id: string, name: string, featured = 0) => ({
     id,
+    featured,
     type: 'museum',
     internal_name: name,
     backward_compatibility: `mwnf3:museums:${id}`,
@@ -54,6 +56,7 @@ describe('PartnerExporter — shared partner shape', () => {
     levels?: unknown[]
     parents?: unknown[]
     itemCounts?: unknown[]
+    contacts?: unknown[]
   }): Database =>
     ({
       query: async (sql: string, params?: unknown) => {
@@ -68,7 +71,8 @@ describe('PartnerExporter — shared partner shape', () => {
         if (sql.includes('FROM partner_translations')) return rows.translations
         if (sql.includes('FROM partner_images')) return []
         if (sql.includes('FROM partner_logos')) return []
-        if (sql.includes('cp.level, proj.id AS project_id')) return rows.levels ?? []
+        if (sql.includes('cp.level, cp.collection_id')) return rows.levels ?? []
+        if (sql.includes('FROM partner_contacts')) return rows.contacts ?? []
         if (sql.includes('cp.parent_partner_id IS NOT NULL')) return rows.parents ?? []
         if (sql.includes('FROM items')) return rows.itemCounts ?? []
         return []
@@ -80,7 +84,8 @@ describe('PartnerExporter — shared partner shape', () => {
     outputDir,
     projectIds: ['project-isl'],
     contextIds: ['context-isl'],
-    projectKeys: ['ISL'],
+    site: TEST_SITE,
+    siteCollectionIds: [],
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
@@ -129,12 +134,13 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.item_count).toBe(0)
   })
 
-  it('reads featured from the portal_display extra flag, case-insensitively', async () => {
+  it('reads featured from the partner’s own featured column, not a legacy extra flag', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
+      partners: [partnerRow('partner-a', 'A', 1), partnerRow('partner-b', 'B', 0)],
       translations: [
-        translationRow('partner-a', { portal_display: 'Y' }),
-        translationRow('partner-b', { portal_display: 'n' }),
+        translationRow('partner-a'),
+        // A legacy flag left in the extra is not read.
+        translationRow('partner-b', { portal_display: 'Y' }),
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -142,35 +148,17 @@ describe('PartnerExporter — shared partner shape', () => {
     const output = readOutput()
     expect(output.find(p => p.id === 'partner-a')?.featured).toBe(true)
     expect(output.find(p => p.id === 'partner-b')?.featured).toBe(false)
+    expect(queries.find(q => q.sql.includes('FROM partners p'))?.sql).toContain('p.featured')
   })
 
-  it('defaults featured to false when the extra has no portal flag at all', async () => {
+  it('still carries extra URLs from the translation extra', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A')],
-      translations: [translationRow('partner-a')],
+      translations: [translationRow('partner-a', { urls: [{ url: 'https://example.test/more' }] })],
     })
     await new PartnerExporter(context(db)).export()
 
-    expect(readOutput()[0]?.featured).toBe(false)
-  })
-
-  it('still carries contact persons and extra URLs from the same extra object as portal_display', async () => {
-    const db = stubDb({
-      partners: [partnerRow('partner-a', 'A')],
-      translations: [
-        translationRow('partner-a', {
-          portal_display: 'y',
-          contact_person_1: { name: 'Jane Curator' },
-          urls: [{ url: 'https://example.test/more' }],
-        }),
-      ],
-    })
-    await new PartnerExporter(context(db)).export()
-
-    const output = readOutput()[0]
-    expect(output?.featured).toBe(true)
-    expect(output?.contact_persons).toEqual([{ name: 'Jane Curator' }])
-    expect(output?.additional_urls).toEqual([{ url: 'https://example.test/more' }])
+    expect(readOutput()[0]?.additional_urls).toEqual([{ url: 'https://example.test/more' }])
   })
 
   it('lists the languages each partner has a translation in, sorted', async () => {
@@ -198,12 +186,16 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(queries.find(q => q.sql.includes('FROM partner_translations'))?.sql).toContain('contact_fax')
   })
 
-  it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
+  it('lists the contact persons from partner_contacts in their order, leaving out empty ones', async () => {
+    const empty = { name: null, title: null, email: null, phone: null, fax: null }
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
-      translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+      translations: [translationRow('partner-a'), translationRow('partner-b')],
+      contacts: [
+        { ...empty, partner_id: 'partner-a', name: 'First', email: 'first@example.test' },
+        { ...empty, partner_id: 'partner-a', name: 'Second' },
+        { ...empty, partner_id: 'partner-b' },
+        { ...empty, partner_id: 'partner-b', name: 'Only the second', title: 'Curator' },
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -211,8 +203,11 @@ describe('PartnerExporter — shared partner shape', () => {
     const output = readOutput()
     const a = output.find(p => p.id === 'partner-a')
     const b = output.find(p => p.id === 'partner-b')
-    expect(a?.contact_persons).toEqual([{ name: 'First' }, { name: 'Second' }])
-    expect(b?.contact_persons).toEqual([{ name: 'Only the second' }])
+    expect(a?.contact_persons).toEqual([{ name: 'First', email: 'first@example.test' }, { name: 'Second' }])
+    expect(b?.contact_persons).toEqual([{ name: 'Only the second', title: 'Curator' }])
+    // Key order as the legacy JSON column held it (shorter keys first).
+    expect(Object.keys(a!.contact_persons![0] as object)).toEqual(['name', 'email'])
+    expect(queries.find(q => q.sql.includes('FROM partner_contacts'))?.sql).toContain('ORDER BY partner_id, display_order, id')
     // The list is the only key: contact_person_1/_2 are gone (inventory-app#2007)
     expect(b).not.toHaveProperty('contact_person_1')
     expect(b).not.toHaveProperty('contact_person_2')
@@ -243,8 +238,8 @@ describe('PartnerExporter — shared partner shape', () => {
       partners: [partnerRow('owner', 'Owner museum'), partnerRow('member', 'Member museum')],
       translations: [translationRow('owner'), translationRow('member')],
       levels: [
-        { partner_id: 'owner', level: 'partner', project_id: 'project-isl' },
-        { partner_id: 'member', level: 'associated_partner', project_id: 'project-isl' },
+        { partner_id: 'owner', level: 'partner', collection_id: 'isl-root' },
+        { partner_id: 'member', level: 'associated_partner', collection_id: 'isl-root' },
       ],
       parents: [{ partner_id: 'member', parent_partner_id: 'owner' }],
     })
@@ -286,12 +281,15 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({
       partners: [partnerRow('owner', 'Owner museum')],
       translations: [translationRow('owner')],
-      levels: [{ partner_id: 'owner', level: 'partner', project_id: 'project-isl' }],
+      // A participation on the site's root collection (the project's tree).
+      levels: [{ partner_id: 'owner', level: 'partner', collection_id: 'isl-root' }],
     })
     await new PartnerExporter(context(db)).export()
 
     const owner = readOutput().find(p => p.id === 'owner')
     expect(owner?.project_uuids).toEqual(['project-isl'])
+    const levels = queries.find(q => q.sql.includes('cp.level, cp.collection_id'))
+    expect(levels?.params).toEqual(['isl-root', 'epm-root', 'owner'])
     expect(owner).not.toHaveProperty('project_ids')
   })
 })

@@ -84,7 +84,6 @@ describe('resolveScope', () => {
     expect(scope).toMatchObject({
       key: 'parent-exhibition',
       rootCollectionId: ROOT,
-      legacyUrl: 'https://example.org/exhibitions/one/',
       parentKey: 'parent',
       partnerIds: [CURATOR],
     })

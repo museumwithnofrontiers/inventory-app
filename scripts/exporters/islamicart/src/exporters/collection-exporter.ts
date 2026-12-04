@@ -1,14 +1,12 @@
 import type { ExportResult } from '../core/types.js'
-import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
+import { creditKey, loadCollectionCredits, mysqlJsonOrder, withCollectionCredits } from '../../../shared/credits.mjs'
 import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
 import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
-import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
-import { restoreSiteTranslations } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { loadMinisiteInstances } from '../minisite/instance.js'
 import { BaseExporter } from './base-exporter.js'
-import { dropProjectRoots, projectRootIds } from '../../../shared/project-roots.mjs'
-import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
+import { dropProjectRoots } from '../../../shared/project-roots.mjs'
+import { itemIdShipped, itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 
 /** The site this exporter's own package is, as the mini-site instances name it. */
 const SITE_KEY = 'islamicart'
@@ -84,6 +82,8 @@ interface CollectionItemRow {
   extra: unknown
   /** The variant number at its place (legacy `n2`; M16 C1, a column). */
   variant_order?: number | null
+  /** For a detail view, the variant number of the view it details (M16 C1); null for a view of its own. */
+  parent_variant_order?: number | null
   /** The image of the picture the placement shows, when it links one. */
   picture_path: string | null
 }
@@ -96,28 +96,25 @@ export class CollectionExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting collections.json...')
 
-    // Collections are scoped to a project via its context_id.
-    // All collections (root + exhibitions + themes + pages) for a project
-    // share the same context_id as the project itself.
+    // The site's collections are its root collections and every collection
+    // below them (src/core/site-tree.ts), whatever their context.
     const ph = this.placeholders(this.projectIds.length)
     const scope = this.context.scope
 
-    // The project roots are left out (shared/project-roots.mjs, M16 J5).
-    const rootIds = scope ? new Set<string>() : await projectRootIds((sql, params) => this.db.query(sql, params), this.projectIds)
+    // The project roots are left out (shared/project-roots.mjs, M16 J5): they
+    // are the instance file's `root_collection_ids`.
+    const rootIds = new Set<string>(scope ? [] : this.context.site.rootCollectionIds)
 
     // A mini-site's package holds its own subtree only.
+    const inScope = scope ? scope.collectionIds : this.context.siteCollectionIds
     const collections = dropProjectRoots(
       await this.db.query<CollectionRow>(
         `SELECT c.id, c.type, c.purpose, c.internal_name, c.backward_compatibility,
                 c.parent_id, c.display_order, c.country_id, c.latitude, c.longitude
          FROM collections c
-         WHERE ${
-           scope
-             ? `c.id IN (${this.placeholders(scope.collectionIds.length)})`
-             : `c.context_id IN (SELECT p.context_id FROM projects p WHERE p.id IN (${ph}))`
-         }
+         WHERE c.id IN (${this.placeholders(Math.max(inScope.length, 1))})
          ORDER BY c.parent_id IS NOT NULL, c.display_order, c.internal_name`,
-        scope ? scope.collectionIds : this.projectIds
+        inScope.length > 0 ? inScope : ['']
       ),
       rootIds
     )
@@ -143,8 +140,7 @@ export class CollectionExporter extends BaseExporter {
          ORDER BY collection_id, language_id`,
         collectionIds
       ).then(restoreCollectionColumns)
-        .then(restoreSiteTranslations)
-        .then(rows => restoreCollectionFlags((sql, params) => this.db.query(sql, params), rows)),
+        .then(rows => rows.map(row => ({ ...row, extra: underKey(row.extra, 'introduction', 'intro_text') }))),
       this.db.query<CollectionImageRow>(
         `SELECT collection_id, path, alt_text, display_order
          FROM collection_images
@@ -152,23 +148,30 @@ export class CollectionExporter extends BaseExporter {
          ORDER BY collection_id, display_order`,
         collectionIds
       ),
-      // Items in these collections from the project. An exhibition placement
-      // links the picture child item legacy showed: it ships as its parent
-      // item, with that picture's image. A mini-site also ships the custom
-      // photos placed with no item, each a picture of its own with no parent.
+      // Items in these collections from the project. A placement names the
+      // picture it shows (`picture_item_id`, the panel's "Picture shown"): it
+      // ships as its item, with that picture's image. An imported exhibition
+      // placement links the picture child item legacy showed instead: it ships
+      // as its parent item, with that picture's image. A mini-site also ships
+      // the custom photos placed with no item, each a picture of its own with
+      // no parent.
       this.db.query<CollectionItemRow>(
         `SELECT ci.collection_id,
-                IF(i.type = 'picture' AND i.parent_id IS NOT NULL, i.parent_id, i.id) AS item_id,
-                ci.display_order, ci.variant_order, ci.extra, ${placementTranslationsSelect('ci')},
-                IF(i.type = 'picture',
-                   (SELECT ii.path FROM item_images ii WHERE ii.item_id = i.id
+                IF(ci.picture_item_id IS NULL AND i.type = 'picture' AND i.parent_id IS NOT NULL, i.parent_id, i.id) AS item_id,
+                ci.display_order, ci.variant_order, ci.parent_variant_order, ci.extra, ${placementTranslationsSelect('ci')},
+                IF(ci.picture_item_id IS NOT NULL,
+                   (SELECT ii.path FROM item_images ii WHERE ii.item_id = ci.picture_item_id
                     ORDER BY ii.display_order, ii.id LIMIT 1),
-                   NULL) AS picture_path
+                   IF(i.type = 'picture',
+                      (SELECT ii.path FROM item_images ii WHERE ii.item_id = i.id
+                       ORDER BY ii.display_order, ii.id LIMIT 1),
+                      NULL)) AS picture_path
          FROM collection_item ci
          JOIN items i ON i.id = ci.item_id
          LEFT JOIN items parent ON parent.id = i.parent_id
          WHERE ci.collection_id IN (${colPh})
            AND ${itemShipped('i')}
+           AND (ci.picture_item_id IS NULL OR ${itemIdShipped('ci.picture_item_id', 'dr_picture')})
            AND ((i.type IN ('object', 'monument', 'detail') AND i.project_id IN (${ph}))
              OR (i.type = 'picture' AND parent.type IN ('object', 'monument') AND parent.project_id IN (${ph}))${
                scope ? `\n             OR (i.type = 'picture' AND i.parent_id IS NULL AND i.project_id IN (${ph}))` : ''
@@ -189,6 +192,9 @@ export class CollectionExporter extends BaseExporter {
       ),
     ])
     restorePlacementTranslations(itemLinks)
+    // This package's placements carry a description as `detail_justification`,
+    // whatever the collection's origin (the key the site reads).
+    for (const link of itemLinks) link.extra = underKey(link.extra, 'contextual_descriptions', 'detail_justification')
     const glossaryIds = new Map<string, string[]>()
     for (const link of glossaryLinks) {
       const key = `${link.collection_id} ${link.language_id}`
@@ -196,26 +202,19 @@ export class CollectionExporter extends BaseExporter {
       glossaryIds.get(key)!.push(link.glossary_id)
     }
 
-    // The legacy site only listed exhibitions with show='y'
-    // (mwnf3.exhibitions.show, preserved by the importer in
-    // collection_translations.extra.legacy_exhibition.show). Unpublished
-    // exhibitions — and their theme/page subtrees — stay in the inventory DB
-    // as source of truth but must not ship in the data-package. No ISL
-    // exhibition is show='n' today; this guards future re-imports (the BAR
-    // package leaked exhibition 49 "Academia" exactly this way).
-    // A draft collection and its subtree ship nowhere (shared/drafts.mjs, M17 B3);
-    // legacy's show='n' is a draft's encoding, so the two sets agree.
-    const excludedIds = new Set([
-      ...computeUnpublishedExhibitionSubtree(collections, allTranslations),
-      ...[...(await loadDraftCollectionIds((sql, params) => this.db.query(sql, params)))].filter(id =>
+    // A draft collection and its subtree ship nowhere (shared/drafts.mjs,
+    // M17 B3): unpublished exhibitions, and their theme and page subtrees,
+    // stay in the inventory as the source of truth but don't ship.
+    const excludedIds = new Set(
+      [...(await loadDraftCollectionIds((sql, params) => this.db.query(sql, params)))].filter(id =>
         collectionIds.includes(id)
-      ),
-    ])
+      )
+    )
     const publishedCollections = collections.filter(c => !excludedIds.has(c.id))
     const translations = allTranslations.filter(t => !excludedIds.has(t.collection_id))
     if (excludedIds.size > 0) {
       this.logger.info(
-        `Excluding ${excludedIds.size} collection(s) under unpublished (show='n') exhibitions`
+        `Excluding ${excludedIds.size} draft collection(s) and their subtrees`
       )
     }
 
@@ -361,41 +360,17 @@ export function minisiteDepths(
 }
 
 /**
- * Returns the ids of every collection that is an unpublished legacy
- * exhibition (extra.legacy_exhibition.show === 'n' on any of its translation
- * rows) plus all of its descendants (themes, pages). Exported for unit tests.
+ * `extra` with the text under `from` moved to `to`, in MySQL's JSON key
+ * order: the key this package has always shipped the text under, whatever
+ * the collection's origin. Unchanged when `from` is absent or `to` is set.
+ * Exported for unit tests.
  */
-export function computeUnpublishedExhibitionSubtree(
-  collections: Pick<CollectionRow, 'id' | 'parent_id'>[],
-  translations: Pick<CollectionTranslationRow, 'collection_id' | 'extra'>[]
-): Set<string> {
-  const excluded = new Set<string>()
-  for (const t of translations) {
-    const extra = parseJson(t.extra) as Record<string, unknown> | null
-    const legacy = extra?.legacy_exhibition as Record<string, unknown> | undefined
-    if (typeof legacy?.show === 'string' && legacy.show.trim().toLowerCase() === 'n') {
-      excluded.add(t.collection_id)
-    }
-  }
-  if (excluded.size === 0) return excluded
-
-  const childrenByParent = new Map<string, string[]>()
-  for (const c of collections) {
-    if (!c.parent_id) continue
-    if (!childrenByParent.has(c.parent_id)) childrenByParent.set(c.parent_id, [])
-    childrenByParent.get(c.parent_id)!.push(c.id)
-  }
-  const queue = [...excluded]
-  while (queue.length > 0) {
-    const id = queue.pop()!
-    for (const childId of childrenByParent.get(id) ?? []) {
-      if (!excluded.has(childId)) {
-        excluded.add(childId)
-        queue.push(childId)
-      }
-    }
-  }
-  return excluded
+export function underKey(extra: unknown, from: string, to: string): unknown {
+  const parsed = parseJson(extra) as Record<string, unknown> | null
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return extra
+  if (!(from in parsed) || to in parsed) return extra
+  const { [from]: text, ...rest } = parsed
+  return mysqlJsonOrder({ ...rest, [to]: text })
 }
 
 /**
@@ -441,6 +416,7 @@ export function buildCollectionItemEntry(
   id: string
   display_order: number | null
   variant_order: number | null
+  parent_variant_order?: number
   image_url?: string
   caption?: Record<string, CollectionItemCaption>
   details?: CollectionItemDetailEntry[]
@@ -465,6 +441,7 @@ export function buildCollectionItemEntry(
     id: link.item_id,
     display_order: link.display_order,
     variant_order: variantOrder,
+    ...(typeof link.parent_variant_order === 'number' ? { parent_variant_order: link.parent_variant_order } : {}),
     ...(link.picture_path ? { image_url: imageUrlFn(link.picture_path) } : {}),
     ...(Object.keys(caption).length > 0 ? { caption } : {}),
     ...(details.length > 0 ? { details } : {}),
