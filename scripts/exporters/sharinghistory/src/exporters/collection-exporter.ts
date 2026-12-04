@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
 import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
+import { mysqlJsonOrder } from '../../../shared/credits.mjs'
 import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
 import { restoreSiteTranslations } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer, rekeyIfMap, rekeyLanguages, rekeyNested } from '../core/language-keys.js'
@@ -22,6 +22,8 @@ interface CollectionRow {
   country_id: string | null
   latitude: string | null
   longitude: string | null
+  /** `collections.draft`: 1, 0 (mysql2 gives a number). */
+  draft: number | boolean
 }
 
 /** Per-item caption/override fields, as pivoted from legacy EAV placement metadata. */
@@ -35,21 +37,37 @@ interface CollectionItemCaption {
   justification?: string
 }
 
-const CAPTION_FIELD_MAP: Record<string, keyof CollectionItemCaption> = {
-  item_name: 'name',
-  item_date: 'date',
-  item_dynasty: 'dynasty',
-  item_location: 'location',
-  item_museum: 'museum',
-  detail_name: 'detail_name',
-  detail_justification: 'justification',
+/** Each caption field, in the order a caption lists them, and the placement text column it comes from. */
+const CAPTION_COLUMNS: [keyof CollectionItemCaption, keyof PlacementText][] = [
+  ['name', 'item_name'],
+  ['date', 'item_date'],
+  ['dynasty', 'item_dynasty'],
+  ['location', 'item_location'],
+  ['museum', 'item_museum'],
+  ['detail_name', 'title'],
+]
+
+/** One language's placement text (`collection_item_translations`), as selected by `PLACEMENT_TEXTS`. */
+interface PlacementText {
+  lang: string
+  title: string | null
+  curator_justification: string | null
+  partner_justification: string | null
+  justification: string | null
+  item_name: string | null
+  item_date: string | null
+  item_location: string | null
+  item_museum: string | null
+  item_dynasty: string | null
 }
 
-/** One selectable detail sub-image of an item (e.g. a close-up of one part of a monument). */
-interface CollectionItemDetailEntry {
-  image_url: string | null
-  caption?: Record<string, CollectionItemCaption>
-}
+/** A placement's texts, one JSON list per placement row. */
+const PLACEMENT_TEXTS = `(SELECT JSON_ARRAYAGG(JSON_OBJECT(
+    'lang', cit.language_id, 'title', cit.title,
+    'curator_justification', cit.curator_justification, 'partner_justification', cit.partner_justification,
+    'justification', cit.justification, 'item_name', cit.item_name, 'item_date', cit.item_date,
+    'item_location', cit.item_location, 'item_museum', cit.item_museum, 'item_dynasty', cit.item_dynasty))
+  FROM collection_item_translations cit WHERE cit.collection_item_id = ci.id) AS texts`
 
 interface CollectionTranslationRow {
   collection_id: string
@@ -80,7 +98,8 @@ interface CollectionItemRow {
   collection_id: string
   item_id: string
   display_order: number | null
-  extra: unknown
+  /** The placement's texts per language (`PLACEMENT_TEXTS`): a JSON list, or null for none. */
+  texts?: unknown
   /** The variant number at its place (legacy `n2`; M16 C1, a column). */
   variant_order?: number | null
   /** The curator's flag (legacy `curator_status` Y/N; M16 C1, a column): 1, 0 or null. */
@@ -106,7 +125,7 @@ export class CollectionExporter extends BaseExporter {
     // A mini-site's package holds its own subtree only.
     const collections = await this.db.query<CollectionRow>(
       `SELECT c.id, c.type, c.purpose, c.internal_name, c.backward_compatibility,
-              c.parent_id, c.display_order, c.country_id, c.latitude, c.longitude
+              c.parent_id, c.display_order, c.country_id, c.latitude, c.longitude, c.draft
        FROM collections c
        WHERE ${
          scope
@@ -161,15 +180,15 @@ export class CollectionExporter extends BaseExporter {
       ),
       // Items in these collections from the project. An exhibition, theme or
       // subtheme image places the picture item legacy showed: it ships as its parent item,
-      // with that picture's image (mergePlacements below).
+      // with that picture's image (mergePlacements below). A placement of the
+      // item itself shows the picture its `picture_item_id` names, if any.
       this.db.query<CollectionItemRow>(
         `SELECT ci.collection_id,
                 IF(i.type = 'picture', i.parent_id, i.id) AS item_id,
-                ci.display_order, ci.variant_order, ci.curator_selected, ci.extra, ${placementTranslationsSelect('ci')},
-                IF(i.type = 'picture',
-                   (SELECT ii.path FROM item_images ii WHERE ii.item_id = i.id
-                    ORDER BY ii.display_order, ii.id LIMIT 1),
-                   NULL) AS picture_path
+                ci.display_order, ci.variant_order, ci.curator_selected, ${PLACEMENT_TEXTS},
+                (SELECT ii.path FROM item_images ii
+                 WHERE ii.item_id = IF(i.type = 'picture', i.id, ci.picture_item_id)
+                 ORDER BY ii.display_order, ii.id LIMIT 1) AS picture_path
          FROM collection_item ci
          JOIN items i ON i.id = ci.item_id
          LEFT JOIN items parent ON parent.id = i.parent_id
@@ -181,29 +200,21 @@ export class CollectionExporter extends BaseExporter {
         [...collectionIds, ...this.projectIds, ...this.projectIds]
       ),
     ])
-    restorePlacementTranslations(itemLinks)
 
-    // The legacy site only listed exhibitions with show='y'
-    // (mwnf3.exhibitions.show, preserved by the importer in
-    // collection_translations.extra.legacy_exhibition.show). Unpublished
-    // exhibitions — and their theme/page subtrees — stay in the inventory DB
-    // as source of truth but must not ship in the data-package (e.g. BAR
-    // exhibition 49 "Academia", which has themes but no content).
-    // Legacy's timeline still searched one of them, the political context
-    // (exhibition 2): its gallery lists the records the exhibition places.
-    // So an unpublished exhibition and its themes ship as their titles and
-    // placements only, `published: false`; their National Context pages do
-    // not ship. A draft exhibition (`collections.draft`, whose encoding show='n'
-    // is) keeps this treatment: Sharing History is the one exception to the
-    // shared rule that a draft collection ships nowhere (shared/drafts.mjs, M17 B3).
-    const unpublished = computeUnpublishedExhibitionSubtree(collections, allTranslations)
+    // A draft collection (`collections.draft`) and its subtree ship as their
+    // titles and placements only, `published: false`; their National Context
+    // pages do not ship. The site's timeline still searches one of them, the
+    // political context: its gallery lists the records the exhibition places.
+    // Sharing History is the one exception to the shared rule that a draft
+    // collection ships nowhere (shared/drafts.mjs, M17 B3).
+    const unpublished = computeUnpublishedExhibitionSubtree(collections)
     const excludedIds = withinNationalContext(collections, unpublished)
     const hidden = new Set([...unpublished].filter(id => !excludedIds.has(id)))
     const publishedCollections = collections.filter(c => !excludedIds.has(c.id))
     const translations = allTranslations.filter(t => !excludedIds.has(t.collection_id))
     if (unpublished.size > 0) {
       this.logger.info(
-        `Keeping titles and placements only of ${hidden.size} collection(s) under unpublished (show='n') exhibitions, excluding their ${excludedIds.size} National Context collection(s)`
+        `Keeping titles and placements only of ${hidden.size} collection(s) under draft collections, excluding their ${excludedIds.size} National Context collection(s)`
       )
     }
 
@@ -305,22 +316,13 @@ export class CollectionExporter extends BaseExporter {
 }
 
 /**
- * Returns the ids of every collection that is an unpublished legacy
- * exhibition (extra.legacy_exhibition.show === 'n' on any of its translation
- * rows) plus all of its descendants (themes, pages). Exported for unit tests.
+ * Returns the ids of every draft collection (`collections.draft`) plus all of
+ * its descendants (themes, pages). Exported for unit tests.
  */
 export function computeUnpublishedExhibitionSubtree(
-  collections: Pick<CollectionRow, 'id' | 'parent_id'>[],
-  translations: Pick<CollectionTranslationRow, 'collection_id' | 'extra'>[]
+  collections: Pick<CollectionRow, 'id' | 'parent_id' | 'draft'>[]
 ): Set<string> {
-  const excluded = new Set<string>()
-  for (const t of translations) {
-    const extra = parseJson(t.extra) as Record<string, unknown> | null
-    const legacy = extra?.legacy_exhibition as Record<string, unknown> | undefined
-    if (typeof legacy?.show === 'string' && legacy.show.trim().toLowerCase() === 'n') {
-      excluded.add(t.collection_id)
-    }
-  }
+  const excluded = new Set<string>(collections.filter(c => Boolean(c.draft)).map(c => c.id))
   if (excluded.size === 0) return excluded
 
   const childrenByParent = new Map<string, string[]>()
@@ -440,24 +442,20 @@ export function buildCollectionImageEntry(
 }
 
 /**
- * Pivots caption/override fields (item_name, item_date, item_dynasty,
- * item_location, item_museum, detail_name, detail_justification — each a
- * language-keyed map) into a per-language caption record.
+ * A placement's caption per language, from its texts' columns: the item's
+ * name, date, dynasty, location and museum as the placement writes them, and
+ * the detail's name (`title`). Languages come in the order MySQL gives a JSON
+ * object, keyed as the package writes them (#2394).
  */
-function extractCaptions(
-  fields: Record<string, unknown>,
-  languageKey: LanguageKey
-): Record<string, CollectionItemCaption> {
+function placementCaptions(texts: PlacementText[], languageKey: LanguageKey): Record<string, CollectionItemCaption> {
   const caption: Record<string, CollectionItemCaption> = {}
-  for (const [legacyField, outField] of Object.entries(CAPTION_FIELD_MAP)) {
-    const langMap = fields[legacyField]
-    if (!langMap || typeof langMap !== 'object') continue
-    for (const [key, text] of Object.entries(langMap as Record<string, string>)) {
-      if (!text) continue
-      // Keyed by language as the package writes it (#2394).
+  for (const [field, column] of CAPTION_COLUMNS) {
+    const byLanguage: Record<string, unknown> = {}
+    for (const text of texts) if (typeof text[column] === 'string' && text[column]) byLanguage[text.lang] = text[column]
+    for (const [key, value] of Object.entries(mysqlJsonOrder(byLanguage))) {
       const lang = languageKey(key)
       if (!caption[lang]) caption[lang] = {}
-      caption[lang]![outField] ??= text
+      caption[lang]![field] ??= value as string
     }
   }
   return caption
@@ -482,14 +480,9 @@ export function collectionTextExtra(extra: unknown, languageKey: LanguageKey): u
 }
 
 /**
- * Builds one collections.json item entry from a collection_item pivot row.
- *
- * `extra` holds legacy placement metadata: `n`/`n2` (grid row/column — items
- * sharing the same row can have several selectable variants at different
- * columns, mirroring the legacy artintro/exhibition thumbnail-grid UI),
- * per-language caption overrides, and — for exhibitions only — a `details`
- * array of additional selectable sub-images of the same item (e.g. a
- * close-up of one part of a monument), each with its own image and caption.
+ * Builds one collections.json item entry from a collection_item row and its
+ * texts (`collection_item_translations`): the caption per language, and the
+ * curator's and partner's justifications (Sharing History's hover cards).
  */
 export function buildCollectionItemEntry(
   link: CollectionItemRow,
@@ -501,37 +494,27 @@ export function buildCollectionItemEntry(
   variant_order: number | null
   image_url?: string
   caption?: Record<string, CollectionItemCaption>
-  details?: CollectionItemDetailEntry[]
-  justifications?: Record<string, { partner: string | null; curator: string | null }>
+  justifications?: Record<string, { partner: string | null; curator: string | null } | string>
   curator_status?: string
 } {
-  const extra = parseJson(link.extra) as Record<string, unknown> | null
+  const parsed = parseJson(link.texts)
+  const texts = (Array.isArray(parsed) ? parsed : []) as PlacementText[]
   const variantOrder = typeof link.variant_order === 'number' ? link.variant_order : null
-  const caption = extra ? extractCaptions(extra, languageKey) : {}
+  const caption = placementCaptions(texts, languageKey)
 
-  const details: CollectionItemDetailEntry[] = []
-  if (extra && Array.isArray(extra.details)) {
-    for (const raw of extra.details as Record<string, unknown>[]) {
-      const picture = typeof raw.picture_details === 'string' ? raw.picture_details : null
-      const detailCaption = extractCaptions(raw, languageKey)
-      details.push({
-        image_url: picture ? imageUrlFn(picture) : null,
-        ...(Object.keys(detailCaption).length > 0 ? { caption: detailCaption } : {}),
-      })
+  // A language's justification: its single text where the placement has one,
+  // else the curator's and the partner's.
+  const byLanguage: Record<string, unknown> = {}
+  for (const text of texts) {
+    if (typeof text.justification === 'string') byLanguage[text.lang] = text.justification
+    else if (text.curator_justification != null || text.partner_justification != null) {
+      byLanguage[text.lang] = { curator: text.curator_justification ?? null, partner: text.partner_justification ?? null }
     }
   }
-
-  // SH-specific placement metadata (importers ShExhibitionItemImporter +
-  // sh-exhibition-item-justifications): per-language curator/partner
-  // justification texts and the relation's curator_status flag — rendered by
-  // the legacy PC browser as the curator-vs-partner hover cards.
-  const justifications =
-    extra && typeof extra.justifications === 'object' && extra.justifications
-      ? (rekeyLanguages(extra.justifications as Record<string, unknown>, languageKey) as Record<
-          string,
-          { partner: string | null; curator: string | null }
-        >)
-      : null
+  const justifications = rekeyLanguages(mysqlJsonOrder(byLanguage), languageKey) as Record<
+    string,
+    { partner: string | null; curator: string | null } | string
+  >
   // The package keeps legacy's Y/N; no flag (NULL) ships no key.
   const curatorStatus =
     link.curator_selected === null || link.curator_selected === undefined ? null : link.curator_selected ? 'Y' : 'N'
@@ -542,8 +525,7 @@ export function buildCollectionItemEntry(
     variant_order: variantOrder,
     ...(link.picture_path ? { image_url: imageUrlFn(link.picture_path) } : {}),
     ...(Object.keys(caption).length > 0 ? { caption } : {}),
-    ...(details.length > 0 ? { details } : {}),
-    ...(justifications && Object.keys(justifications).length > 0 ? { justifications } : {}),
+    ...(Object.keys(justifications).length > 0 ? { justifications } : {}),
     ...(curatorStatus ? { curator_status: curatorStatus } : {}),
   }
 }
@@ -560,7 +542,7 @@ export function mergePlacements<
   T extends {
     id: string
     image_url?: string
-    justifications?: Record<string, { partner: string | null; curator: string | null }>
+    justifications?: Record<string, unknown>
     curator_status?: string
   },
 >(entries: T[]): T[] {

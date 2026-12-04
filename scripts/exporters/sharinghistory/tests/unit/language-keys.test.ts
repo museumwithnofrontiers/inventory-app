@@ -60,11 +60,11 @@ describe('language keys in extra', () => {
         collection_id: 'theme',
         item_id: 'item',
         display_order: 1,
-        extra: {
-          item_name: { eng: 'Name', swe: 'Namn' },
-          details: [{ picture_details: 'd.jpg', detail_name: { fra: 'Détail' } }],
-          justifications: { eng: { partner: 'P', curator: 'C' } },
-        },
+        texts: [
+          { lang: 'eng', item_name: 'Name', curator_justification: 'C', partner_justification: 'P' },
+          { lang: 'swe', item_name: 'Namn' },
+          { lang: 'fra', title: 'Détail' },
+        ],
       },
       url,
       key
@@ -72,10 +72,8 @@ describe('language keys in extra', () => {
     expect(entry.caption).toEqual({
       en: { name: 'Name' },
       sv: { name: 'Namn' },
+      fr: { detail_name: 'Détail' },
     })
-    expect(entry.details).toEqual([
-      { image_url: url('d.jpg'), caption: { fr: { detail_name: 'Détail' } } },
-    ])
     expect(entry.justifications).toEqual({
       en: { partner: 'P', curator: 'C' },
     })
