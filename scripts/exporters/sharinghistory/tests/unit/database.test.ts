@@ -1,58 +1,53 @@
+import { mkdtempSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Database } from '../../src/core/database.js'
+import { instanceProjectIds } from '../../src/core/site.js'
 
 /**
- * resolveProjectIds / resolveContextIds must return ids in ARGUMENT order:
- * callers pair projectIds[i] with projectKeys[i] (partner-exporter.ts), while
- * the underlying `IN (...)` query gives no ordering guarantee — the DB is free
- * to return rows in any order.
- *
- * This fork resolves through the Sharing History keyspace:
- * `mwnf3_sharing_history:sh_projects:{key}` with LOWERCASE keys (the
- * importer's formatShBackwardCompatibility convention) — uppercase input like
- * "AWE" must be lowered before lookup.
+ * The export finds its projects in its instance file and each project's
+ * context through `projects.context_id`: no legacy project key.
  */
-describe('Database.resolveProjectIds', () => {
-  it('builds lowercase SH keyspace lookups and returns ids in argument order', async () => {
-    const db = new Database()
-    const querySpy = vi.spyOn(db, 'query').mockResolvedValue([
-      // DB order deliberately reversed vs the argument order below
-      { id: 'rus-uuid', backward_compatibility: 'mwnf3_sharing_history:sh_projects:rus' },
-      { id: 'awe-uuid', backward_compatibility: 'mwnf3_sharing_history:sh_projects:awe' },
-    ])
-
-    const ids = await db.resolveProjectIds(['AWE', 'rus'])
-
-    expect(ids).toEqual(['awe-uuid', 'rus-uuid'])
-    expect(querySpy).toHaveBeenCalledWith(expect.any(String), [
-      'mwnf3_sharing_history:sh_projects:awe',
-      'mwnf3_sharing_history:sh_projects:rus',
-    ])
+describe('instanceProjectIds', () => {
+  it('reads the project ids the instance file names', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sh-instances-'))
+    writeFileSync(
+      join(dir, 'sharinghistory.json'),
+      JSON.stringify({ kind: 'standalone', slug: 'sharinghistory', project_ids: ['0f031e22-6dc6-5ce6-b94b-9bb88345140c'] })
+    )
+    expect(instanceProjectIds(dir)).toEqual(['0f031e22-6dc6-5ce6-b94b-9bb88345140c'])
   })
 
-  it('throws when a requested project is missing', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      { id: 'awe-uuid', backward_compatibility: 'mwnf3_sharing_history:sh_projects:awe' },
-    ])
+  it('refuses an instance file without project ids', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sh-instances-'))
+    writeFileSync(join(dir, 'sharinghistory.json'), JSON.stringify({ kind: 'standalone', slug: 'sharinghistory' }))
+    expect(() => instanceProjectIds(dir)).toThrow('project_ids')
+  })
 
-    await expect(db.resolveProjectIds(['awe', 'rus'])).rejects.toThrow(
-      'Projects not found for: mwnf3_sharing_history:sh_projects:rus'
-    )
+  it('names the Sharing History project in the real instance file', () => {
+    expect(instanceProjectIds()).toEqual(['0f031e22-6dc6-5ce6-b94b-9bb88345140c'])
   })
 })
 
 describe('Database.resolveContextIds', () => {
-  it('returns ids in argument order even when the DB returns rows in another order', async () => {
+  it('returns each project context in argument order, whatever order the DB returns', async () => {
     const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      { id: 'rus-ctx-uuid', backward_compatibility: 'mwnf3_sharing_history:sh_projects:rus' },
-      { id: 'awe-ctx-uuid', backward_compatibility: 'mwnf3_sharing_history:sh_projects:awe' },
+    const querySpy = vi.spyOn(db, 'query').mockResolvedValue([
+      { id: 'p2', context_id: 'c2' },
+      { id: 'p1', context_id: 'c1' },
     ])
 
-    const ids = await db.resolveContextIds(['awe', 'rus'])
+    expect(await db.resolveContextIds(['p1', 'p2'])).toEqual(['c1', 'c2'])
+    expect(querySpy).toHaveBeenCalledWith(expect.stringContaining('FROM projects'), ['p1', 'p2'])
+  })
 
-    expect(ids).toEqual(['awe-ctx-uuid', 'rus-ctx-uuid'])
+  it('throws when a project is missing or has no context', async () => {
+    const db = new Database()
+    vi.spyOn(db, 'query').mockResolvedValue([{ id: 'p1', context_id: null }])
+
+    await expect(db.resolveContextIds(['p1', 'p2'])).rejects.toThrow('Projects not found: p2')
+    await expect(db.resolveContextIds(['p1'])).rejects.toThrow('Projects without a context: p1')
   })
 })

@@ -47,12 +47,16 @@ import {
   GlossaryExporter,
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
+import { instanceProjectIds } from '../core/site.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
 // Dataset identity — hardcoded on purpose. This fork exports exactly one
 // dataset; there are no scope arguments to pass or get wrong.
 const SUBDIRECTORY = 'sharinghistory'
+// The legacy project key, shipped only as the manifest's `projectKeys` and in the package
+// description until no consumer reads it. The export finds its projects in the
+// instance file (src/core/site.ts), never through this key.
 const PROJECT_KEYS = ['awe']
 const PACKAGE_NAME = '@museumwnf/sharinghistory-data'
 
@@ -174,16 +178,13 @@ program
         await db.connect()
         console.log(chalk.green('  ✓ Database connected'))
 
-        // Resolve project IDs from the provided backward_compatibility keys
-        logger.info(`Resolving project IDs for: ${projectKeys.join(', ')}`)
-        const projectIds = await db.resolveProjectIds(projectKeys)
-        console.log(chalk.green(`  ✓ Found ${projectIds.length} project(s)`))
-
-        // Resolve context IDs — same keys, but contexts table.
-        // Used to filter item_translations to only the right project context,
-        // excluding explore-context translations that would otherwise overwrite.
-        logger.info(`Resolving context IDs for: ${projectKeys.join(', ')}`)
-        const contextIds = await db.resolveContextIds(projectKeys)
+        // The site's projects, from its instance file, and each project's context.
+        // Texts are read in those contexts only, so another site's texts of the
+        // same record (Explore's) never overwrite the site's own.
+        const projectIds = instanceProjectIds()
+        logger.info(`Projects: ${projectIds.join(', ')}`)
+        const contextIds = await db.resolveContextIds(projectIds)
+        console.log(chalk.green(`  ✓ ${projectIds.length} project(s)`))
         console.log(chalk.green(`  ✓ Found ${contextIds.length} context(s)`))
         console.log('')
 
