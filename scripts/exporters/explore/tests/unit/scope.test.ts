@@ -94,6 +94,26 @@ describe('shippedTree', () => {
 
     expect(tree.map(c => c.id)).toEqual(['root', 'itineraries'])
   })
+
+  it("ranks itineraries without a display order by their legacy order, not their name (S6)", () => {
+    const sub = (id: string, order: number) =>
+      collection(id, 'it', 'exhibition trail', {
+        extra: { explore_itinerary: { type: '4', order, location_home_link: 'N' } },
+      })
+    const tree = shippedTree('root', [
+      collection('root', null, 'collection'),
+      itineraryRoot,
+      collection('it', 'itineraries', 'exhibition trail', {
+        extra: { explore_itinerary: { type: '4', order: 1, location_home_link: 'N' } },
+      }),
+      sub('a-second', 2),
+      sub('b-first', 1),
+      sub('c-tenth', 10),
+      sub('d-zero', 0),
+    ])
+
+    expect(tree.map(c => c.id)).toEqual(['root', 'itineraries', 'it', 'd-zero', 'b-first', 'a-second', 'c-tenth'])
+  })
 })
 
 describe('resolveScope', () => {

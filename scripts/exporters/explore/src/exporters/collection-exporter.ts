@@ -8,6 +8,7 @@ import { loadCollectionRelations, withCollectionRelations, withTranslationRelati
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
+import { legacyPaths, withScopeIds } from '../core/legacy-paths.js'
 import { loadModelRelations } from '../core/model-relations.js'
 
 /**
@@ -229,6 +230,9 @@ export class CollectionExporter extends BaseExporter {
     const model = await loadModelRelations(this.db, collectionIds)
     const shipped = new Set(collectionIds)
     const byId = new Map(collections.map(c => [c.id, c]))
+    // Pass 1: the site records' legacy ids resolved to collection ids
+    // (`scope_ids`, a banner's `targets`), beside the legacy ones.
+    const paths = legacyPaths(collectionIds.map(id => byId.get(id)).filter((c): c is CollectionRow => c !== undefined))
     const output = collectionIds
       .map(id => byId.get(id))
       .filter((c): c is CollectionRow => c !== undefined)
@@ -244,9 +248,12 @@ export class CollectionExporter extends BaseExporter {
         latitude: c.latitude !== null ? parseFloat(c.latitude) : null,
         longitude: c.longitude !== null ? parseFloat(c.longitude) : null,
         map_zoom: c.map_zoom,
-        extra: withPublicationLinks(
-          withCollectionRelations(withSiteCollectionExtra(parseJson(c.extra), c.id), relations.get(c.id)),
-          publications
+        extra: withScopeIds(
+          withPublicationLinks(
+            withCollectionRelations(withSiteCollectionExtra(parseJson(c.extra), c.id), relations.get(c.id)),
+            publications
+          ),
+          paths
         ),
         related: Object.fromEntries(
           Object.entries(model.get(c.id)?.related ?? {})

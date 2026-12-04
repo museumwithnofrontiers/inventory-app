@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
+import { legacyPaths, type LegacyPaths } from '../core/legacy-paths.js'
 
 interface LanguageNameRow {
   language_id: string
@@ -98,6 +99,9 @@ export class ManifestExporter extends BaseExporter {
       // carry: those records belong to no project row of their own, and
       // legacy named each by its project, "In <project> Exhibition Trails".
       trail_projects: await this.buildTrailProjectsSection(),
+      // Pass 1 (S14): legacy's address ids, per kind, to the collections that
+      // ship, so the site resolves an old address without a legacy key.
+      legacy_paths: await this.buildLegacyPaths(),
     }
 
     await this.writeJson('manifest.json', manifest)
@@ -131,6 +135,23 @@ export class ManifestExporter extends BaseExporter {
     return rows
       .map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() }))
       .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+  }
+
+  /**
+   * `manifest.legacy_paths`: per legacy kind (`thematiccycle`, `country`,
+   * `region`, `location`, `itinerary`), each shipped collection's legacy id
+   * to its id (core/legacy-paths.ts). Frozen at cutover: a collection made in
+   * the panel has no legacy address, and needs none.
+   */
+  private async buildLegacyPaths(): Promise<LegacyPaths> {
+    const ids = this.scope.collectionIds
+    if (ids.length === 0) return legacyPaths([])
+    const rows = await this.db.query<{ id: string; backward_compatibility: string | null }>(
+      `SELECT id, backward_compatibility FROM collections
+       WHERE id IN (${this.placeholders(ids.length)}) ORDER BY id`,
+      ids
+    )
+    return legacyPaths(rows)
   }
 
   /** The site's name per language: the Explore root's title. */

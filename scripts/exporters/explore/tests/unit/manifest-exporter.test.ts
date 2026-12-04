@@ -20,6 +20,7 @@ function exporterWith(
     if (sql.startsWith('SELECT id FROM languages'))
       return rows.langCodeMap ?? []
     if (sql.includes('lt.name')) return rows.siteLanguages ?? []
+    if (sql.startsWith('SELECT id, backward_compatibility FROM collections')) return rows.legacyKeys ?? []
     if (sql.includes('FROM items')) return rows.trailKeys ?? []
     if (sql.includes('c.backward_compatibility IN')) return rows.trailTitles ?? []
     if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
@@ -178,6 +179,26 @@ describe('ManifestExporter', () => {
     })
     const titles = query.mock.calls.find(([sql]) => String(sql).includes('c.backward_compatibility IN'))!
     expect(titles[1]).toEqual(['mwnf3:projects:GPA', 'mwnf3:projects:IAM'])
+  })
+
+  // Pass 1 (S14): the old addresses resolve through the manifest, by id.
+  it('ships the legacy address ids of the shipped collections, per kind', async () => {
+    const { exporter, written } = exporterWith({
+      legacyKeys: [
+        { id: 'root', backward_compatibility: 'mwnf3_explore:root' },
+        { id: 'theme-1', backward_compatibility: 'mwnf3_explore:thematiccycle:1' },
+      ],
+    })
+
+    await exporter.export()
+
+    expect((written[0] as { legacy_paths: unknown }).legacy_paths).toEqual({
+      thematiccycle: { '1': 'theme-1' },
+      country: {},
+      region: {},
+      location: {},
+      itinerary: {},
+    })
   })
 
   it('ships no trail projects where no Exhibition Trails record is shipped', async () => {
