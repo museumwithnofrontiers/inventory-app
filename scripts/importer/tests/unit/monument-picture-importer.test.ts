@@ -256,7 +256,9 @@ describe('MonumentPictureImporter', () => {
 
     const monumentQuery = queryMock.mock.calls.find(
       (args) =>
-        typeof args[0] === 'string' && args[0].includes('FROM mwnf3.monuments') && !args[0].includes('pictures')
+        typeof args[0] === 'string' &&
+        args[0].includes('FROM mwnf3.monuments') &&
+        !args[0].includes('pictures')
     );
     expect(monumentQuery).toBeDefined();
     const [sql] = monumentQuery as [string];
@@ -300,5 +302,43 @@ describe('MonumentPictureImporter', () => {
 
     expect(result.success).toBe(false);
     expect(result.errors[0]).toContain('monument pictures');
+  });
+
+  describe('the first image', () => {
+    const parentImages = () =>
+      writeItemImageMock.mock.calls
+        .map(([image]) => image)
+        .filter((image) => image.item_id === 'parent-item-uuid');
+    const withRows = (rows: object[]) =>
+      queryMock.mockImplementation(async (sql: string) => {
+        if (sql.includes('FROM mwnf3.monuments_pictures')) return rows;
+        if (sql.includes('FROM mwnf3.monuments')) return [{ name: 'Hellenbach Manor' }];
+        return [];
+      });
+
+    it("is the lowest-numbered picture of type '', not a plan numbered 1", async () => {
+      // The query orders type '' first, then by number, as legacy did.
+      withRows([
+        { ...rowWithCaption, image_number: 2, path: 'bar/hr/mon11/30/2.jpg' },
+        { ...rowWithCaption, image_number: 3, path: 'bar/hr/mon11/30/3.jpg' },
+        { ...rowWithCaption, type: 'plan', image_number: 1, path: 'bar/hr/mon11/30/plans/1.jpg' },
+      ]);
+
+      await new MonumentPictureImporter(context).import();
+
+      expect(parentImages()).toHaveLength(1);
+      expect(parentImages()[0].path).toBe('bar/hr/mon11/30/2.jpg');
+    });
+
+    it('gives a monument with only plans no main image, as legacy showed none', async () => {
+      withRows([
+        { ...rowWithCaption, type: 'plan', image_number: 1, path: 'bar/hr/mon11/30/plans/1.jpg' },
+      ]);
+
+      await new MonumentPictureImporter(context).import();
+
+      expect(parentImages()).toHaveLength(0);
+      expect(writeItemMock).toHaveBeenCalled();
+    });
   });
 });

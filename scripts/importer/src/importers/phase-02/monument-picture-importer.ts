@@ -199,10 +199,14 @@ export class MonumentPictureImporter extends BaseImporter {
       group.translations.map((t) => ({ lang: t.lang, copyright: t.copyright }))
     );
 
-    // Tracker-based isFirstImage
+    // The first image is the record's lowest-numbered picture of type '': the
+    // one legacy showed first (`... AND type='' ORDER BY image_number`), which
+    // is not always number 1. A plan or a security picture is never the main
+    // image: legacy listed them apart. The query orders type '' first, then by
+    // number, so it is the first such group the parent meets.
     const firstImageKey = `first_image_attached:${parentItemId}`;
     const firstImageAlreadyAttached = !!this.context.tracker.getMetadata(firstImageKey);
-    const isFirstImage = group.image_number === 1 && !firstImageAlreadyAttached;
+    const isFirstImage = group.type === '' && !firstImageAlreadyAttached;
     if (isFirstImage) {
       this.context.tracker.setMetadata(firstImageKey, '1');
     }

@@ -366,6 +366,8 @@ not an exhaustive enumeration:
 | 10 | `mwnf3_thematic_gallery` | Thematic Galleries: galleries, themes, contributors, tags, timelines, gallery content, and cross-schema links from galleries to items originating in every other legacy schema above |
 | 11 | (post-import) | Collection media (needs THG collections), partner-monument linking, project exhibition-root keying (see below), project cleanup (drops projects left with no items), then the project-shell and orphan-author cleanups (see below) |
 
+**A record's main image** (phase 2, mwnf3 objects and monuments): its lowest-numbered picture of type `''`, the one legacy showed first (`... AND type='' ORDER BY image_number`), which is not always number 1. A plan or a security picture is never the main image: legacy listed them apart. Every picture, the main one included, is also a child item (type `picture`).
+
 ### Project exhibition-root keying (standalone-friendly)
 
 `project-exhibition-root-keying` (phase 11, before `project-cleanup`) creates
