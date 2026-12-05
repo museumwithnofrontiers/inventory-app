@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Database } from '../../src/core/database.js'
 import { resolveScope } from '../../src/core/scope.js'
-import { itemIdShipped, itemShipped } from '../../../shared/drafts.mjs'
+import { itemIdShipped, itemShipped, publicationShipped } from '../../../shared/drafts.mjs'
 
 describe('drafts in the Publications scope (M17 B3)', () => {
   it('leaves out a draft trail, and asks only for shipped catalogue items and trail entries', async () => {
@@ -29,5 +29,21 @@ describe('drafts in the Publications scope (M17 B3)', () => {
       itemIdShipped('publication_item.item_id', 'dr_catalogue')
     )
     expect(asked.find(sql => sql.includes('FROM collection_item'))).toContain(itemShipped('i'))
+  })
+
+  it('asks only for publications that are Published, and only their trails and catalogue items', async () => {
+    const asked: string[] = []
+    const db = {
+      query: async (sql: string) => {
+        asked.push(sql)
+        return []
+      },
+    } as unknown as Database
+
+    await resolveScope(db)
+    for (const fragment of ['FROM publications p', 'FROM publication_collection', 'FROM publication_item']) {
+      expect(asked.find(sql => sql.includes(fragment))).toContain(publicationShipped('p'))
+    }
+    expect(publicationShipped('p')).toBe("p.status = 'published'")
   })
 })
