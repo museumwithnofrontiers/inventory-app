@@ -120,14 +120,15 @@
         "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } },
         "language_details": {
           "type": "array",
-          "description": "languages, each with its ISO 639-3 id and its name in itself.",
+          "description": "languages, each with its ISO 639-3 id, its name in itself and, from 1.2.0, its search locale.",
           "items": {
             "type": "object",
             "required": ["code", "id", "name"],
             "properties": {
               "code": { "$ref": "#/$defs/language" },
               "id": { "type": "string", "pattern": "^[a-z]{3}$" },
-              "name": { "type": "string", "minLength": 1 }
+              "name": { "type": "string", "minLength": 1 },
+              "locale": { "type": "string", "pattern": "^[a-z]{3}$", "description": "The individual language's ISO 639-3 code the search engine tokenizes by: the id, except for a macrolanguage (zho → cmn, fas → pes)." }
             }
           }
         },

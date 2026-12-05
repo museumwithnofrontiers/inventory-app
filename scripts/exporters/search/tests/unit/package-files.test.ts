@@ -5,7 +5,7 @@ import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { loadSites, SLUG, type Site } from '../../../shared/sites.mjs'
-import { manifestFile, sitesFile } from '../../src/core/package-files.js'
+import { languageDetails, manifestFile, sitesFile } from '../../src/core/package-files.js'
 
 const PLAN = resolve(__dirname, '../../../instances/plan.mjs')
 
@@ -121,8 +121,20 @@ describe('manifestFile', () => {
     expect(m.languages).toEqual(['ar', 'en'])
     expect(m.language_details.map(l => [l.code, l.id])).toEqual([['ar', 'ara'], ['en', 'eng']])
     expect(m.language_details[1].name).toBe('English')
+    expect(m.language_details.map(l => l.locale)).toEqual(['ara', 'eng'])
     expect(m.shards[0]).toMatchObject({ file: 'documents/0.ndjson', documents: 0 })
     expect(m.shards[1]).toMatchObject({ file: 'documents/a.ndjson', documents: 2 })
     expect(m.shards[1].sha256).toMatch(/^[0-9a-f]{64}$/)
+  })
+})
+
+describe('languageDetails', () => {
+  it('gives each language its search locale: the id, or the individual language of a macrolanguage', () => {
+    expect(languageDetails(['sv', 'zh', 'fa', 'he']).map(l => [l.code, l.id, l.locale])).toEqual([
+      ['sv', 'swe', 'swe'],
+      ['zh', 'zho', 'cmn'],
+      ['fa', 'fas', 'pes'],
+      ['he', 'heb', 'heb'],
+    ])
   })
 })

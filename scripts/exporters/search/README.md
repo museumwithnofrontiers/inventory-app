@@ -30,7 +30,7 @@ docker compose run --rm exporter search --force --publish --base-url https://inv
 
   Bibliography, credits and copyright are left out.
 - `sites.json`: every instance file's slug, name, kind, parent, origin and item route. It is the only list of slugs the search site accepts and of addresses it links to. `filter_sites` lists the sites a search can be narrowed to: those at least one result opens in, by name.
-- `manifest.json`: the counts per type and language, every shard's SHA-256, and `language_details`: each language's ISO 639-1 code, ISO 639-3 id and its name in itself.
+- `manifest.json`: the counts per type and language, every shard's SHA-256, and `language_details`: each language's ISO 639-1 code, ISO 639-3 id, its name in itself and, from 1.2.0, its search `locale` (the individual language's ISO 639-3 code: the id, except zho → cmn and fas → pes). The search service and the search site read the locale as given, with no table of their own.
 
 The schema is `schema/mwnf.search-1.schema.json`. `schema/validate.mjs` checks a package folder against it with no dependency:
 

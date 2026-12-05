@@ -1,5 +1,5 @@
 {
-  "$comment": "Run by the loader against every new index before the swap (M15 E1). A probe passes when one of the first `top` (5) results has `name` in its title in that language, or is the item `id`. Taken from the 2026-11-13 spike; a failing probe keeps the live index as it is.",
+  "$comment": "Run by the loader against every new index before the swap (M15 E1). A probe passes when one of the first `top` (5) results has `name` in its title in that language, or is the item `id`. A probe with `from` (mwnf_reference, owner_reference or id) searches that field of a record the loaded package holds, chosen by the loader (packageProbes), and expects that record: no release depends on one record. The others are the 2026-11-13 spike's words. A failing probe keeps the live index as it is.",
   "probes": [
     { "why": "Arabic: the definite article", "lang": "ar", "q": "المحراب", "name": "محراب" },
     { "why": "Arabic: alef without hamza", "lang": "ar", "q": "اسطرلاب", "name": "سطرلاب" },
@@ -17,8 +17,8 @@
     { "why": "German", "lang": "de", "q": "Moschee", "name": "Moschee" },
     { "why": "Italian", "lang": "it", "q": "moschea", "name": "Moschea" },
     { "why": "Portuguese", "lang": "pt", "q": "mesquita", "name": "Mesquita" },
-    { "why": "MWNF reference number", "lang": "en", "q": "UK 163", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" },
-    { "why": "Holder's inventory number", "lang": "en", "q": "E.208:3926-1994", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" },
-    { "why": "Inventory UUID", "lang": "en", "q": "000c7f50-ff95-5a24-b26f-2c2401107ffd", "id": "000c7f50-ff95-5a24-b26f-2c2401107ffd" }
+    { "why": "MWNF reference number", "from": "mwnf_reference" },
+    { "why": "Holder's inventory number", "from": "owner_reference" },
+    { "why": "Inventory UUID", "from": "id" }
   ]
 }

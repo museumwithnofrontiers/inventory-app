@@ -176,8 +176,8 @@ export function validatePackage(dir) {
     else {
       if (details.map((/** @type {any} */ l) => l?.code).join() !== codes.join()) errors.push('manifest.json: language_details and languages differ')
       for (const l of details) {
-        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '') {
-          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name}`)
+        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '' || ('locale' in l && (typeof l.locale !== 'string' || !/^[a-z]{3}$/.test(l.locale)))) {
+          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name, locale?}`)
         }
       }
     }

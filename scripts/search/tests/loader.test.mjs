@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, rollback, settingsFingerprint } from '../loader.mjs'
+import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, packageProbes, rollback, settingsFingerprint } from '../loader.mjs'
 import { LOADER_KEY, SEARCH_KEY } from '../keys.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -187,19 +187,74 @@ test('settings expand every texts.* field to each language, with its locale', ()
   assert.equal(s.pagination.maxTotalHits, 1000)
 })
 
-test('each language gets the locale of its ISO 639-3 id, as Meilisearch names it', () => {
+test('each language gets the locale the package gives it, else its ISO 639-3 id', () => {
   const manifest = {
     language_details: [
-      { code: 'ar', id: 'ara', name: 'العربية' },
-      { code: 'fa', id: 'fas', name: 'فارسی' },
-      { code: 'sv', id: 'swe', name: 'svenska' },
-      { code: 'zh', id: 'zho', name: '中文' },
-      { code: 'mt', id: 'mlt', name: 'Malti' },
+      { code: 'ar', id: 'ara', name: 'العربية', locale: 'ara' },
+      { code: 'fa', id: 'fas', name: 'فارسی', locale: 'pes' },
+      { code: 'sv', id: 'swe', name: 'svenska', locale: 'swe' },
+      { code: 'zh', id: 'zho', name: '中文', locale: 'cmn' },
+      { code: 'mt', id: 'mlt', name: 'Malti', locale: 'mlt' },
     ],
   }
   // Maltese has no Meilisearch locale: it is left to detection.
-  assert.deepEqual(localesOf(manifest, SETTINGS.locale_overrides), { ar: 'ara', fa: 'pes', sv: 'swe', zh: 'cmn' })
-  assert.deepEqual(localesOf({ languages: ['en'] }, SETTINGS.locale_overrides), {})
+  assert.deepEqual(localesOf(manifest), { ar: 'ara', fa: 'pes', sv: 'swe', zh: 'cmn' })
+  // A 1.1.0 manifest has no locale: the id, which Meilisearch knows except for zho and fas.
+  const older = { language_details: manifest.language_details.map(({ locale, ...l }) => l) }
+  assert.deepEqual(localesOf(older), { ar: 'ara', sv: 'swe' })
+  assert.deepEqual(localesOf({ languages: ['en'] }), {})
+  assert.equal('locale_overrides' in SETTINGS, false)
+})
+
+test('reference probes run on a record of the package, never on a fixed one', () => {
+  const doc = (n, mwnf, owner, texts = { en: { name: `Item ${n}` } }) => ({ id: ID(n), mwnf_reference: mwnf, owner_reference: owner, languages: Object.keys(texts), texts })
+  const docs = [
+    doc(1, 'UK 1', 'A.1'), // too short a holder's number
+    doc(2, 'UK 163', 'E.208:3926-1994'),
+    doc(3, 'IT 12345', 'INV 2020-0007'), // the longest unique pair
+    doc(4, 'IT 12345', 'INV 2020-0008'), // ... but 3 and 4 share their MWNF reference
+    doc(5, 'ES 99', 'MAN 1234', { fr: { name: 'Bol' } }),
+  ]
+  const probes = [
+    { why: 'Arabic', lang: 'ar', q: 'محراب', name: 'محراب' },
+    { why: 'ref', from: 'mwnf_reference' },
+    { why: 'holder', from: 'owner_reference', top: 3 },
+    { why: 'uuid', from: 'id' },
+  ]
+  assert.deepEqual(packageProbes(probes, docs), [
+    probes[0],
+    { why: 'ref', lang: 'en', q: 'UK 163', id: ID(2) },
+    { why: 'holder', lang: 'en', q: 'E.208:3926-1994', id: ID(2), top: 3 },
+    { why: 'uuid', lang: 'en', q: ID(2), id: ID(2) },
+  ])
+  // A record named only in French is searched in French.
+  assert.deepEqual(packageProbes([probes[1]], [docs[4]]), [{ why: 'ref', lang: 'fr', q: 'ES 99', id: ID(5) }])
+  assert.throws(() => packageProbes([probes[1]], [docs[0]]), /no record with a reference number/)
+  assert.throws(() => packageProbes([{ why: 'x', from: 'name' }], docs), /from must be one of/)
+  assert.deepEqual(packageProbes([probes[0]], []), [probes[0]])
+})
+
+test('a load runs the reference probes on its own package', async () => {
+  const { meili } = fakeMeili()
+  const dir = writePackage('1.0.1', ['Bowl', 'Ewer'])
+  const file = join(dir, `documents/${ID(1)[0]}.ndjson`)
+  const d = JSON.parse(readFileSync(file, 'utf-8'))
+  d.mwnf_reference = 'UK 163'
+  d.owner_reference = 'E.208:3926-1994'
+  const content = JSON.stringify(d) + '\n'
+  writeFileSync(file, content)
+  const manifestPath = join(dir, 'manifest.json')
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf-8'))
+  manifest.shards.find(s => s.file === `documents/${ID(1)[0]}.ndjson`).sha256 = createHash('sha256').update(content).digest('hex')
+  writeFileSync(manifestPath, JSON.stringify(manifest))
+  const result = await load({ meili, dir, settings: SETTINGS, probes: [{ why: 'ref', from: 'mwnf_reference' }, { why: 'uuid', from: 'id' }], log: quiet })
+  assert.equal(result.changed, true)
+  // No record with references: the load stops before the live index changes.
+  await assert.rejects(
+    load({ meili, dir: writePackage('1.0.2', ['Lamp']), settings: SETTINGS, probes: [{ why: 'ref', from: 'mwnf_reference' }], log: quiet }),
+    /no record with a reference number/,
+  )
+  assert.equal((await meili.state()).live.version, '1.0.1')
 })
 
 test('the public key can only search the items index', () => {

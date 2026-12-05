@@ -90,6 +90,19 @@ describe('validatePackage', () => {
     expect(validatePackage(dir).errors).toEqual([])
   })
 
+  it('accepts a 1.1.0 manifest whose languages have no locale, and refuses a malformed one', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir)
+    const path = join(dir, 'manifest.json')
+    const manifest = JSON.parse(readFileSync(path, 'utf-8'))
+    for (const l of manifest.language_details) delete l.locale
+    writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors).toEqual([])
+    manifest.language_details[0].locale = 'Swedish'
+    writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors.join()).toMatch(/is not \{code, id, name, locale\?\}/)
+  })
+
   it('checks the repository copy is the exported folder layout', () => {
     expect(resolve(__dirname, '../../schema/mwnf.search-1.schema.json')).toBeTruthy()
   })
