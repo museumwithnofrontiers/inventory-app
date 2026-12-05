@@ -208,6 +208,8 @@ describe('LanguageImporter', () => {
       setItemPositionIfUnset: vi.fn(),
       setItemPartnerIdIfUnset: vi.fn(),
       setPartnerMonumentItemIdIfUnset: vi.fn(),
+      findPartnerMonumentItemIds: vi.fn(),
+      writeItemItemLinkIfAbsent: vi.fn(),
     };
 
     // Create tracker
@@ -500,6 +502,8 @@ describe('LanguageTranslationImporter', () => {
       setItemPositionIfUnset: vi.fn(),
       setItemPartnerIdIfUnset: vi.fn(),
       setPartnerMonumentItemIdIfUnset: vi.fn(),
+      findPartnerMonumentItemIds: vi.fn(),
+      writeItemItemLinkIfAbsent: vi.fn(),
     };
 
     tracker = new UnifiedTracker();
