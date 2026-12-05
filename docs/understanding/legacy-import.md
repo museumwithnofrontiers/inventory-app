@@ -94,7 +94,9 @@ A legacy field with no Inventory field is kept in the record's `extra`, under it
 
 ### Pictures become Items
 
-For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The first picture is also attached directly to the parent Item. A picture's photographer and credit line are on its image.
+For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The parent Item's own image, its main picture, is the picture legacy showed first: the record's lowest-numbered picture of type `''`, which is not always number 1 (legacy listed the pictures with `ORDER BY image_number`). A plan is never the main picture. A picture's photographer and credit line are on its image.
+
+Gaps in the source: 161 objects and monuments have no picture in legacy and get no main picture: 128 Travels monuments, 28 Explore monuments, 2 `mwnf3` objects and 2 Sharing History objects (staging, 2026-12-05). Legacy showed them without a picture. A main picture for them is editorial work in the panel. The Explore picture importer still takes number 1 as the main picture; no Explore record with pictures lacks it.
 
 ### Images: records first, files second
 
@@ -105,6 +107,7 @@ The import creates the image records with a placeholder size. `image-sync` then 
 - A relationship between two content records becomes an Item Link.
 - Placement in an exhibition, gallery, theme, trail, itinerary, region or location becomes Collection structure or a placement.
 - A classification label becomes a Tag.
+- A line that legacy printed and searched as text stays text. The `mwnf3` objects' Material(s) / Technique(s) line is the translation's `materials` field and makes no Tag: Discover Islamic Art and Discover Baroque Art printed it as written and searched it with `LIKE`. The `material` Tags are the galleries' own material labels (`thg:tags`), the ones the gallery and exhibition filters offered.
 - An audio, video, catalogue, website or shop reference becomes a Link.
 - A chronology belongs to the Collection whose pages printed it. The 18 `mwnf3` HCR country timelines belong to the Discover Islamic Art root collection (`mwnf3:projects:ISL`). The Baroque Art country timelines belong to Discover Baroque Art (`mwnf3:projects:BAR`), and each Sharing History timeline to its exhibition.
 
@@ -114,7 +117,7 @@ Records are imported as legacy shows them. A hidden legacy exhibition or an inac
 
 ### Creators and credits
 
-Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written.
+Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written. A credit the importer turns into an Author link keeps its line as written too: a Travels or Explore monument text whose `prepared_by` is a plain name links that author and keeps the name in **Author, as printed** (`author_credit`), as legacy printed it (pass 6).
 
 ### Glossary spellings
 
