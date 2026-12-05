@@ -545,6 +545,20 @@ Items in the EPM project receive special handling:
 - First translation uses the default context
 - Second translation uses the EPM context (identified by backward_compatibility)
 
+### Exhibition related content: base row and translations
+
+`exhibition_related_content` (an exhibition's links and documents) has a base
+row and per-language rows in `exhibition_related_content_i18n`. Legacy's
+dxa-api showed the row in the requested language and the base row only when
+there was none. In legacy's data every base link that has a translation is the
+English translation's own entry again (galleries 47 and 52: 12 rows, same link,
+the same English text up to markup). So `ThgGalleryContentImporter` writes a
+base link or document only when no translation of the entry carries one of the
+same kind; otherwise the entry is written once, as its translation(s). A base
+row with no translation is written with no language. Entries with neither a
+link nor a document (bibliographies) are unchanged: they go to the
+collection's `extra.further_readings`.
+
 ### Legacy Country Codes
 
 Special handling for non-standard legacy country codes:

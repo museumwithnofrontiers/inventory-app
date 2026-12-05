@@ -72,6 +72,8 @@ Most phase 11 steps read nothing from legacy. They move data that earlier import
 
 Many legacy tables store one row per language. The importer groups the rows of one source record, creates one Inventory record, and writes one translation per usable language row. The language column is not part of the record's `backward_compatibility`.
 
+Some tables also have a base row with no language beside their language rows. Where legacy showed the language row and fell back to the base row only when there was none, a base row that repeats a language row is not imported a second time. An exhibition's related content is the case: a base link or document whose entry has a translation carrying a link or document of its own is left out, and the entry is imported once, as that translation. A base row with no translation is imported with no language.
+
 ### Projects create three records
 
 Each legacy project creates a Project, a Context and a root Collection. All three keep the same `backward_compatibility`, such as `mwnf3:projects:WAL`. A project left with neither Items nor Publications is removed after the import, with its root Collection and Context when nothing else uses them.
