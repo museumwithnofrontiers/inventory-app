@@ -145,14 +145,14 @@ describe('mergePlacements', () => {
 })
 
 describe('buildCollectionImageEntry', () => {
-  it("carries an image's role and a logo's link", () => {
+  it("carries an image's role, never a link from extra (pass 3)", () => {
     expect(
       buildCollectionImageEntry(
         { alt_text: null, display_order: 1, extra: { link: 'https://example.org/partner' } },
         'logo',
         'https://img/logo.png'
       )
-    ).toEqual({ url: 'https://img/logo.png', alt_text: null, display_order: 1, type: 'logo', link: 'https://example.org/partner' })
+    ).toEqual({ url: 'https://img/logo.png', alt_text: null, display_order: 1, type: 'logo' })
     expect(buildCollectionImageEntry({ alt_text: null, display_order: 0, extra: null }, null, 'u')).toEqual({
       url: 'u',
       alt_text: null,

@@ -45,19 +45,20 @@ import {
   ItemExporter,
   CollectionExporter,
   GlossaryExporter,
+  PackageFinisher,
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
-import { instanceProjectIds } from '../core/site.js'
+import { SITE_SLUG, instanceProjectIds } from '../core/site.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
 // Dataset identity — hardcoded on purpose. This fork exports exactly one
 // dataset; there are no scope arguments to pass or get wrong.
 const SUBDIRECTORY = 'sharinghistory'
-// The legacy project key, shipped only as the manifest's `projectKeys` and in the package
-// description until no consumer reads it. The export finds its projects in the
-// instance file (src/core/site.ts), never through this key.
-const PROJECT_KEYS = ['awe']
+// What the manifest's `projectKeys` and the package description name: the
+// site's instance file (no consumer reads the field). The export finds its
+// projects in that file's `project_ids` (src/core/site.ts).
+const PROJECT_KEYS = [SITE_SLUG]
 const PACKAGE_NAME = '@museumwnf/sharinghistory-data'
 
 const program = new Command()
@@ -211,6 +212,7 @@ program
           new ItemExporter(context),
           new CollectionExporter(context),
           new GlossaryExporter(context),
+          new PackageFinisher(context),
         ]
 
         const results = []

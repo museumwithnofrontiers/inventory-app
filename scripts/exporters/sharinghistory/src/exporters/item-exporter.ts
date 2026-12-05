@@ -1,17 +1,42 @@
 import type { ExportResult } from '../core/types.js'
 import { languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { BaseExporter } from './base-exporter.js'
+import { visitInformationSelect, withVisitInformation } from '../../../shared/visit-information.mjs'
 import { exhibitionSiteCollectionIds } from '../core/site.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
 /**
- * The legacy keys the shared restoreItemColumns puts back into `extra` for
- * texts the package ships under their model names instead (short_description,
- * original_name, archival_reference, holder_original_name, external_notice,
- * region, catalogue_references).
+ * The item texts' own columns, shipped under their own names (pass 3: no
+ * column goes back under a legacy key in `extra` first).
  */
-const LEGACY_TWIN_KEYS = new Set(['description2', 'third_name', 'archival', 'holding_institution_org', 'notice_c', 'province', 'linkcatalogs'])
+export const ITEM_TEXT_COLUMNS = [
+  'short_description', 'original_name', 'archival_reference', 'holder_original_name', 'external_notice', 'region',
+  'catalogue_references', 'materials', 'dynasty', 'history', 'keywords', 'artist', 'artist_period_of_activity',
+  'artist_birth_date', 'artist_birth_place', 'artist_death_date', 'artist_death_place', 'workshop', 'scribe',
+  'patrons', 'architects', 'notice', 'external_sources',
+] as const
+
+/**
+ * The names viewer-core's shared record sheet still reads for some of those
+ * columns, for every site family: shipped beside the model name until it reads
+ * the model's (`second_name` is Sharing History's other name, the text's
+ * `alternate_name`).
+ */
+export const SHARED_VIEWER_NAMES: Record<string, string> = {
+  artist_birthdate: 'artist_birth_date',
+  artist_birthplace: 'artist_birth_place',
+  artist_deathdate: 'artist_death_date',
+  artist_deathplace: 'artist_death_place',
+  period_activity: 'artist_period_of_activity',
+  scriber: 'scribe',
+  second_name: 'alternate_name',
+}
+
+/**
+ * The keys that live only in a text's `extra` (no column holds them): the
+ * only ones the package copies from it.
+ */
+export const EXTRA_TEXT_KEYS = ['structured_bibliography', 'country_id_present_days', 'monument_contact', 'responsible_institution_org', 'copyright'] as const
 
 /** The item texts' `extra` keys whose value is keyed by language. */
 const LANGUAGE_KEYED_EXTRA = new Set(['structured_bibliography', 'disabled_structured_bibliography'])
@@ -58,6 +83,7 @@ interface ItemTranslationRow {
   context_id: string
   name: string
   alternate_name: string | null
+  image_rights?: string | null
   description: string | null
   type: string | null
   holder: string | null
@@ -75,13 +101,8 @@ interface ItemTranslationRow {
   extra: unknown
   /** Sharing History's display status, `extra.sh_display_status` ('N' = illustration only). */
   sh_display_status: string | null
-  model_short_description: string | null
-  model_original_name: string | null
-  model_archival_reference: string | null
-  model_holder_original_name: string | null
-  model_external_notice: string | null
-  model_region: string | null
-  model_catalogue_references: string | null
+  /** The text's own columns (ITEM_TEXT_COLUMNS). */
+  [column: string]: unknown
   author_name: string | null
   copy_editor_name: string | null
   translator_name: string | null
@@ -274,7 +295,7 @@ export class ItemExporter extends BaseExporter {
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
-    const translations = restoreItemColumns(await this.db.query<ItemTranslationRow>(
+    const translations = await this.db.query<ItemTranslationRow>(
       // Row order is unspecified; sorted so two exports of one database are
       // byte-identical (also fixes which row `rows[0]` picks below when an
       // item's own context is not among its translation rows).
@@ -283,9 +304,10 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              it.provenance, it.obtention, it.bibliography, it.extra,
+              ${ITEM_TEXT_COLUMNS.map(column => `it.${column}`).join(', ')}, it.image_rights,
+              ${visitInformationSelect('it', 'item_id')},
               JSON_UNQUOTE(JSON_EXTRACT(it.extra, '$.sh_display_status')) AS sh_display_status,
-              it.short_description AS model_short_description, it.original_name AS model_original_name, it.archival_reference AS model_archival_reference, it.holder_original_name AS model_holder_original_name, it.external_notice AS model_external_notice, it.region AS model_region, it.catalogue_references AS model_catalogue_references,
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
               ${creditList('translator')} AS translator_name,
@@ -296,7 +318,7 @@ export class ItemExporter extends BaseExporter {
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
       [...itemIds, ...contextIds]
-    ))
+    )
 
     // ── 2. Images via picture child items ────────────────────────────────────
     // Each image is a child item of type 'picture'. It carries:
@@ -491,33 +513,20 @@ export class ItemExporter extends BaseExporter {
       const ownContext = itemOwnContext.get(itemId)
       const ownRow = (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
 
-      // Fields without a dedicated column live in item_translations.extra
-      // JSON. Unlike the mwnf3 forks (fixed key list), the SH importer stores
-      // a wider, item-type-dependent set there (archival, materials, artist
-      // + artist_* details, notices, monument_contact, external_sources,
-      // structured_bibliography, …) — spread every extra key into the
-      // translation output, letting dedicated columns win on collision, and
-      // lift the legacy_display_status marker out into items.json instead.
+      // The few texts with no column (EXTRA_TEXT_KEYS) are read from
+      // item_translations.extra; every other text is a column.
       const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, unknown> | null) : null
       if (isHbHcrOnly(rows)) hbHcrOnlyItems.add(itemId)
 
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
       const fields: Record<string, unknown> = {
         name: ownRow.name,
-        alternate_name: ownRow.alternate_name,
+        // A Sharing History text's "Also known as" (legacy name2): its alternate_name
+        // column holds the second name, shipped as `second_name` (B7).
+        alternate_name: typeof extra?.name2 === 'string' ? extra.name2 : null,
         description: ownRow.description,
-        // The text's own short description (legacy `description2`, still
-        // shipped under that key too until the sites read this one).
-        short_description: ownRow.model_short_description,
-        // The model's names for the texts the package also ships under their
-        // legacy keys (third_name, archival, holding_institution_org,
-        // notice_c, province, linkcatalogs) until the sites read these.
-        original_name: ownRow.model_original_name,
-        archival_reference: ownRow.model_archival_reference,
-        holder_original_name: ownRow.model_holder_original_name,
-        external_notice: ownRow.model_external_notice,
-        region: ownRow.model_region,
-        catalogue_references: ownRow.model_catalogue_references,
+        ...Object.fromEntries(ITEM_TEXT_COLUMNS.map(column => [column, textValue(ownRow[column])])),
+        ...Object.fromEntries(Object.entries(SHARED_VIEWER_NAMES).map(([name, column]) => [name, textValue(ownRow[column])])),
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -538,18 +547,18 @@ export class ItemExporter extends BaseExporter {
         translator: ownRow.translator_name,
         translation_copy_editor: ownRow.translation_copy_editor_name,
       }
+      // An object's or monument's rights line (its image_rights column), and the
+      // visit information's contact as `monument_contact` (shared visit-information).
+      if (typeof ownRow.image_rights === 'string') fields.copyright = ownRow.image_rights
+      const visit = withVisitInformation(ownRow.extra ?? null, ownRow as unknown as Record<string, unknown>) as Record<string, unknown> | string | null
+      const contact = visit && typeof visit === 'object' ? visit.monument_contact : undefined
+      if (contact !== undefined) fields.monument_contact = contact
       if (extra) {
-        for (const [k, v] of Object.entries(extra)) {
-          // The display status (read from sh_display_status above), which the
-          // shared restoreItemColumns renames in `extra`.
-          if (k === 'legacy_display_status') continue
-          // The record's own credit columns: legacy's sheet prints the credit
-          // table only (the galleries print these).
-          if (k === 'credits_as_written') continue
-          // Shipped under its model name (above).
-          if (LEGACY_TWIN_KEYS.has(k)) continue
+        for (const k of EXTRA_TEXT_KEYS) {
+          const v = extra[k]
+          if (v === undefined || v === null || fields[k] != null) continue
           // The bibliographies are keyed by language, written as the package writes it (#2394).
-          if (fields[k] == null) fields[k] = LANGUAGE_KEYED_EXTRA.has(k) ? rekeyIfMap(v, languageKey) : v
+          fields[k] = LANGUAGE_KEYED_EXTRA.has(k) ? rekeyIfMap(v, languageKey) : v
         }
       }
       translationMap.get(itemId)![code] = fields
@@ -690,6 +699,7 @@ export class ItemExporter extends BaseExporter {
       }
     }
 
+    const sortKeys = itemSortKeys(items)
     const output = items.map(item => ({
       id: item.id,
       type: item.type,
@@ -705,6 +715,8 @@ export class ItemExporter extends BaseExporter {
       searchable: !hbHcrOnlyItems.has(item.id),
       owner_reference: item.owner_reference,
       mwnf_reference: item.mwnf_reference,
+      // The package's order of the items: by country, then working number.
+      sort_key: sortKeys.get(item.id) ?? null,
       start_date: item.start_date,
       end_date: item.end_date,
       latitude: item.latitude !== null ? parseFloat(item.latitude) : null,
@@ -723,6 +735,8 @@ export class ItemExporter extends BaseExporter {
       thg_galleries: thgGalleryMap.get(item.id) ?? [],
       media: mediaMap.get(item.id) ?? [],
       languages: Object.keys(translationMap.get(item.id) ?? {}).sort(),
+      // The item's structured bibliography, which every text of it carries alike.
+      bibliography: itemBibliography(translationMap.get(item.id)),
     }))
 
     await this.writeJson('items.json', output)
@@ -764,4 +778,46 @@ function parseJson(raw: unknown): unknown | null {
   } catch {
     return null
   }
+}
+
+/** A text column's value: null for an empty one, as the package leaves it out. */
+function textValue(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** Natural order of two texts: runs of digits compare as numbers. */
+export function naturalCompare(a: string, b: string): number {
+  const x = a.match(/\d+|\D+/g) ?? []
+  const y = b.match(/\d+|\D+/g) ?? []
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    const p = x[i]!
+    const q = y[i]!
+    const numbers = /^\d/.test(p) && /^\d/.test(q)
+    const order = numbers ? Number(p) - Number(q) || p.length - q.length : p < q ? -1 : p > q ? 1 : 0
+    if (order !== 0) return order
+  }
+  return x.length - y.length
+}
+
+/**
+ * Each item's `sort_key`, 1 to n: by country id, then the working number
+ * (`mwnf_reference`, in natural order), then id. The partner pages and the
+ * timeline gallery order items by it.
+ */
+export function itemSortKeys(items: { id: string; country_id: string | null; mwnf_reference: string | null }[]): Map<string, number> {
+  const sorted = [...items].sort(
+    (a, b) =>
+      (a.country_id ?? '').localeCompare(b.country_id ?? '') ||
+      naturalCompare(a.mwnf_reference ?? '', b.mwnf_reference ?? '') ||
+      (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  )
+  return new Map(sorted.map((item, index) => [item.id, index + 1]))
+}
+
+/** The item's structured bibliography: the first of its texts that has one. */
+export function itemBibliography(texts: Record<string, Record<string, unknown>> | undefined): unknown {
+  for (const fields of Object.values(texts ?? {})) {
+    if (fields['structured_bibliography'] != null) return fields['structured_bibliography']
+  }
+  return null
 }
