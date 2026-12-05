@@ -393,6 +393,58 @@ describe('ThgGalleryContentImporter', () => {
       );
       expect(result.errors).toHaveLength(0);
     });
+
+    it('leaves out a base link or document a translation of the entry carries too, and keeps one with none', async () => {
+      const base = (id: number) => ({
+        related_content_id: id,
+        gallery_id: 5,
+        category_id: 3,
+        type_resource: 'Article',
+        link: `https://example.com/${id}`,
+        uploaded_document: `doc/${id}.pdf`,
+        title: 'In the pink',
+        description: null,
+        further_reading: null,
+        entity_name: null,
+        entity_location: 'London',
+        entity_country: null,
+        authors: 'Unknown',
+        display_order: id,
+      });
+      const original = context.legacyDb.query;
+      context = {
+        ...context,
+        legacyDb: {
+          ...context.legacyDb,
+          query: vi.fn(async (sql: string, ...rest: unknown[]) => {
+            if (sql.includes('FROM mwnf3_thematic_gallery.exhibition_related_content_i18n')) {
+              return [{ ...base(7), language_id: 'en', title: '<i>In the pink</i>', authors: null }];
+            }
+            if (sql.includes('FROM mwnf3_thematic_gallery.exhibition_related_content')) {
+              return [base(7), base(8)];
+            }
+            return (original as (...a: unknown[]) => unknown)(sql, ...rest);
+          }) as ILegacyDatabase['query'],
+        },
+      };
+
+      const result = await new ThgGalleryContentImporter(context).import();
+
+      const written = writeCollectionMediaMock.mock.calls.map(
+        ([media]) => (media as { backward_compatibility: string }).backward_compatibility
+      );
+      expect(written).toEqual(
+        expect.arrayContaining([
+          'mwnf3_thematic_gallery:exhibition_related_content_i18n:7:en:link',
+          'mwnf3_thematic_gallery:exhibition_related_content_i18n:7:en:document',
+          'mwnf3_thematic_gallery:exhibition_related_content:8:link',
+          'mwnf3_thematic_gallery:exhibition_related_content:8:document',
+        ])
+      );
+      expect(written).not.toContain('mwnf3_thematic_gallery:exhibition_related_content:7:link');
+      expect(written).not.toContain('mwnf3_thematic_gallery:exhibition_related_content:7:document');
+      expect(result.errors).toHaveLength(0);
+    });
   });
 
   describe('exhibition partners', () => {
