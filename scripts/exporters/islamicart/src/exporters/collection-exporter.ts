@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
-import { creditKey, loadCollectionCredits, mysqlJsonOrder, withCollectionCredits } from '../../../shared/credits.mjs'
-import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
+import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
+import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
+import { dropPlacementTexts, placementTexts, placementTextsSelect } from '../../../shared/placement-translations.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { loadMinisiteInstances } from '../minisite/instance.js'
 import { BaseExporter } from './base-exporter.js'
@@ -60,9 +60,8 @@ interface CollectionTranslationRow {
   quote: string | null
   url: string | null
   extra: unknown
-  // The introduction and subtitle columns, kept under their own names before
-  // `restoreCollectionColumns` moves them into `extra` (pass 3: shipped as
-  // fields of their own too, next to the legacy-named keys).
+  // The introduction and subtitle columns (collectionColumnFields), shipped
+  // under their own names.
   own_introduction?: string | null
   own_subtitle?: string | null
 }
@@ -91,6 +90,8 @@ interface CollectionItemRow {
   parent_variant_order?: number | null
   /** The image of the picture the placement shows, when it links one. */
   picture_path: string | null
+  /** The placement's texts by language id, under the model's names (placementTexts). */
+  texts?: Record<string, Record<string, string>>
 }
 
 export class CollectionExporter extends BaseExporter {
@@ -139,18 +140,26 @@ export class CollectionExporter extends BaseExporter {
       this.db.query<CollectionTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
-         ${collectionColumnsSelect('collection_translations')}
+         ${collectionColumnFieldsSelect('collection_translations')}
          FROM collection_translations
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id`,
         collectionIds
       ).then(rows =>
+        // Pass 6 (N1): the text columns under their own names only; no legacy
+        // key is selected and nothing is put back into `extra`.
         rows.map(row => {
-          const columns = row as CollectionTranslationRow & { introduction?: string | null; subtitle?: string | null }
-          return { ...row, own_introduction: columns.introduction ?? null, own_subtitle: columns.subtitle ?? null }
+          const { introduction, subtitle } = collectionColumnFields(row as unknown as Record<string, unknown>)
+          const {
+            subtitle: _subtitle,
+            introduction: _introduction,
+            duration: _duration,
+            cover_caption: _coverCaption,
+            ...rest
+          } = row as CollectionTranslationRow & Record<string, unknown>
+          return { ...rest, own_introduction: introduction ?? null, own_subtitle: subtitle ?? null } as CollectionTranslationRow
         })
-      ).then(restoreCollectionColumns)
-        .then(rows => rows.map(row => ({ ...row, extra: underKey(row.extra, 'introduction', 'intro_text') }))),
+      ),
       this.db.query<CollectionImageRow>(
         `SELECT collection_id, path, alt_text, display_order
          FROM collection_images
@@ -168,7 +177,7 @@ export class CollectionExporter extends BaseExporter {
       this.db.query<CollectionItemRow>(
         `SELECT ci.collection_id,
                 IF(ci.picture_item_id IS NULL AND i.type = 'picture' AND i.parent_id IS NOT NULL, i.parent_id, i.id) AS item_id,
-                ci.display_order, ci.variant_order, ci.parent_variant_order, ci.extra, ${placementTranslationsSelect('ci')},
+                ci.display_order, ci.variant_order, ci.parent_variant_order, ci.extra, ${placementTextsSelect('ci')},
                 IF(ci.picture_item_id IS NOT NULL,
                    (SELECT ii.path FROM item_images ii WHERE ii.item_id = ci.picture_item_id
                     ORDER BY ii.display_order, ii.id LIMIT 1),
@@ -201,10 +210,10 @@ export class CollectionExporter extends BaseExporter {
         collectionIds
       ),
     ])
-    restorePlacementTranslations(itemLinks)
-    // This package's placements carry a description as `detail_justification`,
-    // whatever the collection's origin (the key the site reads).
-    for (const link of itemLinks) link.extra = underKey(link.extra, 'contextual_descriptions', 'detail_justification')
+    // Pass 6 (N1): each placement's texts under the model's names; no legacy
+    // key is selected (the collection's or the text's).
+    for (const link of itemLinks) link.texts = placementTexts(link as unknown as Record<string, unknown>)
+    dropPlacementTexts(itemLinks)
     const glossaryIds = new Map<string, string[]>()
     for (const link of glossaryLinks) {
       const key = `${link.collection_id} ${link.language_id}`
@@ -377,17 +386,37 @@ export function minisiteDepths(
 }
 
 /**
- * `extra` with the text under `from` moved to `to`, in MySQL's JSON key
- * order: the key this package has always shipped the text under, whatever
- * the collection's origin. Unchanged when `from` is absent or `to` is set.
- * Exported for unit tests.
+ * A placement's caption per language from its texts (placementTexts): the
+ * page's own name, date, dynasty, place, museum, detail name and description
+ * (shipped as `justification`, whatever the collection's origin). Fields in
+ * the caption's order, each language in the texts' order.
  */
-export function underKey(extra: unknown, from: string, to: string): unknown {
-  const parsed = parseJson(extra) as Record<string, unknown> | null
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return extra
-  if (!(from in parsed) || to in parsed) return extra
-  const { [from]: text, ...rest } = parsed
-  return mysqlJsonOrder({ ...rest, [to]: text })
+const CAPTION_TEXT_MAP: [string, keyof CollectionItemCaption][] = [
+  ['item_name', 'name'],
+  ['item_date', 'date'],
+  ['item_dynasty', 'dynasty'],
+  ['item_location', 'location'],
+  ['item_museum', 'museum'],
+  ['title', 'detail_name'],
+  ['description', 'justification'],
+]
+
+function captionsFromTexts(
+  texts: Record<string, Record<string, string>> | undefined,
+  languageKey: LanguageKey
+): Record<string, CollectionItemCaption> {
+  const caption: Record<string, CollectionItemCaption> = {}
+  if (!texts) return caption
+  for (const [field, outField] of CAPTION_TEXT_MAP) {
+    for (const [languageId, fields] of Object.entries(texts)) {
+      const text = fields[field]
+      if (!text) continue
+      const lang = languageKey(languageId)
+      if (!caption[lang]) caption[lang] = {}
+      caption[lang]![outField] ??= text
+    }
+  }
+  return caption
 }
 
 /**
@@ -440,7 +469,13 @@ export function buildCollectionItemEntry(
 } {
   const extra = parseJson(link.extra) as Record<string, unknown> | null
   const variantOrder = typeof link.variant_order === 'number' ? link.variant_order : null
-  const caption = extra ? extractCaptions(extra, languageKey) : {}
+  const caption = captionsFromTexts(link.texts, languageKey)
+  // A detail view's captions, and any caption left in `extra`, as stored there.
+  if (extra) {
+    for (const [lang, fields] of Object.entries(extractCaptions(extra, languageKey))) {
+      caption[lang] = { ...fields, ...caption[lang] }
+    }
+  }
 
   const details: CollectionItemDetailEntry[] = []
   if (extra && Array.isArray(extra.details)) {
