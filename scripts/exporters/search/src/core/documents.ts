@@ -251,6 +251,8 @@ export interface BuildInput {
   sites: Map<string, SiteLink[]>
   /** Site slug → the site's name, from its instance file. */
   siteNames?: Map<string, string>
+  /** The mini-sites' slugs: a page of one does not stand for the item's own page (A6). */
+  minisites?: Set<string>
   baseUrl: string
 }
 
@@ -317,8 +319,14 @@ export function buildDocuments(input: BuildInput): BuildResult {
   for (const item of [...input.items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
     // A detail (a monument's special feature) that has no page of its own is
     // shown on its monument's page, so it opens there (Baroque Art embeds them).
+    // An exhibition page that places the detail is no page of its own: the
+    // monument's pages come first, then those exhibition pages.
+    const minisites = input.minisites ?? new Set<string>()
     let links = input.sites.get(item.id) ?? []
-    if (links.length === 0 && item.type === 'detail' && item.parent_id) links = input.sites.get(item.parent_id) ?? []
+    if (!links.some(l => !minisites.has(l.site)) && item.type === 'detail' && item.parent_id) {
+      const parent = (input.sites.get(item.parent_id) ?? []).filter(l => !minisites.has(l.site))
+      links = [...parent, ...links]
+    }
     if (links.length === 0) {
       excludedNoSite++
       continue

@@ -141,9 +141,11 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   // a monument on its main record, Travels on its itinerary's gallery.
   const shown = await resolveItemSites(query, ids, sites)
   const parents = new Map(items.map(i => [i.id, i.parent_id]))
-  const siteLinks = await resolveItemPages(query, shown, sites, parents)
+  // A mini-site's page too (A6): the search is where a visitor finds an exhibition page.
+  const siteLinks = await resolveItemPages(query, shown, sites, parents, { minisitePages: true })
   const siteNames = new Map(sites.map(site => [site.slug, site.name ?? site.slug]))
-  return { items, translations, tags, partners, countries, dynasties, dynastyLinks, pictures, sites: siteLinks, siteNames, baseUrl }
+  const minisites = new Set(sites.filter(site => site.kind === 'minisite').map(site => site.slug))
+  return { items, translations, tags, partners, countries, dynasties, dynastyLinks, pictures, sites: siteLinks, siteNames, minisites, baseUrl }
 }
 
 /** Every spelling of every glossary term, for the synonyms (filters.ts). */
