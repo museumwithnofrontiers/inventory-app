@@ -149,6 +149,19 @@ describe('buildDocuments', () => {
     expect(excludedNoSite).toBe(1)
   })
 
+  it("still opens a detail on its monument's page when an exhibition page places it, then that page", () => {
+    const page = { site: 'baroqueart-devotion', path: '/exhibition/1/1', url: 'https://x.test/baroqueart-devotion/#/exhibition/1/1' }
+    const monumentPage = { site: 'baroqueart-devotion', path: '/exhibition/2/1', url: '' }
+    const { documents } = buildDocuments(
+      input({
+        items: [item(A, { type: 'monument' }), item(B, { type: 'detail', parent_id: A })],
+        sites: new Map([[A, [LINK_A, monumentPage]], [B, [page]]]),
+        minisites: new Set(['baroqueart-devotion']),
+      })
+    )
+    expect(documents[1].sites.map(l => l.path)).toEqual([LINK_A.path, page.path])
+  })
+
   it("names the item as its own project's context does, and keeps every other name", () => {
     const { documents } = buildDocuments(
       input({
