@@ -114,7 +114,7 @@ Records are imported as legacy shows them. A hidden legacy exhibition or an inac
 
 ### Creators and credits
 
-Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written.
+Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written. A credit the importer turns into an Author link keeps its line as written too: a Travels monument text whose `prepared_by` is a plain name links that author and keeps the name in **Author, as printed** (`author_credit`), as legacy printed it (pass 6).
 
 ### Glossary spellings
 
