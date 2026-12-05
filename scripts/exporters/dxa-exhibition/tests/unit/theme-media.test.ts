@@ -22,6 +22,7 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:52',
+    contextId: null,
     slug: 'the_table_is_set',
     host: 'https://exhibitions.museumwnf.org/the_table_is_set',
     mwnf3ProjectId: 'EXH',
@@ -60,10 +61,18 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
   }) as unknown as ExportContext
 
   let mediaSql = ''
+  let placementSql = ''
   const stubDb = (): Database =>
     ({
       query: async (sql: string) => {
         if (sql.includes('FROM languages')) return [{ id: 'eng', backward_compatibility: 'en' }]
+        if (sql.includes('FROM collection_item ci')) {
+          placementSql = sql
+          return [{
+            collection_id: 'theme-5', item_id: 'pic', display_order: 1,
+            placement_texts: JSON.stringify([{ lang: 'eng', description: 'In this theme', caption: 'A caption' }]),
+          }]
+        }
         if (sql.includes('FROM links')) {
           mediaSql = sql
           return media
@@ -81,22 +90,34 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it("ships each theme's audio and video in legacy's order, item media's shape", async () => {
+  // Pass 6: in the links' Display order as the query returns them, never re-sorted by a legacy key.
+  it("ships each theme's audio and video in their Display order, item media's shape", async () => {
     await new ThemeExporter(context(stubDb())).export()
     const output = JSON.parse(readFileSync(join(outputDir, 'themes.json'), 'utf8'))
     const [five, six] = output
     expect(five.media).toEqual([
-      { type: 'audio', title: 'A recording', description: null, url: 'https://example.test/a.mp3', language: 'en' },
+      { type: 'video', title: 'Dine Like a Sultan', description: 'By LACMA', url: 'https://youtu.be/9', language: 'en' },
       { type: 'video', title: 'Nael Chami (English)', description: null, url: 'https://youtu.be/3', language: 'en' },
       { type: 'video', title: 'Nael Chami (Arabic)', description: null, url: 'https://youtu.be/4', language: 'en' },
-      { type: 'video', title: 'Dine Like a Sultan', description: 'By LACMA', url: 'https://youtu.be/9', language: 'en' },
+      { type: 'audio', title: 'A recording', description: null, url: 'https://example.test/a.mp3', language: 'en' },
     ])
     expect(six.media).toEqual([])
   })
 
-  it("reads only the theme media of the collection's links, not the related content", async () => {
+  it("reads the collection's audio and video links by type and Display order, never by legacy key", async () => {
     await new ThemeExporter(context(stubDb())).export()
-    expect(mediaSql).toContain("mwnf3\\_thematic\\_gallery:theme\\_%")
+    expect(mediaSql).toContain("type IN ('audio', 'video')")
     expect(mediaSql).toContain("linkable_type = 'collection'")
+    expect(mediaSql).toContain('display_order, id')
+    expect(mediaSql).not.toContain('backward_compatibility')
+  })
+
+  // Pass 6: the placement's texts under the model's names (shared placementTexts), no legacy key selected.
+  it("ships a placement's description and caption from its texts, selecting no legacy key", async () => {
+    await new ThemeExporter(context(stubDb())).export()
+    const en = JSON.parse(readFileSync(join(outputDir, 'translations/themes.en.json'), 'utf8'))
+    expect(en['theme-5/pic']).toEqual({ contextual_description: 'In this theme', image_caption: 'A caption' })
+    expect(placementSql).not.toContain('backward_compatibility')
+    expect(placementSql).not.toContain('ci.extra')
   })
 })

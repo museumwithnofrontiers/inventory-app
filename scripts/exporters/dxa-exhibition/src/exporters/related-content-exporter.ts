@@ -30,17 +30,15 @@ interface RelatedContentExtra {
 /**
  * `related_content.json` — the categorized reading list on `/related`.
  *
- * Legacy's `exhibition_related_content` is a base table plus an `_i18n` table,
- * and the importer files BOTH as the exhibition collection's links (M16 F3):
- *
- *   mwnf3_thematic_gallery:exhibition_related_content:<id>:<kind>            (language_id NULL)
- *   mwnf3_thematic_gallery:exhibition_related_content_i18n:<id>:<lang>:<kind>
- *
- * so a link that has an English row appears twice. Exporting the table as-is
- * ships 14 entries where the site shows 10, with four visible duplicates. The
- * fix is to group by the legacy `<id>` and let the translated rows win, falling
- * back to the base row only for an id that was never translated — which is what
- * legacy's own join does.
+ * Pass 6 (decision D3): the entries are the exhibition collection's links
+ * that carry a category (its audio and video, which ship as `media`, carry
+ * none), read as they are — one entry per link. The importer writes each
+ * legacy entry once (inventory-app#2924: the untranslated base row is skipped
+ * when a translation carries the entry), so nothing here pairs, groups or
+ * dedupes rows, and nothing reads a legacy key to choose or order them. A link
+ * whose `language_id` is null is for every language (its texts keyed `und`,
+ * `language: null`); otherwise it is that language's. Order: category, the
+ * link's Display order, its title, then id.
  *
  * Three more things the shape has to respect:
  *
@@ -51,12 +49,11 @@ interface RelatedContentExtra {
  *   and this exporter folds them back into the same array with `kind: "text"`
  *   and a per-language `texts` map. `kind` is what the page switches on.
  *
- * - **Documents and links are not the same field.** The `<kind>` suffix says
- *   which: a `:document` row's `url` is a path on the legacy media server
- *   (never imported, so the viewer supplies the host, like the other chrome
- *   images), while a `:link` row's `url` is an absolute external address. They
- *   ship as `document_path` and `url` respectively rather than as one
- *   ambiguous column.
+ * - **Documents and links are not the same field.** A document's `url` is a
+ *   path on the legacy media server (never imported, so the viewer supplies
+ *   the host, like the other chrome images), a link's an absolute address:
+ *   `relatedContentKind` tells them apart by the url itself, and they ship as
+ *   `document_path` and `url` respectively rather than as one ambiguous column.
  *
  * - **Category labels are UI strings, not data.** Legacy resolves `category_id`
  *   to "Further Reading" / "Related MWNF Content" / "Related Partner Content" /
@@ -78,70 +75,44 @@ export class RelatedContentExporter extends BaseExporter {
               backward_compatibility
        FROM links
        WHERE linkable_type = 'collection' AND linkable_id = ?
-         AND backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:exhibition\\_related\\_content%'
-       ORDER BY display_order, backward_compatibility`,
+         AND category IS NOT NULL
+       ORDER BY display_order, title IS NULL, title, id`,
       [this.exhibition.id]
     )
 
     const langCodeMap = await this.buildLangCodeMap()
+    const output: Record<string, unknown>[] = []
 
-    // legacy related-content id → the rows describing it, translated or not.
-    const grouped = new Map<string, RelatedContentRow[]>()
     for (const row of rows) {
-      const key = relatedContentLegacyId(row.backward_compatibility)
-      if (!key) {
-        this.logger.warning(
-          `related_content.json: unparseable key, dropped: ${row.backward_compatibility}`
-        )
-        continue
-      }
-      const bucket = grouped.get(key)
-      if (bucket) bucket.push(row)
-      else grouped.set(key, [row])
-    }
-
-    let duplicatesCollapsed = 0
-    const output: unknown[] = []
-
-    for (const [legacyId, entries] of grouped) {
-      const translated = entries.filter(row => row.language_id !== null)
-      const chosen = translated.length > 0 ? translated : entries
-      duplicatesCollapsed += entries.length - chosen.length
-
-      const anchor = chosen[0]!
-      const extra = parseJson<RelatedContentExtra>(anchor.extra) ?? {}
-      const kind = relatedContentKind(anchor.backward_compatibility)
-
-      const titles: Record<string, string> = {}
-      const descriptions: Record<string, string> = {}
-      for (const row of chosen) {
-        const code = row.language_id ? langCodeMap.get(row.language_id) : null
-        // An untranslated base row still has a title; key it under the
-        // exhibition's own default rather than dropping the text.
-        const bucketKey = code ?? 'und'
-        if (row.title) titles[bucketKey] = row.title
-        if (row.description) descriptions[bucketKey] = row.description
-      }
+      // A language outside the published roster: not this package's.
+      const code = row.language_id ? (langCodeMap.get(row.language_id) ?? null) : null
+      if (row.language_id && !code) continue
+      const extra = parseJson<RelatedContentExtra>(row.extra) ?? {}
+      const kind = relatedContentKind(row.url)
+      const bucketKey = code ?? 'und'
 
       output.push(
         this.stripNulls({
-          legacy_id: legacyId,
+          id: row.id,
+          // Passthrough for the viewers that still read it; nothing is paired on it.
+          legacy_id: relatedContentLegacyId(row.backward_compatibility),
+          // null: the entry is for every language.
+          language: code,
           // Link columns since M16 F3; `extra` for a database imported before it.
-          category_id: anchor.category ?? extra.category_id ?? null,
+          category_id: row.category ?? extra.category_id ?? null,
           kind,
-          display_order: anchor.display_order ?? 0,
-          url: kind === 'link' ? anchor.url : null,
+          display_order: row.display_order ?? 0,
+          url: kind === 'link' ? row.url : null,
           // Legacy-hosted PDF: a path, not an absolute URL — same convention as
           // the chrome images in exhibition.json.
-          document_path: kind === 'document' ? anchor.url : null,
-          titles,
-          descriptions,
-          // A Link column since M16 F3; `extra` for a database imported before it.
-          authors: anchor.authors ?? extra.authors ?? null,
-          type_resource: anchor.resource_type ?? extra.type_resource ?? null,
-          further_reading: anchor.further_reading ?? extra.further_reading ?? null,
-          entity_country: anchor.country_code ?? extra.entity_country ?? null,
-          entity_location: anchor.location ?? extra.entity_location ?? null,
+          document_path: kind === 'document' ? row.url : null,
+          titles: row.title ? { [bucketKey]: row.title } : {},
+          descriptions: row.description ? { [bucketKey]: row.description } : {},
+          authors: row.authors ?? extra.authors ?? null,
+          type_resource: row.resource_type ?? extra.type_resource ?? null,
+          further_reading: row.further_reading ?? extra.further_reading ?? null,
+          entity_country: row.country_code ?? extra.entity_country ?? null,
+          entity_location: row.location ?? extra.entity_location ?? null,
         })
       )
     }
@@ -154,20 +125,10 @@ export class RelatedContentExporter extends BaseExporter {
       return { file: 'related_content.json', count: 0 }
     }
 
-    output.sort((a, b) => {
-      const left = a as { category_id: number | null; display_order: number }
-      const right = b as { category_id: number | null; display_order: number }
-      return (left.category_id ?? 0) - (right.category_id ?? 0) ||
-        left.display_order - right.display_order
-    })
+    output.sort(compareRelatedContent)
 
     await this.writeJson('related_content.json', output)
-    this.logger.success(
-      `related_content.json (${output.length} entries` +
-        (duplicatesCollapsed > 0
-          ? `, ${duplicatesCollapsed} untranslated duplicate row(s) collapsed)`
-          : ')')
-    )
+    this.logger.success(`related_content.json (${output.length} entries)`)
 
     return { file: 'related_content.json', count: output.length }
   }
@@ -182,7 +143,7 @@ export class RelatedContentExporter extends BaseExporter {
    * They ship in the same array as the linked entries, with `kind: "text"` and
    * no `url`/`document_path`, so the page renders one ordered list.
    */
-  private async loadFurtherReadings(langCodeMap: Map<string, string>): Promise<unknown[]> {
+  private async loadFurtherReadings(langCodeMap: Map<string, string>): Promise<Record<string, unknown>[]> {
     const rows = await this.db.query<{ extra: unknown }>(
       `SELECT extra FROM collections WHERE id = ?`,
       [this.exhibition.id]
@@ -191,7 +152,7 @@ export class RelatedContentExporter extends BaseExporter {
     const entries = extra?.further_readings
     if (!Array.isArray(entries)) return []
 
-    return entries.map(entry => furtherReadingEntry(entry, langCodeMap)).filter(e => e !== null)
+    return entries.map(entry => furtherReadingEntry(entry, langCodeMap)).filter((e): e is Record<string, unknown> => e !== null)
   }
 }
 
@@ -235,10 +196,26 @@ export function furtherReadingEntry(
 }
 
 /**
- * The legacy `exhibition_related_content.related_content_id` from either
- * keyspace — `…:exhibition_related_content:6:link` and
- * `…:exhibition_related_content_i18n:6:en:link` are both entry 6, which is the
- * whole point of parsing it rather than grouping on the full key.
+ * Category, Display order, then the entry's first title, then its id — never a
+ * legacy key. Further-reading blocks (no id) fall back to their texts.
+ */
+export function compareRelatedContent(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  const category = (e: Record<string, unknown>) => (e['category_id'] as number | null | undefined) ?? 0
+  const order = (e: Record<string, unknown>) => (e['display_order'] as number | undefined) ?? 0
+  const label = (e: Record<string, unknown>) => {
+    const texts = (e['titles'] ?? e['texts'] ?? {}) as Record<string, string>
+    const keys = Object.keys(texts).sort()
+    return keys.length > 0 ? texts[keys[0]!]! : ''
+  }
+  const id = (e: Record<string, unknown>) => String(e['id'] ?? '')
+  const text = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
+  return category(a) - category(b) || order(a) - order(b) || text(label(a), label(b)) || text(id(a), id(b))
+}
+
+/**
+ * `legacy_id`, passed through for the viewers that still read it: the legacy
+ * `exhibition_related_content.related_content_id` in the link's key. Output
+ * only — no entry is chosen, paired or ordered on it.
  */
 export function relatedContentLegacyId(backwardCompatibility: string | null): string | null {
   if (!backwardCompatibility) return null
@@ -249,11 +226,13 @@ export function relatedContentLegacyId(backwardCompatibility: string | null): st
   return segments[2] ?? null
 }
 
-/** `link` or `document` — the last segment of either keyspace. */
-export function relatedContentKind(backwardCompatibility: string | null): 'link' | 'document' | null {
-  if (!backwardCompatibility) return null
-  const last = backwardCompatibility.split(':').pop()
-  return last === 'link' || last === 'document' ? last : null
+/**
+ * `link` or `document`, from the url: an absolute address is a link, a path
+ * (on the legacy media server) a document.
+ */
+export function relatedContentKind(url: string | null): 'link' | 'document' | null {
+  if (!url) return null
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(url) ? 'link' : 'document'
 }
 
 function parseJson<T>(raw: unknown): T | null {
