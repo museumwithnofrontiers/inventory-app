@@ -183,8 +183,11 @@ export interface CollectionTranslationData {
   context_id: string;
   backward_compatibility: string;
   title: string;
+  subtitle?: string | null;
   description?: string | null;
+  introduction?: string | null;
   quote?: string | null;
+  cover_caption?: string | null;
   extra?: string | null;
 }
 

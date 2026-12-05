@@ -38,7 +38,6 @@ import {
   ItemExporter,
   GlossaryExporter,
   GalleryRecordExporter,
-  LegacyPathsExporter,
 } from '../exporters/index.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
@@ -238,7 +237,6 @@ program
           new TimelineExporter(context),
           new ItemExporter(context),
           new GlossaryExporter(context),
-          new LegacyPathsExporter(context),
         ]
 
         const results = []

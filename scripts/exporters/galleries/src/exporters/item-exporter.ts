@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
-import { legacyKeyOrder, siteItemUrl } from '../core/project-homes.js'
+import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
@@ -574,12 +574,9 @@ export class ItemExporter extends BaseExporter {
   /** The configured short-description context, if the database has it (pass 3, A2: by UUID, no legacy key). */
   /**
    * Each item's rank in the gallery viewer's default order, from 0 (pass 3,
-   * V3, as dxa-gallery's `buildSortKeys`): English country name, English
-   * partner name, then legacy's tiebreak, the record's legacy key (numbers as
-   * numbers), cut here at export so the viewer never reads
-   * `backward_compatibility` (the frozen-at-cutover exception
-   * `legacy_paths.json` also makes). A record with no legacy key comes after
-   * the keyed ones, by Display order, internal name and id.
+   * V3): English country name, English partner name, then the item's
+   * Display order, internal name and id. No legacy key breaks a tie
+   * (pass 6, E6a: no exporter orders anything by `backward_compatibility`).
    */
   private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
     const present = (ids: (string | null)[]): string[] =>
@@ -606,7 +603,6 @@ export class ItemExporter extends BaseExporter {
     const ranked = [...items].sort((a, b) =>
       collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id))
       || collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id))
-      || legacyKeyOrder(a.backward_compatibility, b.backward_compatibility)
       || (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
       || plain(a.internal_name, b.internal_name)
       || plain(a.id, b.id)

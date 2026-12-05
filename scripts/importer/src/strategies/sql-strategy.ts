@@ -356,16 +356,19 @@ export class SqlWriteStrategy implements IWriteStrategy {
     );
     const extra = sanitized.extra ?? null;
     await this.db.execute(
-      `INSERT INTO collection_translations (id, collection_id, language_id, context_id, title, description, quote, extra, backward_compatibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO collection_translations (id, collection_id, language_id, context_id, title, subtitle, description, introduction, quote, cover_caption, extra, backward_compatibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         sanitized.collection_id,
         sanitized.language_id,
         sanitized.context_id,
         sanitized.title,
+        sanitized.subtitle ?? null,
         sanitized.description ?? null,
+        sanitized.introduction ?? null,
         sanitized.quote ?? null,
+        sanitized.cover_caption ?? null,
         extra,
         sanitized.backward_compatibility,
         this.now,
