@@ -258,18 +258,13 @@ export class ObjectImporter extends BaseImporter {
     }
 
     // Create tags from all translations (tags are language-scoped)
+    // The Material(s) / Technique(s) line makes no tag: legacy printed and
+    // searched it as text (Islamic Art, Baroque Art), so it stays the
+    // translation's materials line. The material tags are the galleries'
+    // own labels (thg:tags).
     const allTagIds: string[] = [];
     for (const translation of group.translations) {
       const extractedTags = extractObjectTags(translation);
-
-      for (const material of extractedTags.materials) {
-        const tagId = await this.tagHelper.findOrCreate(
-          material,
-          'material',
-          extractedTags.languageId
-        );
-        if (tagId) allTagIds.push(tagId);
-      }
 
       // Dynasty tags no longer extracted here — structured item_dynasty links
       // are created by DynastyImporter from objects_dynasties/monuments_dynasties tables
