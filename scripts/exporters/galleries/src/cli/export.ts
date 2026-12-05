@@ -22,7 +22,8 @@ import chalk from 'chalk'
 import { Database } from '../core/database.js'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
-import { loadHomeSites, loadSiteCollectionIds } from '../core/instance.js'
+import { loadHomeSites, loadSiteCollectionIds, loadNoticeProjectIds } from '../core/instance.js'
+import { homeSiteByProject } from '../core/project-homes.js'
 import { loadSites, siteLink, siteOf } from '../../../shared/sites.mjs'
 import type { ExportContext } from '../core/types.js'
 import {
@@ -219,6 +220,8 @@ program
           pageUrlOf: pageUrls(),
           bannerItemId: HUB_BANNER_ITEM_ID,
           shortDescriptionContextId: SHORT_DESCRIPTION_CONTEXT_ID,
+          projectHomes: homeSiteByProject(homeSites),
+          noticeProjectIds: loadNoticeProjectIds(SITE_KEY),
           baseUrl: options.baseUrl,
           logger,
         }

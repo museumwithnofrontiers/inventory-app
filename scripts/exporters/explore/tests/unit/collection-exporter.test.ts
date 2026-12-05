@@ -59,6 +59,7 @@ describe('CollectionExporter', () => {
           {
             collection_id: 'loc',
             language_id: 'eng',
+            context_id: 'ctx',
             title: 'Innsbruck',
             description: null,
             quote: null,
@@ -68,6 +69,10 @@ describe('CollectionExporter', () => {
         ]
       }
       if (sql.includes('FROM collection_images')) return []
+      // The glossary terms a text links (pass 3, B4).
+      if (sql.includes('FROM collection_translation_spelling')) {
+        return [{ collection_id: 'loc', language_id: 'eng', context_id: 'ctx', glossary_id: 'g-1' }]
+      }
       // The model's relations (pass 1), read by id: not the shared loader's
       // query, which joins the related collection for its legacy key.
       if (sql.includes('FROM collection_collection') && !sql.includes('JOIN collections rc')) {
@@ -110,7 +115,7 @@ describe('CollectionExporter', () => {
     const english = JSON.parse(
       readFileSync(join(outputDir, 'translations', 'collections.en.json'), 'utf-8')
     )
-    expect(english).toEqual({ loc: { title: 'Innsbruck', extra: { showOnMonument: true } } })
+    expect(english).toEqual({ loc: { title: 'Innsbruck', extra: { showOnMonument: true }, glossary_ids: ['g-1'] } })
   })
 
   it('ships the relations by id and the countries by ISO-3 id, keeping only shipped collections', async () => {
