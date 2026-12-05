@@ -1,0 +1,660 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/museumwithnofrontiers/inventory-app/scripts/exporters/search/schema/mwnf.search-2.schema.json",
+  "title": "mwnf.search/2",
+  "description": "The files of @museumwnf/search-data (ADR 005). A breaking change is mwnf.search/3. mwnf.search/2 (search-data 2.0.0) split legacy's database-search fields, added the filter ids, synonyms.json and filters/, and dropped display_language.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+    },
+    "strings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "texts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "names",
+        "short_description",
+        "description",
+        "type",
+        "holder",
+        "dates",
+        "location",
+        "production_place",
+        "provenance",
+        "dynasty",
+        "artist",
+        "patron",
+        "history",
+        "keywords",
+        "materials",
+        "tags",
+        "partner",
+        "country"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The name the item's own site gives it in this language."
+        },
+        "names": {
+          "$ref": "#/$defs/strings",
+          "description": "Other contexts' names, alternate, second and third names."
+        },
+        "short_description": {
+          "$ref": "#/$defs/strings"
+        },
+        "description": {
+          "$ref": "#/$defs/strings"
+        },
+        "type": {
+          "$ref": "#/$defs/strings"
+        },
+        "holder": {
+          "$ref": "#/$defs/strings"
+        },
+        "dates": {
+          "$ref": "#/$defs/strings"
+        },
+        "location": {
+          "$ref": "#/$defs/strings",
+          "description": "The item's location and region (legacy's Location field)."
+        },
+        "production_place": {
+          "$ref": "#/$defs/strings",
+          "description": "Where it was made."
+        },
+        "provenance": {
+          "$ref": "#/$defs/strings",
+          "description": "Where it comes from (legacy's Provenance field)."
+        },
+        "dynasty": {
+          "$ref": "#/$defs/strings"
+        },
+        "artist": {
+          "$ref": "#/$defs/strings",
+          "description": "Its artists, workshop, architects and scribe (legacy's Artist field)."
+        },
+        "patron": {
+          "$ref": "#/$defs/strings",
+          "description": "Its patrons (legacy's Patron field)."
+        },
+        "history": {
+          "$ref": "#/$defs/strings"
+        },
+        "keywords": {
+          "$ref": "#/$defs/strings"
+        },
+        "materials": {
+          "$ref": "#/$defs/strings"
+        },
+        "tags": {
+          "$ref": "#/$defs/strings"
+        },
+        "partner": {
+          "$ref": "#/$defs/strings"
+        },
+        "country": {
+          "$ref": "#/$defs/nullableString"
+        }
+      }
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "parent_id",
+        "mwnf_reference",
+        "owner_reference",
+        "start_date",
+        "end_date",
+        "partner_id",
+        "country_id",
+        "project_id",
+        "dynasty_ids",
+        "tag_ids",
+        "picture",
+        "sites",
+        "languages",
+        "tags",
+        "texts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "type": {
+          "enum": [
+            "object",
+            "monument",
+            "detail"
+          ]
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "backward_compatibility": {
+          "$ref": "#/$defs/nullableString",
+          "description": "The item's legacy key (null for a record made in the panel), for comparison only; no logic may use it. Not written in 1.1.0, written again from 1.2.0."
+        },
+        "mwnf_reference": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "owner_reference": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "start_date": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "end_date": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "date_to": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "The last year the dates cover: end_date, else start_date."
+        },
+        "partner_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "country_id": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "project_id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The item's project, so a site can narrow a search to some of its projects."
+        },
+        "dynasty_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "The Dynasty records the item is linked to, sorted."
+        },
+        "tag_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "The ids of the item's tags, every category and language, sorted."
+        },
+        "picture": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^https://"
+        },
+        "sites": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "site",
+              "path"
+            ],
+            "properties": {
+              "site": {
+                "$ref": "#/$defs/slug"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^/"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The site's name, from its instance file."
+              },
+              "url": {
+                "type": "string",
+                "pattern": "^https://",
+                "description": "The page's address: the site's origin, \"/#\" and path."
+              }
+            }
+          }
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language"
+          }
+        },
+        "tags": {
+          "$ref": "#/$defs/strings"
+        },
+        "texts": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/language"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/texts"
+          }
+        }
+      }
+    },
+    "sites": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "sites"
+      ],
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "slug",
+              "name",
+              "kind",
+              "parent",
+              "origin",
+              "item_path"
+            ],
+            "properties": {
+              "slug": {
+                "$ref": "#/$defs/slug"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "type": "string"
+              },
+              "parent": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/slug"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "origin": {
+                "type": "string",
+                "pattern": "^https://[^/?#@]+(/[^/?#]+)*$"
+              },
+              "item_path": {
+                "type": "string",
+                "pattern": "^/.*:id"
+              }
+            }
+          }
+        },
+        "filter_sites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/slug"
+          },
+          "description": "The sites a search can be narrowed to, in the order the search site lists them: those at least one result opens in, by name."
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": [
+        "schema",
+        "name",
+        "languages",
+        "counts",
+        "shards"
+      ],
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "name": {
+          "const": "@museumwnf/search-data"
+        },
+        "generatedAt": {
+          "type": "string"
+        },
+        "languages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/language"
+          }
+        },
+        "language_details": {
+          "type": "array",
+          "description": "languages, each with its ISO 639-3 id, its name in itself and, from 1.2.0, its search locale.",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "id",
+              "name"
+            ],
+            "properties": {
+              "code": {
+                "$ref": "#/$defs/language"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z]{3}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "locale": {
+                "type": "string",
+                "pattern": "^[a-z]{3}$",
+                "description": "The individual language's ISO 639-3 code the search engine tokenizes by: the id, except for a macrolanguage (zho → cmn, fas → pes)."
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "required": [
+            "documents",
+            "excluded_no_site",
+            "by_type",
+            "by_language",
+            "sites"
+          ],
+          "properties": {
+            "documents": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "excluded_no_site": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "by_type": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "by_language": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "integer"
+              }
+            },
+            "sites": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "shards": {
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "file",
+              "documents",
+              "sha256"
+            ],
+            "properties": {
+              "file": {
+                "type": "string",
+                "pattern": "^documents/[0-9a-f]\\.ndjson$"
+              },
+              "documents": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "synonyms": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "synonyms"
+      ],
+      "description": "synonyms.json: the glossary's spellings, each (lowercase) searching the other spellings of the terms it spells.",
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "synonyms": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/strings"
+          }
+        }
+      }
+    },
+    "entities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "countries",
+        "partners",
+        "dynasties"
+      ],
+      "description": "filters/entities.json: the countries, partners and dynasties the documents point to.",
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "countries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "count",
+              "labels"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "labels": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/language"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The name in each language it has one, as written: no language is filled from another."
+              }
+            }
+          }
+        },
+        "partners": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "count",
+              "labels"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "labels": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/language"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The name in each language it has one, as written: no language is filled from another."
+              }
+            }
+          }
+        },
+        "dynasties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "count",
+              "labels"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "labels": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/language"
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "The name in each language it has one, as written: no language is filled from another."
+              }
+            }
+          }
+        }
+      }
+    },
+    "tags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "language",
+        "category",
+        "tags"
+      ],
+      "description": "filters/tags-<language>-<category>.json: the tags of one language and category that the documents have.",
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "language": {
+          "$ref": "#/$defs/language"
+        },
+        "category": {
+          "type": "string",
+          "pattern": "^[a-z-]+$"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "label",
+              "count"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/uuid"
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
