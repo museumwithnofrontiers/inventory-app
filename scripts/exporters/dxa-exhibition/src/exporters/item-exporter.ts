@@ -75,29 +75,16 @@ function creditText(entry: CreditName): string {
 }
 
 // A translation row's credits, per role: the credit table's people in legacy's
-// order, else the row's own credit column, which dxa-api printed when the
-// table had nobody (never the other way round). `credit_names` keeps each
-// person apart for the sites to print; the joined line stays for the others.
-// The credits as the text writes them: its four `*_credit` columns.
-function asWrittenCredits(columns: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {}
-  if (columns['author_credit']) out['author'] = columns['author_credit']
-  if (columns['copy_editor_credit']) out['copy_editor'] = columns['copy_editor_credit']
-  if (columns['translator_credit']) out['translator'] = columns['translator_credit']
-  if (columns['translation_copy_editor_credit']) out['translation_copy_editor'] = columns['translation_copy_editor_credit']
-  return out
-}
-
-function creditFields(
-  translationId: string,
-  credits: Map<string, CreditName[]>,
-  asWritten: Record<string, string> | null
-): Record<string, unknown> {
+// order. Legacy (dxa-api ObjectsAuthors/MonumentsAuthors, read by dxa-client
+// and exhibitions-client) printed only the authors table, never the row's
+// as-written credit line, so there is no fallback to it (pass 6, N6).
+// `credit_names` keeps each person apart for the sites to print; the joined
+// line stays for the others.
+function creditFields(translationId: string, credits: Map<string, CreditName[]>): Record<string, unknown> {
   const fields: Record<string, unknown> = {}
   const names: Record<string, CreditName[]> = {}
   for (const [role, key] of Object.entries(CREDIT_ROLES)) {
-    let entries = credits.get(`${translationId} ${role}`) ?? []
-    if (!entries.length && asWritten?.[key]?.trim()) entries = [{ name: asWritten[key] }]
+    const entries = credits.get(`${translationId} ${role}`) ?? []
     fields[key] = entries.length ? entries.map(creditText).join(', ') : null
     if (entries.length) names[key] = entries
   }
@@ -457,12 +444,6 @@ export class ItemExporter extends BaseExporter {
         this.logger.info(`  text from an instance text context: ${item.id} ${item.internal_name} (context ${chosen})`)
       }
     }
-    // dxa-api returns a Sharing History monument's credit columns in lower case
-    // (`translationby`), which its client, reading `translationBy`, never finds:
-    // the galleries print no column credit for those records.
-    const noColumnCredits = new Set(
-      items.filter(item => sharingHistoryIds.has(item.id) && item.type === 'monument').map(item => item.id)
-    )
 
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
     for (const row of translations) {
@@ -576,13 +557,7 @@ export class ItemExporter extends BaseExporter {
         copyright: columns['image_rights'] ?? null,
         catalogue_holding_link: columns['catalogue_link'] ?? null,
         linkcatalogs: columns['catalogue_references'] ?? null,
-        ...creditFields(
-          ownRow.id,
-          credits,
-          noColumnCredits.has(itemId)
-            ? null
-            : asWrittenCredits(columns)
-        ),
+        ...creditFields(ownRow.id, credits),
         // The Material(s) / Technique(s) line and the keywords as the record
         // writes them, which legacy prints: one entry each, so the language's
         // own spelling and separators ("؛" in Arabic) survive. The material and
