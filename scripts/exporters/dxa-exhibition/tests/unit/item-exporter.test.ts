@@ -24,6 +24,7 @@ describe('ItemExporter — project_id', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'the_use_of_colours_in_art',
     host: 'https://the-use-of-colours-in-art.museumwnf.org',
     mwnf3ProjectId: 'EXHCOLOUR',

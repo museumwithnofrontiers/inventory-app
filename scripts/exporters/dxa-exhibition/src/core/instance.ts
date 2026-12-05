@@ -27,6 +27,24 @@ export interface Instance {
    * set) for a site that should still ship a working build.
    */
   languagesEnabled?: string[]
+  /**
+   * The projects whose records' sheets carry legacy's Explore-partner notice
+   * (`notice_project_ids`, project UUIDs, read as the dxa-gallery exporter
+   * reads it; pass 6). Empty when the file names none.
+   */
+  noticeProjectIds: string[]
+  /**
+   * The collections whose timelines the package ships as the worldwide
+   * country timelines (`timeline_collection_ids`, collection UUIDs; pass 6).
+   * Absent: the timeline exporter keeps its current selection.
+   */
+  timelineCollectionIds?: string[]
+  /**
+   * Contexts an item's text may come from after the exhibition's and its
+   * project's (`text_context_ids`, context UUIDs, in the file's order; pass 6,
+   * decision C). Empty when the file names none.
+   */
+  textContextIds: string[]
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -40,9 +58,11 @@ const KNOWN_FIELDS = new Set([
   'collection_id',
   'package_name',
   'languages_enabled',
-  // The site's own project (shared/site-configuration.mjs `siteProjectId`),
-  // read by the dxa-gallery exporter; ignored here.
+  // The site's own project (shared/site-configuration.mjs `siteProjectId`).
   'project_id',
+  'notice_project_ids',
+  'timeline_collection_ids',
+  'text_context_ids',
   'collections',
 ])
 
@@ -153,6 +173,8 @@ export interface ExhibitionSite {
   kind: 'exhibition' | 'minisite'
   /** A mini-site's project: the first its parent site lists; null for an online exhibition. */
   projectId: string | null
+  /** A mini-site's parent site slug (`parent` in its instance file); null for an online exhibition. */
+  parent?: string | null
 }
 
 /**
@@ -197,6 +219,7 @@ export function loadExhibitionSites(
       slug,
       kind,
       projectId: kind === 'minisite' && parent ? (firstProjectBySlug.get(parent) ?? null) : null,
+      parent: kind === 'minisite' ? parent : null,
     })
   }
   return sites
@@ -297,6 +320,33 @@ export function loadInstance(ref: string): Instance {
     languagesEnabled = raw as string[]
   }
 
+  // The site's own project, read through shared/site-configuration.mjs
+  // `siteProjectId` (the exhibition's partners, the item sheet's rules).
+  const projectId = data['project_id']
+  if (projectId !== undefined && (typeof projectId !== 'string' || !UUID_PATTERN.test(projectId))) {
+    throw new Error(`Instance file 'project_id' must be a lowercase UUID (got ${JSON.stringify(projectId)}): ${path}`)
+  }
+
+  const noticeProjectIds = data['notice_project_ids'] ?? []
+  if (!Array.isArray(noticeProjectIds) || noticeProjectIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file 'notice_project_ids' must be an array of lowercase UUIDs: ${path}`)
+  }
+
+  // Ordered: the first context holding a text for an item wins (decision C).
+  const textContextIds = data['text_context_ids'] ?? []
+  if (!Array.isArray(textContextIds) || textContextIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file 'text_context_ids' must be an array of lowercase UUIDs: ${path}`)
+  }
+
+  let timelineCollectionIds: string[] | undefined
+  if ('timeline_collection_ids' in data) {
+    const raw = data['timeline_collection_ids']
+    if (!Array.isArray(raw) || raw.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+      throw new Error(`Instance file 'timeline_collection_ids' must be an array of lowercase UUIDs: ${path}`)
+    }
+    timelineCollectionIds = [...new Set(raw as string[])].sort()
+  }
+
   return {
     kind: 'exhibition',
     slug,
@@ -304,5 +354,8 @@ export function loadInstance(ref: string): Instance {
     collectionId,
     packageName,
     ...(languagesEnabled ? { languagesEnabled } : {}),
+    noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
+    ...(timelineCollectionIds ? { timelineCollectionIds } : {}),
+    textContextIds: [...new Set(textContextIds as string[])],
   }
 }

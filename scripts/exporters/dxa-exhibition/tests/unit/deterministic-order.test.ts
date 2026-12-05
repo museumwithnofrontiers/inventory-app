@@ -26,6 +26,7 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'the_use_of_colours_in_art',
     host: 'https://the-use-of-colours-in-art.museumwnf.org',
     mwnf3ProjectId: 'EXHCOLOUR',
@@ -160,11 +161,18 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'the_use_of_colours_in_art',
     host: 'https://the-use-of-colours-in-art.museumwnf.org',
     mwnf3ProjectId: 'EXHCOLOUR',
     projectId: 'exhcolour-project-uuid',
-    anchor: { hidden_partners: ['mwnf3:museums:B:x', 'mwnf3:museums:A:x'] } as Exhibition['anchor'],
+    anchor: {
+      hidden_partners: [
+        { partner_id: 'partner-b-uuid', backward_compatibility: 'mwnf3:museums:B:x' },
+        { partner_id: 'partner-a-uuid', backward_compatibility: 'mwnf3:museums:A:x' },
+        { partner_id: 'partner-b-uuid', backward_compatibility: 'mwnf3:museums:B:x' },
+      ],
+    } as Exhibition['anchor'],
     chrome: {},
     i18n: new Map(),
   }
@@ -202,7 +210,7 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
     const db: Database = {
       query: async (sql: string) => {
         queries.push(sql)
-        if (sql.includes("type IN ('gallery', 'exhibition')")) {
+        if (sql.includes('JOIN collections root')) {
           return [{ id: 'sibling-1', backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:48', type: 'gallery', extra: null }]
         }
         return []
@@ -214,23 +222,19 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
   })
 
   /**
-   * `hidden_partner_ids` resolves the curated `extra.thg_gallery.hidden_partners`
-   * keys (an author-ordered list) to partner UUIDs via an `IN (...)` query,
-   * whose row order MySQL does not promise matches the IN-list order. The fix
-   * re-maps results back into the curated `keys` order instead of trusting the
-   * query's row order — this feeds the two rows back in the OPPOSITE of that
-   * order and asserts the output still follows the curated key order.
+   * `hidden_partner_ids` reads each curated `hidden_partners` entry's
+   * `partner_id` (pass 6: the legacy key beside it is not read), keeps the
+   * curated order whatever order the existence check returns, and lists each
+   * partner once.
    */
-  it('resolves hidden_partner_ids in the curated key order, not the query row order', async () => {
+  it('reads hidden_partner_ids by partner id, in the curated order, not the query row order', async () => {
     const db: Database = {
       query: async (sql: string) => {
         queries.push(sql)
-        if (sql.includes('FROM partners') && sql.includes('backward_compatibility IN')) {
-          // Rows come back in the OPPOSITE of the curated `keys` order.
-          return [
-            { id: 'partner-a-uuid', backward_compatibility: 'mwnf3:museums:A:x' },
-            { id: 'partner-b-uuid', backward_compatibility: 'mwnf3:museums:B:x' },
-          ]
+        if (sql.includes('FROM partners')) {
+          expect(sql).not.toContain('backward_compatibility')
+          // Rows come back in the OPPOSITE of the curated order.
+          return [{ id: 'partner-a-uuid' }, { id: 'partner-b-uuid' }]
         }
         return []
       },
@@ -250,6 +254,7 @@ describe('ThemeExporter — deterministic list order (#1916)', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: 'exhibition-context-uuid',
     slug: 'the_use_of_colours_in_art',
     host: null,
     mwnf3ProjectId: null,
@@ -320,7 +325,7 @@ describe('ThemeExporter — deterministic list order (#1916)', () => {
           return [{ collection_id: 'theme-1', item_id: 'pic-1', display_order: 1, extra: null }]
         }
         if (sql.includes('FROM item_item_links')) {
-          return [{ id: 'link-1', source_id: 'pic-1', target_id: 'pic-2', backward_compatibility: null }]
+          return [{ id: 'link-1', source_id: 'pic-1', target_id: 'pic-2' }]
         }
         return []
       },
