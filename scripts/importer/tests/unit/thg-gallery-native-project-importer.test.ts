@@ -99,16 +99,12 @@ describe('ThgGalleryNativeProjectImporter', () => {
     ]);
   });
 
-  it('marks the items no link table lists as members through their project only', async () => {
+  it('makes ordinary placements: no membership flag on any of them (pass 6, M6)', async () => {
     const importer = new ThgGalleryNativeProjectImporter(context);
     const result = await importer.import();
 
     expect(result.errors).toEqual([]);
-    const marked = setCollectionItemExtraMock.mock.calls.map((args: unknown[]) => [args[1], args[2]]);
-    expect(marked).toEqual([
-      ['item-object-1', JSON.stringify({ membership: 'project' })],
-      ['item-monument-7', JSON.stringify({ membership: 'project' })],
-    ]);
+    expect(setCollectionItemExtraMock).not.toHaveBeenCalled();
   });
 
   it('selects DISTINCT identity columns because mwnf3 rows repeat per language', async () => {
@@ -171,9 +167,7 @@ describe('ThgGalleryNativeProjectImporter', () => {
 
     expect(result.imported).toBe(0);
     expect(attachItemsToCollectionMock).not.toHaveBeenCalled();
-    expect(result.warnings).toEqual([
-      expect.stringContaining('mwnf3:objects:DCA:eg:Mus99:42'),
-    ]);
+    expect(result.warnings).toEqual([expect.stringContaining('mwnf3:objects:DCA:eg:Mus99:42')]);
   });
 
   it('only considers galleries that declare a native mwnf3 project', async () => {
