@@ -8,8 +8,9 @@ import { resolve } from 'path'
  * (src/minisite/scope.ts): the instance names that collection and the
  * partners the mini-site credits itself (its curators) by their ids, as the
  * DXA instance files do, and the site that carried it on legacy. The shared
- * instance format's `legacy_url` and `collections` are accepted and not read:
- * this exporter ships neither (pass 1 and pass 3 of its legacy-free export).
+ * instance format's `collections` is accepted and not read. A legacy setting
+ * such as `legacy_url` is refused: an exporter reads no legacy setting
+ * (pass 6 of its legacy-free export).
  */
 export interface MinisiteInstance {
   kind: 'minisite'
@@ -23,8 +24,7 @@ export interface MinisiteInstance {
 }
 
 const KNOWN_FIELDS = new Set([
-  'kind', 'slug', 'name', 'exporter', 'parent', 'collection_id', 'partner_ids', 'package_name', 'legacy_url',
-  'collections',
+  'kind', 'slug', 'name', 'exporter', 'parent', 'collection_id', 'partner_ids', 'package_name', 'collections',
 ])
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const PACKAGE_NAME_PATTERN = /^@museumwnf\/[a-z0-9-]+-data$/
