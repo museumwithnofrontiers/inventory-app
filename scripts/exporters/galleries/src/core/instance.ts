@@ -29,6 +29,24 @@ export function loadSiteCollectionIds(
   return ids
 }
 
+/**
+ * The hub's `notice_project_ids` (its instance file, `<slug>.json`): the
+ * projects whose object sheets carry the Explore-partner notice, as a
+ * gallery's instance file names them (pass 3, V9). Empty when it names none.
+ */
+export function loadNoticeProjectIds(
+  slug: string,
+  dir: string = resolve(process.cwd(), '..', 'instances')
+): string[] {
+  const path = resolve(dir, `${slug}.json`)
+  const data = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+  const ids = data['notice_project_ids'] ?? []
+  if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file ${path}: "notice_project_ids" must be an array of lowercase UUIDs.`)
+  }
+  return [...(ids as string[])].sort()
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
