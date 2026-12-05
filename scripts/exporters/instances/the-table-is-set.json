@@ -5,6 +5,9 @@
   "collection_id": "e7ab71b7-4e32-5d7e-88bc-6dbffbaa4bb2",
   "package_name": "@museumwnf/the-table-is-set-data",
   "project_id": "09bed55d-efe6-50e0-8c24-1647bc9822eb",
+  "text_context_ids": [
+    "868958cb-3f0e-5d10-bd60-c24f6a4ba972"
+  ],
   "collections": {
     "e7ab71b7-4e32-5d7e-88bc-6dbffbaa4bb2": {
       "extra": {
