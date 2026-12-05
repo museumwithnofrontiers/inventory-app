@@ -122,3 +122,37 @@ export function withScopeIds(extra: unknown, paths: LegacyPaths): unknown {
   }
   return out
 }
+
+/**
+ * A theme text's `extra` with each country text (`country_texts[]`, keyed by
+ * legacy country id `countryId`) also naming its country collection,
+ * `countryCollectionId` (pass 3, A3), so the site finds a country's text by
+ * the country's id. An entry whose country ships nowhere gets `null`. The
+ * texts' model home is still to come (G6).
+ */
+export function withCountryTextIds(extra: unknown, paths: LegacyPaths): unknown {
+  if (!isObject(extra) || !Array.isArray(extra['country_texts'])) return extra
+  return {
+    ...extra,
+    country_texts: (extra['country_texts'] as unknown[]).map(entry =>
+      isObject(entry) ? { ...entry, countryCollectionId: resolve(paths, 'country', entry['countryId']) } : entry
+    ),
+  }
+}
+
+/**
+ * An itinerary's `extra` with its instance-file countries (legacy codes,
+ * `explore_itinerary.countries`) also by country collection id,
+ * `explore_itinerary.country_ids` (pass 3, A4), in their order, countries
+ * that ship nowhere left out. Moving them into `collection_country` is a
+ * data move for later.
+ */
+export function withItineraryCountryIds(extra: unknown, paths: LegacyPaths): unknown {
+  if (!isObject(extra) || !isObject(extra['explore_itinerary'])) return extra
+  const itinerary = extra['explore_itinerary']
+  if (!Array.isArray(itinerary['countries'])) return extra
+  const ids = (itinerary['countries'] as unknown[])
+    .map(code => resolve(paths, 'country', code))
+    .filter((id): id is string => !!id)
+  return { ...extra, explore_itinerary: { ...itinerary, country_ids: [...new Set(ids)] } }
+}

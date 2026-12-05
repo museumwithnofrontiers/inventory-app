@@ -60,6 +60,11 @@ interface CollectionTranslationRow {
   quote: string | null
   url: string | null
   extra: unknown
+  // The introduction and subtitle columns, kept under their own names before
+  // `restoreCollectionColumns` moves them into `extra` (pass 3: shipped as
+  // fields of their own too, next to the legacy-named keys).
+  own_introduction?: string | null
+  own_subtitle?: string | null
 }
 
 interface CollectionGlossaryRow {
@@ -139,6 +144,11 @@ export class CollectionExporter extends BaseExporter {
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id`,
         collectionIds
+      ).then(rows =>
+        rows.map(row => {
+          const columns = row as CollectionTranslationRow & { introduction?: string | null; subtitle?: string | null }
+          return { ...row, own_introduction: columns.introduction ?? null, own_subtitle: columns.subtitle ?? null }
+        })
       ).then(restoreCollectionColumns)
         .then(rows => rows.map(row => ({ ...row, extra: underKey(row.extra, 'introduction', 'intro_text') }))),
       this.db.query<CollectionImageRow>(
@@ -259,6 +269,11 @@ export class CollectionExporter extends BaseExporter {
         description: t.description,
         quote: t.quote,
         url: t.url,
+        // Pass 3 (I-b2): the introduction and the subtitle under their inventory
+        // names, for the mini-site layout to read instead of `extra.intro_text`
+        // and `extra.subtitle`, which stay for comparison.
+        introduction: t.own_introduction ?? null,
+        subtitle: t.own_subtitle ?? null,
         ...(extra ? { extra } : {}),
         ...(glossaryIds.has(`${t.collection_id} ${t.language_id}`)
           ? { glossary_ids: glossaryIds.get(`${t.collection_id} ${t.language_id}`) }
