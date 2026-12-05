@@ -149,7 +149,7 @@ describe('the display stage', () => {
         id: IAM,
         slug: 'islamic-art-in-the-mediterranean',
         style: 'yellow',
-        names: { en: 'Islamic Art', fr: 'Islamic Art' },
+        names: { en: 'Islamic Art' },
         trail_ids: ['trail-tn', 'trail-dz'],
       },
     ])
@@ -178,9 +178,9 @@ describe('the display stage', () => {
       cover_url: 'https://x/loc.jpg',
     })
     expect(first['gallery']).toEqual([
-      { url: 'https://x/loc.jpg', captions: { en: 'Location', fr: 'Location' } },
+      { url: 'https://x/loc.jpg', captions: {}, alt_text: 'Location' },
       { url: 'https://x/1.jpg', captions: { en: 'One', fr: 'Un' } },
-      { url: 'https://x/2.jpg', captions: { en: 'Two', fr: 'Two' } },
+      { url: 'https://x/2.jpg', captions: { en: 'Two' } },
       { url: 'https://x/d.jpg', captions: {} },
     ])
     expect(display.collections.get('it-2')).toMatchObject({
