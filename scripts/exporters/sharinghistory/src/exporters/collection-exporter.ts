@@ -147,6 +147,7 @@ export class CollectionExporter extends BaseExporter {
     const langCodeMap = await this.buildLangCodeMap()
     const languageKey = languageKeyer(langCodeMap)
 
+    const modelColumns = new Map<string, Record<string, unknown>>()
     const [allTranslations, images, imageTypes, itemLinks] = await Promise.all([
       this.db.query<CollectionTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
@@ -156,7 +157,12 @@ export class CollectionExporter extends BaseExporter {
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id`,
         collectionIds
-      ).then(restoreCollectionColumns)
+      ).then(rows => {
+        // The columns under their own names too, before the shared helper
+        // moves them back under their legacy keys in `extra` (pass 3).
+        for (const row of rows) modelColumns.set(translationKey(row), collectionModelColumns(row as unknown as Record<string, unknown>))
+        return restoreCollectionColumns(rows)
+      })
         .then(restoreSiteTranslations)
         .then(rows => restoreCollectionFlags((sql, params) => this.db.query(sql, params), rows)),
       this.db.query<CollectionImageRow>(
@@ -254,6 +260,8 @@ export class CollectionExporter extends BaseExporter {
         description: t.description,
         quote: t.quote,
         url: t.url,
+        ...modelColumns.get(translationKey(t)),
+        ...collectionCreditFields(credits.get(creditKey(t.collection_id, t.language_id, t.context_id))),
         ...(extra ? { extra: collectionTextExtra(extra, languageKey) } : {}),
       }
     }
@@ -429,15 +437,12 @@ export function buildCollectionImageEntry(
   img: Pick<CollectionImageRow, 'alt_text' | 'display_order' | 'extra'>,
   type: string | null,
   url: string
-): { url: string; alt_text: string | null; display_order: number; type?: string; link?: string } {
-  const extra = parseJson(img.extra) as Record<string, unknown> | null
-  const link = typeof extra?.link === 'string' && extra.link.trim() ? extra.link : null
+): { url: string; alt_text: string | null; display_order: number; type?: string } {
   return {
     url,
     alt_text: img.alt_text,
     display_order: img.display_order,
     ...(type ? { type } : {}),
-    ...(link ? { link } : {}),
   }
 }
 
@@ -574,4 +579,25 @@ function parseJson(raw: unknown): unknown | null {
   } catch {
     return null
   }
+}
+
+/** The key of one collection text: its collection, language and context. */
+function translationKey(row: { collection_id: string; language_id: string; context_id?: string | null }): string {
+  return `${row.collection_id}|${row.language_id}|${row.context_id ?? ''}`
+}
+
+/** The collection text's own columns, under their own names, null ones left out. */
+export function collectionModelColumns(row: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const column of ['subtitle', 'introduction', 'duration', 'cover_caption']) {
+    const value = row[column]
+    if (typeof value === 'string' && value !== '') out[column] = value
+  }
+  return out
+}
+
+/** The collection text's credits (Contributors) under their category, as top-level fields. */
+export function collectionCreditFields(credits: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (!credits) return {}
+  return Object.fromEntries(Object.entries(credits).filter(([, value]) => value !== null && value !== undefined))
 }

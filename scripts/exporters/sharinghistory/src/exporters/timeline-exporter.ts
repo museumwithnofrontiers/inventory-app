@@ -1,5 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { type LanguageKey, languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface TimelineRow {
@@ -107,7 +108,7 @@ export class TimelineExporter extends BaseExporter {
     const countryMap = new Map(timelines.map(t => [t.id, t.country_id]))
 
     if (events.length === 0) {
-      await this.writeJson('timelines.json', this.buildTimelineOutput(timelines))
+      await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, languageKeyer(langCodeMap)))
       await this.writeJson('timeline_events.json', [])
       this.logger.success(`timelines.json (${timelines.length} timelines, 0 events)`)
       return { file: 'timelines.json', count: timelines.length }
@@ -217,16 +218,16 @@ export class TimelineExporter extends BaseExporter {
       ...(itemExtraMap.has(e.id) ? { item_extras: itemExtraMap.get(e.id) } : {}),
     }))
 
-    await this.writeJson('timelines.json', this.buildTimelineOutput(timelines))
+    await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, languageKeyer(langCodeMap)))
     await this.writeJson('timeline_events.json', eventOutput)
     this.logger.success(`timelines.json (${timelines.length} timelines, ${eventOutput.length} events)`)
 
     return { file: 'timelines.json', count: timelines.length }
   }
 
-  private buildTimelineOutput(timelines: TimelineRow[]): unknown[] {
+  private buildTimelineOutput(timelines: TimelineRow[], languageKey: LanguageKey): unknown[] {
     return timelines.map(t => {
-      const extra = parseJson(t.extra) as Record<string, unknown> | null
+      const extra = timelineExtra(parseJson(t.extra) as Record<string, unknown> | null, languageKey)
       // Unpublished-exhibition timelines become project-level ("Permanent
       // Collection") timelines: collection_id null (see the scoping comment
       // in export()).
@@ -264,4 +265,13 @@ function parseJson(raw: unknown): unknown | null {
 /** An `extra` object worth exporting: one with at least one key, else null. */
 function nonEmpty(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && Object.keys(value).length > 0 ? (value as Record<string, unknown>) : null
+}
+
+/**
+ * A timeline's `extra` with its bibliography keyed by language code, as the
+ * package keys an item's and a collection's (pass 3, W24).
+ */
+export function timelineExtra(extra: Record<string, unknown> | null, languageKey: LanguageKey): Record<string, unknown> | null {
+  if (!extra || !('bibliography' in extra)) return extra
+  return { ...extra, bibliography: rekeyIfMap(extra['bibliography'], languageKey) }
 }
