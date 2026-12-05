@@ -38,6 +38,8 @@ import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manage
 import { resolveScope } from '../core/scope.js'
 import type { ExportContext } from '../core/types.js'
 import { loadSites } from '../../../shared/sites.mjs'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 import { loadHomeSites } from '../core/home-sites.js'
 import {
   ManifestExporter,
@@ -164,6 +166,7 @@ program
         )
         console.log('')
 
+        const sites = loadSites()
         const context: ExportContext = {
           db,
           outputDir,
@@ -174,7 +177,8 @@ program
           baseUrl: options.baseUrl,
           logger,
           homeSites: loadHomeSites(),
-          sites: loadSites(),
+          sites,
+          newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
         }
 
         // No DynastyExporter and no TimelineExporter: Explore has neither.
