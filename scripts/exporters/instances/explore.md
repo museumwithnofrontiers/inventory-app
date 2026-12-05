@@ -38,6 +38,17 @@ day:
 - **Maps:** Leaflet and OpenStreetMap, with no key; legacy's Google Maps key
   is not reused.
 
+## Site configuration ids (pass 6)
+
+`collections` names everything by model id, so the exporter resolves no
+legacy key for it: a site record's `scope` lists and a banner's `country` and
+`location` are Explore collection ids (deterministic, from
+`mwnf3_explore:{kind}:{legacy id}`), an itinerary's `countries` ISO-3 country
+ids. Only Explore monument ids (`scope.monuments`, a banner's `monument`)
+stay legacy until the monuments are items of their own (D1, G2). The old
+addresses' ids are the site's own fixed list (explore
+`src/config/legacy-paths.json`), not the package's.
+
 ## Known gaps
 
 - Travel Book covers are not carried: no rule in the data explains legacy's
