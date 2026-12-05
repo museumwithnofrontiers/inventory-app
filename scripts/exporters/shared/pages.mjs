@@ -19,8 +19,12 @@
  * - **A mini-site** (kind `minisite`) has no item page either: its items show
  *   on its exhibition pages (`/exhibition/<theme>/<page>` for Islamic Art's;
  *   Baroque Art's and Sharing History's have pages of their own), numbered by
- *   legacy's layout. Its link is dropped. Every item a mini-site shows is also
- *   its product's, whose item page opens it.
+ *   legacy's layout. Every item a mini-site shows is also its product's, whose
+ *   item page opens it, so its link is dropped, unless the caller asks for
+ *   `minisitePages` (the global search): then it opens on the first page
+ *   that places the item, by `minisite-links.mjs`'s rules, for the
+ *   mini-sites numbered by them (EXHIBITION_PAGE_PARENTS). Sharing History's
+ *   mini-sites number theirs otherwise (`#/theme/<n>/<page>`): still dropped.
  *
  * `resolveItemPages()` turns each SiteLink into the page that opens it, and
  * drops a link no page opens, so a link never leads to "This page does not
@@ -34,6 +38,7 @@
 
 import { itemShipped } from './drafts.mjs'
 import { exploreMonumentsSelect, restoreExploreMonuments } from './explore-monuments.mjs'
+import { exhibitionLinks, introductionLinks } from './minisite-links.mjs'
 import { siteLink } from './sites.mjs'
 
 /** Explore's source order, by legacy key prefix (explore `sourceOf`). */
@@ -120,9 +125,10 @@ export function exploreMonuments(members) {
  * @param {Map<string, import('./sites.d.mts').SiteLink[]>} links what `resolveItemSites()` returned
  * @param {import('./sites.d.mts').Site[]} sites
  * @param {Map<string, string | null>} parents item id → its parent item (a detail's monument)
+ * @param {{ minisitePages?: boolean }} [options] minisitePages: open a mini-site link on its page (see above)
  * @returns {Promise<Map<string, import('./sites.d.mts').SiteLink[]>>}
  */
-export async function resolveItemPages(query, links, sites, parents) {
+export async function resolveItemPages(query, links, sites, parents, { minisitePages = false } = {}) {
   const explore = sites.find(s => s.rule?.type === 'tree' && s.rule.rootPurpose === 'explore-root') ?? null
   const travels = sites.find(s => s.rule?.type === 'tree' && s.rule.rootPurpose === 'travels-root') ?? null
 
@@ -199,6 +205,7 @@ export async function resolveItemPages(query, links, sites, parents) {
   }
 
   const minisites = new Set(sites.filter(s => s.kind === 'minisite').map(s => s.slug))
+  const minisiteLinks = minisitePages ? await minisitePagesOf(query, links, sites) : new Map()
 
   /** @type {Map<string, import('./sites.d.mts').SiteLink[]>} */
   const out = new Map()
@@ -206,7 +213,11 @@ export async function resolveItemPages(query, links, sites, parents) {
     /** @type {import('./sites.d.mts').SiteLink[]} */
     const pages = []
     for (const link of list) {
-      if (minisites.has(link.site)) continue
+      if (minisites.has(link.site)) {
+        const page = minisiteLinks.get(`${id} ${link.site}`)
+        if (page) pages.push(page)
+        continue
+      }
       if (explore && link.site === explore.slug) {
         const own = monuments.get(id) ?? []
         const parent = parents.get(id)
@@ -225,6 +236,91 @@ export async function resolveItemPages(query, links, sites, parents) {
       pages.push(link)
     }
     out.set(id, pages)
+  }
+  return out
+}
+
+/**
+ * The sites whose mini-sites number their pages by `minisite-links.mjs`:
+ * Islamic Art's exporter uses it, Baroque Art's `core/site-fields.ts` is the
+ * same rule (`#/exhibition/<theme>/<page>`).
+ */
+export const EXHIBITION_PAGE_PARENTS = ['islamicart', 'baroqueart']
+
+/**
+ * The mini-site pages of the items linked to a mini-site: `<item> <slug>` →
+ * the first page of that mini-site placing the item, by `minisite-links.mjs`.
+ * The collections and their members are read in the order the Islamic Art
+ * exporter writes them (its `collections.json`), which those rules number.
+ *
+ * @param {import('./sites.d.mts').Query} query
+ * @param {Map<string, import('./sites.d.mts').SiteLink[]>} links
+ * @param {import('./sites.d.mts').Site[]} sites
+ * @returns {Promise<Map<string, import('./sites.d.mts').SiteLink>>}
+ */
+async function minisitePagesOf(query, links, sites) {
+  /** @type {Map<string, import('./sites.d.mts').Site>} collection id → its mini-site */
+  const byCollection = new Map()
+  for (const site of sites) {
+    if (site.kind !== 'minisite' || !EXHIBITION_PAGE_PARENTS.includes(site.parent ?? '')) continue
+    if (site.rule && 'collectionId' in site.rule) byCollection.set(site.rule.collectionId, site)
+  }
+  const slugs = new Set([...byCollection.values()].map(s => s.slug))
+  const ids = [...links].filter(([, list]) => list.some(l => slugs.has(l.site))).map(([id]) => id)
+  /** @type {Map<string, import('./sites.d.mts').SiteLink>} */
+  const out = new Map()
+  if (ids.length === 0) return out
+
+  const rows = /** @type {{ id: string, parent_id: string | null, purpose: string | null, display_order: number | null }[]} */ (
+    await query('SELECT id, parent_id, purpose, display_order FROM collections ORDER BY parent_id IS NOT NULL, display_order, internal_name, id')
+  )
+  /** @type {Map<string, string[]>} */
+  const members = new Map()
+  for (const part of chunks(ids.sort())) {
+    const found = /** @type {{ collection_id: string, item_id: string }[]} */ (
+      // A page places the item itself or one of its pictures, as `readItemFacts` reads a membership.
+      await query(
+        `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.variant_order, ci.item_id AS placed
+         FROM collection_item ci WHERE ci.item_id IN (${marks(part)})
+         UNION ALL
+         SELECT ci.collection_id, p.parent_id AS item_id, ci.display_order, ci.variant_order, ci.item_id AS placed
+         FROM collection_item ci JOIN items p ON p.id = ci.item_id
+         WHERE p.type = 'picture' AND p.parent_id IN (${marks(part)}) AND ${itemShipped('p')}
+         ORDER BY collection_id, display_order, variant_order, placed`,
+        [...part, ...part]
+      )
+    )
+    for (const r of found) members.set(r.collection_id, [...(members.get(r.collection_id) ?? []), r.item_id])
+  }
+  const collections = rows.map(c => ({ ...c, items: members.get(c.id) ?? [] }))
+  const origins = new Map([...byCollection].map(([id, site]) => [id, site.origin]))
+
+  /** @param {string} item @param {string | undefined} slug @param {string | null | undefined} url */
+  const add = (item, slug, url) => {
+    const site = slug ? sites.find(s => s.slug === slug) : undefined
+    if (!site || !url || !url.startsWith(`${site.origin}/#/`) || out.has(`${item} ${slug}`)) return
+    out.set(`${item} ${slug}`, { site: site.slug, path: url.slice(site.origin.length + 2), url })
+  }
+  // Every product has its own roots (Islamic Art's, Baroque Art's, …); the
+  // rules read one root each, so each root is given alone.
+  /** @param {string} purpose */
+  const roots = purpose => collections.filter(c => c.purpose === purpose).map(root => collections.filter(c => c.purpose !== purpose || c.id === root.id))
+  for (const tree of roots('exhibitions-root')) {
+    const { onDisplayIn } = exhibitionLinks(tree, origins)
+    for (const [item, places] of onDisplayIn) for (const place of places) add(item, byCollection.get(place.exhibition_id)?.slug, place.url)
+  }
+  // An introduction: the first of its pages (in collection order) holding the item.
+  for (const tree of roots('artistic-introduction-root')) {
+    const urls = introductionLinks(tree, origins)
+    const marker = tree.find(c => c.purpose === 'artistic-introduction-root')
+    const introduction = tree.find(c => c.parent_id === marker?.id && origins.has(c.id))
+    if (!introduction) continue
+    const home = urls.get(introduction.id)
+    for (const c of tree) {
+      const url = urls.get(c.id)
+      if (!url || url === home) continue
+      for (const item of c.items) add(item, byCollection.get(introduction.id)?.slug, url)
+    }
   }
   return out
 }
