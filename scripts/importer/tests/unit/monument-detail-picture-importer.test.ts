@@ -277,4 +277,26 @@ describe('MonumentDetailPictureImporter', () => {
     expect(writeItemMock).toHaveBeenCalled();
     expect(writeItemTranslationMock).toHaveBeenCalled();
   });
+
+  describe('the first image', () => {
+    const parentImages = () =>
+      writeItemImageMock.mock.calls
+        .map(([image]) => image)
+        .filter((image) => image.item_id === 'parent-item-uuid');
+
+    it('is the lowest-numbered picture, even when legacy has no number 1', async () => {
+      const second = { ...rowWithCaption, picture_id: 2, path: 'isl/ma/mon01/1/5/2.jpg' };
+      const third = { ...rowWithCaption, picture_id: 3, path: 'isl/ma/mon01/1/5/3.jpg' };
+      queryMock.mockImplementation(async (sql: string) => {
+        if (sql.includes('FROM mwnf3.monument_detail_pictures')) return [second, third];
+        if (sql.includes('FROM mwnf3.monument_details')) return [{ name: 'Mosque Detail' }];
+        return [];
+      });
+
+      await new MonumentDetailPictureImporter(context).import();
+
+      expect(parentImages()).toHaveLength(1);
+      expect(parentImages()[0].path).toBe('isl/ma/mon01/1/5/2.jpg');
+    });
+  });
 });
