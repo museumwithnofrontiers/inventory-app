@@ -21,6 +21,27 @@ set -e
 EXPORTERS_DIR="$(cd "$(dirname "$0")" && pwd)"
 INSTANCES_DIR="${EXPORTERS_DIR}/instances"
 
+# Installs the current directory's exporter dependencies when they are missing
+# or stale. node_modules is a named volume, not the host directory: esbuild
+# (via tsx) ships a platform-specific binary, and the tree installed on a
+# Windows host is unusable here. The volume outlives a change to
+# package-lock.json (a dependency added or bumped), so the lockfile's checksum
+# is kept in node_modules/.lock-checksum and a different one installs again.
+# The volume's mount point cannot be removed, so it is emptied first: npm ci
+# then installs into an empty node_modules, as on the first run.
+ensure_dependencies() {
+    want="$(sha256sum package-lock.json | cut -d' ' -f1)"
+    have="$(cat node_modules/.lock-checksum 2>/dev/null || true)"
+    if [ ! -x node_modules/.bin/tsx ] || [ "$want" != "$have" ]; then
+        echo "==> installing $1 exporter dependencies"
+        if [ -d node_modules ]; then
+            find node_modules -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        fi
+        npm ci --no-fund --no-audit
+        echo "$want" > node_modules/.lock-checksum
+    fi
+}
+
 usage() {
     echo "usage: exporter <dataset> [export options...]" >&2
     echo "       exporter all [--force] [--publish] [--dry-run] [--base-url <url>] [--only <slug>[,<slug>...]]" >&2
@@ -174,15 +195,8 @@ if [ "$MODE" = "all" ]; then
         # gets a turn.
         if ! (
             cd "$TARGET"
-            # node_modules is a named volume, not the host directory: esbuild
-            # (via tsx) ships a platform-specific binary, and the tree
-            # installed on a Windows host is unusable here. Empty on first
-            # run, so install into it once — same as the single-dataset path
-            # below.
-            if [ ! -x node_modules/.bin/tsx ]; then
-                echo "==> installing ${exporterDir} exporter dependencies (first run only)"
-                npm ci --no-fund --no-audit
-            fi
+            # Same as the single-dataset path below.
+            ensure_dependencies "${exporterDir}"
             echo "==> exporting ${slug} via ${exporterDir} from ${DB_HOST:-localhost}/${DB_DATABASE:-inventory}"
             npm run export -- $RUN_ARGS
         ); then
@@ -257,13 +271,7 @@ fi
 
 cd "$TARGET"
 
-# node_modules is a named volume, not the host directory: esbuild (via tsx)
-# ships a platform-specific binary, and the tree installed on a Windows host is
-# unusable here. Empty on first run, so install into it once.
-if [ ! -x node_modules/.bin/tsx ]; then
-    echo "==> installing ${DATASET} exporter dependencies (first run only)"
-    npm ci --no-fund --no-audit
-fi
+ensure_dependencies "${DATASET}"
 
 echo "==> exporting ${DATASET} from ${DB_HOST:-localhost}/${DB_DATABASE:-inventory}"
 exec npm run export -- "$@"

@@ -5,7 +5,6 @@ import { itemShipped } from '../../../shared/drafts.mjs'
 interface TimelineRow {
   id: string
   internal_name: string
-  backward_compatibility: string | null
   country_id: string | null
   collection_id: string | null
 }
@@ -59,7 +58,7 @@ export class TimelineExporter extends BaseExporter {
     // so (`unlinked_timelines`) until they are linked to the site's root.
     const collectionIds = this.context.siteCollectionIds
     const timelines = await this.db.query<TimelineRow>(
-      `SELECT t.id, t.internal_name, t.backward_compatibility, t.country_id, t.collection_id
+      `SELECT t.id, t.internal_name, t.country_id, t.collection_id
        FROM timelines t
        WHERE t.collection_id IN (${this.placeholders(Math.max(collectionIds.length, 1))})
        ${this.context.site.unlinkedTimelines ? 'OR t.collection_id IS NULL' : ''}

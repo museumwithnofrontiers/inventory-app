@@ -2,6 +2,7 @@ import type { ExportResult, ExportScope } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
 import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
+import { loadSites } from '../../../shared/sites.mjs'
 
 interface LanguageNameRow {
   language_id: string
@@ -119,14 +120,15 @@ export class ManifestExporter extends BaseExporter {
    * A mini-site's `site`: its key, the languages its collection has a title in
    * (legacy's exhibition switcher offered exactly those), its name per
    * language, the collection it is, and the site that carried it on legacy,
-   * named.
+   * named, with its address (its instance file's origin, pass 3): the
+   * mini-site links its parent's pages there.
    */
   private async minisite(scope: ExportScope): Promise<{
     key: string
     languages: { code: string; label: string }[]
     names: Record<string, string>
     root_collection_id: string
-    parent: { key: string; names: Record<string, string> }
+    parent: { key: string; names: Record<string, string>; url: string | null }
   }> {
     const rows = await this.db.query<LanguageNameRow & { code: string; title: string | null }>(
       `SELECT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name, ct.title
@@ -144,7 +146,11 @@ export class ManifestExporter extends BaseExporter {
       languages: titled.map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() })),
       names: Object.fromEntries(titled.map(row => [row.code, row.title as string])),
       root_collection_id: scope.rootCollectionId,
-      parent: { key: scope.parentKey, names: await this.siteNames() },
+      parent: {
+        key: scope.parentKey,
+        names: await this.siteNames(),
+        url: loadSites().find(site => site.slug === scope.parentKey)?.origin ?? null,
+      },
     }
   }
 

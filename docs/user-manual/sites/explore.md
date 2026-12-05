@@ -110,7 +110,10 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 | A monument's text in an itinerary | The text its Explore monument points to (an Explore, Travels or museum text of the monument). The placement's own texts (**View appearance** → **Translations**) are not used on Explore. |
 | The filters | The **tags** of category *filter*. |
 | Museums | The partners holding the items, and the museums named on the placements. A museum's **Also known as** and its visit information are shown. |
-| A collection's texts | Its **Translations**. |
+| A collection's texts | Its **Translations**. A field left empty in a language shows the English one. |
+| The glossary terms marked in an itinerary's text | The glossary spellings found in that translation when it is saved, in its language ([Glossary]({{ '/user-manual/master/reference-data' | relative_url }}#glossary)). |
+| Links in a text | A link to an old MWNF site page that has moved is shown as a link to the new site's page. |
+| A monument's source (Virtual Museum, Sharing History, Trails or Explore) | The sites that show its record: Trails for a record the Travels site shows, Sharing History for a record of that project, Explore for a record of no project, otherwise Virtual Museum. |
 | The travel books of the travel page | Not in the panel: the instance file (below). A book that names its publication links to the book's page on the Books site. |
 
 ## Things to know
