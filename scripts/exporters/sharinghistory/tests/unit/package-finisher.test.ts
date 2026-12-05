@@ -4,11 +4,11 @@ import {
   addDisplayLines,
   addExhibitionTree,
   addNameRanks,
-  addNationalContextTitles,
   addOnDisplayIn,
   addPartnerFields,
   addSlots,
   addTimelineFields,
+  finishPackage,
   type PackageData,
   removeEndingPoint,
 } from '../../src/exporters/package-finisher.js'
@@ -113,11 +113,27 @@ describe('exhibition tree, titles, on display in, ranks', () => {
     expect(byId['nc']!['level']).toBeUndefined()
   })
 
-  it("titles a National Context page with its country's name in each language", () => {
+  it("writes no title on a National Context page (the site shows its country's name)", () => {
     const data = tree()
-    addNationalContextTitles(data)
-    expect(data.translations.collections!.en!['nc']).toEqual({ title: 'Italy' })
-    expect(data.translations.collections!.fr!['nc']).toEqual({ title: 'Italie' })
+    finishPackage(data)
+    expect(data.translations.collections!.en!['nc']?.['title']).toBeUndefined()
+    expect(data.translations.collections!.fr!['nc']?.['title']).toBeUndefined()
+  })
+
+  it("gives each node and place its address on the exhibition's mini-site", () => {
+    const data = tree()
+    addExhibitionTree(data)
+    addOnDisplayIn(data, new Map([['e1', 'https://m.example/e1']]))
+    const byId = Object.fromEntries(data.collections.map(c => [c['id'], c]))
+    expect(byId['e1']!['url']).toBe('https://m.example/e1/#/')
+    expect(byId['t1']!['url']).toBe('https://m.example/e1/#/theme/1')
+    expect(byId['c1']!['url']).toBe('https://m.example/e1/#/theme/1/1')
+    expect(byId['t0']!['url']).toBeUndefined()
+    expect(byId['e2']!['url']).toBeUndefined()
+    expect(data.items[0]!['on_display_in']).toEqual([
+      { exhibition_id: 'e1', theme_id: null, at: 'introduction', url: 'https://m.example/e1/#/introduction' },
+      { exhibition_id: 'e1', theme_id: 't1', at: { theme: 1, page: 0 }, url: 'https://m.example/e1/#/theme/1' },
+    ])
   })
 
   it('lists confirmed placements, a chapter as its theme, numbered over titled themes', () => {
@@ -137,6 +153,15 @@ describe('exhibition tree, titles, on display in, ranks', () => {
     })
     addNameRanks(data)
     expect(data.translations.countries!.en).toEqual({ a: { name: 'zeta', sort_key: 2 }, b: { name: 'Élan', sort_key: 1 } })
+  })
+
+  it('ranks a record with no name in the language by its English one, and one with none last', () => {
+    const data = pkg({
+      countries: [{ id: 'a', internal_name: 'A' }, { id: 'b', internal_name: 'B' }, { id: 'c', internal_name: 'C' }],
+      translations: { countries: { en: { b: { name: 'Beta' } }, fr: { a: { name: 'Zêta' }, b: {}, c: {} } } },
+    })
+    addNameRanks(data)
+    expect(data.translations.countries!.fr).toEqual({ a: { name: 'Zêta', sort_key: 2 }, b: { sort_key: 1 }, c: { sort_key: 3 } })
   })
 })
 
@@ -161,6 +186,34 @@ describe('timelines and partners', () => {
       a: { date_from_description: 'Early 1802', date_label: 'Early 1802 - 1802', picture_captions: ['Own'] },
       b: { date_label: '1850 - 1860', picture_captions: ['Cap'] },
     })
+  })
+
+  it("merges each country's timeline bibliographies, each entry once, and invents no caption", () => {
+    const data = pkg({
+      countries: [{ id: 'gbr' }, { id: 'fra' }],
+      languages: [{ id: 'eng', code: 'en' }],
+      timelines: [
+        { id: 'p', country_id: 'gbr', collection_id: null, extra: { bibliography: { en: ['Smith 1990', 'Ábel 2001'] } } },
+        { id: 't', country_id: 'gbr', collection_id: 'e1', extra: { bibliography: { en: ['Smith 1990', 'Brown 1985'] } } },
+      ],
+      items: [
+        { id: 'i', internal_name: 'I', images: [{ url: 'i.jpg', alt_text: '' }] },
+        { id: 'j', internal_name: 'J', images: [{ url: 'j.jpg', alt_text: '' }] },
+      ],
+      events: [
+        {
+          id: 'e', timeline_id: 't', country_id: 'gbr', year_from: 1850, year_to: 1850, images: [], item_ids: ['i', 'j'],
+          item_extras: { i: { texts: { eng: { detail_justification: 'Why' } } } },
+        },
+      ],
+      translations: { items: { en: { j: { name: 'Item name' } } }, timeline_events: { en: { e: {} }, fr: { e: {} } } },
+    })
+    addTimelineFields(data)
+    expect(data.countries[0]!['timeline_bibliography']).toEqual({ en: ['Ábel 2001', 'Brown 1985', 'Smith 1990'] })
+    expect(data.countries[1]!['timeline_bibliography']).toBeUndefined()
+    expect(data.translations.timeline_events!.en!.e!['picture_captions']).toEqual(['Why', ''])
+    // No text in French for the relation: no other language's stands in.
+    expect(data.translations.timeline_events!.fr!.e!['picture_captions']).toEqual(['', ''])
   })
 
   it("marks listed partners and what their items link opens", () => {

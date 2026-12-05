@@ -9,3 +9,11 @@ export function placementTextKeys(value: unknown, source: unknown): Record<strin
 export function withPlacementTranslations(extra: unknown, row: Record<string, unknown>): unknown
 
 export function restorePlacementTranslations<T extends { extra?: unknown }>(rows: T[]): T[]
+
+export const PLACEMENT_TEXT_FIELDS: readonly string[]
+
+export function placementTextsSelect(alias: string): string
+
+export function placementTexts(row: Record<string, unknown>): Record<string, Record<string, string>>
+
+export function dropPlacementTexts<T>(rows: T[]): T[]
