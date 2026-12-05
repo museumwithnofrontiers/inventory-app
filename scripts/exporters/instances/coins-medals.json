@@ -4,6 +4,7 @@
   "name": "Coins and Medals",
   "collection_id": "80c45a07-c4a2-5ddb-acad-8a2515210c35",
   "package_name": "@museumwnf/coins-medals-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "80c45a07-c4a2-5ddb-acad-8a2515210c35": {
       "extra": {

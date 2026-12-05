@@ -158,3 +158,65 @@ export function galleryProjectCode(collectionId) {
   const code = isObject(gallery) ? gallery['mwnf3_project_id'] : null
   return typeof code === 'string' && code !== '' ? code : null
 }
+
+/** @type {Map<string, Map<string, string>>} */
+const projectCache = new Map()
+
+/** @type {Map<string, string> | null} */
+let projectOverride = null
+
+/**
+ * Replaces the instance files' site projects with this map (tests), or
+ * restores them with null.
+ *
+ * @param {Map<string, string> | null} projects collection id → project UUID
+ */
+export function setSiteProjects(projects) {
+  projectOverride = projects
+}
+
+/**
+ * Each gallery or exhibition site's own project (`project_id` in its instance
+ * file: developer configuration, an inventory UUID), by the site's collection
+ * id. A site whose collection belongs to no inventory project has none.
+ * Replaces reading the legacy `thg_gallery.mwnf3_project_id` code and looking
+ * the project up by its legacy key.
+ *
+ * @param {string} [directory]
+ * @returns {Map<string, string>}
+ */
+export function loadSiteProjects(directory = INSTANCES) {
+  if (projectOverride && directory === INSTANCES) return projectOverride
+  const cached = projectCache.get(directory)
+  if (cached) return cached
+  /** @type {Map<string, string>} */
+  const projects = new Map()
+  for (const name of readdirSync(directory).filter(file => file.endsWith('.json')).sort()) {
+    const data = JSON.parse(readFileSync(join(directory, name), 'utf8'))
+    if (!isObject(data)) continue
+    const projectId = data['project_id']
+    if (projectId === undefined) continue
+    if (data['kind'] !== 'gallery' && data['kind'] !== 'exhibition') {
+      throw new Error(`Instance file ${name}: "project_id" is for a gallery or an exhibition site.`)
+    }
+    if (typeof projectId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(projectId)) {
+      throw new Error(`Instance file ${name}: "project_id" must be a lowercase UUID.`)
+    }
+    const collectionId = data['collection_id']
+    if (typeof collectionId === 'string') projects.set(collectionId, projectId)
+  }
+  projectCache.set(directory, projects)
+  return projects
+}
+
+/**
+ * A gallery or exhibition site's own project UUID, by its collection id; null
+ * when its instance file names none.
+ *
+ * @param {string} collectionId
+ * @param {string} [directory]
+ * @returns {string | null}
+ */
+export function siteProjectId(collectionId, directory = INSTANCES) {
+  return loadSiteProjects(directory).get(collectionId) ?? null
+}

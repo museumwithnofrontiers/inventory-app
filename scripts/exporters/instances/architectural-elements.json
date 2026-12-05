@@ -4,6 +4,7 @@
   "name": "Architectural Elements",
   "collection_id": "7e6bf0d0-fc65-528e-a454-e02f4928bf91",
   "package_name": "@museumwnf/architectural-elements-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "7e6bf0d0-fc65-528e-a454-e02f4928bf91": {
       "extra": {

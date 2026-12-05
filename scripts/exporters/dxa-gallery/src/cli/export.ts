@@ -55,6 +55,7 @@ import {
   PartnerExporter,
   ItemExporter,
   GlossaryExporter,
+  LegacyPathsExporter,
 } from '../exporters/index.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
@@ -193,6 +194,7 @@ program
           outputDir,
           gallery,
           siteKey: instance.slug,
+          noticeProjectIds: instance.noticeProjectIds,
           memberItemIds: members.map(m => m.item_id),
           memberPlacementOrder: new Map(
             members.filter(m => m.placement_order != null).map(m => [m.item_id, Number(m.placement_order)])
@@ -215,6 +217,8 @@ program
           new PartnerExporter(context),
           new ItemExporter(context),
           new GlossaryExporter(context),
+          // After partners and items: it reads what they wrote.
+          new LegacyPathsExporter(context),
         ]
 
         const results = []

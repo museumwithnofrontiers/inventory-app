@@ -4,6 +4,7 @@
   "name": "Photographs",
   "collection_id": "a2ec5a6a-948f-53c6-b330-02eac4cab1c2",
   "package_name": "@museumwnf/photographs-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "a2ec5a6a-948f-53c6-b330-02eac4cab1c2": {
       "extra": {

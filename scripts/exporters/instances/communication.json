@@ -4,6 +4,7 @@
   "name": "Communication and Transportation",
   "collection_id": "609a1a94-54d6-55be-bb31-215bc58ad178",
   "package_name": "@museumwnf/communication-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "609a1a94-54d6-55be-bb31-215bc58ad178": {
       "extra": {
