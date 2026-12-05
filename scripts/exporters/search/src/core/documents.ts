@@ -17,6 +17,8 @@ export interface ItemRow {
   id: string
   type: string
   parent_id: string | null
+  /** The legacy key, shipped for comparison only. */
+  backward_compatibility: string | null
   mwnf_reference: string | null
   owner_reference: string | null
   start_date: number | null
@@ -105,6 +107,8 @@ export interface SearchDocument {
   id: string
   type: string
   parent_id: string | null
+  /** The legacy key, for comparison only: no logic may use it, and the index neither searches, filters nor returns it. */
+  backward_compatibility: string | null
   mwnf_reference: string | null
   owner_reference: string | null
   start_date: number | null
@@ -303,6 +307,7 @@ export function buildDocuments(input: BuildInput): BuildResult {
       id: item.id,
       type: item.type,
       parent_id: item.parent_id,
+      backward_compatibility: item.backward_compatibility,
       mwnf_reference: item.mwnf_reference,
       owner_reference: item.owner_reference,
       start_date: item.start_date,

@@ -66,12 +66,21 @@ export interface LanguageDetail {
   id: string
   /** The language's name in itself. */
   name: string
+  /**
+   * The code the search engine tokenizes the language by: the individual
+   * language's ISO 639-3 code, which is the id itself except for a
+   * macrolanguage (zho is searched as Mandarin, cmn; fas as Iranian Persian, pes).
+   */
+  locale: string
 }
+
+/** Macrolanguage ids the inventory holds → the individual language the search treats them as. */
+const INDIVIDUAL_LANGUAGES: Readonly<Record<string, string>> = Object.freeze({ fas: 'pes', zho: 'cmn' })
 
 /** Each two-letter code → the inventory's ISO 639-3 id. */
 const LANGUAGE_IDS = new Map(Object.entries(ISO_LANGUAGE_CODES as Record<string, string>).map(([id, code]) => [code, id]))
 
-/** The package's languages with their ISO 639-3 id and their own name, so the search site and service map nothing. */
+/** The package's languages with their ISO 639-3 id, their own name and their search locale, so the search site and service map nothing. */
 export function languageDetails(codes: string[]): LanguageDetail[] {
   return codes.map(code => {
     const id = LANGUAGE_IDS.get(code)
@@ -82,7 +91,7 @@ export function languageDetails(codes: string[]): LanguageDetail[] {
     } catch {
       // A runtime without the language's data keeps the code.
     }
-    return { code, id, name }
+    return { code, id, name, locale: INDIVIDUAL_LANGUAGES[id] ?? id }
   })
 }
 

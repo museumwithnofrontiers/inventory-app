@@ -52,7 +52,7 @@ Per language:
 - the type, holder and owner, dates (and the artist's period of activity), location (and place of production, provenance and region), dynasty, artist (and workshop, patrons, architects, scribe), history, keywords and materials lines;
 - the **tags** of the categories keyword, material, type, artist, dynasty, subject and theme;
 - the partner's and the country's names;
-- the reference numbers, the legacy code and the UUID, which must be typed exactly.
+- the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the package carries it for comparison only.
 
 The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
