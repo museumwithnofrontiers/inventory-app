@@ -102,6 +102,7 @@ The import creates the image records with a placeholder size. `image-sync` then 
 - Placement in an exhibition, gallery, theme, trail, itinerary, region or location becomes Collection structure or a placement.
 - A classification label becomes a Tag.
 - An audio, video, catalogue, website or shop reference becomes a Link.
+- A chronology belongs to the Collection whose pages printed it. The 18 `mwnf3` HCR country timelines belong to the Discover Islamic Art root collection (`mwnf3:projects:ISL`). The Baroque Art country timelines belong to Discover Baroque Art (`mwnf3:projects:BAR`), and each Sharing History timeline to its exhibition.
 
 ### Visibility
 
