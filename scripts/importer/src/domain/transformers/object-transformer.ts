@@ -63,7 +63,6 @@ export interface TransformedObjectTranslation {
  * Tag extraction result
  */
 export interface ExtractedTags {
-  materials: string[];
   keywords: string[];
   languageId: string;
 }
@@ -360,14 +359,13 @@ export function extractObjectTags(obj: LegacyObject): ExtractedTags {
   const languageId = mapLanguageCode(obj.lang);
 
   return {
-    materials: parseTagString(obj.materials),
     keywords: parseTagString(obj.keywords),
     languageId,
   };
 }
 
 /**
- * Parse a materials or keywords string into its entries.
+ * Parse a keywords string into its entries.
  *
  * Splits on semicolon (U+003B) and Arabic semicolon (U+061B) only. Legacy
  * prints the column as written, and a comma belongs to an entry ("Wool warp

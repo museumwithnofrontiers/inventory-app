@@ -164,8 +164,8 @@ program
         const exhibition = await db.resolveExhibition(instance.collectionId)
         console.log(
           chalk.green(
-            `  ✓ Exhibition: ${exhibition.slug ?? exhibition.id} ` +
-              `(project ${exhibition.mwnf3ProjectId ?? '—'})`
+            `  ✓ Exhibition: ${instance.slug} (${exhibition.id}, ` +
+              `project ${exhibition.projectId ?? '—'})`
           )
         )
 
@@ -220,6 +220,9 @@ program
           logger,
           siteKey: instance.slug,
           languagesEnabled: instance.languagesEnabled,
+          noticeProjectIds: instance.noticeProjectIds,
+          textContextIds: instance.textContextIds,
+          timelineCollectionIds: instance.timelineCollectionIds,
         }
 
         const exporters = [
@@ -274,7 +277,7 @@ program
               outputDir,
               dataPackagesDir: resolve(process.cwd(), options.dataPackages),
               packageName: instance.packageName,
-              projectKeys: [exhibition.slug ?? instance.slug],
+              projectKeys: [instance.slug],
               logger,
               author: process.env['PACKAGE_AUTHOR'],
               license: process.env['PACKAGE_LICENSE'],

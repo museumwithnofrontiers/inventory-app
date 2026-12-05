@@ -253,4 +253,27 @@ describe('ShObjectPictureImporter', () => {
     const name: string = (writeItemTranslationMock.mock.calls[0]![0] as { name: string }).name;
     expect(name.length).toBeLessThanOrEqual(255);
   });
+
+  describe('the first image', () => {
+    const parentImages = () =>
+      writeItemImageMock.mock.calls
+        .map(([image]) => image)
+        .filter((image) => image.item_id === 'parent-item-uuid');
+
+    it("is the lowest-numbered picture of type '', even when legacy has no number 1", async () => {
+      const third = { ...imageRow, image_number: 3, path: 'sho/qt/5/3.jpg' };
+      queryMock.mockImplementation(async (sql: string) => {
+        if (sql.includes('sh_object_images') && !sql.includes('texts')) return [imageRow, third];
+        if (sql.includes('sh_object_image_texts'))
+          return [textWithCaption, { ...textWithCaption, image_number: 3 }];
+        if (sql.includes('sh_objects_texts')) return [{ name: 'SH Object Title' }];
+        return [];
+      });
+
+      await new ShObjectPictureImporter(context).import();
+
+      expect(parentImages()).toHaveLength(1);
+      expect(parentImages()[0].path).toBe('sho/qt/5/2.jpg');
+    });
+  });
 });
