@@ -113,18 +113,18 @@ describe('buildExhibitionReferences', () => {
       exhibition: [
         {
           item_id: 'item', root_id: 'qalam', theme_id: 'about', theme_bc: 'mwnf3_thematic_gallery:theme:47:0', theme_order: 1,
-          subtheme_id: 'about-sub', subtheme_order: 1, picture_order: 1, extra: null,
+          subtheme_id: 'about-sub', subtheme_order: 1, picture_order: 1,
         },
         {
           item_id: 'item', root_id: 'qalam', theme_id: 'th', theme_bc: 'mwnf3_thematic_gallery:theme:47:3', theme_order: 3,
           subtheme_id: 'sub', subtheme_order: 2, picture_order: 5,
-          extra: JSON.stringify({ source_bc_by_language: { eng: 'mwnf3_thematic_gallery:theme_item_i18n:47:10:12:en' } }),
         },
       ],
     })
     const refs = (await buildExhibitionReferences(db, ['item'], sites, langs, ph)).get('item') ?? []
     expect(refs.map(r => [r.list, r.site, r.path, r.theme.id, r.subtheme?.id, r.project, r.legacy_order, r.order])).toEqual([
-      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, [12], 1],
+      // Pass 6: no placement text's legacy key is read, so legacy_order is empty; `order` ranks.
+      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, [], 1],
     ])
   })
 

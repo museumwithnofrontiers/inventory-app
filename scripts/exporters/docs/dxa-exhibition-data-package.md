@@ -129,11 +129,15 @@ collection/picture ids:
 {
   "<theme collection id>": { "title": "…", "quote": "…", "presentation": "…" },
   "<theme id>/<picture item id>": {
-    "contextual_description": "…",         // theme_item_i18n (E2/E3 complete)
-    "image_caption": "…"
+    "contextual_description": "…",         // the placement text's description (collection_item_translations)
+    "image_caption": "…"                   // the placement text's caption
   }
 }
 ```
+
+Since pass 6 both are read with the shared `placementTextsSelect` /
+`placementTexts` (the placement's texts under the model's names); no legacy
+key, the collection's or the text's, is selected.
 
 Why pictures reference **both** the picture item and its parent: the theme
 page renders the selected picture + curated text, and links "see the full
@@ -313,20 +317,37 @@ old fields keep shipping. New and changed fields, by file:
 | `items.json` | `source_url` | The item's page on its project's home site; null when this site is that home or the project has none |
 | `items.json` | `details` | A monument's details, each with its name per language and Display order, as the Gallery package |
 | `items.json` | `artist_names_by_language` | The artist line per language: a Sharing History record's own spelling in each language that has one, else the record's artist entities in every language its text has (dxa-exhibition only; `artist_names` stays, a Sharing History record's in English only) |
-| `items.json` | `gallery_references[].site`, `.url`, `.item_url` | The gallery's site slug, home address and the item's address there; `name` is the gallery's title, never its internal name |
-| `items.json` | `exhibition_references[].order` | The Gallery package's field: 1-based order; `legacy_order` still ships |
+| `items.json` | `gallery_references[].site`, `.url`, `.item_url` | The gallery's site slug, home address and the item's address there; `name` is the gallery's title, never its internal name. Every placement on display counts (as dxa-gallery's inventory-app#2908): no placement is left out by an `extra.membership` key |
+| `items.json` | `exhibition_references[].order` | The Gallery package's field: 1-based order. `legacy_order` still ships, empty (`[]`) on an online exhibition's reference: its theme item id was read off the placement text's legacy key, which pass 6 no longer selects; the viewers rank by `order` |
 | `items.json` | `related_items[].url` | The related item's page on its home site, null when none; related items by English name, then id |
 | `items.json` | `images[].photographer`, `.copyright` | The flat values are the English ones only (the per-language maps are unchanged) |
 | `themes.json` | `pictures[].related[].theme_id` | See themes.json above; related pictures are the links in the exhibition's own context, by the target's English name, then id |
 | `countries.json` | `iso_code` | The two-letter code derived from the three-letter id; `code` still ships |
 | `partners.json` | `own_project.tone` | See partners.json above |
+| `partners.json` | `contact_persons`, `featured` | Same fields: the contacts are the partner's `partner_contacts`, every one in display order (shared `partnerContacts`; legacy kept at most two), each with the fields it has; `featured` is the partner's `featured` column |
 | `related_content.json` | `id`, `language` | See related_content.json above |
 
-Text: an item's text in a language is its row in the exhibition's context,
-else in its project's context (an item with no project: the one context it has
-text in, none when several). A language with no such row but an EPM short
-description ships the `short_description` alone; with neither, the language
-is not the item's.
+Text, the whole record per item (decision C): every one of an item's texts
+comes from one context, the first of the exhibition's context, the item's
+project's context (an item with no project: the one context it has text in,
+none when several), then the instance's `text_context_ids` in order, that holds
+any text of the item; never fields or languages of two contexts. The export logs
+each item whose text came from a `text_context_ids` context. A language with no
+row in that context but an EPM short description ships the `short_description`
+alone; with neither, the language is not the item's.
+
+The text's fields are read from the model's columns (shared
+`itemColumnFieldsSelect` / `itemColumnFields`, `visitInformationFields`,
+`pictureCredits`), never rebuilt into legacy `extra` keys; the package keeps
+its field names (`province` from `region`, `period_activity` from
+`artist_period_of_activity`, `scriber` from `scribe`, `linkcatalogs` from
+`catalogue_references`, `catalogue_holding_link` from the catalogue link,
+`copyright` from `image_rights`, `institution` from the visit information).
+The credits as written are the four `*_credit` columns on every text, so an
+Explore or Travels text's `author_credit` (legacy `prepared_by`) is now its
+`author` when the credit table names nobody. A Sharing History text's
+`alternate_name` is its "Also known as", kept in its `extra` (`name2`); the
+column holds its second name.
 
 ## Sizing expectation
 

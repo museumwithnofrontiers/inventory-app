@@ -61,10 +61,18 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
   }) as unknown as ExportContext
 
   let mediaSql = ''
+  let placementSql = ''
   const stubDb = (): Database =>
     ({
       query: async (sql: string) => {
         if (sql.includes('FROM languages')) return [{ id: 'eng', backward_compatibility: 'en' }]
+        if (sql.includes('FROM collection_item ci')) {
+          placementSql = sql
+          return [{
+            collection_id: 'theme-5', item_id: 'pic', display_order: 1,
+            placement_texts: JSON.stringify([{ lang: 'eng', description: 'In this theme', caption: 'A caption' }]),
+          }]
+        }
         if (sql.includes('FROM links')) {
           mediaSql = sql
           return media
@@ -102,5 +110,14 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     expect(mediaSql).toContain("linkable_type = 'collection'")
     expect(mediaSql).toContain('display_order, id')
     expect(mediaSql).not.toContain('backward_compatibility')
+  })
+
+  // Pass 6: the placement's texts under the model's names (shared placementTexts), no legacy key selected.
+  it("ships a placement's description and caption from its texts, selecting no legacy key", async () => {
+    await new ThemeExporter(context(stubDb())).export()
+    const en = JSON.parse(readFileSync(join(outputDir, 'translations/themes.en.json'), 'utf8'))
+    expect(en['theme-5/pic']).toEqual({ contextual_description: 'In this theme', image_caption: 'A caption' })
+    expect(placementSql).not.toContain('backward_compatibility')
+    expect(placementSql).not.toContain('ci.extra')
   })
 })

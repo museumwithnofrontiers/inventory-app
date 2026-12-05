@@ -136,6 +136,8 @@ export interface ExportContext {
   languagesEnabled?: string[]
   /** The projects whose sheets carry the Explore-partner notice (instance `notice_project_ids`). */
   noticeProjectIds?: readonly string[]
+  /** Contexts an item's text may come from after the exhibition's and its project's (instance `text_context_ids`). */
+  textContextIds?: readonly string[]
   /**
    * The collections whose timelines ship as the worldwide country timelines
    * (instance `timeline_collection_ids`); absent, the current selection.

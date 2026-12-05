@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { byName, ownTranslationRow, rankItems } from '../../src/exporters/item-exporter.js'
+import { byName, rankItems, textContextOf } from '../../src/exporters/item-exporter.js'
 import { hiddenPartnerIds } from '../../src/exporters/exhibition-exporter.js'
 import { EXCLUDED_PARTNER_IDS, partnerLanguages } from '../../src/exporters/partner-exporter.js'
 import { projectTone, siteHomeUrl } from '../../src/core/site-urls.js'
@@ -9,26 +9,28 @@ import { projectTone, siteHomeUrl } from '../../src/core/site-urls.js'
 // (instance files, contexts, Display orders, ids), never a legacy key, and
 // invents no text.
 
-describe('ownTranslationRow — no text from another context', () => {
-  const rows = [
-    { context_id: 'explore', name: 'Explore text' },
-    { context_id: 'own', name: 'Own text' },
-  ]
+describe('textContextOf — the whole record from one context (decision C)', () => {
+  const contexts = (...ids: string[]) => new Set(ids)
 
-  it("takes the exhibition's own context first, then the item's project's", () => {
-    expect(ownTranslationRow([...rows, { context_id: 'exh', name: 'Exhibition text' }], 'exh', 'own', undefined)?.name).toBe(
-      'Exhibition text'
-    )
-    expect(ownTranslationRow(rows, 'exh', 'own', undefined)?.name).toBe('Own text')
+  it("takes the exhibition's context first, then the item's project's, for every language at once", () => {
+    expect(textContextOf(contexts('exh', 'own', 'explore'), 'exh', 'own', [])).toBe('exh')
+    expect(textContextOf(contexts('own', 'explore'), 'exh', 'own', [])).toBe('own')
   })
 
-  it("never fills a missing language from another context's row", () => {
-    expect(ownTranslationRow([rows[0]!], null, 'own', new Set(['explore', 'own']))).toBeUndefined()
+  it("then the instance's text contexts, in the file's order", () => {
+    expect(textContextOf(contexts('explore', 'travels'), 'exh', 'iam', ['travels', 'explore'])).toBe('travels')
+    expect(textContextOf(contexts('explore'), 'exh', 'iam', ['travels', 'explore'])).toBe('explore')
+  })
+
+  it('never another context than those: no text when none of them holds one', () => {
+    expect(textContextOf(contexts('explore', 'travels'), 'exh', 'iam', [])).toBeUndefined()
+    expect(textContextOf(undefined, 'exh', 'iam', ['travels'])).toBeUndefined()
   })
 
   it('reads an item with no project from the one context it has text in, none when several', () => {
-    expect(ownTranslationRow([rows[0]!], null, null, new Set(['explore']))?.name).toBe('Explore text')
-    expect(ownTranslationRow(rows, null, null, new Set(['explore', 'own']))).toBeUndefined()
+    expect(textContextOf(contexts('explore'), null, null, [])).toBe('explore')
+    expect(textContextOf(contexts('explore', 'own'), null, null, [])).toBeUndefined()
+    expect(textContextOf(contexts('explore', 'travels'), null, null, ['travels'])).toBe('travels')
   })
 })
 

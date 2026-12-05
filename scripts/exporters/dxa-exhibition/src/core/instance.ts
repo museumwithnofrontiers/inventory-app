@@ -39,6 +39,12 @@ export interface Instance {
    * Absent: the timeline exporter keeps its current selection.
    */
   timelineCollectionIds?: string[]
+  /**
+   * Contexts an item's text may come from after the exhibition's and its
+   * project's (`text_context_ids`, context UUIDs, in the file's order; pass 6,
+   * decision C). Empty when the file names none.
+   */
+  textContextIds: string[]
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -56,6 +62,7 @@ const KNOWN_FIELDS = new Set([
   'project_id',
   'notice_project_ids',
   'timeline_collection_ids',
+  'text_context_ids',
   'collections',
 ])
 
@@ -325,6 +332,12 @@ export function loadInstance(ref: string): Instance {
     throw new Error(`Instance file 'notice_project_ids' must be an array of lowercase UUIDs: ${path}`)
   }
 
+  // Ordered: the first context holding a text for an item wins (decision C).
+  const textContextIds = data['text_context_ids'] ?? []
+  if (!Array.isArray(textContextIds) || textContextIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file 'text_context_ids' must be an array of lowercase UUIDs: ${path}`)
+  }
+
   let timelineCollectionIds: string[] | undefined
   if ('timeline_collection_ids' in data) {
     const raw = data['timeline_collection_ids']
@@ -343,5 +356,6 @@ export function loadInstance(ref: string): Instance {
     ...(languagesEnabled ? { languagesEnabled } : {}),
     noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
     ...(timelineCollectionIds ? { timelineCollectionIds } : {}),
+    textContextIds: [...new Set(textContextIds as string[])],
   }
 }

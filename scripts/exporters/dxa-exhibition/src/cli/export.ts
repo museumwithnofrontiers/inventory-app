@@ -221,6 +221,7 @@ program
           siteKey: instance.slug,
           languagesEnabled: instance.languagesEnabled,
           noticeProjectIds: instance.noticeProjectIds,
+          textContextIds: instance.textContextIds,
           timelineCollectionIds: instance.timelineCollectionIds,
         }
 

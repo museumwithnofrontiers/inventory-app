@@ -161,12 +161,13 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(queries.find(q => q.sql.includes('FROM partner_translations'))?.sql).toContain('contact_fax')
   })
 
-  it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
+  // Pass 6: the partner's contacts (partner_contacts), every one in display order (shared partnerContacts).
+  it('lists the contact persons in display order, leaving out the empty ones', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 1), partnerRow('partner-b', 1)],
       translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+        { ...translationRow('partner-a'), partner_columns_contacts: JSON.stringify([{ order: 2, name: 'Second' }, { order: 1, name: 'First' }]) },
+        { ...translationRow('partner-b'), partner_columns_contacts: JSON.stringify([{ order: 1, name: null }, { order: 2, name: 'Only the second' }]) },
       ],
     })
     await new PartnerExporter(context(db, null)).export()

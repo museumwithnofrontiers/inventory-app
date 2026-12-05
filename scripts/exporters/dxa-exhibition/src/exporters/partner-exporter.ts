@@ -10,7 +10,7 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
+import { dropPartnerContacts, partnerContacts, partnerContactsSelect } from '../../../shared/partner-columns.mjs'
 import { siteProjectId } from '../../../shared/site-configuration.mjs'
 import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
@@ -25,6 +25,7 @@ interface PartnerRow {
   longitude: string | null
   map_zoom: number | null
   monument_item_id: string | null
+  featured: number | boolean | null
   item_count: number
 }
 
@@ -46,11 +47,7 @@ interface PartnerTranslationRow {
 }
 
 interface PartnerExtraFields {
-  contact_person_1?: PartnerContactPerson
-  contact_person_2?: PartnerContactPerson
   urls?: PartnerUrl[]
-  /** Legacy `museums.portal_display` — 'y' drives the home page featured strip. */
-  portal_display?: string
   opening_hours?: string
   how_to_reach?: string
 }
@@ -214,7 +211,7 @@ export class PartnerExporter extends BaseExporter {
 
     const partners = await this.db.query<PartnerRow>(
       `SELECT p.id, p.type, p.internal_name, p.backward_compatibility,
-              p.country_id, p.latitude, p.longitude, p.map_zoom,
+              p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured,
               CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id,
               COUNT(i.id) AS item_count
        FROM partners p
@@ -223,7 +220,7 @@ export class PartnerExporter extends BaseExporter {
               OR (p.type = 'museum' AND p.project_id = ?))
          AND p.id NOT IN (${this.placeholders(EXCLUDED_PARTNER_IDS.length)})
        GROUP BY p.id, p.type, p.internal_name, p.backward_compatibility,
-                p.country_id, p.latitude, p.longitude, p.map_zoom, p.monument_item_id
+                p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured, p.monument_item_id
        ORDER BY p.country_id, p.internal_name`,
       [...this.memberItemIds, exhibitionProjectId, ...EXCLUDED_PARTNER_IDS]
     )
@@ -250,7 +247,7 @@ export class PartnerExporter extends BaseExporter {
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
                 address_line_1, address_line_2, postal_code,
-                ${partnerColumnsSelect('partner_translations')}
+                ${partnerContactsSelect('partner_translations')}
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -338,7 +335,13 @@ export class PartnerExporter extends BaseExporter {
         [...exhibitionProjects, ...exhibitionProjects, ...partnerIds]
       ),
     ])
-    const translations = restorePartnerColumns(partnerTranslations)
+    // The partner's contacts, every one in display order (shared
+    // partnerContacts, pass 6: no legacy `contact_person_<n>` keys rebuilt).
+    const contactsMap = new Map<string, PartnerContactPerson[]>()
+    for (const row of partnerTranslations) {
+      if (!contactsMap.has(row.partner_id)) contactsMap.set(row.partner_id, partnerContacts(row as unknown as Record<string, unknown>))
+    }
+    const translations = dropPartnerContacts(partnerTranslations)
 
     const homes = homeSiteByProject(this.context.homeSites)
     const sharingHistoryProjects = new Set(
@@ -485,13 +488,13 @@ export class PartnerExporter extends BaseExporter {
         item_count: itemCount,
         // Legacy `showOnPortal`. The home page shows a random subset of the
         // featured partners, so the package ships the flag and the viewer picks.
-        featured: extra?.portal_display?.toLowerCase() === 'y',
+        featured: partner.featured === true || Number(partner.featured) === 1,
         // The languages the partner's page offers, as dxa-api lists them.
         languages: partnerLanguages(
           sharingHistoryProjects.has(ownProjectMap.get(partner.id)?.id ?? ''),
           translationMap.get(partner.id) ?? {}
         ),
-        contact_persons: contactPersons(extra),
+        contact_persons: contactsMap.get(partner.id) ?? [],
         additional_urls: websites.get(partner.id) ?? extra?.urls ?? [],
         images: imageMap.get(partner.id) ?? [],
         logos: logoMap.get(partner.id) ?? [],
@@ -540,17 +543,6 @@ function parseJson<T>(raw: unknown): T | null {
   }
 }
 
-/**
- * The partner's contact persons in legacy order (person 1 first), leaving
- * out the ones it doesn't have - the way DXA's API builds `contactPerson`.
- * A list keeps that order visible once one of the two is missing, which two
- * nullable keys can't.
- */
-function contactPersons(extra: PartnerExtraFields | undefined): PartnerContactPerson[] {
-  return [extra?.contact_person_1, extra?.contact_person_2].filter(
-    (person): person is PartnerContactPerson => person != null
-  )
-}
 
 /**
  * A partner picture's copyright as legacy wrote it: the image row's column

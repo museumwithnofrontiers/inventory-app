@@ -1,4 +1,4 @@
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
+import { dropPlacementTexts, placementTexts, placementTextsSelect } from '../../../shared/placement-translations.mjs'
 import type { ExportResult, Theme } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { itemIdShipped, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
@@ -8,7 +8,8 @@ interface ThemeItemRow {
   collection_id: string
   item_id: string
   display_order: number | null
-  extra: unknown
+  /** The placement's texts by language id (shared placementTexts, pass 6). */
+  texts: Record<string, Record<string, string>>
 }
 
 interface PictureRow {
@@ -43,12 +44,6 @@ interface RelatedLinkTranslationRow {
   reciprocal_description: string | null
 }
 
-/** The per-picture curated texts the importer stores on the pivot row. */
-interface ThemeItemExtra {
-  contextual_descriptions?: Record<string, string>
-  image_captions?: Record<string, string>
-}
-
 /**
  * `themes.json` — the curated tree, and the heart of the product.
  *
@@ -72,8 +67,11 @@ interface ThemeItemExtra {
  *    a member of the exhibition — `parent_in_package` says so per picture
  *    rather than leaving the viewer to discover a dead link.
  *
- * 4. **The curated texts are per-language and live on the pivot**
- *    (`theme_item_i18n` → `collection_item.extra`), not on the picture item.
+ * 4. **The curated texts are per-language and live on the placement**
+ *    (`theme_item_i18n` → `collection_item_translations`: its `description`
+ *    is the contextual description, its `caption` the image caption; pass 6
+ *    reads them with the shared placementTexts, no legacy key), not on the
+ *    picture item.
  *    The same picture in two themes carries two different descriptions, which
  *    is why the translation file is keyed `<theme id>/<picture id>`.
  */
@@ -98,13 +96,16 @@ export class ThemeExporter extends BaseExporter {
 
     const [selections, themeTranslations] = await Promise.all([
       this.db.query<ThemeItemRow>(
-        `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTranslationsSelect('ci')}
+        `SELECT ci.collection_id, ci.item_id, ci.display_order, ${placementTextsSelect('ci')}
          FROM collection_item ci
          WHERE ci.collection_id IN (${themePh})
            AND ${itemIdShipped('ci.item_id', 'dr_selection')}
          ORDER BY ci.collection_id, ci.display_order`,
         themeIds
-      ).then(restorePlacementTranslations),
+      ).then(rows => {
+        for (const row of rows) row.texts = placementTexts(row as unknown as Record<string, unknown>)
+        return dropPlacementTexts(rows)
+      }),
       this.db.query<ThemeTranslationRow>(
         // Row order is unspecified; sorted so the theme-id key order in each
         // language's translation file is byte-identical across two exports of
@@ -161,24 +162,14 @@ export class ThemeExporter extends BaseExporter {
 
     const buildPictures = (themeId: string): unknown[] =>
       (selectionsByTheme.get(themeId) ?? []).map((row, index) => {
-        const extra = parseJson<ThemeItemExtra>(row.extra)
-        for (const [languageId, text] of Object.entries(extra?.contextual_descriptions ?? {})) {
+        for (const [languageId, text] of Object.entries(row.texts ?? {})) {
           const code = langCodeMap.get(languageId)
-          if (code) {
-            const key = `${themeId}/${row.item_id}`
-            const entry = (bucketFor(code)[key] ?? {}) as Record<string, unknown>
-            entry['contextual_description'] = text
-            bucketFor(code)[key] = entry
-          }
-        }
-        for (const [languageId, text] of Object.entries(extra?.image_captions ?? {})) {
-          const code = langCodeMap.get(languageId)
-          if (code) {
-            const key = `${themeId}/${row.item_id}`
-            const entry = (bucketFor(code)[key] ?? {}) as Record<string, unknown>
-            entry['image_caption'] = text
-            bucketFor(code)[key] = entry
-          }
+          if (!code || (!text['description'] && !text['caption'])) continue
+          const key = `${themeId}/${row.item_id}`
+          const entry = (bucketFor(code)[key] ?? {}) as Record<string, unknown>
+          if (text['description']) entry['contextual_description'] = text['description']
+          if (text['caption']) entry['image_caption'] = text['caption']
+          bucketFor(code)[key] = entry
         }
 
         const parentId = parentByPicture.get(row.item_id) ?? null
@@ -444,15 +435,5 @@ export function placementTheme(
       return a1 - b1 || a2 - b2 || (a3 < b3 ? -1 : a3 > b3 ? 1 : 0)
     })
     return candidates[0]!
-  }
-}
-
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
   }
 }

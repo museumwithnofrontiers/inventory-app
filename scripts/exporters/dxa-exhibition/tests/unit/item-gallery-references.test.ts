@@ -45,7 +45,8 @@ const itemRow = {
   longitude: null,
 }
 
-const translationRow = (languageId: string, extra: Record<string, unknown>) => ({
+// The text's model columns (pass 6: read as they are, no legacy `extra` key).
+const translationRow = (languageId: string, columns: Record<string, unknown>) => ({
   item_id: 'item-a',
   language_id: languageId,
   context_id: 'awe-context-uuid',
@@ -65,7 +66,8 @@ const translationRow = (languageId: string, extra: Record<string, unknown>) => (
   provenance: null,
   obtention: null,
   bibliography: null,
-  extra,
+  extra: null,
+  ...columns,
   author_name: null,
   copy_editor_name: null,
   translator_name: null,
@@ -158,8 +160,8 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
   it("exports a Sharing History record's artist in each language and on the item", async () => {
     const db = stubDb({
       translations: [
-        translationRow('eng', { artist: 'Unknown', artist_birthdate: '1850', gallery_sheet: { description: 'EN' } }),
-        translationRow('fra', { artist: 'Inconnu', artist_birthdate: '1850', gallery_sheet: { description: 'FR' } }),
+        translationRow('eng', { artist: 'Unknown', artist_birth_date: '1850' }),
+        translationRow('fra', { artist: 'Inconnu', artist_birth_date: '1850' }),
       ],
     })
     await new ItemExporter(context(db)).export()
@@ -177,11 +179,11 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     const db = stubDb({
       translations: [
         translationRow('eng', {
-          period_activity: 'AH 1316 - 1318 / AD 1898-1940',
-          monument_contact: { institution: 'Directorate General of Antiquities', phone: '+963' },
-          gallery_sheet: { description: 'EN' },
+          artist_period_of_activity: 'AH 1316 - 1318 / AD 1898-1940',
+          // The monument's visit information, as visitInformationSelect gives it.
+          visit_information_texts: JSON.stringify({ institution: 'Directorate General of Antiquities', phone: '+963' }),
         }),
-        translationRow('fra', { gallery_sheet: { description: 'FR' } }),
+        translationRow('fra', {}),
       ],
     })
     await new ItemExporter(context(db)).export()
@@ -192,6 +194,32 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     expect(en.institution).toBe('Directorate General of Antiquities')
     expect(fr.period_activity ?? null).toBeNull()
     expect(fr.institution ?? null).toBeNull()
+  })
+})
+
+describe('ItemExporter — gallery_references read every placement on display', () => {
+  it('selects the placements by collection, never by an extra key (no membership filter)', async () => {
+    let gallerySql = ''
+    const db = {
+      query: async (sql: string) => {
+        if (sql.includes('FROM collection_item ci')) gallerySql = sql
+        return []
+      },
+    } as unknown as Database
+    const dir = mkdtempSync(join(tmpdir(), 'item-gallery-sql-'))
+    try {
+      await new ItemExporter({
+        db, outputDir: dir, siteKey: 's', exhibition, themes: [], memberItemIds: ['item-a'],
+        itemOwnContextIds: new Map(), siteCollectionIds: new Set(), exhibitionSites: new Map(),
+        homeSites: { byProject: new Map(), bySiteCollection: new Map() }, baseUrl: 'https://example.test',
+        logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
+      }).export()
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+    expect(gallerySql).not.toBe('')
+    expect(gallerySql).not.toContain('membership')
+    expect(gallerySql).not.toContain('ci.extra')
   })
 })
 

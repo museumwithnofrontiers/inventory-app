@@ -1,6 +1,5 @@
 import type { Database } from '../core/database.js'
 import type { ExhibitionSite } from '../core/instance.js'
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 
 /**
@@ -124,14 +123,6 @@ function lastId(bc: string | null | undefined): number {
   return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER
 }
 
-/** The theme item id in `mwnf3_thematic_gallery:theme_item_i18n:<gallery>:<theme>:<item>:<lang>`. */
-function themeItemId(extra: unknown): number {
-  const parsed = parseJson<{ source_bc_by_language?: Record<string, string> }>(extra)
-  const keys = Object.values(parsed?.source_bc_by_language ?? {})
-  const parts = (keys.sort()[0] ?? '').split(':')
-  const n = Number(parts[4])
-  return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER
-}
 
 export async function buildExhibitionReferences(
   db: Database,
@@ -218,7 +209,7 @@ export async function buildExhibitionReferences(
           `SELECT pic.parent_id AS item_id, pt.parent_id AS root_id,
                   pt.id AS theme_id, pt.backward_compatibility AS theme_bc, pt.display_order AS theme_order,
                   st.id AS subtheme_id, st.display_order AS subtheme_order,
-                  ci.display_order AS picture_order, ci.extra, ${placementTranslationsSelect('ci')}
+                  ci.display_order AS picture_order
            FROM collection_item ci
            JOIN items pic ON pic.id = ci.item_id AND pic.type = 'picture'
            JOIN collections st ON st.id = ci.collection_id
@@ -230,7 +221,6 @@ export async function buildExhibitionReferences(
           [...exhibitionRoots, ...memberItemIds]
         ),
   ])
-  restorePlacementTranslations(allExhibitionRows)
   // A placement in a draft collection (or one under a draft) is on no site (M17 B3).
   // Sharing History's themes keep theirs: a draft Sharing History exhibition
   // still ships, the one exception to that rule.
@@ -359,7 +349,10 @@ export async function buildExhibitionReferences(
       exhibition: titled(row.root_id),
       theme: titled(row.theme_id),
       subtheme: titled(row.subtheme_id),
-      legacy_order: [themeItemId(row.extra)],
+      // Legacy's theme item id was read off the placement text's legacy key;
+      // pass 6 reads none, so this older field is empty here and `order` is
+      // the tiebreak (the viewers read `order` first).
+      legacy_order: [],
       order: 0,
       sortKey: [rootOrder.get(row.root_id)!, row.theme_order, row.subtheme_order, row.picture_order ?? 0],
     })
@@ -382,14 +375,4 @@ export async function buildExhibitionReferences(
     })
   }
   return result
-}
-
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
-  }
 }
