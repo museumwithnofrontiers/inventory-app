@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  COLLECTION_COLUMN_FIELDS,
   COLLECTION_TRANSLATION_COLUMNS,
+  collectionColumnFields,
+  collectionColumnFieldsSelect,
   collectionColumnsSelect,
   restoreCollectionColumns,
   withCollectionTranslationColumns,
@@ -102,5 +105,15 @@ describe('the history pages’ image texts (F2)', () => {
   it('leave extra as it came when the collection has no image text', () => {
     const extra = '{"a": 1}'
     expect(withCollectionTranslationColumns(extra, { collection_columns_image_texts: null })).toBe(extra)
+  })
+})
+
+describe('collectionColumnFields', () => {
+  it('gives each column that holds a text under its own name, extra untouched', () => {
+    const row = { extra: { author: 'x' }, subtitle: 'S', introduction: '', duration: null, cover_caption: 'C' }
+    expect(collectionColumnFields(row)).toEqual({ subtitle: 'S', cover_caption: 'C' })
+    expect(row.extra).toEqual({ author: 'x' })
+    expect(collectionColumnFieldsSelect('ct')).toBe('ct.subtitle, ct.introduction, ct.duration, ct.cover_caption')
+    expect(COLLECTION_COLUMN_FIELDS).toEqual(['subtitle', 'introduction', 'duration', 'cover_caption'])
   })
 })
