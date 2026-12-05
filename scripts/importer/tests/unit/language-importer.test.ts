@@ -200,6 +200,10 @@ describe('LanguageImporter', () => {
       writePublicationImage: vi.fn(),
       writePublicationRelation: vi.fn(),
       writePublicationDocument: vi.fn(),
+      findExploreMonumentStructureRows: vi.fn(),
+      setItemPositionIfUnset: vi.fn(),
+      setItemPartnerIdIfUnset: vi.fn(),
+      setPartnerMonumentItemIdIfUnset: vi.fn(),
     };
 
     // Create tracker
@@ -484,6 +488,10 @@ describe('LanguageTranslationImporter', () => {
       writePublicationImage: vi.fn(),
       writePublicationRelation: vi.fn(),
       writePublicationDocument: vi.fn(),
+      findExploreMonumentStructureRows: vi.fn(),
+      setItemPositionIfUnset: vi.fn(),
+      setItemPartnerIdIfUnset: vi.fn(),
+      setPartnerMonumentItemIdIfUnset: vi.fn(),
     };
 
     tracker = new UnifiedTracker();

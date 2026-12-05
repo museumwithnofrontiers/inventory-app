@@ -245,6 +245,14 @@ A placement whose keys have another shape, or whose location or museum doesn't r
 reported. After re-running an Explore importer on its own, run `--only collection-item-explore-monuments`
 again. The exporters put the keys back (`scripts/exporters/shared/explore-monuments.mjs`).
 
+Then `importers/phase-11/explore-monument-structures-importer.ts` (Explore pass 6, D1) writes those rows'
+values into model columns, only where they are empty: an item's `latitude`, `longitude`, `map_zoom` (when
+every Explore monument it stands for gives the same place; the zoom only when they agree on it), its
+`partner_id` (the first museum, in legacy's ISL, BAR, DGA order), and the museum's `monument_item_id` (when the
+monument resolves to one item; Santarém, 225, resolves to two and is left for a curator). Staging, 2026-12-05:
+1,850 positions, 48 partners, 35 buildings; 15 items standing for monuments at different places get no
+position. Run alone with `--only explore-monument-structures`.
+
 | Key                                                                                                                                                                                                              | Legacy source                                                                        | Written by                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
 | `n`, `n2`                                                                                                                                                                                                        | exhibition_page_images, exhibition_images, artintro_page_images                      | importers/phase-01/mwnf3-exhibition-item-importer.ts                                                      |
