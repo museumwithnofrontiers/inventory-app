@@ -356,7 +356,7 @@ describe('transformObjectTranslation', () => {
 });
 
 describe('extractObjectTags', () => {
-  it('should extract materials and keywords (dynasties handled by DynastyImporter)', () => {
+  it('extracts keywords only: materials stay text, dynasties come from DynastyImporter', () => {
     const obj: LegacyObject = {
       project_id: 'EPM',
       country: 'eg',
@@ -370,7 +370,7 @@ describe('extractObjectTags', () => {
 
     const result = extractObjectTags(obj);
 
-    expect(result.materials).toEqual(['gold', 'silver']);
+    expect(result).not.toHaveProperty('materials');
     expect(result.keywords).toEqual(['pharaoh', 'egypt']);
     expect(result.languageId).toBe('eng');
   });
