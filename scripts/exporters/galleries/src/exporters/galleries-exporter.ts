@@ -1,7 +1,7 @@
-import type { ExportResult, GalleryAnchor, GalleryChrome } from '../core/types.js'
+import type { ExportResult, GalleryAnchor } from '../core/types.js'
 import { parseJson } from '../core/database.js'
 import { BaseExporter } from './base-exporter.js'
-import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 
 /** The purpose that marks the root every gallery hangs under (importer phase 10). */
@@ -17,7 +17,6 @@ interface TranslationRow {
   collection_id: string
   language_id: string
   title: string | null
-  extra: unknown
 }
 
 export interface HubGallery {
@@ -29,9 +28,6 @@ export interface HubGallery {
   url: string | null
   names: Record<string, string>
   languages: string[]
-  image_path: string | null
-  featured: boolean
-  live_date: string | null
 }
 
 /**
@@ -41,9 +37,11 @@ export interface HubGallery {
  * an instance file names their collection. Legacy's live/hidden `status` is
  * not imported. Exhibitions hang under their own root and legacy's hub never
  * listed them. Each entry carries the same fields as a gallery package's
- * `sibling_galleries`, from the same sources: the anchor on
- * `collections.extra.thg_gallery` and the chrome on
- * `collection_translations.extra.thg_gallery`.
+ * `sibling_galleries`: its names from the collection's translations, its
+ * address from its instance file. The gallery's tile picture, legacy's
+ * "featured" flag and its "live" date are the hub website's own business
+ * (pass 6, N1/N4): the website keeps its pictures by the gallery's id and
+ * draws its featured galleries at random.
  *
  * `legacy_host` is a reference, never a built URL (decision Q3): the website
  * links a gallery the way the gallery sites link their siblings.
@@ -77,19 +75,17 @@ export class GalleriesExporter extends BaseExporter {
 
     const ids = galleries.map(g => g.id)
     const translations = await this.db.query<TranslationRow>(
-      // Row order is unspecified; sorted so each gallery's `names` key order and
-      // the "first row wins" chrome pick are byte-identical across two exports.
-      `SELECT collection_id, language_id, title, extra
+      // Row order is unspecified; sorted so each gallery's `names` key order is
+      // byte-identical across two exports.
+      `SELECT collection_id, language_id, title
        FROM collection_translations
        WHERE collection_id IN (${this.placeholders(ids.length)})
        ORDER BY collection_id, language_id`,
       ids
     )
-      .then(restoreSiteTranslations)
 
     const langCodeMap = await this.buildLangCodeMap()
     const namesById = new Map<string, Record<string, string>>()
-    const chromeById = new Map<string, GalleryChrome>()
     for (const row of translations) {
       const code = langCodeMap.get(row.language_id)
       if (code && row.title) {
@@ -97,16 +93,11 @@ export class GalleriesExporter extends BaseExporter {
         names[code] = row.title
         namesById.set(row.collection_id, names)
       }
-      if (!chromeById.has(row.collection_id)) {
-        const chrome = parseJson<{ thg_gallery?: GalleryChrome }>(row.extra)?.thg_gallery
-        if (chrome) chromeById.set(row.collection_id, chrome)
-      }
     }
 
     const output = listedGalleries(
       galleries.map(gallery => {
         const anchor = parseJson<{ thg_gallery?: GalleryAnchor }>(withSiteCollectionExtra(gallery.extra, gallery.id))?.thg_gallery ?? {}
-        const chrome = chromeById.get(gallery.id) ?? {}
         const names = namesById.get(gallery.id) ?? {}
         return {
           gallery: {
@@ -117,9 +108,6 @@ export class GalleriesExporter extends BaseExporter {
             url: this.context.siteUrlByCollection.get(gallery.id) ?? null,
             names,
             languages: Object.keys(names).sort(),
-            image_path: chrome.image ?? null,
-            featured: isFeatured(chrome.featured),
-            live_date: chrome.live_date ?? null,
           },
           hidden: isHidden(gallery.id, this.context.siteCollectionIds),
         }
@@ -162,15 +150,6 @@ export function listedGalleries(
       }
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
     })
-}
-
-/**
- * `featured`: highlighted in the portal strip ('A') or not ('H'). dxa-api
- * reports it inverted; this ships the documented meaning
- * (see `isFeatured` in dxa-gallery's gallery-exporter.ts for the whole story).
- */
-export function isFeatured(flag: string | undefined | null): boolean {
-  return flag === 'A'
 }
 
 /**
