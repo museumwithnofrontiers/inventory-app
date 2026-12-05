@@ -24,6 +24,7 @@ export { ExhibitionsRootCollectionImporter } from './phase-01/index.js';
 export { Mwnf3ExhibitionImporter } from './phase-01/index.js';
 export { Mwnf3ExhibitionTranslationImporter } from './phase-01/index.js';
 export { Mwnf3ExhibitionItemImporter } from './phase-01/index.js';
+export { Mwnf3ExhibitionImageImporter } from './phase-01/index.js';
 
 // Phase 02: Images
 export { ObjectPictureImporter } from './phase-02/index.js';

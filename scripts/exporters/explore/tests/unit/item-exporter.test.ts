@@ -63,10 +63,11 @@ describe("ItemExporter — Explore translations", () => {
     obtention: null,
     bibliography: null,
     extra,
-    author_name: null,
-    copy_editor_name: null,
-    translator_name: null,
-    translation_copy_editor_name: null,
+    translation_id: `${item_id}-${context_id}`,
+    own_author_credit: null,
+    own_copy_editor_credit: null,
+    own_translator_credit: null,
+    own_translation_copy_editor_credit: null,
   });
 
   const db = {
@@ -93,14 +94,17 @@ describe("ItemExporter — Explore translations", () => {
           { item_id: "travels", tag: "Religious", category: "filter" },
         ];
       }
-      if (sql.includes("LEFT JOIN authors")) {
+      if (sql.includes("AS own_author_credit")) {
         return [
-          translation(
-            "baroque",
-            "bar-context",
-            "Jesuitenkirche Innsbruck",
-            "Das Innsbrucker Jesuitenkolleg",
-          ),
+          {
+            ...translation(
+              "baroque",
+              "bar-context",
+              "Jesuitenkirche Innsbruck",
+              "Das Innsbrucker Jesuitenkolleg",
+            ),
+            own_author_credit: "Ann Writer",
+          },
           translation("baroque", "explore-context", "Jesuit Church Innsbruck"),
           translation("native", "explore-context", "Fuwa mosque", "A mosque", {
             how_to_reach: "By road",
@@ -130,6 +134,9 @@ describe("ItemExporter — Explore translations", () => {
           ),
         ];
       }
+      if (sql.includes("FROM item_translation_author ita")) {
+        return [{ item_translation_id: "baroque-bar-context", name: "Ann Writer", curriculum: "Historian" }];
+      }
       return [];
     },
   } as unknown as Database;
@@ -158,9 +165,12 @@ describe("ItemExporter — Explore translations", () => {
     const english = JSON.parse(
       readFileSync(join(outputDir, "translations", "items.en.json"), "utf-8"),
     );
+    // Pass 6 (N6): the credit as written, and the linked Authors' CVs apart.
     expect(english.baroque).toEqual({
       name: "Jesuitenkirche Innsbruck",
       description: "Das Innsbrucker Jesuitenkolleg",
+      author: "Ann Writer",
+      credit_cvs: [{ name: "Ann Writer", curriculum: "Historian" }],
       explore: { name: "Jesuit Church Innsbruck" },
     });
     expect(english.travels).toEqual({

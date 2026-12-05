@@ -16,9 +16,11 @@
  * - description → description: the monument's text, which Explore shows on
  *   the sheet of a monument that resolves to it
  * - how_to_reach, info, contact → extra, each only when set
- * - prepared_by → author_id when it is a plain name an author can hold exactly
- *   as written (M16 I1, #2657); otherwise (role labels, or a name an existing
- *   author spells with other accents) it stays in extra, as written
+ * - prepared_by → extra, always, as written (it becomes `author_credit` in
+ *   phase 11). When it is a plain name an author can hold exactly as written,
+ *   the translation also links that author (author_id; M16 I1, #2657). The
+ *   link is curatorial data; the as-written line is what legacy printed
+ *   (pass 6 credits rule: Legacy Import keeps text as written)
  *
  * A translation imported before its text was carried keeps its row: the text is
  * filled in on it rather than skipped.
@@ -64,20 +66,18 @@ export function plainAuthorName(preparedBy: string | null | undefined): string |
 }
 
 /**
- * The monument's visitor texts, each only when set, and `prepared_by` unless
- * the translation's author column holds it (`creditedAuthor`).
+ * The monument's visitor texts and `prepared_by`, each only when set, as
+ * written. `prepared_by` is kept even when the translation also links its
+ * author.
  */
 export function monumentTextExtra(
-  legacy: Pick<LegacyTravelMonumentTranslation, 'how_to_reach' | 'info' | 'contact' | 'prepared_by'>,
-  creditedAuthor = false
+  legacy: Pick<LegacyTravelMonumentTranslation, 'how_to_reach' | 'info' | 'contact' | 'prepared_by'>
 ): Record<string, string> | null {
   const extra: Record<string, string> = {};
-  for (const field of ['how_to_reach', 'info', 'contact'] as const) {
+  for (const field of ['how_to_reach', 'info', 'contact', 'prepared_by'] as const) {
     const value = legacy[field]?.trim();
     if (value) extra[field] = value;
   }
-  const preparedBy = legacy.prepared_by?.trim();
-  if (preparedBy && !creditedAuthor) extra.prepared_by = preparedBy;
   return Object.keys(extra).length > 0 ? extra : null;
 }
 
@@ -189,7 +189,7 @@ export class TravelsMonumentTranslationImporter extends BaseImporter {
 
           const authorName = plainAuthorName(legacy.prepared_by);
           const authorId = authorName ? await this.authorHelper.findOrCreateAsWritten(authorName) : null;
-          const extra = monumentTextExtra(legacy, authorId !== null);
+          const extra = monumentTextExtra(legacy);
           await this.context.strategy.writeItemTranslation({
             item_id: monumentId,
             language_id: languageId,

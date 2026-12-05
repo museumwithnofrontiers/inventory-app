@@ -10,7 +10,11 @@
  * - related_bibliography → bibliography
  * - date → dates
  * - styles → type
- * - prepared_by → author_id via AuthorHelper
+ * - prepared_by → extra, always, as written (it becomes `author_credit` in
+ *   phase 11), and → author_id via AuthorHelper (the name, or the parsed
+ *   author of a structured line). The link is curatorial data; the line as
+ *   written is what legacy printed (pass 6 credits rule: Legacy Import keeps
+ *   text as written)
  * - Extras: how_to_reach, info, contact, history, note, abstract, further_reading,
  *   url_prog_pdf, pdf_text, url_prog_doc, monument_contact object
  *
@@ -156,7 +160,8 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
             }
             for (const candidate of monumentResolution.resolvedCandidates ?? []) {
               const candidateTranslationBC = `mwnf3_explore:monument:${text.monumentId}:translation:${languageId2}:${candidate.source}`;
-              if (await this.entityExistsAsync(candidateTranslationBC, 'item_translation')) continue;
+              if (await this.entityExistsAsync(candidateTranslationBC, 'item_translation'))
+                continue;
               // Same reasoning as the single-target path above: the database's
               // real uniqueness constraint is (item, language, context), not
               // this candidate's own BC, and a candidate item can be shared
@@ -224,7 +229,9 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
           // rather than skipped unconditionally regardless of whether the
           // legacy row is now converted differently (e.g. HTML→Markdown).
           const extra: Record<string, unknown> = {};
-          if (parsedPreparedBy?.preserveRawInExtra && text.prepared_by) {
+          // Always as written, also when it is a plain name the translation
+          // links as its author (pass 6).
+          if (text.prepared_by?.trim()) {
             extra.prepared_by = text.prepared_by;
           }
           if (text.how_to_reach) extra.how_to_reach = text.how_to_reach;

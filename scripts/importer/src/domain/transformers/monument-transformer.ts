@@ -11,6 +11,7 @@ import type { ItemData, ItemTranslationData } from '../../core/types.js';
 import { mapLanguageCode, mapCountryCode } from '../../utils/code-mappings.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
 import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
+import { shortDescriptionText } from './short-description.js';
 import { parseTagString } from './object-transformer.js';
 import { selectItemInternalName } from './item-internal-name-transformer.js';
 
@@ -171,16 +172,15 @@ export function transformMonument(
  * Transform monument translation
  */
 export function transformMonumentTranslation(
-  monument: LegacyMonument,
-  descriptionField: 'description' | 'description2' = 'description'
+  monument: LegacyMonument
 ): TransformedMonumentTranslation | null {
   const languageId = mapLanguageCode(monument.lang);
   const warnings: string[] = [];
   const monumentKey = `${monument.project_id}:${monument.institution_id}:${monument.number}`;
 
-  // Determine which description to use
-  const sourceDescription =
-    descriptionField === 'description2' ? monument.description2 : monument.description;
+  // The row's description as written; its `description2` is its short
+  // description (short-description.ts).
+  const sourceDescription = monument.description;
 
   // An absent description is not a reason to drop the record — see the matching
   // comment in `transformObjectTranslation` (object-transformer.ts).
@@ -251,6 +251,8 @@ export function transformMonumentTranslation(
   if (monument.patrons) extraData.patrons = convertHtmlToMarkdown(monument.patrons);
   if (monument.architects) extraData.architects = convertHtmlToMarkdown(monument.architects);
   if (monument.history) extraData.history = convertHtmlToMarkdown(monument.history);
+  const shortDescription = shortDescriptionText(monument.description, monument.description2);
+  if (shortDescription) extraData.description2 = shortDescription;
 
   // Rights statement — same pair, same precedence and same reasoning as the
   // object transformer. Neither column was read here before, so the legacy
@@ -325,61 +327,4 @@ export function extractMonumentTags(monument: LegacyMonument): ExtractedMonument
     keywords: parseTagString(monument.keywords),
     languageId,
   };
-}
-
-/**
- * Monument translation plan type
- */
-export interface MonumentTranslationPlan {
-  translation: LegacyMonument;
-  contextType: 'own' | 'epm';
-  descriptionField: 'description' | 'description2';
-}
-
-/**
- * Plan translations for monument with EPM handling
- */
-export function planMonumentTranslations(
-  group: MonumentGroup,
-  hasEpmContext: boolean
-): MonumentTranslationPlan[] {
-  const plans: MonumentTranslationPlan[] = [];
-
-  for (const translation of group.translations) {
-    if (translation.project_id === 'EPM') {
-      // EPM project: only use description2. A row without one still gets its
-      // translation — see the matching comment in `planTranslations`
-      // (object-transformer.ts).
-      plans.push({
-        translation,
-        contextType: 'own',
-        descriptionField: 'description2',
-      });
-    } else {
-      const hasDescription = Boolean(translation.description && translation.description.trim());
-      const hasDescription2 = Boolean(translation.description2 && translation.description2.trim());
-
-      // Other projects: create in own context with description.
-      // A row with neither description still gets one — see the matching
-      // comment in `planTranslations` (object-transformer.ts).
-      if (hasDescription || !hasDescription2) {
-        plans.push({
-          translation,
-          contextType: 'own',
-          descriptionField: 'description',
-        });
-      }
-
-      // Also create EPM translation if description2 exists
-      if (hasDescription2 && hasEpmContext) {
-        plans.push({
-          translation,
-          contextType: 'epm',
-          descriptionField: 'description2',
-        });
-      }
-    }
-  }
-
-  return plans;
 }

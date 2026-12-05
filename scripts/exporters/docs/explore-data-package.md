@@ -187,8 +187,9 @@ A monument's content is its own record's:
 - the Travels context for a Travels record, which belongs to no project;
 - the Explore context for a monument native to Explore.
 
-A second source context (EPM next to ISL) gives `short_description`, as in
-`islamicart`.
+`short_description` is the own text's `short_description` (legacy
+`description2`). For data imported before decision A1 (2026-12-05), a second
+source context (EPM next to ISL) gives it, as in `islamicart`.
 
 Explore's own row for a monument that is another database's record ships
 apart, as `explore`: Explore's `name` for it (legacy lists monuments by that

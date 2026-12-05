@@ -19,7 +19,6 @@ import {
   transformObject,
   transformObjectTranslation,
   extractObjectTags,
-  planTranslations,
 } from '../../domain/transformers/index.js';
 import type { LegacyObject, ObjectGroup } from '../../domain/types/index.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
@@ -66,19 +65,10 @@ export class ObjectImporter extends BaseImporter {
       const objectGroups = groupObjectsByPK(objects);
       this.logInfo(`Found ${objectGroups.length} unique objects (${objects.length} language rows)`);
 
-      // Check if EPM context exists
-      const epmContextBackwardCompat = formatBackwardCompatibility({
-        schema: 'mwnf3',
-        table: 'projects',
-        pkValues: ['EPM'],
-      });
-      const epmContextId = await this.getEntityUuidAsync(epmContextBackwardCompat, 'context');
-      const hasEpmContext = !!epmContextId;
-
       // Import each object group
       for (const group of objectGroups) {
         try {
-          const imported = await this.importObject(group, hasEpmContext, epmContextId, result);
+          const imported = await this.importObject(group, result);
           if (imported) {
             result.imported++;
             this.showProgress();
@@ -111,12 +101,7 @@ export class ObjectImporter extends BaseImporter {
     return result;
   }
 
-  private async importObject(
-    group: ObjectGroup,
-    hasEpmContext: boolean,
-    epmContextId: string | null,
-    result: ImportResult
-  ): Promise<boolean> {
+  private async importObject(group: ObjectGroup, result: ImportResult): Promise<boolean> {
     const defaultLanguageId = await this.getDefaultLanguageIdAsync();
     const transformed = transformObject(group, defaultLanguageId);
 
@@ -208,14 +193,12 @@ export class ObjectImporter extends BaseImporter {
     const itemId = await this.context.strategy.writeItem(itemData);
     this.registerEntity(itemId, transformed.backwardCompatibility, 'item');
 
-    // Create translations
-    const translationPlans = planTranslations(group, hasEpmContext);
-    for (const plan of translationPlans) {
+    // One translation per legacy language row, in the item's own context:
+    // its description and its short description (legacy description2) as
+    // written (short-description.ts).
+    for (const translation of group.translations) {
       try {
-        const translationResult = transformObjectTranslation(
-          plan.translation,
-          plan.descriptionField
-        );
+        const translationResult = transformObjectTranslation(translation);
         if (!translationResult) continue;
 
         // Add any warnings to result
@@ -237,13 +220,10 @@ export class ObjectImporter extends BaseImporter {
           ? await this.authorHelper.findOrCreate(translationResult.translationCopyEditorName)
           : null;
 
-        // Determine context for translation
-        const translationContextId = plan.contextType === 'epm' ? epmContextId! : contextId;
-
         await this.context.strategy.writeItemTranslation({
           ...translationResult.data,
           item_id: itemId,
-          context_id: translationContextId,
+          context_id: contextId,
           author_id: authorId,
           text_copy_editor_id: textCopyEditorId,
           translator_id: translatorId,
@@ -258,18 +238,13 @@ export class ObjectImporter extends BaseImporter {
     }
 
     // Create tags from all translations (tags are language-scoped)
+    // The Material(s) / Technique(s) line makes no tag: legacy printed and
+    // searched it as text (Islamic Art, Baroque Art), so it stays the
+    // translation's materials line. The material tags are the galleries'
+    // own labels (thg:tags).
     const allTagIds: string[] = [];
     for (const translation of group.translations) {
       const extractedTags = extractObjectTags(translation);
-
-      for (const material of extractedTags.materials) {
-        const tagId = await this.tagHelper.findOrCreate(
-          material,
-          'material',
-          extractedTags.languageId
-        );
-        if (tagId) allTagIds.push(tagId);
-      }
 
       // Dynasty tags no longer extracted here — structured item_dynasty links
       // are created by DynastyImporter from objects_dynasties/monuments_dynasties tables

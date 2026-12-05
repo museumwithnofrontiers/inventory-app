@@ -177,7 +177,8 @@ describe('buildExhibition', () => {
       author: 'Ann Writer',
       credit_names: { author: [{ firstname: 'Ann', lastname: 'Writer' }] },
     })
-    expect(en['obj2']).toEqual({ name: 'Bell', copy_editor: 'An Editor' })
+    // An as-written credit line is not printed: legacy printed the Author records only (pass 6, N6).
+    expect(en['obj2']).toEqual({ name: 'Bell' })
     // An image with no text of its own is shown in every language: no
     // `languages` list, which the viewer would read as "in none".
     const bell = items[1]!

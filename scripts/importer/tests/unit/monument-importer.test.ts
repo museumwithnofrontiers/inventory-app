@@ -160,36 +160,30 @@ describe('MonumentImporter', () => {
       expect(result.skipped).toBe(1);
     });
 
-    it('keeps the own and EPM context rows independent', async () => {
+    it('refreshes the own-context row only, its short description in extra, and makes no EPM-context row', async () => {
       const epmContextId = 'epm-context-uuid';
       tracker.set('mwnf3:projects:EPM', epmContextId, 'context');
       queryMock.mockResolvedValue([
         monumentRow({
-          description: 'Eigener Kontext',
-          description2: 'EPM-Kontext',
+          description: 'Eigener Text',
+          description2: 'Kurzer Text',
           history: 'Erste Kirche<br/>zweite Zeile',
         }),
       ]);
-      // Own context already holds the converted value; EPM's is still stale —
-      // each must be read and written through its own context, never the
-      // other's.
-      getExtraByContextMock.mockImplementation(
-        async (_itemId: string, _languageId: string, contextId: string) =>
-          contextId === epmContextId
-            ? { history: 'Erste Kirche<br/>zweite Zeile' }
-            : { history: 'Erste Kirche  \nzweite Zeile' }
-      );
+      getExtraByContextMock.mockResolvedValue({ history: 'Erste Kirche  \nzweite Zeile' });
 
       const importer = new MonumentImporter(context);
       await importer.import();
 
+      expect(getExtraByContextMock).toHaveBeenCalledTimes(1);
+      expect(getExtraByContextMock.mock.calls[0]?.[2]).not.toBe(epmContextId);
       expect(setExtraByContextMock).toHaveBeenCalledTimes(1);
-      expect(setExtraByContextMock).toHaveBeenCalledWith(
-        'existing-item-uuid',
-        'deu',
-        epmContextId,
-        JSON.stringify({ history: 'Erste Kirche  \nzweite Zeile' })
-      );
+      const [, , contextId, extra] = setExtraByContextMock.mock.calls[0]!;
+      expect(contextId).not.toBe(epmContextId);
+      expect(JSON.parse(extra as string)).toEqual({
+        history: 'Erste Kirche  \nzweite Zeile',
+        description2: 'Kurzer Text',
+      });
     });
 
     it('performs no writes in dry-run mode', async () => {

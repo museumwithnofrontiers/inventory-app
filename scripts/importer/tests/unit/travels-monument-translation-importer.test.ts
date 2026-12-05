@@ -39,10 +39,10 @@ describe('plainAuthorName (M16 I1)', () => {
     expect(plainAuthorName(null)).toBeNull();
   });
 
-  it('keeps prepared_by in extra unless the author column holds it', () => {
-    const legacy = { how_to_reach: null, info: null, contact: null, prepared_by: 'Yusuf Natsheh' };
+  it('keeps prepared_by in extra as written, also when it names the linked author', () => {
+    const legacy = { how_to_reach: null, info: null, contact: null, prepared_by: ' Yusuf Natsheh ' };
+    expect(plainAuthorName(legacy.prepared_by)).toBe('Yusuf Natsheh');
     expect(monumentTextExtra(legacy)).toEqual({ prepared_by: 'Yusuf Natsheh' });
-    expect(monumentTextExtra(legacy, true)).toBeNull();
   });
 });
 
@@ -130,7 +130,7 @@ describe('TravelsMonumentTranslationImporter', () => {
     );
   });
 
-  it('writes a plain prepared_by as the author, not into extra', async () => {
+  it('links a plain prepared_by as the author and keeps it as written in extra', async () => {
     (context.legacyDb.query as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { ...castle, prepared_by: 'Mário Pereira' },
     ]);
@@ -140,7 +140,7 @@ describe('TravelsMonumentTranslationImporter', () => {
     expect(strategy.writeItemTranslation).toHaveBeenCalledWith(
       expect.objectContaining({
         author_id: 'author:Mário Pereira',
-        extra: JSON.stringify({ how_to_reach: castle.how_to_reach, info: castle.info }),
+        extra: JSON.stringify({ how_to_reach: castle.how_to_reach, info: castle.info, prepared_by: 'Mário Pereira' }),
       })
     );
   });
