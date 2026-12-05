@@ -28,6 +28,7 @@ const item = (id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   end_date: 905,
   partner_id: 'partner-1',
   country_id: 'egy',
+  project_id: 'project-1',
   ...extra,
 })
 
@@ -106,22 +107,30 @@ describe('buildDocuments', () => {
     expect(documents.map(d => d.date_to)).toEqual([905, 868, null])
   })
 
-  it('chooses, for every language of the package, the language a result shows its texts in', () => {
+  it("chooses no display language: each language's texts ship as they are, and the site falls back at runtime", () => {
+    const { documents } = buildDocuments(
+      input({ translations: [tr(A, 'en', { name: 'Bowl' }), tr(A, 'fr', { name: 'Coupe' })] })
+    )
+    expect(documents[0]).not.toHaveProperty('display_language')
+    expect(Object.keys(documents[0].texts)).toEqual(['en', 'fr'])
+  })
+
+  it('ships the project, the Dynasty records and the tag ids, sorted, for the filters', () => {
+    const D1 = 'd1111111-1111-5111-8111-111111111111'
+    const D2 = 'd2222222-2222-5222-8222-222222222222'
     const { documents } = buildDocuments(
       input({
-        items: [item(A), item(B)],
-        sites: new Map([A, B].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: '' }]])),
-        translations: [
-          tr(A, 'en', { name: 'Bowl' }),
-          tr(A, 'fr', { name: 'Coupe' }),
-          tr(B, 'ar', { name: 'زبدية' }),
-          tr(B, 'de', { name: null }),
+        translations: [tr(A, 'en', { name: 'Bowl' })],
+        dynastyLinks: [{ item_id: A, dynasty_id: D2 }, { item_id: A, dynasty_id: D1 }, { item_id: B, dynasty_id: D1 }],
+        tags: [
+          { item_id: A, tag_id: 't2', category: 'material', label: 'Gold', language: 'en' },
+          { item_id: A, tag_id: 't1', category: 'keyword', label: 'Bowl', language: 'de' },
         ],
       })
     )
-    // The package's languages are ar, de, en and fr.
-    expect(documents[0].display_language).toEqual({ ar: 'en', de: 'en', en: 'en', fr: 'fr' })
-    expect(documents[1].display_language).toEqual({ ar: 'ar', de: 'ar', en: 'ar', fr: 'ar' })
+    expect(documents[0].project_id).toBe('project-1')
+    expect(documents[0].dynasty_ids).toEqual([D1, D2])
+    expect(documents[0].tag_ids).toEqual(['t1', 't2'])
   })
 
   it('leaves out an item no site shows, and counts it', () => {
@@ -188,7 +197,7 @@ describe('buildDocuments', () => {
     expect(ar.materials).toEqual(['صوف'])
     expect(ar.dynasty).toEqual(['العصر الطولوني'])
     expect(ar.artist).toEqual(['Ahmad', 'Tiraz', 'Ali'])
-    expect(ar.place).toEqual(['القاهرة', 'مصر السفلى'])
+    expect(ar.location).toEqual(['القاهرة', 'مصر السفلى'])
     expect(ar.dates).toEqual(['9th century', '868–905'])
     expect(ar.history).toEqual(['Found in Fustat'])
   })
@@ -198,10 +207,10 @@ describe('buildDocuments', () => {
       input({
         translations: [tr(A, 'en', { name: 'Bowl' }), tr(A, 'fr', { name: 'Coupe' })],
         tags: [
-          { item_id: A, label: 'Lustre', language: 'en' },
-          { item_id: A, label: 'Lustre métallique', language: 'fr' },
-          { item_id: A, label: 'Fatimid', language: null },
-          { item_id: A, label: 'Tag of a language the item lacks', language: 'de' },
+          { item_id: A, tag_id: 't1', category: 'keyword', label: 'Lustre', language: 'en' },
+          { item_id: A, tag_id: 't2', category: 'keyword', label: 'Lustre métallique', language: 'fr' },
+          { item_id: A, tag_id: 't3', category: 'keyword', label: 'Fatimid', language: null },
+          { item_id: A, tag_id: 't4', category: 'keyword', label: 'Tag of a language the item lacks', language: 'de' },
         ],
       })
     )
@@ -264,6 +273,6 @@ describe('shardDocuments', () => {
   })
 
   it('declares the schema', () => {
-    expect(SCHEMA).toBe('mwnf.search/1')
+    expect(SCHEMA).toBe('mwnf.search/2')
   })
 })
