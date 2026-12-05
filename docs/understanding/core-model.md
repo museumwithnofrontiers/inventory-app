@@ -309,7 +309,8 @@ Item, Glossary and several translation models delete their dependent rows in one
 | Exhibitions, galleries, themes, subthemes | Collections in a tree, with placements. |
 | Trails, itineraries, countries, regions, locations | Collections in a tree. |
 | Related-item tables | Item Links or placements, depending on the meaning. |
-| Keywords, materials, filters, gallery labels | Tags. |
+| Keywords, filters, gallery labels (the galleries' material labels included) | Tags. |
+| An object's Material(s) / Technique(s) line | The translation's `materials` field, not Tags. |
 | Glossary words, definitions, spellings | Glossary entries, translations and spellings. |
 | HCR chronology | Timelines and Timeline Events. |
 | Audio, video, catalogue and shop links | Links. |
