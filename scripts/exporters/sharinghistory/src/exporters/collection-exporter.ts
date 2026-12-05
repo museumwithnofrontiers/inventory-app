@@ -1,6 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
-import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
+import { collectionColumnFields, collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
 import { mysqlJsonOrder } from '../../../shared/credits.mjs'
 import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
 import { restoreSiteTranslations } from '../../../shared/site-configuration.mjs'
@@ -160,7 +160,7 @@ export class CollectionExporter extends BaseExporter {
       ).then(rows => {
         // The columns under their own names too, before the shared helper
         // moves them back under their legacy keys in `extra` (pass 3).
-        for (const row of rows) modelColumns.set(translationKey(row), collectionModelColumns(row as unknown as Record<string, unknown>))
+        for (const row of rows) modelColumns.set(translationKey(row), collectionColumnFields(row as unknown as Record<string, unknown>))
         return restoreCollectionColumns(rows)
       })
         .then(restoreSiteTranslations)
@@ -584,16 +584,6 @@ function parseJson(raw: unknown): unknown | null {
 /** The key of one collection text: its collection, language and context. */
 function translationKey(row: { collection_id: string; language_id: string; context_id?: string | null }): string {
   return `${row.collection_id}|${row.language_id}|${row.context_id ?? ''}`
-}
-
-/** The collection text's own columns, under their own names, null ones left out. */
-export function collectionModelColumns(row: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = {}
-  for (const column of ['subtitle', 'introduction', 'duration', 'cover_caption']) {
-    const value = row[column]
-    if (typeof value === 'string' && value !== '') out[column] = value
-  }
-  return out
 }
 
 /** The collection text's credits (Contributors) under their category, as top-level fields. */

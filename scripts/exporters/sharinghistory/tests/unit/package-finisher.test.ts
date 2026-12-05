@@ -14,7 +14,7 @@ import {
 } from '../../src/exporters/package-finisher.js'
 import { itemBibliography, itemSortKeys, naturalCompare } from '../../src/exporters/item-exporter.js'
 import { timelineExtra } from '../../src/exporters/timeline-exporter.js'
-import { collectionCreditFields, collectionModelColumns } from '../../src/exporters/collection-exporter.js'
+import { collectionCreditFields } from '../../src/exporters/collection-exporter.js'
 
 function pkg(overrides: Partial<PackageData> = {}): PackageData {
   return { items: [], collections: [], countries: [], partners: [], timelines: [], events: [], translations: {}, ...overrides }
@@ -55,7 +55,6 @@ describe('timeline bibliography keys', () => {
 
 describe('collection text columns', () => {
   it('ships the columns and credits under their own names', () => {
-    expect(collectionModelColumns({ subtitle: 'S', introduction: null, cover_caption: 'C', duration: '' })).toEqual({ subtitle: 'S', cover_caption: 'C' })
     expect(collectionCreditFields({ curated_by: 'X', source_text_author: '' })).toEqual({ curated_by: 'X', source_text_author: '' })
   })
 })
