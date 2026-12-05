@@ -461,7 +461,7 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     key: 'sh-exhibition-image',
     name: 'SH Exhibition Images',
     description:
-      'Import the home image, thumbnail, portal image and partner logos of SH exhibitions',
+      'Import the home image, thumbnail and portal image of SH exhibitions',
     importerClass: ShExhibitionImageImporter,
     dependencies: ['sh-exhibition', 'language'],
   },
