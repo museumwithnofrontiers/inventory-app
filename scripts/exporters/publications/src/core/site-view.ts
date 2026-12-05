@@ -97,6 +97,12 @@ export interface Tile {
   formats: string
 }
 
+/** What a book's page shows in a language where the book has no version: its own texts and cover. */
+export interface BookView {
+  cover: string | null
+  display: DisplayText
+}
+
 export interface CategoryEntry {
   slug: string
   /** The package's category value; null for a list no category value defines ("new"). */
@@ -263,6 +269,21 @@ export function tileOf(
     author: str('author') || bookText.author_credit || '',
     formats: formatsOf(versions).join(', '),
   }
+}
+
+/**
+ * The page of a book in a language where it has no version: the book's own
+ * texts there and its own cover. Null where it has a version: the page
+ * then shows that version's `display` and cover.
+ */
+export function bookViewOf(
+  publication: PackagePublication,
+  editionById: ReadonlyMap<string, PackageEdition>,
+  language: string,
+  bookText: BookText = {}
+): BookView | null {
+  if (editionsOf(publication, editionById, language).length > 0) return null
+  return { cover: publication.cover?.url ?? null, display: displayText(bookText, null) }
 }
 
 /**

@@ -123,7 +123,7 @@ The same skeleton as a gallery package's (`dxa-gallery-data-package.md`):
   - `key: "galleries"`;
   - `languages`: the hub's own UI languages, today `[{ "code": "en", "label": "English" }]`;
   - `names`: the hub's name per language, from gallery 45's collection translations ("Thematic Galleries" in English, as legacy titles it).
-- `projects`: one entry per project UUID that the partners belong to (`GALLERIES` today), in the standard shape viewer-core's `projectLabel` and `projectLinks` read.
+- `projects`: one entry per project UUID that the partners belong to (`GALLERIES` today), in the standard shape viewer-core's `projectLabel` and `projectLinks` read, with `home_site` (from 1.0.21): the slug of the standalone site whose instance file lists the project in `project_ids`, else `null`, as the dxa-gallery packages ship it. viewer-layout's `projectChips()` turns it into the object sheet's source chip (`null` → the Galleries chip).
 
 Source: the hub's collection (`gallery_galleries`, legacy's gallery 45,
 named by its UUID in `src/cli/export.ts`) and its `collection_translations`, the same reads
@@ -269,12 +269,45 @@ has no legacy address and is not listed. Staging: 8 partners, 199 objects.
 
 ## countries.json
 
-The countries of the partners, 8 today, with their translations: the
-partners page groups by country name. The shape is `dxa-gallery`'s
-`countries.json`, scoped to partner countries only. Each country carries
+Every country the package names, with its translations: the partners'
+(the partners page groups by country name), the objects', and the country
+timelines' that `timelines.json` ships (from 1.0.21; 29 today, 8 before).
+The shared viewer names a timeline's country, and puts its code in the
+timeline's address, from this file, instead of reading it out of the
+timeline's legacy key. The shape is `dxa-gallery`'s `countries.json`. Each country carries
 `iso_code`, its lower-case ISO 3166-1 alpha-2 code derived from the ISO-3
 `id` (`shared/iso-codes.mjs`), beside the legacy `code`, which stays until
 the shared viewer no longer reads it.
+
+## Pass 3 (2026-12-05): no legacy key in the exporter's logic
+
+From 1.0.21 the exporter finds nothing by a legacy key, except the country
+timelines (`timelines.json`, picked by key pattern until the model can mark a
+worldwide timeline) and the facet tags (`thg:tags:`, waiting on a decision,
+I10). `backward_compatibility` still ships everywhere, for comparison; no
+logic reads it.
+
+- **`items.json` `exhibition_references`**: each entry gains `url`, the
+  page's address (`<site origin>/#<path>`, from the instance files), and
+  `order`, its place from 1 among the item's references: the lists in the
+  order `virtual`, `sharing_history`, `exhibition`, then the exhibition's
+  Display order and its themes', subthemes' and pictures'. `legacy_order` is
+  no longer shipped. The lists are told apart by the instance files: a
+  mini-site built by the `sharinghistory` exporter is `sharing_history`, any
+  other mini-site whose root collection is of type `exhibition` is
+  `virtual` (an art introduction is not an exhibition). A virtual
+  exhibition's line goes to its first page by theme and page Display order,
+  and an online exhibition's About theme is its first theme by Display order.
+  Staging: the same 9 references in the same order as 1.0.20.
+- **`gallery.json` `banner_item_id`**: the banner object is named by its
+  UUID in `src/cli/export.ts` (`HUB_BANNER_ITEM_ID`, the Document chest),
+  no longer by the legacy reference `thg_gallery.banner_item`. A draft or
+  missing object gives `null`. `homepage_item_id` is `null`: the hub has
+  none.
+- **Short descriptions**: the context they are filed in (the EPM project's)
+  is named by its UUID in `src/cli/export.ts`
+  (`SHORT_DESCRIPTION_CONTEXT_ID`), no longer found by its legacy key.
+- **`countries.json`** and **`manifest.projects[].home_site`**: see above.
 
 ## languages.json
 

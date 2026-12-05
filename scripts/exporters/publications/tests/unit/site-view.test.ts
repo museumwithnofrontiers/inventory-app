@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resolveScope } from '../../src/core/scope.js'
 import {
   availableLanguages,
+  bookViewOf,
   categoriesOf,
   defaultLanguage,
   displayText,
@@ -94,6 +95,14 @@ describe('the site view rules', () => {
     expect(tileOf(book(), index, 'en', { title: 'T' })).toMatchObject({ edition_id: null, cover: 'book.jpg' })
   })
 
+  it("gives a book's own texts and cover only where it has no version", () => {
+    expect(bookViewOf(p, index, 'en', { title: 'The Umayyads' })).toBeNull()
+    expect(bookViewOf(book(), index, 'ar', { title: 'T', author_credit: 'B' })).toEqual({
+      cover: 'book.jpg',
+      display: expect.objectContaining({ title: 'T', authors: 'B', pages: null }),
+    })
+  })
+
   it("lists a category's books by their country's English name, then in order", () => {
     const books = [book({ id: 'a', country_id: 'tur' }), book({ id: 'b', country_id: null }), book({ id: 'c', country_id: 'egy' }), book({ id: 'd', category: 'other' })]
     const names: Record<string, string> = { tur: 'Turkey', egy: 'Egypt', jor: 'Jordan' }
@@ -141,6 +150,7 @@ describe('the site view exporter', () => {
       default_language: 'en',
       edition_ids_by_language: { en: ['e1'] },
       tiles: { en: { edition_id: 'e1', cover: 'e1.jpg', title: 'The Umayyads', author: 'B', formats: 'Paperback' } },
+      book_views: {},
       search: { titles: ['the umayyads'], subjects: ['s1'], country: 'jor' },
     })
     const [e] = read('editions.json')

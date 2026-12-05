@@ -34,9 +34,10 @@ the site's note is [`../instances/publications.md`](../instances/publications.md
 - **No legacy data.** Projects are named from their root collection,
   countries carry the ISO code derived from their ISO-3 id, and a linked
   collection is a trail only if it is an exhibition trail of the Travels
-  tree. No legacy key or legacy code is read, and none is shipped: no
-  record carries `backward_compatibility`, and an edition carries its
-  `display` texts, not its raw `texts`.
+  tree. No legacy key or legacy code drives the package. Records still
+  carry `backward_compatibility`, only to compare with legacy; nothing
+  reads it. An edition carries its `display` texts, not its raw `texts`;
+  a book its `book_views` where it has no version.
 
 It started as a copy of the `explore` exporter's skeleton (database, logger,
 publishing); its exporters are its own (see *Why forked per dataset* in

@@ -66,7 +66,8 @@ below.
   trails in tree order); `countries` and `menu_countries`, per site language
   the `{ id, name, trail_ids }` of the listed trails' countries sorted by their name in that
   language, the menu's without the instance file's hidden countries;
-  `books_url`, the Publications site's address.
+  `books_url`, the Publications site's address; `root_id`, the Travels root,
+  whose texts' `introduction` is the home page's text (pass 3).
 
 ## collections.json
 
@@ -91,17 +92,22 @@ children in tree order). The display stage adds:
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
 | an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), each caption resolved per site language (the language's, else English's, else the alt text); the first one's address |
 
-The texts' `extra` ships as the importer keeps it, less the keys the named
-fields below replace (`subtitle`, `region_territory`, `curated_by` and
-`photo_by` are no longer shipped from 1.0.9): a trail's `local_coordinator`; an
-itinerary's `description_2`, `author`, `introduction`, `prepared_by`; an
-itinerary's `days` on the collection's own `extra`. The display stage adds
-to each text, under named fields: `subtitle`, `region` (from
-`region_territory`, until the region has a column of its own, pass 2) and
-`credits` `{ curators, photographers }` (every visible Contributor of the
-category, one person a line, the site's context first); to a trail's,
-`main_locations` (its locations' titles, once each, sorted) and `book_url` (its
-book's page in that language); to an itinerary's, `location_names` in order.
+A text's columns ship under their own names: `subtitle`, `introduction`,
+`duration` and `cover_caption` (each when it holds a text). From 1.0.10
+(pass 3) nothing goes back into `extra` under legacy's keys: the columns, the
+credits (Contributors) and the relations are no longer restored there, so
+`extra` is the model's own: an itinerary's `description_2`, a location's
+`about` (columns only if the site is to show them). A collection's own
+`extra` ships as stored; its `days` is the column. The display stage adds to
+each text, under named fields: `region` (from `region_territory`, until the
+region has a column of its own) and `credits` (every visible Contributor of
+each category, one person a line, the site's context first: always
+`curators` and `photographers`, and `authors`, `source_text_authors`,
+`preparers`, `exhibition_credits`, `local_coordinators`, `local_team` where
+the text has some); to a trail's, `country_name` (its country in that
+language), `main_locations` (its locations' titles, once each, sorted) and
+`book_url` (its book's page in that language); to an itinerary's,
+`location_names` in order.
 
 ### Display stage
 
@@ -118,7 +124,11 @@ reads today stays until it reads these.
 Explore's item shape, without Explore's `filters` and its apart `explore`
 row. A monument's text is its Travels row, whatever its project.
 `short_description` is that row's own Short description, else a second
-context's description. An item's `thg_galleries` are the galleries of the
+context's description. A text carries named fields only (from 1.0.10): its
+columns, `author_credit` (the author credit as written; `prepared_by` before)
+and its visit information under the model's names, `how_to_reach`,
+`practical_information` (`info` before), `contact`, `opening_hours`. The
+translation's `extra` is not spread into it. An item's `thg_galleries` are the galleries of the
 Galleries site (children of the roots sharing the `galleries-root`
 collection's context) that hold it.
 

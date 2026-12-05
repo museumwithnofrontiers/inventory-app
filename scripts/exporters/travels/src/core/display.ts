@@ -80,10 +80,30 @@ export interface DisplayInput {
   projectNames: Record<string, Record<string, string>>
   /** Each project's internal name, for its theme's slug. */
   projectSlugs: Record<string, string>
-  /** Each collection's credits per language: curators and photographers, one person a line. */
-  credits: Map<string, Record<string, { curators: string[]; photographers: string[] }>>
+  /** Each collection's credits per language, one person a line. */
+  credits: Map<string, Record<string, Credits>>
   settings: SiteSettings
   booksUrl: string | null
+}
+
+/**
+ * A text's credits, one person a line: always its curators and photographers;
+ * its other Contributors' categories only when it has some (`authors`,
+ * `source_text_authors`, `preparers`, `exhibition_credits`,
+ * `local_coordinators`, `local_team`).
+ */
+export type Credits = { curators: string[]; photographers: string[] } & Record<string, string[]>
+
+/** The `credits` field of each Contributor category. */
+export const CREDIT_FIELDS: Record<string, string> = {
+  author: 'authors',
+  source_text_author: 'source_text_authors',
+  prepared_by: 'preparers',
+  curated_by: 'curators',
+  exhibition_credits: 'exhibition_credits',
+  local_coordinator: 'local_coordinators',
+  local_team: 'local_team',
+  photo_by: 'photographers',
 }
 
 export interface Theme {
@@ -105,6 +125,8 @@ export interface DisplayOutput {
     countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
     menu_countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
     books_url: string | null
+    /** The Travels root: its texts are the home page's (`introduction`). */
+    root_id: string | null
   }
 }
 
@@ -303,7 +325,11 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
         childrenOf(i.id, LOCATION_TYPE)
       )
       for (const lang of languagesWithText) {
+        const countryName = c.country_id
+          ? (input.countryNames[lang]?.[c.country_id] ?? input.countryNames['en']?.[c.country_id] ?? '')
+          : ''
         addText(lang, c.id, {
+          ...(countryName ? { country_name: countryName } : {}),
           main_locations: sortedUnique(
             locations.map(l => title(l.id, lang)),
             lang
@@ -335,17 +361,16 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
     out.set(c.id, fields)
   }
 
-  // The texts every collection gets under named fields instead of legacy's `extra` keys
-  // (which withoutLegacyExtra() then removes).
+  // The texts every collection gets under named fields instead of `extra` keys
+  // (which withoutLegacyExtra() then removes). `subtitle` is the text's own
+  // column, shipped as it is by the collection exporter.
   for (const [lang, byId] of Object.entries(texts)) {
     for (const [id, text] of Object.entries(byId)) {
       const extra = (text['extra'] ?? {}) as Record<string, unknown>
       const credits = input.credits.get(id)?.[lang]
       const named: Record<string, unknown> = {}
-      if (typeof extra['subtitle'] === 'string') named['subtitle'] = extra['subtitle']
       if (typeof extra['region_territory'] === 'string') named['region'] = extra['region_territory']
-      if (credits && (credits.curators.length > 0 || credits.photographers.length > 0))
-        named['credits'] = credits
+      if (credits && Object.values(credits).some(people => people.length > 0)) named['credits'] = credits
       if (Object.keys(named).length > 0) addText(lang, id, named)
     }
   }
@@ -379,6 +404,7 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
       countries: countryList(listedCountries),
       menu_countries: countryList(menuCountries),
       books_url: input.booksUrl,
+      root_id: collections.find(c => !c.parent_id)?.id ?? null,
     },
   }
 }
@@ -393,7 +419,10 @@ export function slugOf(name: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
-/** The `extra` keys the display stage ships under named fields instead (`subtitle`, `region`, `credits`). */
+/**
+ * The `extra` keys a named field replaces (`region`; `subtitle` and `credits`
+ * from their columns and Contributors), removed if a text still holds them.
+ */
 export const LEGACY_EXTRA_KEYS = ['subtitle', 'region_territory', 'curated_by', 'photo_by'] as const
 
 /** A text without the legacy `extra` keys the named fields replace; without `extra` when nothing else is left in it. */
