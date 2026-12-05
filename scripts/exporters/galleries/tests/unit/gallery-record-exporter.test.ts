@@ -51,10 +51,14 @@ describe('GalleryRecordExporter', () => {
       languages: ['en'],
       names: { en: 'MWNF Galleries' },
       banner_item_id: 'chest-uuid',
-      banner_image_path: 'thematic_gallery/thg_galleries/45/banner.jpg',
       has_timeline: false,
       sibling_galleries: [],
     })
+    // The banner picture is the website's own file (pass 6, N4).
+    const record = out.read('gallery.json') as Record<string, unknown>
+    for (const key of ['image_path', 'banner_image_path', 'homepage_image_path', 'featured', 'live_date']) {
+      expect(record).not.toHaveProperty(key)
+    }
     const lookup = db.calls.find(call => /FROM items WHERE id = \?/.test(call.sql))
     expect(lookup?.params).toEqual(['chest-uuid'])
     expect(db.calls.some(call => /backward_compatibility =/.test(call.sql))).toBe(false)

@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { GLOBAL_TIMELINE_LIKE_PATTERNS } from './timeline-exporter.js'
+import { selectTimelines } from './timeline-exporter.js'
+import { isoCountryCode } from '../../../shared/iso-codes.mjs'
 
 interface CountryRow {
   id: string
@@ -24,9 +25,10 @@ interface CountryTranslationRow {
  *     (legacy `/items/countries`);
  *  2. their holding museums' countries — the partners page groups by these, and
  *     they are not always the item's;
- *  3. the countries of the global timeline — the timeline page's country picker
- *     (legacy `/events/countries`), which is project-independent and therefore
- *     names countries no member item comes from.
+ *  3. the countries of the timelines the package ships (timelines.json, see
+ *     timeline-exporter.ts `selectTimelines`) — the timeline page's country
+ *     picker (legacy `/events/countries`), which is project-independent and
+ *     therefore names countries no member item comes from.
  *
  * Omitting (3) is a real gap, not a theoretical one: a viewer that skips it
  * falls back to `Intl.DisplayNames` for every timeline-only country, and on
@@ -45,10 +47,17 @@ export class CountryExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting countries.json...')
 
-    const timelineBranch = `SELECT DISTINCT t.country_id
-       FROM timelines t
-       WHERE t.country_id IS NOT NULL
-         AND (${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 't.backward_compatibility LIKE ?').join(' OR ')})`
+    // The countries of the timelines the package ships, whatever selects them.
+    const timelines = await selectTimelines(
+      this.db,
+      this.exhibition.id,
+      this.context.homeSites,
+      this.context.timelineCollectionIds
+    )
+    const timelineCountries = timelines
+      .map(t => t.country_id)
+      .filter((id): id is string => id !== null)
+      .map(country_id => ({ country_id }))
 
     let used: { country_id: string }[]
 
@@ -56,9 +65,7 @@ export class CountryExporter extends BaseExporter {
       // A gallery with no members still shows the worldwide timeline, so the
       // country names it needs are not conditional on membership.
       this.logger.warning('countries.json: exhibition has no member items — timeline countries only')
-      used = await this.db.query<{ country_id: string }>(timelineBranch, [
-        ...GLOBAL_TIMELINE_LIKE_PATTERNS,
-      ])
+      used = timelineCountries
     } else {
       const itemPh = this.placeholders(this.memberItemIds.length)
       used = await this.db.query<{ country_id: string }>(
@@ -71,16 +78,13 @@ export class CountryExporter extends BaseExporter {
          SELECT DISTINCT p.country_id
          FROM partners p
          JOIN items i ON i.partner_id = p.id
-         WHERE i.id IN (${itemPh}) AND p.country_id IS NOT NULL
-
-         UNION
-
-         ${timelineBranch}`,
-        [...this.memberItemIds, ...this.memberItemIds, ...GLOBAL_TIMELINE_LIKE_PATTERNS]
+         WHERE i.id IN (${itemPh}) AND p.country_id IS NOT NULL`,
+        [...this.memberItemIds, ...this.memberItemIds]
       )
+      used = [...used, ...timelineCountries]
     }
 
-    const countryIds = used.map(row => row.country_id)
+    const countryIds = [...new Set(used.map(row => row.country_id))].sort()
     if (countryIds.length === 0) {
       await this.writeJson('countries.json', [])
       this.logger.warning('countries.json (0 countries referenced)')
@@ -118,6 +122,9 @@ export class CountryExporter extends BaseExporter {
     const output = countries.map(country => ({
       id: country.id,
       code: country.backward_compatibility,
+      // ISO 3166-1 alpha-2, derived from the inventory's ISO-3 id (as the
+      // dxa-gallery packages): what a site puts in its URLs instead of `code`.
+      iso_code: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))
 

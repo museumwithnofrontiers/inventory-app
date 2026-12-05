@@ -1,6 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { galleryProjectCode } from '../../../shared/site-configuration.mjs'
+import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 
 interface ExhibitionTranslationRow {
   language_id: string
@@ -24,11 +24,6 @@ interface ProjectRow {
   artistic_introduction_url: string | null
 }
 
-interface SiteProjectRow {
-  collection_id: string
-  project_id: string
-}
-
 interface ProjectTitleRow {
   project_id: string
   language_id: string
@@ -44,6 +39,8 @@ export interface ProjectEntry {
   artistic_introduction_url: string | null
   /** Slug of the site that is home to the project's records, or null. */
   home_site: string | null
+  /** The project's colour token (site-urls.ts `projectTone`), as the dxa-gallery packages ship it. */
+  tone: string | null
 }
 
 /**
@@ -202,12 +199,12 @@ export class ManifestExporter extends BaseExporter {
 
   /**
    * `manifest.projects` — one entry per referenced project UUID, keyed by
-   * that UUID (epic #1727 phase 2). `name` comes from the sibling Collection's
-   * translations, joined by matching `backward_compatibility` — `Project`
-   * itself carries no translations. The three URL columns come straight off
+   * that UUID (epic #1727 phase 2). `name` is the project's own name per
+   * language (`project_translations`, pass 6, as the dxa-gallery exporter
+   * reads it). The three URL columns come straight off
    * `projects` (nullable, populated at import time — epic #1727 phase 1,
-   * #1753/#1756). `backward_compatibility` is the project's legacy key,
-   * whose code (`ISL`, `EPM`) legacy's item sheet chose some labels by.
+   * #1753/#1756). `backward_compatibility` is the project's legacy key, a
+   * passthrough no rule of this exporter reads.
    */
   private async buildProjectsSection(projectIds: string[]): Promise<Record<string, ProjectEntry>> {
     if (projectIds.length === 0) return {}
@@ -227,12 +224,12 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectTitleRow>(
         // Row order is unspecified; sorted so each project's `name` key order
         // is byte-identical across two exports of one database.
-        `SELECT p.id AS project_id, ct.language_id, ct.title
-         FROM projects p
-         JOIN collections c ON c.backward_compatibility = p.backward_compatibility
-         JOIN collection_translations ct ON ct.collection_id = c.id
-         WHERE p.id IN (${ph})
-         ORDER BY p.id, ct.language_id`,
+        // The project's own name per language (project_translations), not
+        // the title of the collection that shares its legacy key.
+        `SELECT pt.project_id, pt.language_id, pt.name AS title
+         FROM project_translations pt
+         WHERE pt.project_id IN (${ph})
+         ORDER BY pt.project_id, pt.language_id`,
         projectIds
       ),
     ])
@@ -245,7 +242,7 @@ export class ManifestExporter extends BaseExporter {
       namesByProject.get(row.project_id)![code] = row.title
     }
 
-    const homes = await this.homeSitesByProject()
+    const homes = homeSiteByProject(this.context.homeSites)
     const result: Record<string, ProjectEntry> = {}
     for (const p of projects) {
       result[p.id] = {
@@ -255,56 +252,10 @@ export class ManifestExporter extends BaseExporter {
         related_database_url: p.related_database_url,
         artistic_introduction_url: p.artistic_introduction_url,
         home_site: homes.get(p.id) ?? null,
+        // As the dxa-gallery packages (pass 3, V8): the project's colour.
+        tone: projectTone(homes.get(p.id) ?? null),
       }
     }
     return result
-  }
-
-  /**
-   * Project UUID → the slug of the site that is its records' home: a
-   * standalone site's own `project_ids`, else the gallery or exhibition site
-   * whose collection belongs to the project (its anchor's mwnf3 project).
-   * A website derives each project's source chip from it; a project with no
-   * site of its own (the galleries' common one) has none. The same rule as
-   * the dxa-gallery exporter's.
-   */
-  private async homeSitesByProject(): Promise<Map<string, string>> {
-    const { byProject, bySiteCollection } = this.context.homeSites
-    const homes = new Map(byProject)
-    const collectionIds = [...bySiteCollection.keys()]
-    if (collectionIds.length === 0) return homes
-    // Each site's project is its gallery's `thg_gallery.mwnf3_project_id`, site
-    // configuration in the instance files (M16 E4b).
-    const keyBySite = new Map<string, string>()
-    for (const id of collectionIds) {
-      const code = galleryProjectCode(id)
-      if (code) keyBySite.set(id, `mwnf3:projects:${code}`.toLowerCase())
-    }
-    const keys = [...new Set(keyBySite.values())]
-    const projects =
-      keys.length === 0
-        ? []
-        : await this.db.query<{ id: string; backward_compatibility: string | null }>(
-            `SELECT id, backward_compatibility FROM projects
-             WHERE backward_compatibility IN (${this.placeholders(keys.length)})
-             ORDER BY id`,
-            keys
-          )
-    const projectByKey = new Map<string, string>()
-    for (const project of projects) {
-      const key = (project.backward_compatibility ?? '').toLowerCase()
-      if (!projectByKey.has(key)) projectByKey.set(key, project.id)
-    }
-    // Sorted so the first site wins, the same way on every export, should
-    // two sites ever share a project.
-    const rows: SiteProjectRow[] = [...keyBySite]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-      .map(([collection_id, key]) => ({ collection_id, project_id: projectByKey.get(key) ?? '' }))
-      .filter(row => row.project_id !== '')
-    for (const row of rows) {
-      const slug = bySiteCollection.get(row.collection_id)
-      if (slug && !homes.has(row.project_id)) homes.set(row.project_id, slug)
-    }
-    return homes
   }
 }

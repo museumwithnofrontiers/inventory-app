@@ -99,7 +99,8 @@ describe('the Travels exporters', () => {
             collection_id: 'trail-a',
             item_id: 'isl-object',
             display_order: null,
-            extra: { contextual_descriptions: { eng: 'Why it is on the trail' } },
+            extra: null,
+            placement_texts: [{ lang: 'eng', description: 'Why it is on the trail', title: null }],
           },
         ]
       }
@@ -120,7 +121,7 @@ describe('the Travels exporters', () => {
     expect(trail).toMatchObject({
       id: 'trail-a',
       items: [],
-      entries: [{ id: 'isl-object', display_order: null, contextual_descriptions: { en: 'Why it is on the trail' } }],
+      entries: [{ id: 'isl-object', display_order: null, texts: { en: { description: 'Why it is on the trail' } } }],
       partners: [{ id: 'museum', level: 'partner' }],
       publications: [
         {

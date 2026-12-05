@@ -1,9 +1,9 @@
 import { publicationLinks } from '../../../shared/links.mjs'
 import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
-import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
+import { dropPlacementTexts, placementTexts, placementTextsSelect } from '../../../shared/placement-translations.mjs'
 import type { PageLink } from '../../../shared/links.mjs'
 import type { ExportResult } from '../core/types.js'
-import { type LanguageKey, languageKeyer, rekeyIfMap } from '../core/language-keys.js'
+import { type LanguageKey, languageKeyer, rekeyLanguages } from '../core/language-keys.js'
 import { TRAIL_TYPE } from '../core/scope.js'
 import { BaseExporter, parseJson } from './base-exporter.js'
 
@@ -50,6 +50,8 @@ interface CollectionItemRow {
   item_id: string
   display_order: number | null
   extra: unknown
+  /** The placement's texts by language id (placementTextsSelect), set before the row is used. */
+  texts?: Record<string, Record<string, string>>
 }
 
 interface CollectionPartnerRow {
@@ -59,18 +61,31 @@ interface CollectionPartnerRow {
 }
 
 /**
- * A trail entry: the item (a reference in references.json) and legacy's
- * justification of it per language (`extra.contextual_descriptions`).
+ * A placement's texts (collection_item_translations) by language, keyed as the
+ * package keys languages, under the model's names (`title`, `description`,
+ * `caption`, `item_name` …). `{}` where it has none.
+ */
+export function placementTextsByLanguage(row: CollectionItemRow, languageKey: LanguageKey): Record<string, Record<string, string>> {
+  return rekeyLanguages(row.texts ?? {}, languageKey)
+}
+
+/**
+ * A trail entry: the item (a reference in references.json) and its texts in
+ * the trail per language (the placement's `description` is legacy's
+ * justification of it).
  */
 export function trailEntry(row: CollectionItemRow, languageKey: LanguageKey): Record<string, unknown> {
-  const extra = parseJson(row.extra) as Record<string, unknown> | null
-  const descriptions = extra?.['contextual_descriptions']
   return {
     id: row.item_id,
     display_order: row.display_order,
-    contextual_descriptions:
-      descriptions && typeof descriptions === 'object' ? rekeyIfMap(descriptions, languageKey) : {},
+    texts: placementTextsByLanguage(row, languageKey),
   }
+}
+
+/** The rows with their placement texts read (pass 6: no legacy key selected or read). */
+function withPlacementTexts(rows: CollectionItemRow[]): CollectionItemRow[] {
+  for (const row of rows) row.texts = placementTexts(row as unknown as Record<string, unknown>)
+  return dropPlacementTexts(rows)
 }
 
 /**
@@ -78,10 +93,12 @@ export function trailEntry(row: CollectionItemRow, languageKey: LanguageKey): Re
  * its order — the root, the exhibition trails, their itineraries and the
  * itineraries' locations.
  *
- * Each membership in `items` keeps its `extra`. An exhibition trail also
- * carries:
+ * Each membership in `items` keeps its `extra` (the model's own) and ships
+ * its texts per language under the model's names (`texts`). An exhibition
+ * trail also carries:
  * - `entries`: its own members, Islamic Art's objects and monuments, which
- *   ship as references (references.json), never as items;
+ *   ship as references (references.json), never as items, each with its
+ *   `texts` in the trail;
  * - `partners`: the partners it links, its "Starting point" museum at level
  *   `partner`;
  * - `publications`: the publications that accompany it, each with its page on
@@ -142,24 +159,24 @@ export class CollectionExporter extends BaseExporter {
               // them by their number (tr_monuments ORDER BY number, a varchar:
               // a, b, c…), the last part of their legacy key, so the key orders
               // them as legacy's itinerary gallery did.
-              `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTranslationsSelect('ci')}
+              `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTextsSelect('ci')}
                FROM collection_item ci
                JOIN items i ON i.id = ci.item_id
                WHERE ci.collection_id IN (${colPh})
                  AND ci.item_id IN (${itemPh})
                ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, i.backward_compatibility, ci.item_id`,
               [...collectionIds, ...this.scope.itemIds]
-            ).then(restorePlacementTranslations),
+            ).then(withPlacementTexts),
         this.scope.entryIds.length === 0
           ? Promise.resolve([] as CollectionItemRow[])
           : this.db.query<CollectionItemRow>(
-              `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTranslationsSelect('ci')}
+              `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTextsSelect('ci')}
                FROM collection_item ci
                WHERE ci.collection_id IN (${trailPh})
                  AND ci.item_id IN (${this.placeholders(this.scope.entryIds.length)})
                ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, ci.item_id`,
               [...trailIds, ...this.scope.entryIds]
-            ).then(restorePlacementTranslations),
+            ).then(withPlacementTexts),
         trailIds.length === 0
           ? Promise.resolve([] as CollectionPartnerRow[])
           : this.db.query<CollectionPartnerRow>(
@@ -218,10 +235,12 @@ export class CollectionExporter extends BaseExporter {
     for (const link of itemLinks) {
       if (!itemMap.has(link.collection_id)) itemMap.set(link.collection_id, [])
       const extra = parseJson(link.extra)
+      const texts = placementTextsByLanguage(link, languageKey)
       itemMap.get(link.collection_id)!.push({
         id: link.item_id,
         display_order: link.display_order,
         ...(extra ? { extra } : {}),
+        ...(Object.keys(texts).length > 0 ? { texts } : {}),
       })
     }
 

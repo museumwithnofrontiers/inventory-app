@@ -66,6 +66,8 @@ export interface Exhibition {
   /** Collection UUID. */
   id: string
   backwardCompatibility: string
+  /** The exhibition collection's context (`collections.context_id`): its own texts and links. */
+  contextId: string | null
   /** Legacy slug from `thg_gallery.link`, underscore form (legacy identity, kept verbatim). */
   slug: string | null
   /** Canonical public host from `thg_gallery_url`. */
@@ -73,10 +75,10 @@ export interface Exhibition {
   /** Legacy mwnf3 project the exhibition was created under. */
   mwnf3ProjectId: string | null
   /**
-   * Inventory UUID of that same project, or null when the exhibition has no
-   * mwnf3 project or the project was not imported. `partners.project_id` is
-   * compared against this to reproduce legacy's MWNF-384 partner branch — see
-   * PartnerExporter.
+   * The exhibition's own project: `project_id` in its instance file
+   * (shared/site-configuration.mjs `siteProjectId`), or null when the file
+   * names none. `partners.project_id` is compared against this to reproduce
+   * legacy's MWNF-384 partner branch — see PartnerExporter.
    */
   projectId: string | null
   anchor: ExhibitionAnchor
@@ -97,7 +99,7 @@ export interface Theme {
   internalName: string
   displayOrder: number
   parentId: string | null
-  /** Resolved from `extra.thg_theme.cover_picture.item_id`. */
+  /** The theme's cover picture (`collections.cover_item_id`). */
   coverPictureItemId: string | null
 }
 
@@ -132,6 +134,15 @@ export interface ExportContext {
    * development, and the instance can then say what the site offers.
    */
   languagesEnabled?: string[]
+  /** The projects whose sheets carry the Explore-partner notice (instance `notice_project_ids`). */
+  noticeProjectIds?: readonly string[]
+  /** Contexts an item's text may come from after the exhibition's and its project's (instance `text_context_ids`). */
+  textContextIds?: readonly string[]
+  /**
+   * The collections whose timelines ship as the worldwide country timelines
+   * (instance `timeline_collection_ids`); absent, the current selection.
+   */
+  timelineCollectionIds?: readonly string[]
 }
 
 export interface ExportResult {
@@ -180,6 +191,11 @@ export interface PartnerOwnProject {
   level: string | null
   /** Whether the project is an online exhibition's. */
   exhibition: boolean
+  /**
+   * The badge's colour token (pass 3, V7): the exhibitions' (`exh`) for an
+   * exhibition's project, else the project's own (site-urls.ts `projectTone`).
+   */
+  tone: string | null
 }
 
 /**
@@ -213,7 +229,7 @@ export interface Partner {
   item_count: number
   /** Legacy `portal_display === 'y'` — drives the home page featured strip. */
   featured: boolean
-  /** Languages the partner has a translation in (codes, sorted), as dxa-api's i18n lists them. A mwnf3 museum also has an entry, its own name only, in the other `translations/partners.<lang>.json`. */
+  /** Languages the partner has a translation in (codes, sorted), as dxa-api's i18n lists them: its entries across `translations/partners.<lang>.json`. */
   languages: string[]
   /** Contact persons in legacy order (person 1 first); `[]` for none. */
   contact_persons: PartnerContactPerson[]

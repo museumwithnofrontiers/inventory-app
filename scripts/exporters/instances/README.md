@@ -104,12 +104,28 @@ specification doc. It is prose for humans, read by nothing at export time.
   projects whose items carry legacy's notice under the sheet (`items.json`
   `notice`): Exhibitions on the Map in every gallery but Wall Paintings.
   Absent, no item does.
+- `text_context_ids` — `kind: "exhibition"` only, optional: an ordered list of
+  context UUIDs an item's text may come from after the exhibition's context
+  and its project's. The item takes all its texts from the first of those
+  contexts holding any (never two contexts mixed). The Table Is Set and Arts
+  in Dialogue name the Travels context: legacy read a placed travel
+  monument's text from Travels. Absent, `[]`.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
   `islamicart` exporter reads in place of legacy keys (see
   [`../islamicart/README.md`](../islamicart/README.md)). The other readers of
   a standalone file ignore them.
+- `languages`, `short_description_context_id` — `baroqueart.json` and its
+  mini-site files: `languages` (every Baroque file, required) lists the
+  languages the site offers its interface in, as ISO 639-3 ids, from legacy's
+  own list (`Extras::getglobalLanguages` and each exhibition's `$LNGLIST`:
+  English, plus Italian on Reformation). `short_description_context_id`
+  (`baroqueart.json` only, optional) names the context whose item texts give
+  a record its short description where its own text has none, until the
+  re-import moves every `description2` to the own text's
+  `short_description`. The `baroqueart` exporter reads both in place of a
+  legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
 - `item_scope` — `kind: "standalone"` only, optional, never with
   `project_ids`: the items of a site that is a collection tree (Explore,
   Travels), for the shared rule below. `root_purpose` is the purpose of the
@@ -137,7 +153,9 @@ specification doc. It is prose for humans, read by nothing at export time.
   mwnf3 exhibitions in the file of the site that ships them. Never edit this
   member by hand: the importer's `site-config` command writes it from legacy
   (see `scripts/importer/EXTRA.md`). `logos` is kept as reference data: no
-  exporter reads it yet.
+  exporter reads it. Sharing History's instance files no longer carry
+  `logos` or `new_status`: a mini-site's logos are its own files, and the
+  exhibition list is the site's own configuration (pass 6).
 
 ### Which sites show an item
 
@@ -162,7 +180,7 @@ Publications) shows no item.
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
 `name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`;
-`dxa-exhibition`: the first five plus `languages_enabled` and `project_id`) is rejected by that loader: an instance file is
+`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`
@@ -206,8 +224,9 @@ Fields, all required unless marked:
   (an exhibition's curators, whose logos its home page shows), so the package
   holds their records.
 - `legacy_url` — optional: the site's address on legacy, written into
-  `manifest.site.legacy_url` by the `baroqueart` and `sharinghistory`
-  exporters. The `islamicart` exporter neither reads nor ships it, nor
+  `manifest.site.legacy_url` by the `baroqueart` exporter. The
+  `sharinghistory` exporter no longer reads it and its instance files no
+  longer carry it (pass 6). The `islamicart` exporter neither reads nor ships it, nor
   a `collections` block, and its instance files carry neither (pass 3 of
   its legacy-free export); `legacy-minisite.mjs` may still write them.
 

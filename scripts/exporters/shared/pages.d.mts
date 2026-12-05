@@ -2,6 +2,7 @@
 import type { Query, Site, SiteLink } from './sites.mjs'
 
 export const EXPLORE_SOURCES: string[]
+export const EXHIBITION_PAGE_PARENTS: string[]
 export function sourceRank(key: string | null): number
 export function exploreMonuments(
   members: { location: string; item: string; order: number | null; key: string | null; extra: unknown }[]
@@ -10,5 +11,6 @@ export function resolveItemPages(
   query: Query,
   links: Map<string, SiteLink[]>,
   sites: Site[],
-  parents: Map<string, string | null>
+  parents: Map<string, string | null>,
+  options?: { minisitePages?: boolean }
 ): Promise<Map<string, SiteLink[]>>

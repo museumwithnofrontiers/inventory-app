@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
-import { legacyKeyOrder, siteItemUrl } from '../core/project-homes.js'
+import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
@@ -32,19 +32,16 @@ function creditText(entry: CreditName): string {
 }
 
 // A translation row's credits, per role: the credit table's people in legacy's
-// order, else the row's own credit column, which dxa-api printed when the
-// table had nobody (never the other way round). `credit_names` keeps each
-// person apart for the sites to print; the joined line stays for the others.
-function creditFields(
-  translationId: string,
-  credits: Map<string, CreditName[]>,
-  asWritten: Record<string, string> | null
-): Record<string, unknown> {
+// order. Legacy (dxa-api ObjectsAuthors/MonumentsAuthors, read by dxa-client
+// and exhibitions-client) printed only the authors table, never the row's
+// as-written credit line, so there is no fallback to it (pass 6, N6).
+// `credit_names` keeps each person apart for the sites to print; the joined
+// line stays for the others.
+function creditFields(translationId: string, credits: Map<string, CreditName[]>): Record<string, unknown> {
   const fields: Record<string, unknown> = {}
   const names: Record<string, CreditName[]> = {}
   for (const [role, key] of Object.entries(CREDIT_ROLES)) {
-    let entries = credits.get(`${translationId} ${role}`) ?? []
-    if (!entries.length && asWritten?.[key]?.trim()) entries = [{ name: asWritten[key] }]
+    const entries = credits.get(`${translationId} ${role}`) ?? []
     fields[key] = entries.length ? entries.map(creditText).join(', ') : null
     if (entries.length) names[key] = entries
   }
@@ -405,13 +402,16 @@ export class ItemExporter extends BaseExporter {
       const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
       const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
 
-      // For an EPM-native item the own row IS the EPM row, and its text is the
-      // short description — legacy shows an empty long description there.
-      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const description = ownIsEpm ? null : ownRow.description
-      const shortDescription = epmRow ? epmRow.description : null
-
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
+
+      // The short description is the own text's `short_description` (legacy
+      // description2, restored as `extra.description2`). Until the re-import
+      // of decision A1 (2026-12-05) it was filed as an EPM-context text, and
+      // an EPM-native item's own row held it as its description: both are
+      // still read for data imported before. To drop after the re-import.
+      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
+      const description = ownIsEpm && !extra?.['description2'] ? null : ownRow.description
+      const shortDescription = extra?.['description2'] ?? (epmRow ? epmRow.description : null)
 
       const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {
@@ -457,11 +457,7 @@ export class ItemExporter extends BaseExporter {
         copyright: extra?.['copyright'] ?? null,
         catalogue_holding_link: extra?.['catalogue_holding_link'] ?? null,
         linkcatalogs: extra?.['linkcatalogs'] ?? null,
-        ...creditFields(
-          ownRow.id,
-          credits,
-          (extra?.['credits_as_written'] as unknown as Record<string, string> | undefined) ?? null
-        ),
+        ...creditFields(ownRow.id, credits),
         // The Material(s) / Technique(s) line and the keywords as the record
         // writes them, which legacy prints: one entry each, so the language's
         // own spelling and separators ("؛" in Arabic) survive. The material and
@@ -574,12 +570,9 @@ export class ItemExporter extends BaseExporter {
   /** The configured short-description context, if the database has it (pass 3, A2: by UUID, no legacy key). */
   /**
    * Each item's rank in the gallery viewer's default order, from 0 (pass 3,
-   * V3, as dxa-gallery's `buildSortKeys`): English country name, English
-   * partner name, then legacy's tiebreak, the record's legacy key (numbers as
-   * numbers), cut here at export so the viewer never reads
-   * `backward_compatibility` (the frozen-at-cutover exception
-   * `legacy_paths.json` also makes). A record with no legacy key comes after
-   * the keyed ones, by Display order, internal name and id.
+   * V3): English country name, English partner name, then the item's
+   * Display order, internal name and id. No legacy key breaks a tie
+   * (pass 6, E6a: no exporter orders anything by `backward_compatibility`).
    */
   private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
     const present = (ids: (string | null)[]): string[] =>
@@ -606,7 +599,6 @@ export class ItemExporter extends BaseExporter {
     const ranked = [...items].sort((a, b) =>
       collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id))
       || collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id))
-      || legacyKeyOrder(a.backward_compatibility, b.backward_compatibility)
       || (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
       || plain(a.internal_name, b.internal_name)
       || plain(a.id, b.id)

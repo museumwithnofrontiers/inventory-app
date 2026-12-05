@@ -20,6 +20,7 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     // The primary-project-name lookup (siteNames) and the projects-section
     // title lookup (buildProjectsSection) both join collection_translations,
     // but only the latter starts from `projects p` — check it first.
+    if (sql.includes('FROM collections c')) return rows.sections ?? []
     if (sql.includes('JOIN collection_translations')) return rows.projectTitles ?? []
     if (sql.includes('FROM collection_translations')) return rows.names
     if (sql.includes('FROM projects')) return rows.projects ?? []
@@ -202,5 +203,28 @@ describe('ManifestExporter', () => {
       terms_url: 'https://www.museumwnf.org/about/legal-notice',
       attribution: 'Content © Museum With No Frontiers, used under the MWNF legal notice.',
     })
+  })
+})
+
+describe('ManifestExporter sections', () => {
+  it("names the root of each tree the site shows, by the product's own words", async () => {
+    const context = contextWith({
+      languages: [],
+      itemLanguages: [],
+      names: [],
+      sections: [
+        { id: 'hb-root', purpose: 'historical-background-root' },
+        { id: 'ex-root', purpose: 'exhibitions-root' },
+      ],
+    })
+    const exporter = new ManifestExporter(context)
+    const written: unknown[] = []
+    vi.spyOn(exporter as unknown as { writeJson: (f: string, d: unknown) => Promise<void> }, 'writeJson').mockImplementation(
+      async (_file, data) => {
+        written.push(data)
+      }
+    )
+    await exporter.export()
+    expect((written[0] as { sections: unknown }).sections).toEqual({ exhibitions: 'ex-root', historical_background: 'hb-root' })
   })
 })

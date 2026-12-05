@@ -109,12 +109,11 @@ export abstract class BaseExporter {
   }
 
   /**
-   * The audio and video legacy linked to an exhibition (theme 0) or to a theme
-   * (`exhibition_audio`/`exhibition_video` assigned by `theme_audio`/
-   * `theme_video`), which the importer files as the collection's links (M16 F3) under
-   * `mwnf3_thematic_gallery:theme_<audio|video>:<media>:<gallery>:<theme>`.
-   * Per collection, in item media's shape, in legacy's order: its API listed
-   * each kind by the media's legacy id.
+   * The audio and video of an exhibition (legacy's theme 0) or of a theme:
+   * the collection's links of type `audio` or `video` (M16 F3) that carry no
+   * reading-list category (those are related content), in their Display
+   * order, then by id (pass 6: chosen by type, never by a legacy key).
+   * Per collection, in item media's shape.
    */
   protected async loadThemeMedia(
     collectionIds: string[],
@@ -129,22 +128,15 @@ export abstract class BaseExporter {
       title: string | null
       description: string | null
       url: string
-      backward_compatibility: string | null
     }>(
-      `SELECT linkable_id AS collection_id, language_id, type, title, description, url, backward_compatibility
+      `SELECT linkable_id AS collection_id, language_id, type, title, description, url
        FROM links
        WHERE linkable_type = 'collection'
          AND linkable_id IN (${this.placeholders(collectionIds.length)})
-         AND backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:theme\\_%'
-       ORDER BY collection_id, type, backward_compatibility`,
+         AND type IN ('audio', 'video')
+         AND category IS NULL
+       ORDER BY linkable_id, display_order IS NULL, display_order, id`,
       collectionIds
-    )
-    const legacyId = (key: string | null): number => Number((key ?? '').split(':')[2] ?? 0)
-    rows.sort(
-      (a, b) =>
-        a.collection_id.localeCompare(b.collection_id) ||
-        a.type.localeCompare(b.type) ||
-        legacyId(a.backward_compatibility) - legacyId(b.backward_compatibility)
     )
     for (const row of rows) {
       const entry = {

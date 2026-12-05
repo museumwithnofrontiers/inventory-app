@@ -7,3 +7,7 @@ export function visitInformationSelect(alias: string, ownerColumn: 'item_id' | '
 export function withVisitInformation(extra: unknown, row: Record<string, unknown>): unknown
 
 export function restoreVisitInformation<T extends { extra?: unknown }>(rows: T[]): T[]
+
+export const VISIT_INFORMATION_FIELDS: readonly string[]
+
+export function visitInformationFields(row: Record<string, unknown>): Record<string, string>

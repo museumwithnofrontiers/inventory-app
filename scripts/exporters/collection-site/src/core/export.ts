@@ -84,10 +84,6 @@ export const ITEM_TEXT_COLUMNS = [
   'text_copy_editor_id',
   'translator_id',
   'translation_copy_editor_id',
-  'author_credit',
-  'copy_editor_credit',
-  'translator_credit',
-  'translation_copy_editor_credit',
 ] as const
 
 const COLLECTION_TEXT_COLUMNS = ['title', 'subtitle', 'description', 'introduction', 'quote', 'cover_caption', 'duration', 'url'] as const

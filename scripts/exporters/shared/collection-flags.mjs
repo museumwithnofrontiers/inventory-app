@@ -17,6 +17,11 @@
  * A key the translation still holds (one the importer left, reported) is left
  * as it is.
  *
+ * Pass 6 (shared): the model-based output is no flag at all. An exporter
+ * leaves draft collections out (`drafts.mjs`, Inventory Principles) and ships
+ * neither key; a family drops its `restoreCollectionFlags` call when its site
+ * no longer reads them.
+ *
  * Types are in `collection-flags.d.mts`.
  */
 

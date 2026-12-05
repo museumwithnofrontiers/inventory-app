@@ -144,6 +144,8 @@ import {
   ThgGalleryShMonumentImporter,
   ThgGalleryTravelMonumentImporter,
   ThgGalleryExploreMonumentImporter,
+  ThgGalleryPlacementOrderImporter,
+  ThgGalleryCoverItemImporter,
   ThgGalleryNativeProjectImporter,
   ProjectCleanupImporter,
   PartnerMonumentLinker,
@@ -168,6 +170,7 @@ import {
   PartnerColumnsImporter,
   CollectionItemTranslationsImporter,
   CollectionItemExploreMonumentsImporter,
+  ExploreMonumentStructuresImporter,
   PictureCreditsImporter,
   ImageTextsImporter,
   CollectionRelationsImporter,
@@ -195,6 +198,7 @@ import {
   Mwnf3ExhibitionImporter,
   Mwnf3ExhibitionTranslationImporter,
   Mwnf3ExhibitionItemImporter,
+  Mwnf3ExhibitionImageImporter,
   ShNationalContextImporter,
   ShBibliographyHbImporter,
 } from '../importers/index.js';
@@ -461,7 +465,7 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     key: 'sh-exhibition-image',
     name: 'SH Exhibition Images',
     description:
-      'Import the home image, thumbnail, portal image and partner logos of SH exhibitions',
+      'Import the home image, thumbnail and portal image of SH exhibitions',
     importerClass: ShExhibitionImageImporter,
     dependencies: ['sh-exhibition', 'language'],
   },
@@ -550,6 +554,13 @@ const ALL_IMPORTERS: ImporterConfig[] = [
       'monument-detail',
       'monument-detail-picture',
     ],
+  },
+  {
+    key: 'mwnf3-exhibition-image',
+    name: 'MWNF3 Exhibition Images',
+    description: 'Import the portal image of mwnf3 exhibitions as a collection image',
+    importerClass: Mwnf3ExhibitionImageImporter,
+    dependencies: ['mwnf3-exhibition', 'language'],
   },
   // Phase 4: Glossary
   {
@@ -1047,6 +1058,28 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     importerClass: ThgGalleryExploreMonumentImporter,
     dependencies: ['thg-gallery', 'explore-monument'],
   },
+  {
+    key: 'thg-gallery-placement-order',
+    name: 'THG Gallery Placement Order',
+    description: "Set each gallery placement's display_order to legacy's record order (pass 6)",
+    importerClass: ThgGalleryPlacementOrderImporter,
+    dependencies: [
+      'thg-gallery-native-project',
+      'thg-gallery-mwnf3-object',
+      'thg-gallery-mwnf3-monument',
+      'thg-gallery-sh-object',
+      'thg-gallery-sh-monument',
+      'thg-gallery-travel-monument',
+      'thg-gallery-explore-monument',
+    ],
+  },
+  {
+    key: 'thg-gallery-cover-item',
+    name: 'THG Gallery Cover Items',
+    description: "Set each gallery's cover_item_id to its legacy banner item (pass 6)",
+    importerClass: ThgGalleryCoverItemImporter,
+    dependencies: ['thg-gallery', 'object', 'monument', 'sh-object', 'sh-monument'],
+  },
   // Phase 11: Collection Media (needs THG theme collections)
   {
     key: 'collection-media',
@@ -1312,6 +1345,15 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     runsLast: true,
   },
   {
+    key: 'explore-monument-structures',
+    name: 'Explore Monument Structures',
+    description:
+      "Write each Explore monument's position onto its item (where it has none and the monuments agree), its museum as the item's partner (where it has none) and the item as the museum's building (partners.monument_item_id, where empty), from the placements' Explore monuments (Explore pass 6, D1)",
+    importerClass: ExploreMonumentStructuresImporter,
+    // Reads the rows collection-item-explore-monuments writes.
+    runsLast: true,
+  },
+  {
     key: 'picture-credits',
     name: 'Picture Credits',
     description:
@@ -1444,7 +1486,7 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     key: 'project-shell-cleanup',
     name: 'Project Shell Cleanup',
     description:
-      "Remove the root collection and context of every deleted project when nothing refers to them any more, after every other step (M16 J1, #2708)",
+      'Remove the root collection and context of every deleted project when nothing refers to them any more, after every other step (M16 J1, #2708)',
     importerClass: ProjectShellCleanupImporter,
     // Must follow project-cleanup and every step that could still write to a
     // project's collection or context.
@@ -2288,7 +2330,9 @@ program
     try {
       await legacyDb.connect();
       const built = await buildSiteConfiguration(legacyDb, logger);
-      console.log(chalk.green(`✓ Built the site configuration of ${built.records.size} collection(s)`));
+      console.log(
+        chalk.green(`✓ Built the site configuration of ${built.records.size} collection(s)`)
+      );
 
       if (options.check) {
         const newDb = await createNewDbConnection();
@@ -2310,7 +2354,11 @@ program
         }
       } else {
         const changed = writeSiteConfiguration(built, resolve(process.cwd(), options.instances));
-        console.log(chalk.green(`✓ ${changed.length} instance file(s) changed: ${changed.join(', ') || 'none'}`));
+        console.log(
+          chalk.green(
+            `✓ ${changed.length} instance file(s) changed: ${changed.join(', ') || 'none'}`
+          )
+        );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

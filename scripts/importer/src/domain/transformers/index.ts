@@ -38,11 +38,9 @@ export {
   transformObjectTranslation,
   extractObjectTags,
   parseTagString,
-  planTranslations,
   type TransformedObject,
   type TransformedObjectTranslation,
   type ExtractedTags,
-  type TranslationPlan,
 } from './object-transformer.js';
 
 export {
@@ -50,11 +48,9 @@ export {
   transformMonument,
   transformMonumentTranslation,
   extractMonumentTags,
-  planMonumentTranslations,
   type TransformedMonument,
   type TransformedMonumentTranslation,
   type ExtractedMonumentTags,
-  type MonumentTranslationPlan,
 } from './monument-transformer.js';
 
 export {

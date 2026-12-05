@@ -1,9 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
-import { collectionColumnFields, collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
+import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
 import { mysqlJsonOrder } from '../../../shared/credits.mjs'
-import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
-import { restoreSiteTranslations } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer, rekeyIfMap, rekeyLanguages, rekeyNested } from '../core/language-keys.js'
 import { loadMinisiteInstances } from '../minisite/instance.js'
 import { BaseExporter } from './base-exporter.js'
@@ -89,6 +87,19 @@ interface CollectionImageRow {
   extra: unknown
 }
 
+/** One text of a collection image (`image_translations`): its caption and the history pages' picture lines. */
+interface CollectionImageTextRow {
+  image_id: string
+  language_id: string
+  caption: string | null
+  name: string | null
+  date: string | null
+  museum: string | null
+  location: string | null
+}
+
+const IMAGE_TEXT_FIELDS = ['caption', 'name', 'date', 'museum', 'location'] as const
+
 interface CollectionImageTypeRow {
   collection_image_id: string
   type: string
@@ -148,23 +159,21 @@ export class CollectionExporter extends BaseExporter {
     const languageKey = languageKeyer(langCodeMap)
 
     const modelColumns = new Map<string, Record<string, unknown>>()
-    const [allTranslations, images, imageTypes, itemLinks] = await Promise.all([
+    const [allTranslations, images, imageTypes, imageTexts, itemLinks] = await Promise.all([
       this.db.query<CollectionTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
-         ${collectionColumnsSelect('collection_translations')}
+         ${collectionColumnFieldsSelect('collection_translations')}
          FROM collection_translations
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id`,
         collectionIds
       ).then(rows => {
-        // The columns under their own names too, before the shared helper
-        // moves them back under their legacy keys in `extra` (pass 3).
+        // The text columns under their own names (pass 3); nothing is put
+        // back under a legacy key in `extra` (pass 6, N8/N9).
         for (const row of rows) modelColumns.set(translationKey(row), collectionColumnFields(row as unknown as Record<string, unknown>))
-        return restoreCollectionColumns(rows)
-      })
-        .then(restoreSiteTranslations)
-        .then(rows => restoreCollectionFlags((sql, params) => this.db.query(sql, params), rows)),
+        return rows
+      }),
       this.db.query<CollectionImageRow>(
         `SELECT id, collection_id, path, alt_text, display_order, extra
          FROM collection_images
@@ -182,6 +191,16 @@ export class CollectionExporter extends BaseExporter {
          JOIN collection_images ci ON ci.id = cit.collection_image_id
          WHERE ci.collection_id IN (${colPh}) AND t.category = 'image-type'
          ORDER BY cit.collection_image_id, t.internal_name`,
+        collectionIds
+      ),
+      // Each image's own texts (pass 6, N8): its caption and the history
+      // pages' picture lines, by the image's id.
+      this.db.query<CollectionImageTextRow>(
+        `SELECT it.image_id, it.language_id, it.caption, it.name, it.date, it.museum, it.location
+         FROM image_translations it
+         JOIN collection_images ci ON it.image_type = 'collection_image' AND it.image_id = ci.id
+         WHERE ci.collection_id IN (${colPh})
+         ORDER BY it.image_id, it.language_id`,
         collectionIds
       ),
       // Items in these collections from the project. An exhibition, theme or
@@ -278,13 +297,14 @@ export class CollectionExporter extends BaseExporter {
 
     // collection_id -> images[]
     const typeOf = new Map(imageTypes.map(row => [row.collection_image_id, row.type]))
+    const textsOf = imageTextsById(imageTexts, langCodeMap)
     const imageMap = new Map<string, ReturnType<typeof buildCollectionImageEntry>[]>()
     for (const img of images) {
       if (minisite.has(img.collection_id) || hidden.has(img.collection_id)) continue
       if (!imageMap.has(img.collection_id)) imageMap.set(img.collection_id, [])
       imageMap
         .get(img.collection_id)!
-        .push(buildCollectionImageEntry(img, typeOf.get(img.id) ?? null, this.imageUrl(img.path)))
+        .push(buildCollectionImageEntry(img, typeOf.get(img.id) ?? null, this.imageUrl(img.path), textsOf.get(img.id)))
     }
 
     // collection_id -> items[]
@@ -434,16 +454,45 @@ export function barePlacements(
  * `extra.link`). Exported for unit tests.
  */
 export function buildCollectionImageEntry(
-  img: Pick<CollectionImageRow, 'alt_text' | 'display_order' | 'extra'>,
+  img: Pick<CollectionImageRow, 'id' | 'alt_text' | 'display_order' | 'extra'>,
   type: string | null,
-  url: string
-): { url: string; alt_text: string | null; display_order: number; type?: string } {
+  url: string,
+  texts?: Record<string, Record<string, string>>
+): { id: string; url: string; alt_text: string | null; display_order: number; type?: string; texts?: Record<string, Record<string, string>> } {
   return {
+    id: img.id,
     url,
     alt_text: img.alt_text,
     display_order: img.display_order,
     ...(type ? { type } : {}),
+    ...(texts && Object.keys(texts).length > 0 ? { texts } : {}),
   }
+}
+
+/**
+ * Each collection image's texts by its id: `{ <language code>: { caption,
+ * name, date, museum, location } }`, only the fields that hold a text, only
+ * the languages the package ships (pass 6, N8: in place of the captions the
+ * shared helper rebuilt by legacy key). Exported for unit tests.
+ */
+export function imageTextsById(
+  rows: CollectionImageTextRow[],
+  langCodeMap: ReadonlyMap<string, string>
+): Map<string, Record<string, Record<string, string>>> {
+  const out = new Map<string, Record<string, Record<string, string>>>()
+  for (const row of rows) {
+    const code = langCodeMap.get(row.language_id)
+    if (!code) continue
+    const fields: Record<string, string> = {}
+    for (const field of IMAGE_TEXT_FIELDS) {
+      const value = row[field]
+      if (typeof value === 'string' && value.trim()) fields[field] = value
+    }
+    if (Object.keys(fields).length === 0) continue
+    if (!out.has(row.image_id)) out.set(row.image_id, {})
+    out.get(row.image_id)![code] = fields
+  }
+  return out
 }
 
 /**

@@ -18,8 +18,10 @@
  * - mwnf3_thematic_gallery.thg_gallery (extra fields)
  *
  * New schema:
- * - collection_translations (id, collection_id, language_id, context_id, title, description,
- *                             extra, backward_compatibility)
+ * - collection_translations (id, collection_id, language_id, context_id, title,
+ *                             subtitle ← subtitle, quote ← heading, introduction ← about,
+ *                             cover_caption ← exh_img_caption, backward_compatibility);
+ *   `description` stays empty, nothing is joined (MERGE.md).
  *
  * Note: Base gallery/exhibition titles come from thg_gallery_lang (ThgGalleryLangImporter).
  *       This importer handles only exhibition-specific enrichment from exhibition_i18n.
@@ -199,21 +201,31 @@ export class ThgGalleryTranslationImporter extends BaseImporter implements SiteC
             continue;
           }
 
-          // Build title (use title or fallback)
-          const title = legacy.title || `Gallery ${legacy.gallery_id}`;
+          // No title, no text of its own: ThgGalleryLangImporter, which runs
+          // next, writes the row from thg_gallery_lang. Nothing is invented.
+          if (!legacy.title) {
+            result.warnings = result.warnings || [];
+            result.warnings.push(
+              `Gallery ${legacy.gallery_id} (${legacy.language_id}): exhibition_i18n has no title, left to thg_gallery_lang`
+            );
+            result.skipped++;
+            this.showSkipped();
+            continue;
+          }
+          const title = legacy.title;
 
-          // Build description from subtitle, heading, and about
-          const descriptionParts: string[] = [];
-          if (legacy.subtitle) {
-            descriptionParts.push(legacy.subtitle);
-          }
-          if (legacy.heading) {
-            descriptionParts.push(legacy.heading);
-          }
-          if (legacy.about) {
-            descriptionParts.push(legacy.about);
-          }
-          const description = descriptionParts.join('\n\n') || null;
+          // Each legacy text goes to its own column, as written (Legacy Import:
+          // no field merged into another). The same columns collection-site
+          // reads for an exhibition: subtitle under the title, the banner
+          // headline as the quote, the About body as the introduction, the
+          // banner picture's caption as the cover caption. The description
+          // stays empty: legacy has no such text for an exhibition.
+          const texts = {
+            subtitle: legacy.subtitle || null,
+            quote: legacy.heading || null,
+            introduction: legacy.about || null,
+            cover_caption: legacy.exh_img_caption || null,
+          };
 
           // Collect sample
           this.collectSample(
@@ -239,7 +251,8 @@ export class ThgGalleryTranslationImporter extends BaseImporter implements SiteC
             language_id: languageId,
             context_id: contextId,
             title: title,
-            description: description,
+            ...texts,
+            description: null,
             // The exhibition's settings are site configuration (M16 E4b).
             extra: null,
             backward_compatibility: backwardCompat,
@@ -332,14 +345,10 @@ export class ThgGalleryTranslationImporter extends BaseImporter implements SiteC
     // exhibition_i18n optional fields
     const exhibitionExtra: Record<string, unknown> = {};
     if (i18n.enabled) exhibitionExtra.enabled = i18n.enabled;
-    // subtitle / heading / about are ALSO joined into `description` above, for
-    // the general-purpose "one body of text" consumers. That join is lossy and
-    // cannot be undone — `about` contains the same blank-line separator the
-    // join uses — so the three are preserved individually here as well. The
-    // exhibition sheet renders them in three different places (sub-title under
-    // the title, headline in the banner, about on its own page), and an
-    // exhibition data package has no other way to tell them apart.
-    // See museumwithnofrontiers/inventory-app#1546.
+    // subtitle / heading / about / exh_img_caption are written to their own
+    // columns above (subtitle, quote, introduction, cover_caption). They stay
+    // here too until the dxa-exhibition exporter reads the columns and the
+    // instance files drop them (inventory-app#1546; pass 6, D1).
     if (i18n.subtitle) exhibitionExtra.subtitle = i18n.subtitle;
     if (i18n.heading) exhibitionExtra.heading = i18n.heading;
     if (i18n.about) exhibitionExtra.about = i18n.about;

@@ -76,6 +76,20 @@ import type { CollectionItemTranslationColumns } from '../utils/collection-item-
 import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
 
 /**
+ * One Explore monument row of a placement (M16 C4), with the placed item and
+ * the row's museums in legacy's order (Explore pass 6, D1).
+ */
+export interface ExploreMonumentStructureRow {
+  item_id: string;
+  /** The row's Explore monument key, `mwnf3_explore:monument:<id>`. */
+  monument_key: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  map_zoom: number | null;
+  partner_ids: string[];
+}
+
+/**
  * What the project-shell cleanup removed, and the shells it kept with what
  * still refers to them (M16 J1, #2708).
  */
@@ -1082,6 +1096,35 @@ export interface IWriteStrategy {
   ): Promise<void>;
 
   /**
+   * Every placement's Explore monument rows (M16 C4) with their placed item
+   * and museums, in placement and position order (Explore pass 6, D1).
+   */
+  findExploreMonumentStructureRows(): Promise<ExploreMonumentStructureRow[]>;
+
+  /** Set an item's coordinates and zoom where it has no coordinates; the rows changed. */
+  setItemPositionIfUnset(
+    itemId: string,
+    latitude: number,
+    longitude: number,
+    mapZoom: number | null
+  ): Promise<number>;
+
+  /** Set an item's partner where it has none; the rows changed. */
+  setItemPartnerIdIfUnset(itemId: string, partnerId: string): Promise<number>;
+
+  /** Set a partner's `monument_item_id` where it has none; the rows changed. */
+  setPartnerMonumentItemIdIfUnset(partnerId: string, itemId: string): Promise<number>;
+
+  /** Each of these partners' `monument_item_id`, where it has one. */
+  findPartnerMonumentItemIds(partnerIds: string[]): Promise<Map<string, string>>;
+
+  /**
+   * Write an item-to-item link unless one already joins the two items in
+   * that context (or has that legacy key); the rows written (Explore pass 6, D1).
+   */
+  writeItemItemLinkIfAbsent(data: ItemItemLinkData): Promise<number>;
+
+  /**
    * Read the extra JSON from a collection_item pivot row.
    * Returns null if no matching row or if extra is null.
    */
@@ -1101,6 +1144,29 @@ export interface IWriteStrategy {
    * null for both).
    */
   collectionItemPivotExists(collectionId: string, itemId: string): Promise<boolean>;
+
+  /**
+   * The objects and monuments placed directly in a collection, with their
+   * legacy keys: what the gallery placement-order step ranks.
+   */
+  findCollectionItemKeys(
+    collectionId: string
+  ): Promise<Array<{ item_id: string; backward_compatibility: string | null }>>;
+
+  /** The ids of a collection's direct children of one type, by id. */
+  findChildCollectionIds(parentId: string, type: string): Promise<string[]>;
+
+  /**
+   * Set a collection's `cover_item_id` (pass 6, D1: a gallery's banner item).
+   */
+  setCollectionCoverItem(collectionId: string, itemId: string): Promise<void>;
+
+  /** Set one placement's display_order. */
+  setCollectionItemDisplayOrder(
+    collectionId: string,
+    itemId: string,
+    displayOrder: number
+  ): Promise<void>;
 
   /**
    * Read the extra JSON from a collection_images row.

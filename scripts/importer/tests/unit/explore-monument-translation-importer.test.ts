@@ -163,6 +163,31 @@ describe('ExploreMonumentTranslationImporter', () => {
     expect(result.imported).toBe(1);
   });
 
+  it('links a plain prepared_by as the author and keeps it as written in extra', async () => {
+    const baseQuery = queryMock.getMockImplementation() as (sql: string) => Promise<unknown>;
+    queryMock.mockImplementation(async (sql: string) => {
+      const rows = (await baseQuery(sql)) as Array<Record<string, unknown>>;
+      return sql.includes('FROM mwnf3_explore.exploremonumentext')
+        ? rows.map((row) => ({ ...row, prepared_by: 'Yusuf Natsheh' }))
+        : rows;
+    });
+    (strategy as unknown as Record<string, unknown>).findAuthorByName = vi
+      .fn()
+      .mockResolvedValue('author-uuid');
+
+    const importer = new ExploreMonumentTranslationImporter(context);
+    const result = await importer.import();
+
+    expect(writeItemTranslationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        item_id: 'canonical-travel-item-uuid',
+        author_id: 'author-uuid',
+        extra: JSON.stringify({ prepared_by: 'Yusuf Natsheh' }),
+      })
+    );
+    expect(result.success).toBe(true);
+  });
+
   describe('when the translation row already exists', () => {
     beforeEach(() => {
       // writeItemTranslation is a plain INSERT — a second run must not call
@@ -266,7 +291,7 @@ describe('ExploreMonumentTranslationImporter', () => {
       expect(result.imported).toBe(1);
     });
 
-    it('reads and writes only this context — the resolved item can carry a sibling context\'s row for the same language', async () => {
+    it("reads and writes only this context — the resolved item can carry a sibling context's row for the same language", async () => {
       // The same item+language can have a second row under a different
       // context (e.g. a monument's own project context) — reading/writing
       // by (item, language) alone, without the context, would read that
@@ -318,11 +343,7 @@ describe('ExploreMonumentTranslationImporter', () => {
     // candidate gets its own write attempt.
     beforeEach(() => {
       tracker.set('mwnf3:monuments:BAR:at:Mon5:9', 'vm-candidate-item-uuid', 'item');
-      tracker.set(
-        'mwnf3_travels:monument:IAM:pt:2:I:1:c',
-        'travels-candidate-item-uuid',
-        'item'
-      );
+      tracker.set('mwnf3_travels:monument:IAM:pt:2:I:1:c', 'travels-candidate-item-uuid', 'item');
 
       queryMock.mockImplementation(async (sql: string) => {
         if (sql.includes('FROM mwnf3_explore.exploremonumentext')) {

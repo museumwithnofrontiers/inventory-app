@@ -19,6 +19,14 @@ export function minisiteLanguages(
   )
 }
 
+/** The main site's trees: the product's name for each, and the purpose of its root collection. */
+const SECTION_PURPOSES: readonly (readonly [string, string])[] = [
+  ['exhibitions', 'exhibitions-root'],
+  ['historical_profiles', 'historical-profiles-root'],
+  ['historical_background', 'historical-background-root'],
+  ['topics', 'topics-root'],
+]
+
 interface LanguageNameRow {
   language_id: string
   name: string
@@ -90,6 +98,8 @@ export class ManifestExporter extends BaseExporter {
             languages: await this.siteLanguages(),
             names: await this.siteNames(),
           },
+      // The main site's trees, by the product's own names (N7, pass 6).
+      ...(this.context.scope ? {} : { sections: await this.sections() }),
       languages: langRows.map(r => r.code),
       // Every project referenced by anything this package ships — for a
       // project-scoped exporter that is exactly the exported project(s)
@@ -131,9 +141,79 @@ export class ManifestExporter extends BaseExporter {
   }
 
   /**
+   * The roots of the trees the main site shows, under the product's own
+   * names, so that the site finds them by id and never by the inventory's
+   * `purpose` codes (N7, pass 6): the collection of each purpose in the
+   * project's context. A tree the project has none of is left out.
+   */
+  private async sections(): Promise<Record<string, string>> {
+    if (this.projectIds.length === 0) return {}
+    const ph = this.placeholders(this.projectIds.length)
+    const rows = await this.db.query<{ id: string; purpose: string }>(
+      `SELECT c.id, c.purpose
+       FROM collections c
+       JOIN projects p ON p.context_id = c.context_id
+       WHERE p.id IN (${ph}) AND c.purpose IN (${this.placeholders(SECTION_PURPOSES.length)})
+       ORDER BY c.purpose, c.id`,
+      [...this.projectIds, ...SECTION_PURPOSES.map(([, purpose]) => purpose)]
+    )
+    const out: Record<string, string> = {}
+    for (const [name, purpose] of SECTION_PURPOSES) {
+      const row = rows.find(r => r.purpose === purpose)
+      if (row) out[name] = row.id
+    }
+    return out
+  }
+
+  /**
+   * The parent site's Historical Profiles, which a mini-site's menu lists
+   * (N3, pass 6; was a frozen list in each site's minisite.json): each
+   * country profile under the profiles' root, in its order, with its first
+   * page and its country's name in each language it has one in. The
+   * mini-site sorts them by the name it shows and builds the address on the
+   * parent site.
+   */
+  private async historicalProfiles(): Promise<
+    { country_id: string; collection_id: string; page_id: string | null; names: Record<string, string> }[]
+  > {
+    const root = (await this.sections())['historical_profiles']
+    if (!root) return []
+    const records = await this.db.query<{ id: string; country_id: string }>(
+      `SELECT id, country_id FROM collections
+       WHERE parent_id = ? AND country_id IS NOT NULL AND draft = 0
+       ORDER BY display_order IS NULL, display_order, internal_name, id`,
+      [root]
+    )
+    if (records.length === 0) return []
+    const ids = records.map(r => r.id)
+    const pages = await this.db.query<{ id: string; parent_id: string }>(
+      `SELECT id, parent_id FROM collections
+       WHERE parent_id IN (${this.placeholders(ids.length)}) AND draft = 0
+       ORDER BY parent_id, display_order IS NULL, display_order, internal_name, id`,
+      ids
+    )
+    const countryIds = [...new Set(records.map(r => r.country_id))]
+    const names = await this.db.query<{ country_id: string; code: string; name: string | null }>(
+      `SELECT ct.country_id, ${isoLanguageSql('ct.language_id')} AS code, ct.name
+       FROM country_translations ct
+       WHERE ct.country_id IN (${this.placeholders(countryIds.length)}) AND ${isoLanguageSql('ct.language_id')} IS NOT NULL
+       ORDER BY ct.country_id, code`,
+      countryIds
+    )
+    return records.map(record => ({
+      country_id: record.country_id,
+      collection_id: record.id,
+      page_id: pages.find(p => p.parent_id === record.id)?.id ?? null,
+      names: Object.fromEntries(
+        names.filter(n => n.country_id === record.country_id && n.name?.trim()).map(n => [n.code, n.name as string])
+      ),
+    }))
+  }
+
+  /**
    * A mini-site's `site`: its key, the languages it is shown in, its name per
-   * language, the collection it is, its legacy address, and the site that
-   * carried it on legacy, named. It is shown in a language only when every
+   * language, the collection it is, and its parent site, named, with the
+   * parent's Historical Profiles. It is shown in a language only when every
    * page of the exhibition has a title in it: Sharing History's exhibitions
    * hold a few titles in other languages, but their themes are in English
    * only, and legacy showed them in English.
@@ -143,8 +223,11 @@ export class ManifestExporter extends BaseExporter {
     languages: { code: string; label: string }[]
     names: Record<string, string>
     root_collection_id: string
-    legacy_url: string | null
-    parent: { key: string; names: Record<string, string> }
+    parent: {
+      key: string
+      names: Record<string, string>
+      profiles: { country_id: string; collection_id: string; page_id: string | null; names: Record<string, string> }[]
+    }
   }> {
     const rows = await this.db.query<LanguageNameRow & { code: string; collection_id: string; title: string | null }>(
       `SELECT ct.collection_id, l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name, ct.title
@@ -165,8 +248,7 @@ export class ManifestExporter extends BaseExporter {
       languages: root.map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() })),
       names: Object.fromEntries(root.map(row => [row.code, row.title as string])),
       root_collection_id: scope.rootCollectionId,
-      legacy_url: scope.legacyUrl,
-      parent: { key: scope.parentKey, names: await this.siteNames() },
+      parent: { key: scope.parentKey, names: await this.siteNames(), profiles: await this.historicalProfiles() },
     }
   }
 

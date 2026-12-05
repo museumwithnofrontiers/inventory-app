@@ -41,6 +41,7 @@ describe('mini-site exhibitions in the parent package', () => {
           parent,
           collection_id: id,
           package_name: `@museumwnf/${slug}-data`,
+          languages: ['eng'],
         })
       )
     instance('baroqueart-absolutism', 'baroqueart', '00000000-0000-4000-8000-000000000001')

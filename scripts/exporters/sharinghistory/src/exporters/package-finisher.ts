@@ -2,6 +2,11 @@ import { existsSync, readdirSync, readFileSync } from 'fs'
 import { resolve } from 'path'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { loadSites } from '../../../shared/sites.mjs'
+import { minisiteOrigins } from '../../../shared/minisite-links.mjs'
+
+/** The main site's slug, the `parent` of every Sharing History mini-site instance. */
+const SITE_SLUG = 'sharinghistory'
 
 /**
  * The package's ready-made fields (pass 3): what the site used to work out
@@ -10,20 +15,25 @@ import { BaseExporter } from './base-exporter.js'
  * Field names and shapes are listed in the package spec (README, "Ready-made
  * fields").
  *
- * - items.json: `on_display_in` (W13).
+ * - items.json: `on_display_in` (W13), each place with its mini-site `url`
+ *   (W7, pass 6).
  * - translations/items.<lang>.json: the display lines `tile_dates`,
  *   `location_line`, `place_line`, `holder_line`, `caption_place` (W20, W26).
- * - collections.json: `level` and `children` of the exhibition tree (W12).
- * - translations/collections.<lang>.json: a National Context page's `title`,
- *   its country's name (W23).
+ * - collections.json: `level` and `children` of the exhibition tree (W12),
+ *   and each node's `url` on its exhibition's mini-site (W7, pass 6).
  * - translations/{countries,partners,collections}.<lang>.json: `sort_key`,
  *   the rank of the name in that language (W14).
- * - countries.json `has_timeline`; timelines.json `kind`,
- *   `gallery_collection_id`; timeline_events.json `sort_key`, `pictures`;
- *   translations/timeline_events.<lang>.json `date_label`,
- *   `picture_captions` (W17).
+ * - countries.json `has_timeline` and `timeline_bibliography` (N2, pass 6);
+ *   timelines.json `kind`, `gallery_collection_id`; timeline_events.json
+ *   `sort_key`, `pictures`; translations/timeline_events.<lang>.json
+ *   `date_label`, `picture_captions` (W17).
  * - partners.json `listed`, `items_kind` (W15).
  * - A mini-site's collections.json: `slots` (W16).
+ *
+ * The finisher reshapes and never invents a text (inventory principles, "The
+ * exporters serve products"): a part a record lacks in a language is left
+ * out, never filled from English, from another record or from an internal
+ * name. The site falls back by whole record at runtime (pass 6, N5).
  */
 export class PackageFinisher extends BaseExporter {
   getName(): string {
@@ -34,7 +44,10 @@ export class PackageFinisher extends BaseExporter {
     this.logger.info('Adding the ready-made fields...')
     const files = new PackageFiles(this.context.outputDir)
     const pkg = files.load()
-    finishPackage(pkg, { minisite: Boolean(this.context.scope) })
+    const minisite = Boolean(this.context.scope)
+    // Each exhibition's mini-site, by its collection id → origin, from the instance files.
+    const origins = minisite ? new Map<string, string>() : minisiteOrigins(loadSites(), SITE_SLUG)
+    finishPackage(pkg, { minisite, origins })
     for (const [name, data] of files.changed(pkg)) await this.writeJson(name, data)
     this.logger.success('Ready-made fields added')
     return { file: 'ready-made fields', count: pkg.items.length }
@@ -52,6 +65,8 @@ export interface PackageData {
   partners: Rec[]
   timelines: Rec[]
   events: Rec[]
+  /** languages.json: each language's inventory `id` and its `code`. */
+  languages?: Rec[]
   /** translations[entity][lang] = { id: fields } */
   translations: Record<string, Record<string, Texts>>
 }
@@ -90,6 +105,7 @@ class PackageFiles {
       partners: list('partners.json'),
       timelines: list('timelines.json'),
       events: list('timeline_events.json'),
+      languages: list('languages.json'),
       translations,
     }
   }
@@ -114,15 +130,17 @@ class PackageFiles {
 }
 
 /** Adds every ready-made field to `pkg`, in place. */
-export function finishPackage(pkg: PackageData, { minisite = false }: { minisite?: boolean } = {}): void {
+export function finishPackage(
+  pkg: PackageData,
+  { minisite = false, origins = new Map() }: { minisite?: boolean; origins?: ReadonlyMap<string, string> } = {}
+): void {
   addDisplayLines(pkg)
   if (minisite) {
     addSlots(pkg.collections)
     return
   }
   addExhibitionTree(pkg)
-  addNationalContextTitles(pkg)
-  addOnDisplayIn(pkg)
+  addOnDisplayIn(pkg, origins)
   addNameRanks(pkg)
   addTimelineFields(pkg)
   addPartnerFields(pkg)
@@ -164,20 +182,16 @@ export function foldedCompare(a: string, b: string): number {
   return x < y ? -1 : x > y ? 1 : 0
 }
 
-/** A record's text in `lang`, else its English one, as the site's `tr` reads it. */
+/** A record's text in `lang` only: no other language stands in for it. */
 function textOf(pkg: PackageData, entity: string, id: unknown, lang: string): Rec {
-  const key = String(id ?? '')
-  return pkg.translations[entity]?.[lang]?.[key] ?? pkg.translations[entity]?.['en']?.[key] ?? {}
+  return pkg.translations[entity]?.[lang]?.[String(id ?? '')] ?? {}
 }
 
-/** A record's name in `lang` (English fallback), else its internal name: the site's `labelOf`. */
-function labelOf(pkg: PackageData, entity: 'countries' | 'partners' | 'items', id: unknown, lang: string): string {
+/** A record's name in `lang` as plain text; '' when it has none in that language. */
+function nameIn(pkg: PackageData, entity: 'countries' | 'partners' | 'items', id: unknown, lang: string): string {
   if (!id) return ''
   const name = textOf(pkg, entity, id, lang)['name']
-  if (typeof name === 'string' && name) return markdownPlain(name)
-  const list = entity === 'countries' ? pkg.countries : entity === 'partners' ? pkg.partners : pkg.items
-  const record = list.find(r => r['id'] === id)
-  return markdownPlain(record?.['internal_name'] ?? id)
+  return typeof name === 'string' ? markdownPlain(name) : ''
 }
 
 // ── W20, W26: the display lines ──────────────────────────────────────────────
@@ -189,12 +203,12 @@ function labelOf(pkg: PackageData, entity: 'countries' | 'partners' | 'items', i
  * caption's place line (object: holder, location, present-day country,
  * country; monument: location, present-day country, country). Each part
  * without line breaks or a final full stop; the country's name in the text's
- * language.
+ * language, left out when the country has none in it.
  */
 export function addDisplayLines(pkg: PackageData): void {
   const byId = new Map(pkg.items.map(item => [item['id'] as string, item]))
   for (const [lang, texts] of Object.entries(pkg.translations['items'] ?? {})) {
-    const country = (id: unknown) => (id ? labelOf(pkg, 'countries', id, lang) : '')
+    const country = (id: unknown) => nameIn(pkg, 'countries', id, lang)
     const countryName = (id: unknown) => (id ? removeEndingPoint(String(textOf(pkg, 'countries', id, lang)['name'] ?? '')) : '')
     for (const [id, text] of Object.entries(texts)) {
       const item = byId.get(id)
@@ -248,21 +262,6 @@ export function addExhibitionTree(pkg: PackageData): void {
   visit(root, 0)
 }
 
-// ── W23: National Context titles ─────────────────────────────────────────────
-
-/** A National Context page, titled in no language, takes its country's name. */
-export function addNationalContextTitles(pkg: PackageData): void {
-  for (const collection of pkg.collections) {
-    if (collection['purpose'] !== 'national-context' || !collection['country_id']) continue
-    for (const [lang, texts] of Object.entries(pkg.translations['collections'] ?? {})) {
-      const id = collection['id'] as string
-      if (texts[id]?.['title']) continue
-      const name = textOf(pkg, 'countries', collection['country_id'], lang)['name']
-      if (typeof name !== 'string' || !name) continue
-      texts[id] = { ...(texts[id] ?? {}), title: name }
-    }
-  }
-}
 
 // ── W13: "On display in" ─────────────────────────────────────────────────────
 
@@ -273,14 +272,51 @@ export function addNationalContextTitles(pkg: PackageData): void {
  * National Context page to its exhibition's introduction. `at` is the place on
  * the exhibition's mini-site: 'introduction', or `{ theme, page }` numbered
  * over the siblings titled in English (page 0, the theme's overview).
+ *
+ * `url` (W7, pass 6) is that place's address on the exhibition's mini-site,
+ * its origin from the instance files (`origins`: exhibition id → origin), on
+ * each place and on each node of the exhibition tree the mini-site shows: the
+ * exhibition `<origin>/#/`, a theme `#/theme/<n>`, a chapter
+ * `#/theme/<n>/<page>`, the introduction `#/introduction`. No `url` for an
+ * exhibition without a mini-site, or a page the mini-site doesn't number.
  */
-export function addOnDisplayIn(pkg: PackageData): void {
+export function addOnDisplayIn(pkg: PackageData, origins: ReadonlyMap<string, string> = new Map()): void {
   const byId = new Map(pkg.collections.map(c => [c['id'] as string, c]))
   const root = pkg.collections.find(c => c['purpose'] === 'exhibitions-root')
   if (!root) return
   const titled = (id: unknown) => !!String(pkg.translations['collections']?.['en']?.[String(id)]?.['title'] ?? '').trim()
   const childIds = (node: Rec) => (Array.isArray(node['children']) ? (node['children'] as string[]) : [])
   const number = (parent: Rec, id: string) => childIds(parent).filter(titled).indexOf(id) + 1
+  /** The address of `at` on exhibition `exhibitionId`'s mini-site, or null. */
+  const urlOf = (exhibitionId: unknown, at: unknown): string | null => {
+    const origin = origins.get(String(exhibitionId))
+    if (!origin) return null
+    if (at === null) return `${origin}/#/`
+    if (typeof at === 'string') return `${origin}/#/${at}`
+    const { theme, page } = at as { theme: number; page: number }
+    if (theme < 1 || page < 0) return null
+    return `${origin}/#/theme/${theme}${page ? `/${page}` : ''}`
+  }
+  // Each node of the published tree: its address on its exhibition's mini-site.
+  for (const exhibitionId of childIds(root)) {
+    const exhibition = byId.get(exhibitionId)
+    if (!exhibition) continue
+    const home = urlOf(exhibitionId, null)
+    if (home) exhibition['url'] = home
+    for (const themeId of childIds(exhibition)) {
+      const theme = byId.get(themeId)
+      if (!theme || !titled(themeId)) continue
+      const n = number(exhibition, themeId)
+      const themeUrl = urlOf(exhibitionId, { theme: n, page: 0 })
+      if (themeUrl) theme['url'] = themeUrl
+      for (const chapterId of childIds(theme)) {
+        const chapter = byId.get(chapterId)
+        if (!chapter || !titled(chapterId)) continue
+        const chapterUrl = urlOf(exhibitionId, { theme: n, page: number(theme, chapterId) })
+        if (chapterUrl) chapter['url'] = chapterUrl
+      }
+    }
+  }
   /** The node's ancestry below the root, null when outside the root's subtree. */
   const ancestry = (node: Rec): Rec[] | null => {
     const chain: Rec[] = []
@@ -321,7 +357,8 @@ export function addOnDisplayIn(pkg: PackageData): void {
       if (seen.get(itemId)!.has(key)) continue
       seen.get(itemId)!.add(key)
       if (!links.has(itemId)) links.set(itemId, [])
-      links.get(itemId)!.push({ exhibition_id: exhibition['id'], theme_id: themeId, at })
+      const url = urlOf(exhibition['id'], at)
+      links.get(itemId)!.push({ exhibition_id: exhibition['id'], theme_id: themeId, at, ...(url ? { url } : {}) })
     }
   }
   for (const item of pkg.items) item['on_display_in'] = links.get(item['id'] as string) ?? []
@@ -331,18 +368,25 @@ export function addOnDisplayIn(pkg: PackageData): void {
 
 /**
  * Each country's, partner's and collection's `sort_key` in every language:
- * the rank of its name (a collection's title, a National Context page's
- * country) as MySQL's utf8_general_ci orders, English and then the internal
- * name standing in for a missing one, ties by id.
+ * the rank of its name (a collection's title) as MySQL's utf8_general_ci
+ * orders, ties by id. A record with no name in the language ranks by the name
+ * the site shows instead (its English record, the whole-record fallback);
+ * one with no name at all comes last. A rank orders; it ships no text.
  */
 export function addNameRanks(pkg: PackageData): void {
   const rank = (entity: 'countries' | 'partners' | 'collections', records: Rec[], field: 'name' | 'title') => {
     for (const [lang, texts] of Object.entries(pkg.translations[entity] ?? {})) {
-      const label = (record: Rec) =>
-        markdownPlain(textOf(pkg, entity, record['id'], lang)[field] ?? record['internal_name'] ?? record['id'])
-      const sorted = [...records].sort(
-        (a, b) => foldedCompare(label(a), label(b)) || String(a['id']).localeCompare(String(b['id']))
-      )
+      const named = (record: Rec, code: string) => {
+        const value = textOf(pkg, entity, record['id'], code)[field]
+        return typeof value === 'string' && value.trim() ? markdownPlain(value) : null
+      }
+      const label = (record: Rec) => named(record, lang) ?? named(record, 'en')
+      const sorted = [...records].sort((a, b) => {
+        const x = label(a)
+        const y = label(b)
+        if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0) || String(a['id']).localeCompare(String(b['id']))
+        return foldedCompare(x, y) || String(a['id']).localeCompare(String(b['id']))
+      })
       sorted.forEach((record, index) => {
         const id = record['id'] as string
         if (texts[id]) texts[id]!['sort_key'] = index + 1
@@ -371,12 +415,39 @@ function plainHtml(html: unknown): string {
  * timeline's kind (`political`, a timeline of no published exhibition;
  * `thematic`) and the exhibition its gallery lists; each event's order (start
  * year, then date), its pictures (its own, then its items' first pictures)
- * with a caption per language (the item relation's justification, else the
- * picture's caption, else the item's name), and its date label per language.
+ * with a caption per language (the item relation's justification in that
+ * language, else the picture's caption; '' when it has neither, and the site
+ * shows the item's name), and its date label per language. A country's
+ * `timeline_bibliography` (N2, pass 6): its timelines' bibliographies
+ * together, each entry once, by text as utf8_general_ci orders.
  */
 export function addTimelineFields(pkg: PackageData): void {
   const withEvents = new Set(pkg.events.map(e => e['country_id']).filter(Boolean))
   for (const country of pkg.countries) country['has_timeline'] = withEvents.has(country['id'])
+  const bibliographies = new Map<string, Map<string, Set<string>>>()
+  for (const timeline of pkg.timelines) {
+    const lists = ((timeline['extra'] as Rec | undefined)?.['bibliography'] ?? {}) as Record<string, unknown>
+    const countryId = timeline['country_id'] as string | undefined
+    if (!countryId || typeof lists !== 'object' || lists === null) continue
+    for (const [code, list] of Object.entries(lists)) {
+      if (!Array.isArray(list)) continue
+      for (const entry of list) {
+        if (typeof entry !== 'string' || !entry.trim()) continue
+        if (!bibliographies.has(countryId)) bibliographies.set(countryId, new Map())
+        const byCode = bibliographies.get(countryId)!
+        if (!byCode.has(code)) byCode.set(code, new Set())
+        byCode.get(code)!.add(entry)
+      }
+    }
+  }
+  for (const country of pkg.countries) {
+    const byCode = bibliographies.get(country['id'] as string)
+    if (!byCode) continue
+    country['timeline_bibliography'] = Object.fromEntries(
+      [...byCode.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([code, set]) => [code, [...set].sort(foldedCompare)])
+    )
+  }
+  const languageIds = new Map((pkg.languages ?? []).map(l => [l['code'] as string, l['id'] as string]))
   for (const timeline of pkg.timelines) {
     timeline['kind'] = timeline['collection_id'] ? 'thematic' : 'political'
     timeline['gallery_collection_id'] = timeline['collection_id'] ?? timeline['exhibition_id'] ?? null
@@ -401,13 +472,15 @@ export function addTimelineFields(pkg: PackageData): void {
       .filter((item): item is Rec => Array.isArray(item?.['images']) && (item!['images'] as Rec[]).length > 0)
       .map(item => {
         const image = (item['images'] as Rec[])[0]!
+        // The relation's texts, keyed by language id: only the page language's counts.
         const texts = (event['item_extras'] as Record<string, Rec> | undefined)?.[item['id'] as string]?.['texts'] as Record<string, Rec> | undefined
-        const extra = Object.values(texts ?? {})[0] ?? {}
         return {
           url: image['url'],
           item_id: item['id'],
-          caption: (lang: string) =>
-            plainHtml(extra['detail_justification'] || image['alt_text'] || labelOf(pkg, 'items', item['id'], lang)),
+          caption: (lang: string) => {
+            const own = texts?.[languageIds.get(lang) ?? lang] ?? {}
+            return plainHtml(own['detail_justification'] || image['alt_text'])
+          },
         }
       })
     const pictures = [...own, ...shown]

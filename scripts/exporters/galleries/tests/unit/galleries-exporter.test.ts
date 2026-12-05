@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import {
   GalleriesExporter,
-  isFeatured,
   isHidden,
   listedGalleries,
   type HubGallery,
@@ -17,9 +16,6 @@ const gallery = (id: string, names: Record<string, string>): HubGallery => ({
   url: null,
   names,
   languages: Object.keys(names).sort(),
-  image_path: null,
-  featured: false,
-  live_date: null,
 })
 
 describe('listedGalleries', () => {
@@ -61,12 +57,6 @@ describe('listedGalleries', () => {
 })
 
 describe('flags', () => {
-  it("reads featured as the legacy 'A'/'H' portal-strip flag", () => {
-    expect(isFeatured('A')).toBe(true)
-    expect(isFeatured('H')).toBe(false)
-    expect(isFeatured(undefined)).toBe(false)
-  })
-
   it('hides a gallery only when it has no website', () => {
     const sites = new Set(['carpets'])
     expect(isHidden('carpets', sites)).toBe(false)
@@ -128,9 +118,6 @@ describe('GalleriesExporter', () => {
         url: null,
         names: { en: 'Amulets and Talismans' },
         languages: ['en'],
-        image_path: 'thematic_gallery/thg_galleries/x/1.jpg',
-        featured: false,
-        live_date: '2022-12-01',
       },
       {
         id: 'carpets',
@@ -140,11 +127,18 @@ describe('GalleriesExporter', () => {
         url: 'https://example.test/carpets/#/',
         names: { en: 'Carpets', fr: 'Tapis' },
         languages: ['en', 'fr'],
-        image_path: 'thematic_gallery/thg_galleries/x/1.jpg',
-        featured: true,
-        live_date: '2022-12-01',
       },
     ])
+  })
+
+  it("ships no legacy picture path, featured flag or live date, even where the translations' extra holds them", async () => {
+    const db = fakeDb(routes(galleryRows))
+    await new GalleriesExporter(context(db, out.dir)).export()
+    for (const g of out.read('galleries.json') as Record<string, unknown>[]) {
+      expect(g).not.toHaveProperty('image_path')
+      expect(g).not.toHaveProperty('featured')
+      expect(g).not.toHaveProperty('live_date')
+    }
   })
 
   it("lists a gallery by whether it has a website, not by legacy's status", async () => {

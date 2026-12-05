@@ -57,9 +57,10 @@ export class CountryExporter extends BaseExporter {
 
     const output = countries.map(country => ({
       id: country.id,
-      // Legacy's two-letter code, kept while the site still reads it (pass 1:
-      // `iso2` is the ISO 3166-1 alpha-2 code of the ISO-3 id).
-      code: country.backward_compatibility,
+      // Legacy's own key, as every record ships it (no logic reads it; the
+      // parity gate matches legacy by it). `iso2` is the ISO 3166-1 alpha-2
+      // code of the ISO-3 id (pass 6, A11: was `code`).
+      backward_compatibility: country.backward_compatibility,
       iso2: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))

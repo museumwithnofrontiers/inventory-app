@@ -5,6 +5,9 @@
   "collection_id": "0a393936-e887-535c-bf34-e7741e566c1d",
   "package_name": "@museumwnf/arts-in-dialogue-data",
   "project_id": "a76657a2-5a19-523f-ae2d-a3dd8a5ff4bd",
+  "text_context_ids": [
+    "868958cb-3f0e-5d10-bd60-c24f6a4ba972"
+  ],
   "collections": {
     "0a393936-e887-535c-bf34-e7741e566c1d": {
       "extra": {

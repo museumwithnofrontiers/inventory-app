@@ -125,6 +125,10 @@ describe('LanguageImporter', () => {
       getCollectionItemExtra: vi.fn().mockResolvedValue(null),
       setCollectionItemExtra: vi.fn().mockResolvedValue(undefined),
       collectionItemPivotExists: vi.fn().mockResolvedValue(true),
+      findCollectionItemKeys: vi.fn().mockResolvedValue([]),
+      findChildCollectionIds: vi.fn().mockResolvedValue([]),
+      setCollectionItemDisplayOrder: vi.fn(),
+      setCollectionCoverItem: vi.fn(),
       attachTagsToCollectionImage: vi.fn().mockResolvedValue(undefined),
       getCollectionTranslationLanguages: vi.fn().mockResolvedValue([]),
       getItemTranslationLanguages: vi.fn().mockResolvedValue([]),
@@ -200,6 +204,12 @@ describe('LanguageImporter', () => {
       writePublicationImage: vi.fn(),
       writePublicationRelation: vi.fn(),
       writePublicationDocument: vi.fn(),
+      findExploreMonumentStructureRows: vi.fn(),
+      setItemPositionIfUnset: vi.fn(),
+      setItemPartnerIdIfUnset: vi.fn(),
+      setPartnerMonumentItemIdIfUnset: vi.fn(),
+      findPartnerMonumentItemIds: vi.fn(),
+      writeItemItemLinkIfAbsent: vi.fn(),
     };
 
     // Create tracker
@@ -409,6 +419,10 @@ describe('LanguageTranslationImporter', () => {
       getCollectionItemExtra: vi.fn().mockResolvedValue(null),
       setCollectionItemExtra: vi.fn().mockResolvedValue(undefined),
       collectionItemPivotExists: vi.fn().mockResolvedValue(true),
+      findCollectionItemKeys: vi.fn().mockResolvedValue([]),
+      findChildCollectionIds: vi.fn().mockResolvedValue([]),
+      setCollectionItemDisplayOrder: vi.fn(),
+      setCollectionCoverItem: vi.fn(),
       attachTagsToCollectionImage: vi.fn().mockResolvedValue(undefined),
       getCollectionTranslationLanguages: vi.fn().mockResolvedValue([]),
       getItemTranslationLanguages: vi.fn().mockResolvedValue([]),
@@ -484,6 +498,12 @@ describe('LanguageTranslationImporter', () => {
       writePublicationImage: vi.fn(),
       writePublicationRelation: vi.fn(),
       writePublicationDocument: vi.fn(),
+      findExploreMonumentStructureRows: vi.fn(),
+      setItemPositionIfUnset: vi.fn(),
+      setItemPartnerIdIfUnset: vi.fn(),
+      setPartnerMonumentItemIdIfUnset: vi.fn(),
+      findPartnerMonumentItemIds: vi.fn(),
+      writeItemItemLinkIfAbsent: vi.fn(),
     };
 
     tracker = new UnifiedTracker();

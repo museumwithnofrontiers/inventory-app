@@ -134,23 +134,4 @@ describe('ShExhibitionShowFlagImporter', () => {
     expect(result.imported).toBe(3);
   });
 
-  it('builds the list metadata for the exhibitions that have a text', async () => {
-    const entries = await new ShExhibitionShowFlagImporter(context).siteConfiguration();
-
-    expect(entries).toEqual([
-      {
-        collection: 'mwnf3_sharing_history:sh_exhibitions:1',
-        translationExtra: { legacy_exhibition: { project_id: 'AWE', new_status: 'new' } },
-      },
-      {
-        collection: 'mwnf3_sharing_history:sh_exhibitions:2',
-        translationExtra: { legacy_exhibition: { project_id: 'AWE' } },
-      },
-    ]);
-    expect(queryMock).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'SELECT DISTINCT exhibition_id FROM mwnf3_sharing_history.sh_exhibitionnames'
-      )
-    );
-  });
 });

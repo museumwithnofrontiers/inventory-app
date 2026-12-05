@@ -34,12 +34,16 @@ const BASE_CODE = 'en'
 /** The link types the viewer shows as audio or video, not as related content. */
 const MEDIA_LINK_TYPES = new Set(['audio', 'video'])
 
-/** item_translation_author's role → the contract's credit key. */
+/**
+ * item_translation_author's role → the contract's credit key. The credits are
+ * the linked Author records, as legacy (dxa-api, exhibitions-client) printed
+ * them; the as-written credit columns are not a fallback (pass 6, N6).
+ */
 const CREDIT_ROLES = [
-  ['author', 'author', 'author_id', 'author_credit'],
-  ['text_copy_editor', 'copy_editor', 'text_copy_editor_id', 'copy_editor_credit'],
-  ['translator', 'translator', 'translator_id', 'translator_credit'],
-  ['translation_copy_editor', 'translation_copy_editor', 'translation_copy_editor_id', 'translation_copy_editor_credit'],
+  ['author', 'author', 'author_id'],
+  ['text_copy_editor', 'copy_editor', 'text_copy_editor_id'],
+  ['translator', 'translator', 'translator_id'],
+  ['translation_copy_editor', 'translation_copy_editor', 'translation_copy_editor_id'],
 ] as const
 
 /** Model text column → contract key, for the item sheet (same-named columns are listed as such). */
@@ -232,15 +236,13 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
     }
     const authors = (text['authors'] as Row[] | undefined) ?? []
     const creditNames: Record<string, Row[]> = {}
-    for (const [role, key, idColumn, creditColumn] of CREDIT_ROLES) {
+    for (const [role, key, idColumn] of CREDIT_ROLES) {
       const ids = authors.filter(a => a['role'] === role).map(a => String(a['author_id']))
       if (ids.length === 0 && str(text[idColumn])) ids.push(String(text[idColumn]))
       const names = ids.map(id => creditName(id, language)).filter((n): n is Row => n !== null)
       if (names.length > 0) {
         creditNames[key] = names
         out[key] = names.map(creditText).join(', ')
-      } else if (str(text[creditColumn])) {
-        out[key] = text[creditColumn]
       }
     }
     if (Object.keys(creditNames).length > 0) out['credit_names'] = creditNames

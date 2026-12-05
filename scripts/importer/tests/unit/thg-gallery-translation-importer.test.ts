@@ -216,11 +216,8 @@ describe('ThgGalleryTranslationImporter', () => {
 
     const { gallery, exhibition } = await builtEntry();
     expect(gallery).toEqual({ has_timeline: true });
-    // subtitle/heading/about are ALSO joined into the translation's
-    // `description`. The join is lossy — `about` contains the same blank-line
-    // separator it uses — so they are kept individually here as well, which
-    // is the only way an exhibition package can render the sub-title, the
-    // banner headline and the About page in the three places legacy puts them.
+    // The texts also go to their own columns (see below); the instance file
+    // keeps them until the exporter reads the columns.
     expect(exhibition).toEqual({
       enabled: 'Y',
       exh_img_caption: 'A caption',
@@ -237,11 +234,18 @@ describe('ThgGalleryTranslationImporter', () => {
     expect(exhibition).toEqual({ enabled: 'Y' });
   });
 
-  it('writes the translation with no extra', async () => {
+  it('writes each text to its own column, with no extra and nothing joined', async () => {
     context = {
       ...context,
       legacyDb: makeLegacyDb(
-        [i18nRow({ subtitle: 'A subtitle', about: 'About the exhibition.' })],
+        [
+          i18nRow({
+            subtitle: 'A subtitle',
+            heading: 'A headline.',
+            about: 'About the exhibition.',
+            exh_img_caption: 'A caption',
+          }),
+        ],
         [galleryRow({ has_timeline: Buffer.from([1]) })]
       ),
     };
@@ -254,7 +258,11 @@ describe('ThgGalleryTranslationImporter', () => {
         language_id: 'eng',
         context_id: 'context-uuid-42',
         title: 'The Exhibition',
-        description: 'A subtitle\n\nAbout the exhibition.',
+        subtitle: 'A subtitle',
+        quote: 'A headline.',
+        introduction: 'About the exhibition.',
+        cover_caption: 'A caption',
+        description: null,
         extra: null,
         backward_compatibility: 'mwnf3_thematic_gallery:exhibition_i18n:42:en',
       })
@@ -262,5 +270,17 @@ describe('ThgGalleryTranslationImporter', () => {
     expect(result.success).toBe(true);
     expect(result.imported).toBe(1);
     expect(result.errors).toHaveLength(0);
+  });
+
+  it('leaves a text with no title to thg_gallery_lang rather than inventing one', async () => {
+    context = {
+      ...context,
+      legacyDb: makeLegacyDb([i18nRow({ title: null })], [galleryRow({})]),
+    };
+
+    const result = await new ThgGalleryTranslationImporter(context).import();
+
+    expect(writeCollectionTranslationMock).not.toHaveBeenCalled();
+    expect(result.skipped).toBe(1);
   });
 });

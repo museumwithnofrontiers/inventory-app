@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import {
   GLOBAL_TIMELINE_LIKE_PATTERNS,
   isGlobalCountryTimeline,
-  legacyGalleryId,
-  localTimelineLikePattern,
-  timelineSource,
+  orderTimelines,
+  selectTimelines,
 } from '../../src/exporters/timeline-exporter.js'
+import type { Database } from '../../src/core/database.js'
 
 /**
  * The DXA global timeline is a MERGE of two chronologies, and both halves of the
@@ -89,64 +89,68 @@ describe('isGlobalCountryTimeline', () => {
   })
 })
 
-describe('timelineSource', () => {
-  it('labels each chronology so a viewer can merge them per country', () => {
-    expect(timelineSource('mwnf3:hcr:country:dz')).toBe('mwnf3')
-    expect(timelineSource('mwnf3_sharing_history:sh_hcr:country:at:exhibition:2')).toBe(
-      'sharing_history'
-    )
-  })
-
-  /**
-   * The exhibition's own chronology must be labelled distinctly, because it is
-   * the one timeline with no country: a viewer that folded it into the
-   * per-country merge would have nowhere to put its 45 events.
-   */
-  it('distinguishes the exhibition-local chronology from the worldwide merge', () => {
-    expect(timelineSource('mwnf3_thematic_gallery:timeline:47')).toBe('thg_local')
-  })
-
-  it('returns null rather than guessing for an unknown or absent key', () => {
-    expect(timelineSource(null)).toBeNull()
-    expect(timelineSource('something:else')).toBeNull()
-  })
-})
-
 /**
- * The exhibition ships BOTH chronologies — the specification originally said the
- * local one replaces the worldwide one, and the live instance disproves that:
- * `/thg/timeline` answers 45 gallery-47 events while `/events` answers the same
- * 1,390-event, 26-country worldwide merge every gallery gets.
+ * Pass 6: the exhibition's own chronology is the timeline whose collection is
+ * the exhibition; `source` comes from the model (collection equality, the
+ * project a Sharing History collection belongs to), never a key prefix; and an
+ * instance file's `timeline_collection_ids` replaces the legacy selection.
  */
-describe('localTimelineLikePattern', () => {
-  it('matches only this exhibition, not every THG timeline', () => {
-    const pattern = localTimelineLikePattern('47')
-    expect(pattern).toBe('mwnf3\\_thematic\\_gallery:timeline:47')
-    // No trailing `%`: gallery 4 and gallery 470 must not be swept in.
-    expect(pattern).not.toContain('%')
+describe('selectTimelines', () => {
+  const homeSites = { byProject: new Map([['sh-project', 'sharinghistory']]), bySiteCollection: new Map() }
+  const stub = (rows: { own: unknown[]; legacy: unknown[]; byCollection: unknown[]; sh: unknown[] }) => {
+    const calls: { sql: string; params: unknown[] }[] = []
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        calls.push({ sql, params })
+        if (sql.includes('WHERE collection_id = ?')) return rows.own
+        if (sql.includes('backward_compatibility LIKE')) return rows.legacy
+        if (sql.includes('WHERE collection_id IN')) return rows.byCollection
+        if (sql.includes('JOIN projects')) return rows.sh
+        return []
+      },
+    } as unknown as Database
+    return { db, calls }
+  }
+  const t = (id: string, country: string | null, collection: string | null, name = id) => ({
+    id, internal_name: name, backward_compatibility: `legacy:${id}`, country_id: country, collection_id: collection,
   })
 
-  it('escapes the underscores of the keyspace', () => {
-    expect(localTimelineLikePattern('54')).toContain('\\_')
+  it('takes the own chronology by collection and labels the worldwide ones from the model', async () => {
+    const { db } = stub({
+      own: [t('own', null, 'exh')],
+      legacy: [t('dia-dz', 'dza', null), t('sh-dz', 'dza', 'sh-exhibition-2'), t('dia-at', 'aut', null)],
+      byCollection: [],
+      sh: [{ id: 'sh-exhibition-2' }],
+    })
+    const timelines = await selectTimelines(db, 'exh', homeSites, undefined)
+    expect(timelines.map(x => [x.id, x.source])).toEqual([
+      ['own', 'thg_local'],
+      ['dia-at', 'mwnf3'],
+      ['dia-dz', 'mwnf3'],
+      ['sh-dz', 'sharing_history'],
+    ])
+  })
+
+  it('ships the timelines of the collections of the instance file instead of the legacy selection', async () => {
+    const { db, calls } = stub({
+      own: [],
+      legacy: [t('legacy', 'dza', null)],
+      byCollection: [t('chosen', 'aut', 'col-1')],
+      sh: [],
+    })
+    const timelines = await selectTimelines(db, 'exh', homeSites, ['col-1'])
+    expect(timelines.map(x => x.id)).toEqual(['chosen'])
+    expect(calls.some(c => c.sql.includes('backward_compatibility LIKE'))).toBe(false)
   })
 })
 
-describe('legacyGalleryId', () => {
-  it('reads the id the local timeline pattern is built from', () => {
-    expect(legacyGalleryId('mwnf3_thematic_gallery:thg_gallery:47')).toBe('47')
-    expect(legacyGalleryId('mwnf3_thematic_gallery:thg_gallery:9')).toBe('9')
-  })
-
-  /**
-   * Returning null makes the caller omit the local chronology. Guessing instead
-   * would build a LIKE pattern out of whatever the key happened to contain,
-   * which is how an exporter silently acquires another site's timeline.
-   */
-  it('refuses anything that is not a thg_gallery key', () => {
-    expect(legacyGalleryId('mwnf3_thematic_gallery:theme:47:3')).toBeNull()
-    expect(legacyGalleryId('mwnf3:projects:EXHCOLOUR')).toBeNull()
-    expect(legacyGalleryId('mwnf3_thematic_gallery:thg_gallery:')).toBeNull()
-    expect(legacyGalleryId('mwnf3_thematic_gallery:thg_gallery:forty-seven')).toBeNull()
-    expect(legacyGalleryId(null)).toBeNull()
+describe('orderTimelines', () => {
+  it('puts the country-less chronology first, then countries, own before DIA before Sharing History', () => {
+    const rows = [
+      { id: 'b', internal_name: 'b', country_id: 'aut', source: 'sharing_history' as const },
+      { id: 'a', internal_name: 'a', country_id: 'aut', source: 'mwnf3' as const },
+      { id: 'z', internal_name: 'z', country_id: null, source: 'thg_local' as const },
+    ]
+    expect(orderTimelines(rows).map(r => r.id)).toEqual(['z', 'a', 'b'])
   })
 })

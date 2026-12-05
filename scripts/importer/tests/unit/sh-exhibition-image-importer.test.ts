@@ -6,7 +6,6 @@ import type { IWriteStrategy } from '../../src/core/strategy.js';
 import {
   ShExhibitionImageImporter,
   exhibitionImages,
-  exhibitionLogos,
 } from '../../src/importers/phase-03/sh-exhibition-image-importer.js';
 
 const DIR = 'sharing_history/sh_exhibitions/exhibitions/AWE/11';
@@ -51,18 +50,6 @@ describe('exhibitionImages', () => {
   });
 });
 
-describe('exhibitionLogos', () => {
-  it('keeps every logo the row names, in its column order, with its link', () => {
-    expect(exhibitionLogos(travelling)).toEqual([
-      { file: `${DIR}/item_logo_111.png`, link: travelling.url1, display_order: 1 },
-      { file: `${DIR}/item_logo_211.png`, display_order: 2 },
-    ]);
-  });
-
-  it('names nothing for a row with no logos', () => {
-    expect(exhibitionLogos(empty)).toEqual([]);
-  });
-});
 
 describe('ShExhibitionImageImporter', () => {
   let context: ImportContext;
@@ -150,21 +137,4 @@ describe('ShExhibitionImageImporter', () => {
     expect(setCollectionExtra).not.toHaveBeenCalled();
   });
 
-  it('builds the logos for the exhibition, and nothing for one without logos', async () => {
-    vi.mocked(context.legacyDb.query).mockResolvedValue([travelling, empty]);
-
-    const entries = await new ShExhibitionImageImporter(context).siteConfiguration();
-
-    expect(entries).toEqual([
-      {
-        collection: 'mwnf3_sharing_history:sh_exhibitions:11',
-        extra: {
-          logos: [
-            { file: `${DIR}/item_logo_111.png`, link: travelling.url1, display_order: 1 },
-            { file: `${DIR}/item_logo_211.png`, display_order: 2 },
-          ],
-        },
-      },
-    ]);
-  });
 });

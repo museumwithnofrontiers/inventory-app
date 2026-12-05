@@ -2,7 +2,7 @@
  * The display stage (pass 1 of the legacy-free work): what the Travels website
  * used to work out from the package itself — numbers parsed from legacy keys,
  * the themes and their colours, the hidden lists, the countries of its menus,
- * the main locations, the galleries, the book links, the language fallbacks —
+ * the main locations, the galleries, the book links —
  * is decided here, from the package the exporters wrote, so the website only
  * displays it. Every function is pure; `DisplayExporter` reads and writes the
  * files.
@@ -122,8 +122,8 @@ export interface DisplayOutput {
   /** `manifest.travels`. */
   manifest: {
     themes: Theme[]
-    countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
-    menu_countries: Record<string, { id: string; name: string; trail_ids: string[] }[]>
+    countries: Record<string, { id: string; name?: string; trail_ids: string[] }[]>
+    menu_countries: Record<string, { id: string; name?: string; trail_ids: string[] }[]>
     books_url: string | null
     /** The Travels root: its texts are the home page's (`introduction`). */
     root_id: string | null
@@ -132,15 +132,18 @@ export interface DisplayOutput {
 
 const ROMAN = /^[IVXLC]+$/
 
-/** `name` in `lang`, else in English, else ''. */
+/**
+ * `name` in `lang`, else ''. No other language's text stands in (pass 6, N5):
+ * the site falls back by whole record at runtime.
+ */
 export function inLanguage(names: Record<string, string> | undefined, lang: string): string {
-  return names?.[lang] ?? names?.['en'] ?? ''
+  return names?.[lang] ?? ''
 }
 
-/** A language's own name, else its English name, else its code in capitals. */
+/** A language's own name, else its code in capitals (as the manifest's site languages). */
 export function languageLabel(languages: Language[], code: string): string {
   const entry = languages.find(l => l.code === code)
-  return entry?.names?.[code] ?? entry?.names?.['en'] ?? code.toUpperCase()
+  return entry?.names?.[code] || code.toUpperCase()
 }
 
 /** Lines of a text written one per line (curators, photographers), trimmed, the empty ones dropped. */
@@ -247,16 +250,18 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
       detailsOf.set(item.parent_id, [...(detailsOf.get(item.parent_id) ?? []), item])
   }
   const galleryOf = (itinerary: Collection) => {
-    const pictures: { url: string; captions: Record<string, string> }[] = []
+    // A picture's captions only in the languages it has; its language-less
+    // alt text next to them (the site's last fallback), as the image holds it.
+    const pictures: { url: string; captions: Record<string, string>; alt_text?: string }[] = []
     const add = (images: Image[] | undefined) => {
       for (const image of sorted(images)) {
         if (!image.url) continue
         const captions: Record<string, string> = {}
         for (const lang of siteLanguages) {
-          const caption = image.captions?.[lang] ?? image.captions?.['en'] ?? image.alt_text ?? ''
+          const caption = image.captions?.[lang] ?? ''
           if (caption) captions[lang] = caption
         }
-        pictures.push({ url: image.url, captions })
+        pictures.push({ url: image.url, captions, ...(image.alt_text ? { alt_text: image.alt_text } : {}) })
       }
     }
     for (const location of childrenOf(itinerary.id, LOCATION_TYPE)) {
@@ -325,9 +330,7 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
         childrenOf(i.id, LOCATION_TYPE)
       )
       for (const lang of languagesWithText) {
-        const countryName = c.country_id
-          ? (input.countryNames[lang]?.[c.country_id] ?? input.countryNames['en']?.[c.country_id] ?? '')
-          : ''
+        const countryName = c.country_id ? (input.countryNames[lang]?.[c.country_id] ?? '') : ''
         addText(lang, c.id, {
           ...(countryName ? { country_name: countryName } : {}),
           main_locations: sortedUnique(
@@ -382,16 +385,18 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
     trailsOfCountry.set(c.country_id, [...(trailsOfCountry.get(c.country_id) ?? []), c.id])
   }
   const countryList = (ids: string[]) => {
-    const perLanguage: Record<string, { id: string; name: string; trail_ids: string[] }[]> = {}
+    const perLanguage: Record<string, { id: string; name?: string; trail_ids: string[] }[]> = {}
     for (const lang of siteLanguages) {
       const collator = new Intl.Collator(lang)
       perLanguage[lang] = ids
+        // A country with no name in `lang` ships without one: the site takes the
+        // country's name in its fallback language (whole record, at runtime).
         .map(id => ({
           id,
-          name: input.countryNames[lang]?.[id] ?? input.countryNames['en']?.[id] ?? '',
+          ...(input.countryNames[lang]?.[id] ? { name: input.countryNames[lang][id] } : {}),
           trail_ids: trailsOfCountry.get(id) ?? [],
         }))
-        .sort((a, b) => collator.compare(a.name, b.name))
+        .sort((a, b) => collator.compare(a.name ?? '', b.name ?? ''))
     }
     return perLanguage
   }

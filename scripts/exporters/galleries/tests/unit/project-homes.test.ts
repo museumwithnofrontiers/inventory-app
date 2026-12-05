@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { homeSiteByProject, legacyKeyOrder, projectTone } from '../../src/core/project-homes.js'
+import { homeSiteByProject, projectTone } from '../../src/core/project-homes.js'
 
 // The same rules as dxa-gallery's src/core/site-urls.ts (inventory-app#2883).
 describe('project homes', () => {
@@ -16,15 +16,5 @@ describe('project homes', () => {
     expect(projectTone(null)).toBe('galleries')
     expect(projectTone('islamicart')).toBe('isl')
     expect(projectTone('glass')).toBe('dga')
-  })
-
-  it('orders legacy keys segment by segment, numbers as numbers, keyless last', () => {
-    const keys = ['mwnf3:objects:GALLERIES:sw:Mus01:14', 'mwnf3:objects:GALLERIES:sw:Mus01:2', null, 'mwnf3:objects:GALLERIES:at:Mus01:9']
-    expect([...keys].sort(legacyKeyOrder)).toEqual([
-      'mwnf3:objects:GALLERIES:at:Mus01:9',
-      'mwnf3:objects:GALLERIES:sw:Mus01:2',
-      'mwnf3:objects:GALLERIES:sw:Mus01:14',
-      null,
-    ])
   })
 })

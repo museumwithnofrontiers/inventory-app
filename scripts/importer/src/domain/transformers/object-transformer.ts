@@ -4,7 +4,7 @@
  * Transforms legacy object data to item entities.
  * This contains the shared business logic for handling:
  * - Denormalized data (multiple language rows per object)
- * - EPM description2 handling
+ * - The short description (legacy `description2`, short-description.ts)
  * - HTML to Markdown conversion
  * - Tag extraction
  */
@@ -15,6 +15,7 @@ import type { ItemData, ItemTranslationData } from '../../core/types.js';
 import { mapLanguageCode, mapCountryCode } from '../../utils/code-mappings.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
 import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
+import { shortDescriptionText } from './short-description.js';
 import { selectItemInternalName } from './item-internal-name-transformer.js';
 
 function hasTranslationName(value: string | null | undefined): value is string {
@@ -63,7 +64,6 @@ export interface TransformedObjectTranslation {
  * Tag extraction result
  */
 export interface ExtractedTags {
-  materials: string[];
   keywords: string[];
   languageId: string;
 }
@@ -197,24 +197,18 @@ export function transformObject(group: ObjectGroup, defaultLanguageId: string): 
 /**
  * Transform object translation
  * @param obj Legacy object data
- * @param descriptionField Which description field to use
  */
-export function transformObjectTranslation(
-  obj: LegacyObject,
-  descriptionField: 'description' | 'description2' = 'description'
-): TransformedObjectTranslation | null {
+export function transformObjectTranslation(obj: LegacyObject): TransformedObjectTranslation | null {
   const languageId = mapLanguageCode(obj.lang);
   const warnings: string[] = [];
   const objectKey = `${obj.project_id}:${obj.museum_id}:${obj.number}`;
 
-  // Determine which description to use
-  const sourceDescription =
-    descriptionField === 'description2' ? obj.description2 : obj.description;
-
-  // An absent description is not a reason to drop the record. `planTranslations`
-  // decides which description field this plan is for; a plan with neither field
-  // populated is a catalogued object that was never given descriptive text, and
-  // legacy publishes it on the strength of its name and technical fields alone.
+  // The row's description as written. An absent one is not a reason to drop
+  // the record: a row with only a short description (every EPM row) keeps it
+  // as its short description, and a row with neither is a catalogued object
+  // that was never given descriptive text, which legacy publishes on the
+  // strength of its name and technical fields alone.
+  const sourceDescription = obj.description;
   const hasDescription = Boolean(sourceDescription && sourceDescription.trim());
 
   // Validate name
@@ -304,6 +298,10 @@ export function transformObjectTranslation(
   // Sharing History transformer.
   if (obj.period_activity?.trim())
     extraData.period_activity = convertHtmlToMarkdown(obj.period_activity);
+  // The short description, as written (moved to `short_description` by the
+  // item translation columns step).
+  const shortDescription = shortDescriptionText(obj.description, obj.description2);
+  if (shortDescription) extraData.description2 = shortDescription;
   const extraField = Object.keys(extraData).length > 0 ? JSON.stringify(extraData) : null;
 
   // backward_compatibility matches parent item
@@ -360,14 +358,13 @@ export function extractObjectTags(obj: LegacyObject): ExtractedTags {
   const languageId = mapLanguageCode(obj.lang);
 
   return {
-    materials: parseTagString(obj.materials),
     keywords: parseTagString(obj.keywords),
     languageId,
   };
 }
 
 /**
- * Parse a materials or keywords string into its entries.
+ * Parse a keywords string into its entries.
  *
  * Splits on semicolon (U+003B) and Arabic semicolon (U+061B) only. Legacy
  * prints the column as written, and a comma belongs to an entry ("Wool warp
@@ -382,65 +379,4 @@ export function parseTagString(tagString: string | undefined | null): string[] {
     .split(/[;\u061B]/)
     .map((t) => t.trim())
     .filter((t) => t !== '');
-}
-
-/**
- * Determine which translations need to be created for EPM handling
- *
- * EPM (European Project Mediterranean) logic:
- * - For EPM project: only use description2 as description
- * - For other projects:
- *   - Create translation in own context using description
- *   - If description2 exists and EPM context exists, create EPM translation
- */
-export interface TranslationPlan {
-  translation: LegacyObject;
-  contextType: 'own' | 'epm';
-  descriptionField: 'description' | 'description2';
-}
-
-export function planTranslations(group: ObjectGroup, hasEpmContext: boolean): TranslationPlan[] {
-  const plans: TranslationPlan[] = [];
-
-  for (const translation of group.translations) {
-    if (translation.project_id === 'EPM') {
-      // EPM project: only use description2. A row without one still gets its
-      // translation, with a null description, for the same reason as the
-      // other projects below: legacy publishes it from its other fields.
-      plans.push({
-        translation,
-        contextType: 'own',
-        descriptionField: 'description2',
-      });
-    } else {
-      const hasDescription = Boolean(translation.description && translation.description.trim());
-      const hasDescription2 = Boolean(translation.description2 && translation.description2.trim());
-
-      // Other projects: create in own context with description.
-      //
-      // A row with neither description still gets its own-context translation,
-      // with a null description — otherwise the whole language row is lost and
-      // with it the name, materials, dimensions, dates and bibliography that
-      // legacy renders the sheet from. 43 objects and 1 monument across the
-      // legacy corpus are catalogued this way and are published by legacy.
-      if (hasDescription || !hasDescription2) {
-        plans.push({
-          translation,
-          contextType: 'own',
-          descriptionField: 'description',
-        });
-      }
-
-      // Also create EPM translation if description2 exists
-      if (hasDescription2 && hasEpmContext) {
-        plans.push({
-          translation,
-          contextType: 'epm',
-          descriptionField: 'description2',
-        });
-      }
-    }
-  }
-
-  return plans;
 }

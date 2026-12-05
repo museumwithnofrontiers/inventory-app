@@ -57,6 +57,11 @@ export interface ExportContext {
   projectHomes: ReadonlyMap<string, string>
   /** The projects whose sheets carry the Explore-partner notice (hub instance file `notice_project_ids`). */
   noticeProjectIds: readonly string[]
+  /**
+   * The collections whose timelines the hub shows (instance file
+   * `timeline_collections`, M5); null while it names none.
+   */
+  timelineCollections: readonly { collection_id: string; source: 'mwnf3' | 'sharing_history' }[] | null
   baseUrl: string
   logger: Logger
 }
@@ -64,18 +69,6 @@ export interface ExportContext {
 export interface ExportResult {
   file: string
   count: number
-}
-
-/**
- * The per-language `thg_gallery` fields the importer copies onto every
- * `collection_translations.extra.thg_gallery` row of a gallery. They describe
- * the gallery, not the language, so the first row read wins.
- */
-export interface GalleryChrome {
-  image?: string
-  /** Legacy 'A'/'H' flag — see `isFeatured` for the mapping. */
-  featured?: string
-  live_date?: string
 }
 
 /** The gallery anchor stored on `collections.extra.thg_gallery`. */
@@ -138,8 +131,6 @@ export interface Partner {
   item_count: number
   /** The partner's own project, the partner project: the badge legacy drew under its name. */
   own_project: PartnerOwnProject | null
-  /** The partner's Featured flag (`partners.featured`). */
-  featured: boolean
   /** Languages the partner has a translation in (codes, sorted). */
   languages: string[]
   /** Contact persons in legacy order (person 1 first); `[]` for none. */

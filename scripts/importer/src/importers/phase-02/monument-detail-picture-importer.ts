@@ -201,8 +201,14 @@ export class MonumentDetailPictureImporter extends BaseImporter {
       group.translations.map((t) => ({ lang: t.lang_id, copyright: t.copyright }))
     );
 
-    // Determine if this is the first image (picture_id = 1)
-    const isFirstImage = group.picture_id === 1;
+    // The first image is the detail's lowest-numbered picture: the one legacy
+    // showed first (primary-key order), which is not always number 1. The query orders
+    // by picture_id, so it is the first group the parent meets.
+    const firstImageKey = `first_image_attached:${parentItemId}`;
+    const isFirstImage = !this.context.tracker.getMetadata(firstImageKey);
+    if (isFirstImage) {
+      this.context.tracker.setMetadata(firstImageKey, '1');
+    }
 
     // Calculate display_order for this parent item (increment sequence per parent)
     const parentDisplayOrders = this.context.tracker.getMetadata(`display_order:${parentItemId}`);

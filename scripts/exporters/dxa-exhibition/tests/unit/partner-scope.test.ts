@@ -3,7 +3,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { PartnerExporter } from '../../src/exporters/partner-exporter.js'
+import { EXCLUDED_PARTNER_IDS, PartnerExporter } from '../../src/exporters/partner-exporter.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext, Exhibition } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
@@ -26,6 +26,7 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
   const exhibition = (projectId: string | null): Exhibition => ({
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'the_use_of_colours_in_art',
     host: 'https://exhibitions.museumwnf.org',
     mwnf3ProjectId: projectId === null ? null : 'EXHCOLOUR',
@@ -144,13 +145,12 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
     expect(partnerQuery.sql).toContain('LEFT JOIN items')
     expect(partnerQuery.sql).toContain("p.type = 'museum' AND p.project_id = ?")
     expect(partnerQuery.sql).not.toContain('EXHCOLOUR')
-    // Member ids, then the exhibition's project id, then the two exclusions.
+    // Member ids, then the exhibition's project id, then the two exclusions by partner id.
     expect(partnerQuery.params).toEqual([
       'item-a',
       'item-b',
       'project-exhcolour-uuid',
-      'mwnf3:museums:Mus51:uk',
-      'mwnf3:museums:Mus51:us',
+      ...EXCLUDED_PARTNER_IDS,
     ])
   })
 
@@ -182,21 +182,12 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
 
     // The filter belongs in the query, not in a post-filter: the exporter must
     // never load them and then forget to drop them.
+    // Pass 6: by partner id (the V&A and the Cleveland Museum of Art), never the legacy key.
     const partnerQuery = queries[0]
-    expect(partnerQuery.sql).toContain('p.backward_compatibility NOT IN')
-    expect(partnerQuery.params).toContain('mwnf3:museums:Mus51:uk')
-    expect(partnerQuery.params).toContain('mwnf3:museums:Mus51:us')
-  })
-
-  /**
-   * A partner with no legacy key must survive the exclusion clause: `NOT IN`
-   * over a NULL column yields NULL, which is not TRUE, so an unguarded filter
-   * silently drops every partner the importer created without one.
-   */
-  it('keeps a partner that has no backward_compatibility at all', async () => {
-    const partnerQuerySql = () => queries[0].sql as string
-    await new PartnerExporter(context(partnerRows, 'project-exhcolour-uuid')).export()
-    expect(partnerQuerySql()).toContain('p.backward_compatibility IS NULL')
+    expect(partnerQuery.sql).toContain('p.id NOT IN')
+    expect(partnerQuery.sql).not.toContain('p.backward_compatibility NOT IN')
+    expect(partnerQuery.params).toContain('6515b7b4-bcb4-5653-a776-ebb7bb63c3cc')
+    expect(partnerQuery.params).toContain('ebb386cd-acd2-5c63-af99-2adb2508017c')
   })
 
   /**
@@ -211,8 +202,7 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
       'item-a',
       'item-b',
       null,
-      'mwnf3:museums:Mus51:uk',
-      'mwnf3:museums:Mus51:us',
+      ...EXCLUDED_PARTNER_IDS,
     ])
     expect(result.count).toBe(1)
   })

@@ -114,7 +114,7 @@ A Collection holds:
 - `purpose`: the structural role of a marker collection (below);
 - `draft`: the collection is not ready for any site (see [Drafts](#drafts));
 - `country_id`, `latitude`, `longitude`, `map_zoom`;
-- `cover_item_id`: the picture shown as the collection's cover;
+- `cover_item_id`: the item the collection's cover shows: a theme's cover picture, or the object or monument a gallery's or exhibition's banner shows;
 - `days`: an itinerary's number of days;
 - `extra` and `backward_compatibility`.
 
@@ -162,7 +162,7 @@ A placement holds:
 
 A placement has its own translations (`CollectionItemTranslation`), one per language, because the same Item can carry different texts on two themes: `title` (a detail view's name), `description`, `curator_justification`, `partner_justification`, `justification`, `caption`, and the caption fields `item_name`, `item_date`, `item_location`, `item_museum`, `item_dynasty`, `item_artist`, `item_material`. The panel edits them on the placement's page, opened from the collection's Items list with **View appearance**.
 
-On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed.
+On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed. The importer also writes what these rows hold into the model's own columns, so the rows can later go: the coordinates onto the Item when it has none and its Explore monuments agree, the museum as the Item's Partner when it has none, and the Item as the museum's building (`monument_item_id`) when the Partner has none. The Items one Explore monument stands for are linked to each other in the Explore context, both ways (Item links), as is an Explore Item with its museum's building when that is another Item: legacy grouped them under one monument number, whether they are one monument recorded twice or the parts of a complex.
 
 ### Partners in a collection
 
@@ -305,13 +305,14 @@ Item, Glossary and several translation models delete their dependent rows in one
 | Object rows | Item of type `object`, with Item Translations. |
 | Monument rows | Item of type `monument`, with Item Translations. |
 | Monument details | Item of type `detail`, child of the monument Item. |
-| Object, monument and detail pictures | Child Items of type `picture` with their Item Images; the first picture also on the parent. |
+| Object, monument and detail pictures | Child Items of type `picture` with their Item Images; the picture legacy showed first (the lowest-numbered) also on the parent. |
 | Museums, institutions, schools | Partners. |
 | Projects | Project, Context and root Collection. |
 | Exhibitions, galleries, themes, subthemes | Collections in a tree, with placements. |
 | Trails, itineraries, countries, regions, locations | Collections in a tree. |
 | Related-item tables | Item Links or placements, depending on the meaning. |
-| Keywords, materials, filters, gallery labels | Tags. |
+| Keywords, filters, gallery labels (the galleries' material labels included) | Tags. |
+| An object's Material(s) / Technique(s) line | The translation's `materials` field, not Tags. |
 | Glossary words, definitions, spellings | Glossary entries, translations and spellings. |
 | HCR chronology | Timelines and Timeline Events. |
 | Audio, video, catalogue and shop links | Links. |

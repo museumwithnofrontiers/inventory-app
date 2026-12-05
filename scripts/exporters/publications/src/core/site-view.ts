@@ -105,8 +105,8 @@ export interface BookView {
 
 export interface CategoryEntry {
   slug: string
-  /** The package's category value; null for a list no category value defines ("new"). */
-  category: string | null
+  /** The package's category value. */
+  category: string
   publication_ids: string[]
 }
 
@@ -127,12 +127,11 @@ export interface SearchOption {
 }
 
 /**
- * The site's lists, in its menu's order, under the addresses legacy gave them.
- * "new" is legacy's "NEW" list: the model has no flag for it yet, so it lists
- * no book until editors can mark one.
+ * The site's category lists, in its menu's order, under the addresses legacy
+ * gave them. Legacy's "NEW" list is not here: which books are new is the
+ * site's own rule, from the versions' `publish_year` (U2, 2026-12-05).
  */
-export const CATEGORY_SLUGS: readonly { slug: string; category: string | null }[] = Object.freeze([
-  { slug: 'new', category: null },
+export const CATEGORY_SLUGS: readonly { slug: string; category: string }[] = Object.freeze([
   { slug: 'virtual-museum-books', category: 'virtual-museum' },
   { slug: 'travel-books', category: 'exhibition-trail' },
   { slug: 'educational-books', category: 'educational' },
@@ -187,14 +186,18 @@ export function availableLanguages(
   return list.sort()
 }
 
-/** The language a book opens in: its main language where it is available, else its first, else English. */
+/**
+ * The language a book opens in: its main language where it is available,
+ * else its first, else its main language; null for a book with none (the
+ * site then opens it in its own default language).
+ */
 export function defaultLanguage(
   publication: PackagePublication,
   editionById: ReadonlyMap<string, PackageEdition>
-): string {
+): string | null {
   const languages = availableLanguages(publication, editionById)
   if (publication.language && languages.includes(publication.language)) return publication.language
-  return languages[0] ?? publication.language ?? 'en'
+  return languages[0] ?? publication.language ?? null
 }
 
 const pick = <T>(value: T | null | undefined, fallback: T | null | undefined): T | null =>
@@ -298,20 +301,17 @@ export function categoriesOf(
   return CATEGORY_SLUGS.map(entry => ({
     slug: entry.slug,
     category: entry.category,
-    publication_ids:
-      entry.category === null
-        ? []
-        : publications
-            .map((publication, order) => ({ publication, order, key: countryNameEn(publication.country_id) }))
-            .filter(row => row.publication.category === entry.category)
-            .sort((a, b) => a.key.localeCompare(b.key) || a.order - b.order)
-            .map(row => row.publication.id),
+    publication_ids: publications
+      .map((publication, order) => ({ publication, order, key: countryNameEn(publication.country_id) }))
+      .filter(row => row.publication.category === entry.category)
+      .sort((a, b) => a.key.localeCompare(b.key) || a.order - b.order)
+      .map(row => row.publication.id),
   }))
 }
 
 /** The address of a book's category, or null. */
 export function categorySlugOf(publication: PackagePublication): string | null {
-  return CATEGORY_SLUGS.find(entry => entry.category !== null && entry.category === publication.category)?.slug ?? null
+  return CATEGORY_SLUGS.find(entry => entry.category === publication.category)?.slug ?? null
 }
 
 /** Folded for matching: lower case, without accents. The site folds what a visitor types the same way. */

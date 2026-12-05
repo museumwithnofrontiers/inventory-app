@@ -111,3 +111,30 @@ export function restoreVisitInformation(rows) {
   }
   return rows
 }
+
+/** The visit information's fields, under the model's names (pass 6, shared). */
+export const VISIT_INFORMATION_FIELDS = Object.freeze(FIELDS.slice())
+
+/**
+ * The owner's visit information (selected with `visitInformationSelect`) as
+ * named fields under the model's names: `how_to_reach`,
+ * `practical_information`, `contact`, `opening_hours`, `address`,
+ * `institution`, `phone`, `fax`, `email`, `website`; each one that holds a
+ * text. No legacy key is read and `extra` is not touched: what a package ships
+ * instead of the legacy keys `restoreVisitInformation` puts back.
+ *
+ * @param {Record<string, unknown>} row
+ * @returns {Record<string, string>}
+ */
+export function visitInformationFields(row) {
+  const raw = row[VISIT_INFORMATION_COLUMN]
+  const visit = typeof raw === 'string' ? JSON.parse(raw) : raw
+  /** @type {Record<string, string>} */
+  const fields = {}
+  if (!isObject(visit)) return fields
+  for (const field of FIELDS) {
+    const value = visit[field]
+    if (typeof value === 'string' && value !== '') fields[field] = value
+  }
+  return fields
+}

@@ -32,7 +32,7 @@ The site shows every object and monument of its two projects, so there is nothin
 2. Select **Edit translation** at the end of the row.
 3. Correct the texts (**Basic Text**, **Object Details**, **Artist**…), in Markdown, then **Save changes**.
 
-The short description on the sheet is the row's **Short description**. Where that is empty, the site still shows the **Description** of the item's row in the other of the two contexts (for a *Discover Islamic Art* item, its *Explore Islamic Art Collections* row), as the imported items have it.
+The short description on the sheet is the row's **Short description**. Where that is empty, the site still shows the **Description** of the item's row in the other of the two contexts (for a *Discover Islamic Art* item, its *Explore Islamic Art Collections* row), as items imported before the next re-import have it. After it, every imported item holds its short text in its own row's **Short description**, and an *Explore Islamic Art Collections* item with no long text shows its short one.
 
 ### Add an object to an exhibition page (a mini-site)
 

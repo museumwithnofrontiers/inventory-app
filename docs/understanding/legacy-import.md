@@ -60,8 +60,8 @@ The importers run in dependency order, grouped in phases. Later phases need reco
 | 6 | `mwnf3_explore` | Explore Collections, monuments, translations, images, Tags and cross-references. |
 | 7 | `mwnf3_travels` | Travels Collections, monuments, translations and images. |
 | 8 | `mwnf3`, `mwnf3_sharing_history` | Item media as Links, and Item Documents. |
-| 10 | `mwnf3_thematic_gallery` | Galleries and exhibitions as Collections, themes, placements of Items from every other source, placement texts, related Items, Tags and timelines. |
-| 11 | Inventory | Post-import steps: partner-to-monument links, collection purposes, placement columns and translations, Explore monuments, Visit Information, Links, partner columns, image texts and picture credits, collection credits as Contributors, and cleanup of projects with neither Items nor Publications and of the records only they used. |
+| 10 | `mwnf3_thematic_gallery` | Galleries and exhibitions as Collections, themes, placements of Items from every other source (each gallery's placements numbered in legacy's record order as their Display order), each gallery's and exhibition's cover item (its banner item), placement texts, related Items, Tags and timelines. |
+| 11 | Inventory | Post-import steps: partner-to-monument links, collection purposes, placement columns and translations, Explore monuments (and their positions, museums and museum buildings on Items and Partners, and links between the records of one Explore monument), Visit Information, Links, partner columns, image texts and picture credits, collection credits as Contributors, and cleanup of projects with neither Items nor Publications and of the records only they used. |
 | 12 | `mwnf3` | Publications from the books: editions, images, documents, and their Collections, Items and Tags. |
 
 Most phase 11 steps read nothing from legacy. They move data that earlier importers wrote into `extra` to its own column or model, once every importer that writes it has run.
@@ -71,6 +71,8 @@ Most phase 11 steps read nothing from legacy. They move data that earlier import
 ### Language rows become translations
 
 Many legacy tables store one row per language. The importer groups the rows of one source record, creates one Inventory record, and writes one translation per usable language row. The language column is not part of the record's `backward_compatibility`.
+
+Some tables also have a base row with no language beside their language rows. Where legacy showed the language row and fell back to the base row only when there was none, a base row that repeats a language row is not imported a second time. An exhibition's related content is the case: a base link or document whose entry has a translation carrying a link or document of its own is left out, and the entry is imported once, as that translation. A base row with no translation is imported with no language.
 
 ### Projects create three records
 
@@ -84,13 +86,19 @@ Legacy two-letter language and country codes are mapped to ISO 639-3 and ISO 316
 
 The importer converts legacy HTML to Markdown and refuses a result that still holds an HTML tag. It never merges two legacy fields into one: each legacy column keeps a field of its own, and a site composes the line its legacy page composed. The few accepted exceptions are listed in `scripts/importer/MERGE.md`.
 
+Each legacy column goes to the field that means the same thing, which is not always the field of the same name. A Travels itinerary's full text is its `description2` (legacy Explore read it as the "long" introduction) and the shorter `description` is the text legacy's itinerary page showed: the importer stores the full text as the Description and the shorter one as the Introduction. A text legacy kept twice is stored once: an introduction that repeats the full text, up to markup, spacing and damaged characters, is not stored (12 of the 14 GPA itinerary texts, 2 IAM ones).
+
+An mwnf3 object's or monument's `description2`, the field legacy's editor labels "Short description", is the Short description of the row's one translation, in its own project's context, next to its Description. A row with only `description2` (every EPM row and a few others) has a Short description and no Description; a site that has no long text to show shows the short one in its place, as legacy did. The text is never filed as a second translation in another context.
+
 ### Residual data goes to `extra`
 
 A legacy field with no Inventory field is kept in the record's `extra`, under its own name, so nothing is lost. `scripts/importer/EXTRA.md` registers every key. `extra` is a holding area, not the place for regular content.
 
 ### Pictures become Items
 
-For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The first picture is also attached directly to the parent Item. A picture's photographer and credit line are on its image.
+For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The parent Item's own image, its main picture, is the picture legacy showed first: the record's lowest-numbered picture of type `''`, which is not always number 1 (legacy listed the pictures with `ORDER BY image_number`). A plan is never the main picture. A picture's photographer and credit line are on its image.
+
+Gaps in the source: 161 objects and monuments have no picture in legacy and get no main picture: 128 Travels monuments, 28 Explore monuments, 2 `mwnf3` objects and 2 Sharing History objects (staging, 2026-12-05). Legacy showed them without a picture. A main picture for them is editorial work in the panel. The Explore picture importer still takes number 1 as the main picture; no Explore record with pictures lacks it.
 
 ### Images: records first, files second
 
@@ -101,7 +109,9 @@ The import creates the image records with a placeholder size. `image-sync` then 
 - A relationship between two content records becomes an Item Link.
 - Placement in an exhibition, gallery, theme, trail, itinerary, region or location becomes Collection structure or a placement.
 - A classification label becomes a Tag.
+- A line that legacy printed and searched as text stays text. The `mwnf3` objects' Material(s) / Technique(s) line is the translation's `materials` field and makes no Tag: Discover Islamic Art and Discover Baroque Art printed it as written and searched it with `LIKE`. The `material` Tags are the galleries' own material labels (`thg:tags`), the ones the gallery and exhibition filters offered.
 - An audio, video, catalogue, website or shop reference becomes a Link.
+- A chronology belongs to the Collection whose pages printed it. The 18 `mwnf3` HCR country timelines belong to the Discover Islamic Art root collection (`mwnf3:projects:ISL`). The Baroque Art country timelines belong to Discover Baroque Art (`mwnf3:projects:BAR`), and each Sharing History timeline to its exhibition.
 
 ### Visibility
 
@@ -109,7 +119,7 @@ Records are imported as legacy shows them. A hidden legacy exhibition or an inac
 
 ### Creators and credits
 
-Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written.
+Legacy has no artist table. The artist, workshop, scribe, patron and architect lines stay on the item translations as written; the importer creates no Artist. Credits are kept twice: as links to Author records where legacy has them, and as the credit lines as written. A credit the importer turns into an Author link keeps its line as written too: a Travels or Explore monument text whose `prepared_by` is a plain name links that author and keeps the name in **Author, as printed** (`author_credit`), as legacy printed it (pass 6).
 
 ### Glossary spellings
 

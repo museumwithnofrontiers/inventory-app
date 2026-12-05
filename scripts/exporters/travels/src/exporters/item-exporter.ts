@@ -1,6 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import { pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { visitInformationSelect } from '../../../shared/visit-information.mjs'
 
@@ -93,7 +93,8 @@ interface PictureTranslationRow {
   picture_id: string
   language_id: string
   caption: string | null // description field on picture item translations
-  extra: unknown // JSON: { photographer, copyright }
+  extra: unknown // JSON: a text the importer left there (photographer, copyright)
+  [column: string]: unknown // the picture image's fields (pictureCreditsSelect)
 }
 
 interface ItemDynastyRow {
@@ -248,7 +249,7 @@ export class ItemExporter extends BaseExporter {
     //   - items.display_order  → position in the gallery
     //   - item_images.path     → the file path
     //   - item_translations.description (caption, per language)
-    //   - item_translations.extra JSON { photographer, copyright }
+    //   - the photographer and credit: the image's own (pictureCredits), no legacy key read
     const pictureItems = await this.db.query<PictureItemRow>(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
               pic.display_order, ii.path, ii.alt_text
@@ -275,15 +276,15 @@ export class ItemExporter extends BaseExporter {
     let pictureTranslations: PictureTranslationRow[] = []
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-      pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
+      pictureTranslations = await this.db.query<PictureTranslationRow>(
         // Row order is unspecified; sorted so the `captions` key order below is
         // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,
         pictureIds
-      ))
+      )
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
@@ -476,12 +477,8 @@ export class ItemExporter extends BaseExporter {
       if (!picTransMap.has(t.picture_id)) picTransMap.set(t.picture_id, {})
       const code = langCodeMap.get(t.language_id)
       if (!code) continue
-      const extra = parseJson(t.extra) as Record<string, string> | null
-      picTransMap.get(t.picture_id)![code] = {
-        caption: t.caption,
-        photographer: extra?.photographer ?? null,
-        copyright: extra?.copyright ?? null,
-      }
+      const { photographer, copyright } = pictureCredits(t as unknown as Record<string, unknown>)
+      picTransMap.get(t.picture_id)![code] = { caption: t.caption, photographer, copyright }
     }
 
     // item_id -> images[] (built from picture children)
@@ -639,19 +636,4 @@ interface MediaEntry {
   description: string | null
   url: string
   language: string | null
-}
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson(raw: unknown): unknown | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw
-  try {
-    return JSON.parse(raw as string) as unknown
-  } catch {
-    return null
-  }
 }

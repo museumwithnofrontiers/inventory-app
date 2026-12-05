@@ -105,7 +105,9 @@ A mini-site is one exhibition published as a site of its own: the exhibition col
 | The timelines | **Timelines** and **Timeline Events** of each country and exhibition ([Timelines]({{ '/user-manual/master/reference-data' | relative_url }}#timelines)). |
 | The partner list | The partner's **name** (its translation) and **City**. A partner is listed only when it has an English name and a **Country**. |
 | "On display in" on an item sheet | The item's placements in published exhibitions, themes and chapters whose **Curator selection** is not *Not selected*. A placement in a National Context links to the exhibition's introduction. |
-| A National Context's title | The country's name in each language (a National Context has no title of its own). |
+| A National Context's title | The country's name in each language, shown by the site (a National Context has no title of its own). |
+| A country's timeline bibliography | The **Bibliography** of each of the country's timelines, merged, each entry once. |
+| The Historical Profiles in a mini-site's menu | The collections under *Historical profiles* that have a **Country**, by **display order**, each leading to its first page; named by the country in each language. |
 
 ## Things to know
 
@@ -117,4 +119,4 @@ A mini-site is one exhibition published as a site of its own: the exhibition col
 
 ## Settings outside the panel
 
-The instance files (`sharinghistory.json` and `sharinghistory-<name>.json`) hold the exhibition settings that came from the legacy databases and the mini-sites' logos; the website repositories hold the labels, menus and pages. The development team changes them on request.
+The instance files (`sharinghistory.json` and `sharinghistory-<name>.json`) name each website's package and the collection it shows. The website repositories hold the labels, menus, pages, partners' logos and look: each mini-site keeps its own logos and the pages they lead to. The development team changes them on request.

@@ -8,10 +8,9 @@
  * placements as unpublished (`published: false`): legacy exhibition 2
  * "Political Context" is hidden while its timeline stays public.
  *
- * The rest of the exhibition's list metadata (`project_id`, `new_status`) is
- * site configuration (M16 E4b, decision 6): `siteConfiguration()` builds it
- * for the `site-config` command, which keeps it in the exhibition's instance
- * file as `translation_extra.legacy_exhibition`, the same on every text.
+ * The rest of legacy's list metadata (`project_id`, `new_status`) is not
+ * kept: no legacy client reads `new_status` (only office4 writes it), and a
+ * site's list is its own configuration (pass 6, S3).
  *
  * Standalone (`--only sh-exhibition-show-flag`) and idempotent.
  *
@@ -21,7 +20,6 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
-import type { SiteConfigBuilder, SiteConfigEntry } from '../../site-config/types.js';
 
 const SH_SCHEMA = 'mwnf3_sharing_history';
 
@@ -32,7 +30,7 @@ interface ShLegacyExhibitionFlagRow {
   new_status: string | null;
 }
 
-export class ShExhibitionShowFlagImporter extends BaseImporter implements SiteConfigBuilder {
+export class ShExhibitionShowFlagImporter extends BaseImporter {
   getName(): string {
     return 'ShExhibitionShowFlagImporter';
   }
@@ -95,30 +93,4 @@ export class ShExhibitionShowFlagImporter extends BaseImporter implements SiteCo
     return result;
   }
 
-  /**
-   * Each SH exhibition's list metadata, the same on every one of its texts:
-   * for an exhibition that has a text (a row in sh_exhibitionnames).
-   */
-  async siteConfiguration(): Promise<SiteConfigEntry[]> {
-    const named = new Set(
-      (
-        await this.context.legacyDb.query<{ exhibition_id: number }>(
-          `SELECT DISTINCT exhibition_id FROM ${SH_SCHEMA}.sh_exhibitionnames`
-        )
-      ).map((row) => row.exhibition_id)
-    );
-    const entries: SiteConfigEntry[] = [];
-    for (const legacy of await this.exhibitions()) {
-      if (!named.has(legacy.exhibition_id)) continue;
-      const legacyExhibition: Record<string, unknown> = {};
-      if (legacy.project_id) legacyExhibition.project_id = legacy.project_id;
-      if (legacy.new_status) legacyExhibition.new_status = legacy.new_status;
-      if (Object.keys(legacyExhibition).length === 0) continue;
-      entries.push({
-        collection: `${SH_SCHEMA}:sh_exhibitions:${legacy.exhibition_id}`,
-        translationExtra: { legacy_exhibition: legacyExhibition },
-      });
-    }
-    return entries;
-  }
 }
