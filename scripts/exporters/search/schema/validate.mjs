@@ -27,8 +27,9 @@ const DOC_KEYS = [
 ]
 /**
  * Keys a document may hold besides DOC_KEYS. `backward_compatibility` (the
- * legacy key) is no longer written; `date_to` and `display_language` were
- * added so the search site filters and shows without choosing anything.
+ * legacy key) is for comparison only, absent from 1.1.0; `date_to` and
+ * `display_language` were added so the search site filters and shows without
+ * choosing anything.
  */
 const OPTIONAL_DOC_KEYS = ['backward_compatibility', 'date_to', 'display_language']
 const TEXT_LISTS = [

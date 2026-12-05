@@ -13,7 +13,8 @@ docker compose run --rm exporter search --force --publish --base-url https://inv
 ## What it writes (`mwnf.search/1`)
 
 - `documents/<0-f>.ndjson`: one document per item that a site shows, sorted by id and split by the id's first character. A detail with no page of its own opens on its monument's page. Items that no site shows are left out, and the manifest counts them.
-  - **Reference numbers:** `id`, `mwnf_reference`, `owner_reference`. No legacy key: packages before 1.1.0 carried `backward_compatibility`, which the schema still accepts.
+  - **Reference numbers:** `id`, `mwnf_reference`, `owner_reference`.
+  - **`backward_compatibility`:** the item's legacy key (null for a record made in the panel), **for comparison only; no logic may use it**. The index neither searches, filters nor returns it, and the search site never reads it. 1.1.0 left it out; 1.2.0 ships it again.
   - **Dates:** `start_date`, `end_date`, and `date_to`, the last year they cover (the end, else the start).
   - **Sites:** `sites` as `{site, path, name, url}`, the home site first, by the shared rule in `../shared/sites.mjs`. `name` is the instance file's name; `url` is the page's address (origin, `/#`, path).
   - **The first picture**, as a `/pub` rendition: the first picture item's image, else the item's own first image.

@@ -257,6 +257,12 @@ test('a load runs the reference probes on its own package', async () => {
   assert.equal((await meili.state()).live.version, '1.0.1')
 })
 
+test('the legacy key is shipped for comparison only: the index never searches, filters, sorts or returns it', () => {
+  for (const list of ['searchable', 'displayed', 'filterable', 'sortable', 'exact']) {
+    assert.equal((SETTINGS[list] ?? []).some(f => f.includes('backward_compatibility')), false, list)
+  }
+})
+
 test('the public key can only search the items index', () => {
   assert.deepEqual(SEARCH_KEY.actions, ['search'])
   assert.deepEqual(SEARCH_KEY.indexes, ['items'])

@@ -21,6 +21,7 @@ const item = (id: string, extra: Partial<ItemRow> = {}): ItemRow => ({
   id,
   type: 'object',
   parent_id: null,
+  backward_compatibility: 'mwnf3:objects:ISL:eg:Mus01:12:en',
   mwnf_reference: 'EG 12',
   owner_reference: 'Inv.no. 46/1980',
   start_date: 868,
@@ -88,9 +89,11 @@ describe('buildDocuments', () => {
     expect(doc.sites).toEqual([LINK_A])
   })
 
-  it('ships no legacy key', () => {
+  it('ships the legacy key for comparison, as the item holds it, and nothing else uses it', () => {
     const { documents } = buildDocuments(input())
-    expect(documents[0]).not.toHaveProperty('backward_compatibility')
+    expect(documents[0].backward_compatibility).toBe('mwnf3:objects:ISL:eg:Mus01:12:en')
+    const keyless = buildDocuments(input({ items: [item(A, { backward_compatibility: null })] })).documents[0]
+    expect({ ...keyless, backward_compatibility: documents[0].backward_compatibility }).toEqual(documents[0])
   })
 
   it('gives the last year the dates cover: the end, else the start', () => {
