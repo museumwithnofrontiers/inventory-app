@@ -198,6 +198,7 @@ import {
   Mwnf3ExhibitionImporter,
   Mwnf3ExhibitionTranslationImporter,
   Mwnf3ExhibitionItemImporter,
+  Mwnf3ExhibitionImageImporter,
   ShNationalContextImporter,
   ShBibliographyHbImporter,
 } from '../importers/index.js';
@@ -553,6 +554,13 @@ const ALL_IMPORTERS: ImporterConfig[] = [
       'monument-detail',
       'monument-detail-picture',
     ],
+  },
+  {
+    key: 'mwnf3-exhibition-image',
+    name: 'MWNF3 Exhibition Images',
+    description: 'Import the portal image of mwnf3 exhibitions as a collection image',
+    importerClass: Mwnf3ExhibitionImageImporter,
+    dependencies: ['mwnf3-exhibition', 'language'],
   },
   // Phase 4: Glossary
   {

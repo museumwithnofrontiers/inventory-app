@@ -368,6 +368,8 @@ not an exhaustive enumeration:
 
 **A record's main image** (phase 2, mwnf3 objects and monuments): its lowest-numbered picture of type `''`, the one legacy showed first (`... AND type='' ORDER BY image_number`), which is not always number 1. A plan or a security picture is never the main image: legacy listed them apart. Every picture, the main one included, is also a child item (type `picture`).
 
+**An exhibition's portal image** (`mwnf3-exhibition-image`, `sh-exhibition-image`): the picture legacy's portals showed for an exhibition (`exhibitions.portal_image`, `sh_exhibitions.portal_image`) is one image of the exhibition collection, tagged `portal image` (`image-type`). The files are copied by image-sync.
+
 ### Project exhibition-root keying (standalone-friendly)
 
 `project-exhibition-root-keying` (phase 11, before `project-cleanup`) creates
