@@ -304,6 +304,7 @@ From 1.0.23:
 - `galleries.json` drops `image_path`, `featured` and `live_date`; `gallery.json` drops `image_path`, `banner_image_path`, `homepage_image_path`, `featured` and `live_date`; `partners.json` drops `featured`. The website keeps the pictures under the galleries' UUIDs and draws its featured galleries and partners at random.
 - `legacy_paths.json` is no longer exported: the website keeps a fixed list (see "Old addresses").
 - `items.json` `sort_key` breaks ties between two objects of the same country and partner by Display order, internal name and UUID, no longer by the legacy key.
+- **Timelines by collection (M5):** when the hub's instance file names `timeline_collections` (`[{ "collection_id": "<uuid>", "source": "mwnf3" | "sharing_history" }]`), `timelines.json` and the timeline countries in `countries.json` come from the timelines attached to those collections, and each timeline's `source` is its collection's, as the file names it; no legacy key is read. While the file names none, the exporter keeps the key-pattern selection. The file will name Sharing History exhibition 2 and the collection the 18 `mwnf3:hcr` chronologies are linked to, once that link exists (after the re-import; which collection is a pending user decision, D6). Then the key-pattern path goes.
 
 ## languages.json
 
