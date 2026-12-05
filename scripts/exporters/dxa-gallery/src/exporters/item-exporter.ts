@@ -628,9 +628,13 @@ export class ItemExporter extends BaseExporter {
   /**
    * The gallery's default order (V3), as a rank from 0: legacy's dxa-api
    * listed a collection by country name, then partner name (English), and
-   * broke ties by the record's legacy key. The rank keeps the names and
-   * replaces the key by the record's own Display order, internal name and
-   * id, so the viewer orders without reading `backward_compatibility`.
+   * broke ties by MySQL's own order, the record's legacy key (numbers as
+   * numbers). The rank is cut here, at export, so the viewer orders without
+   * reading `backward_compatibility`: the frozen-at-cutover exception
+   * `legacy_paths.json` also makes. A record with no legacy key (one created
+   * in the inventory) comes after the keyed ones, by Display order, internal
+   * name and id. Without the key, half of today's same-country,
+   * same-partner ties would change order: no Display order separates them.
    */
   private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
     const present = (ids: (string | null)[]): string[] =>
@@ -657,6 +661,7 @@ export class ItemExporter extends BaseExporter {
     const ranked = [...items].sort((a, b) =>
       collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id))
       || collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id))
+      || legacyKeyOrder(a.backward_compatibility, b.backward_compatibility)
       || (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
       || plain(a.internal_name, b.internal_name)
       || plain(a.id, b.id)
@@ -983,6 +988,25 @@ interface RelatedEntry {
  * had no ORDER BY and its rows came in that order; the inventory's links keep
  * no legacy row id to sort by instead.
  */
+/**
+ * Two records' legacy keys in the order the gallery viewer compared them
+ * before pass 3 (viewer-core `compareKeys`): segment by segment, numbers as
+ * numbers, text in English collation. A record without a key comes last.
+ */
+export function legacyKeyOrder(a: string | null, b: string | null): number {
+  if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1)
+  const left = a.split(':')
+  const right = b.split(':')
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const x = left[i] ?? ''
+    const y = right[i] ?? ''
+    if (x === y) continue
+    if (/^\d+$/.test(x) && /^\d+$/.test(y)) return Number(x) - Number(y)
+    return x.localeCompare(y, 'en')
+  }
+  return 0
+}
+
 export function byLegacyOrder(
   a: { id: string; backward_compatibility: string | null },
   b: { id: string; backward_compatibility: string | null }

@@ -230,9 +230,11 @@ gallery deltas:
   into a link, and the viewer omits the link until then.
 - **`sort_key`** (pass 3, V3): the member's rank from 0 in the gallery's
   default order, legacy's: English country name, then English partner name
-  (case aside), then the member's Display order, internal name and id. The
-  website sorts by the names in the visitor's language first and breaks ties
-  by `sort_key`, where it used to compare legacy keys.
+  (case aside), then legacy's own tiebreak, the record's legacy key (numbers
+  as numbers), cut at export like `legacy_paths.json`; a record with no key
+  comes after, by Display order, internal name and id. The website sorts by
+  the names in the visitor's language first and breaks ties by `sort_key`,
+  where it used to compare legacy keys itself.
 - **`notice`** (pass 3, V9): true when the member's project is one of the
   instance file's `notice_project_ids` (Exhibitions on the Map for every
   gallery but Wall Paintings): legacy printed a notice under those sheets.

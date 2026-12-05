@@ -3,7 +3,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ItemExporter } from '../../src/exporters/item-exporter.js'
+import { ItemExporter, legacyKeyOrder } from '../../src/exporters/item-exporter.js'
 import { LegacyPathsExporter, itemLegacyPath, partnerLegacyPath } from '../../src/exporters/legacy-paths-exporter.js'
 import { siteItemUrl } from '../../src/core/site-urls.js'
 import { setSiteProjects } from '../../../shared/site-configuration.mjs'
@@ -154,6 +154,16 @@ describe('ItemExporter — pass 3 fields', () => {
     const related = items.get('i-egy')?.related_items as Array<Record<string, unknown>>
     expect(related.find(entry => entry.id === 'out-isl')?.url).toBe(siteItemUrl('islamicart', 'out-isl'))
     expect(related.find(entry => entry.id === 'i-jor-1')?.url).toBeNull()
+  })
+})
+
+describe('legacyKeyOrder', () => {
+  it("orders legacy keys as the viewer did: numbers as numbers, keyless last", () => {
+    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', 'mwnf3:objects:ISL:uk:Mus04:10')).toBeLessThan(0)
+    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', 'mwnf3:objects:ISL:uk:Mus04:2')).toBe(0)
+    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', null)).toBeLessThan(0)
+    expect(legacyKeyOrder(null, 'mwnf3:objects:ISL:uk:Mus04:2')).toBeGreaterThan(0)
+    expect(legacyKeyOrder(null, null)).toBe(0)
   })
 })
 
