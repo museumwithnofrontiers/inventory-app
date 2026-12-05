@@ -2,7 +2,12 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { trailsByItem } from '../core/exhibition-trails.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
-import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import {
+  itemIdShipped,
+  itemShipped,
+  loadDraftCollectionIds,
+  textShipped,
+} from '../../../shared/drafts.mjs'
 
 const CONTACT_LINES = ['address', 'phone', 'fax', 'email', 'institution'] as const
 
@@ -230,7 +235,10 @@ export class ItemExporter extends BaseExporter {
     // exported parent (some were imported with parent_id = null) is dropped
     // with a warning — parent-less details are never exported; an editor
     // gives it a parent with the panel's Parent item.
-    const { byParent: detailsByParent, orphans: orphanDetails } = resolveDetailParents(detailRows, items)
+    const { byParent: detailsByParent, orphans: orphanDetails } = resolveDetailParents(
+      detailRows,
+      items
+    )
     if (orphanDetails.length > 0) {
       const sample = orphanDetails
         .slice(0, 5)
@@ -255,18 +263,20 @@ export class ItemExporter extends BaseExporter {
         `SELECT id FROM contexts WHERE is_default = 1`
       )
       const detailContextIds = [...new Set([...contextIds, ...defaultContextRows.map(r => r.id)])]
-      detailTranslations = restoreItemColumns(await this.db.query<DetailTranslationRow>(
-        // Row order is unspecified; sorted so two exports of one database are
-        // byte-identical (also fixes which row `rows[0]` picks when neither
-        // context wins during the merge below).
-        `SELECT item_id, language_id, context_id, name, description, dates, location, extra, ${itemColumnsSelect('item_translations')}
+      detailTranslations = restoreItemColumns(
+        await this.db.query<DetailTranslationRow>(
+          // Row order is unspecified; sorted so two exports of one database are
+          // byte-identical (also fixes which row `rows[0]` picks when neither
+          // context wins during the merge below).
+          `SELECT item_id, language_id, context_id, name, description, dates, location, extra, ${itemColumnsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(detailIds.length)})
            AND context_id IN (${this.placeholders(detailContextIds.length)})
            AND ${textShipped('item_translations')}
          ORDER BY item_id, context_id`,
-        [...detailIds, ...detailContextIds]
-      ))
+          [...detailIds, ...detailContextIds]
+        )
+      )
     }
 
     // detail_id -> lang_code -> fields (project-context row wins over default)
@@ -293,16 +303,22 @@ export class ItemExporter extends BaseExporter {
 
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
-    // extra=null) do not overwrite the canonical project translations. The EPM
-    // context is read too: it holds the records' short descriptions.
-    const epmContextId = await this.resolveEpmContextId()
+    // extra=null) do not overwrite the canonical project translations. The
+    // context the instance file names for short descriptions
+    // (`short_description_context_id`) is read too: until the re-import moves
+    // them to the own text's `short_description`, the importer files the
+    // records' short descriptions there.
+    const shortContextId = this.context.shortDescriptionContextId
     const translationContextIds =
-      epmContextId && !contextIds.includes(epmContextId) ? [...contextIds, epmContextId] : contextIds
-    const translations = restoreItemColumns(await this.db.query<ItemTranslationRow>(
-      // Row order is unspecified; sorted so two exports of one database are
-      // byte-identical (also fixes which row `rows[0]` picks below when an
-      // item's own context is not among its translation rows).
-      `SELECT it.item_id, it.language_id, it.context_id,
+      shortContextId && !contextIds.includes(shortContextId)
+        ? [...contextIds, shortContextId]
+        : contextIds
+    const translations = restoreItemColumns(
+      await this.db.query<ItemTranslationRow>(
+        // Row order is unspecified; sorted so two exports of one database are
+        // byte-identical (also fixes which row `rows[0]` picks below when an
+        // item's own context is not among its translation rows).
+        `SELECT it.item_id, it.language_id, it.context_id,
               it.name, it.alternate_name, it.description,
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
@@ -317,8 +333,9 @@ export class ItemExporter extends BaseExporter {
          AND it.context_id IN (${this.placeholders(translationContextIds.length)})
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
-      [...itemIds, ...translationContextIds]
-    ))
+        [...itemIds, ...translationContextIds]
+      )
+    )
 
     // ── 2. Images via picture child items ────────────────────────────────────
     // Each image is a child item of type 'picture'. It carries:
@@ -352,15 +369,17 @@ export class ItemExporter extends BaseExporter {
     let pictureTranslations: PictureTranslationRow[] = []
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-      pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
-        // Row order is unspecified; sorted so the `captions` key order below is
-        // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+      pictureTranslations = restoreItemColumns(
+        await this.db.query<PictureTranslationRow>(
+          // Row order is unspecified; sorted so the `captions` key order below is
+          // byte-identical across two exports of one database.
+          `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,
-        pictureIds
-      ))
+          pictureIds
+        )
+      )
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
@@ -495,11 +514,12 @@ export class ItemExporter extends BaseExporter {
       const ownRow =
         (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
       // The importer files a Baroque Art record's short description
-      // (description2) under the EPM context. When that row is all a language
-      // has, its text is still the short description: legacy shows no long one.
-      const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
-      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const otherRow = epmRow ?? rows.find(r => r !== ownRow)
+      // (description2) under the short-description context. When that row is
+      // all a language has, its text is still the short description: legacy
+      // shows no long one.
+      const shortRow = shortContextId ? rows.find(r => r.context_id === shortContextId) : undefined
+      const ownIsShort = shortRow !== undefined && shortRow === ownRow
+      const otherRow = shortRow ?? rows.find(r => r !== ownRow)
 
       // Fields without a dedicated column live in item_translations.extra JSON.
       // Most keys are only ever set by the importer for the item type they
@@ -513,10 +533,11 @@ export class ItemExporter extends BaseExporter {
       translationMap.get(itemId)![code] = {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
-        description: ownIsEpm ? null : ownRow.description,
+        description: ownIsShort ? null : ownRow.description,
         // The Short description field (`short_description`, restored as
-        // `extra.description2`) wins; else the EPM-context row, where the
-        // importer filed Baroque Art's short texts (pass 2 moves them).
+        // `extra.description2`) wins; else the short-description context's
+        // row, where the importer filed Baroque Art's short texts until the
+        // re-import.
         short_description: extra?.description2 ?? otherRow?.description ?? null,
         type: ownRow.type,
         holder: ownRow.holder,
@@ -680,7 +701,9 @@ export class ItemExporter extends BaseExporter {
 
     // item_id -> thg_galleries[]
     // A draft gallery (or one under a draft) is on no site: not listed (M17 B3).
-    const draftCollections = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
+    const draftCollections = await loadDraftCollectionIds((sql, params) =>
+      this.db.query(sql, params)
+    )
     const thgGalleryMap = new Map<string, { name: string }[]>()
     for (const row of thgGalleryLinks) {
       if (draftCollections.has(row.collection_id)) continue
@@ -782,14 +805,6 @@ export class ItemExporter extends BaseExporter {
     this.logger.success(`items.json (${output.length} items)`)
 
     return { file: 'items.json', count: output.length }
-  }
-
-  private async resolveEpmContextId(): Promise<string | null> {
-    const rows = await this.db.query<{ id: string }>(
-      `SELECT id FROM contexts WHERE backward_compatibility = ?`,
-      ['mwnf3:projects:EPM']
-    )
-    return rows[0]?.id ?? null
   }
 }
 
