@@ -1,5 +1,5 @@
 import type { Database } from './database.js'
-import { itemIdShipped, itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
+import { itemIdShipped, itemShipped, loadDraftCollectionIds, publicationShipped } from '../../../shared/drafts.mjs'
 
 type Query = Pick<Database, 'query'>
 
@@ -57,21 +57,28 @@ export interface ScopeOptions {
 }
 
 export async function resolveScope(db: Query, options: ScopeOptions = {}): Promise<PublicationsScope> {
+  // A publication In preparation ships nowhere, nor do its trails and
+  // catalogue items through it (`publicationShipped`).
   const publications = await db.query<{ id: string; project_id: string | null }>(
-    `SELECT id, project_id FROM publications
-     ORDER BY display_order IS NULL, display_order, internal_name, id`
+    `SELECT p.id, p.project_id FROM publications p
+     WHERE ${publicationShipped('p')}
+     ORDER BY p.display_order IS NULL, p.display_order, p.internal_name, p.id`
   )
   const publicationIds = publications.map(p => p.id)
   const projectIds = [...new Set(publications.map(p => p.project_id).filter((p): p is string => !!p))].sort()
 
   const allTrailRows = await db.query<{ key: string; value: string }>(
-    `SELECT publication_id AS \`key\`, collection_id AS value FROM publication_collection
-     ORDER BY publication_id, display_order IS NULL, display_order, collection_id`
+    `SELECT pc.publication_id AS \`key\`, pc.collection_id AS value
+     FROM publication_collection pc JOIN publications p ON p.id = pc.publication_id
+     WHERE ${publicationShipped('p')}
+     ORDER BY pc.publication_id, pc.display_order IS NULL, pc.display_order, pc.collection_id`
   )
   const catalogueRows = await db.query<{ key: string; value: string }>(
-    `SELECT publication_id AS \`key\`, item_id AS value FROM publication_item
-     WHERE ${itemIdShipped('publication_item.item_id', 'dr_catalogue')}
-     ORDER BY publication_id, display_order IS NULL, display_order, item_id`
+    `SELECT publication_item.publication_id AS \`key\`, publication_item.item_id AS value
+     FROM publication_item JOIN publications p ON p.id = publication_item.publication_id
+     WHERE ${itemIdShipped('publication_item.item_id', 'dr_catalogue')} AND ${publicationShipped('p')}
+     ORDER BY publication_item.publication_id, publication_item.display_order IS NULL,
+              publication_item.display_order, publication_item.item_id`
   )
   // A draft trail (or one under a draft) ships nowhere, and a draft item is
   // no catalogue item or trail entry (M17 B3).

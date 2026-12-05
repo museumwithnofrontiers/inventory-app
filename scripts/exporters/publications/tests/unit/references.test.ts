@@ -111,6 +111,12 @@ describe('publicationLinks and trailLinks', () => {
     return []
   }
 
+  it('links only a publication that is Published', async () => {
+    const asked: string[] = []
+    await publicationLinks(async (sql: string) => (asked.push(sql), []), ['p1'], SITES)
+    expect(asked[0]).toContain("publications.status = 'published'")
+  })
+
   it('links a publication to its Publications page', async () => {
     expect(await publicationLinks(query, ['p1', 'p2'], SITES)).toEqual([
       {
