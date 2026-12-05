@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { isoCountryCode } from '../../../shared/iso-codes.mjs'
-import { GLOBAL_TIMELINE_LIKE_PATTERNS } from './timeline-exporter.js'
+import { hubTimelineScope } from './timeline-exporter.js'
 
 interface CountryRow {
   id: string
@@ -47,12 +47,12 @@ export class CountryExporter extends BaseExporter {
             this.memberItemIds
           ),
       // The same timelines as timelines.json (TimelineExporter).
-      this.db.query<{ country_id: string }>(
+      (scope => this.db.query<{ country_id: string }>(
         `SELECT DISTINCT country_id FROM timelines
-         WHERE (${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')})
+         WHERE ${scope.where}
            AND country_id IS NOT NULL`,
-        [...GLOBAL_TIMELINE_LIKE_PATTERNS]
-      ),
+        scope.params
+      ))(hubTimelineScope(this.context.timelineCollections)),
     ])
 
     const countryIds = [...new Set([...byPartners, ...byItems, ...byTimelines].map(row => row.country_id))].sort()

@@ -71,6 +71,7 @@ export function context(db: Database, outputDir: string): ExportContext {
     shortDescriptionContextId: null,
     projectHomes: new Map(),
     noticeProjectIds: [],
+    timelineCollections: null,
     baseUrl: 'https://example.test',
     logger: silentLogger,
   }

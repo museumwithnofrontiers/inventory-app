@@ -49,6 +49,49 @@ export function loadNoticeProjectIds(
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+/** A collection whose timelines the hub shows, and how it shows them. */
+export interface TimelineCollection {
+  /** The collection's UUID: the hub takes the timelines attached to it. */
+  collection_id: string
+  /**
+   * How the hub labels them (timelines.json `source`): `sharing_history`
+   * events show no date descriptions, as legacy's; `mwnf3` events show them.
+   */
+  source: 'mwnf3' | 'sharing_history'
+}
+
+/**
+ * The hub's `timeline_collections` (its instance file, `<slug>.json`): the
+ * collections whose timelines it shows (pass 5/6, M5). `null` when the file
+ * names none: the exporter then keeps its pre-pass-6 selection until the
+ * instance file names them.
+ */
+export function loadTimelineCollections(
+  slug: string,
+  dir: string = resolve(process.cwd(), '..', 'instances')
+): TimelineCollection[] | null {
+  const path = resolve(dir, `${slug}.json`)
+  const data = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+  const list = data['timeline_collections']
+  if (list === undefined) return null
+  const valid =
+    Array.isArray(list) &&
+    list.every(
+      entry =>
+        entry !== null &&
+        typeof entry === 'object' &&
+        typeof (entry as TimelineCollection).collection_id === 'string' &&
+        UUID_PATTERN.test((entry as TimelineCollection).collection_id) &&
+        ['mwnf3', 'sharing_history'].includes((entry as TimelineCollection).source)
+    )
+  if (!valid) {
+    throw new Error(
+      `Instance file ${path}: "timeline_collections" must be an array of { collection_id: <lowercase UUID>, source: "mwnf3" | "sharing_history" }.`
+    )
+  }
+  return [...(list as TimelineCollection[])].sort((a, b) => (a.collection_id < b.collection_id ? -1 : a.collection_id > b.collection_id ? 1 : 0))
+}
+
 /**
  * Where each project's records live in the new estate, as the instance files
  * say it: a standalone site lists the projects it is home to (`project_ids`),

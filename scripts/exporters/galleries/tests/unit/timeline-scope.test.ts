@@ -4,6 +4,8 @@ import {
   GLOBAL_TIMELINE_LIKE_PATTERNS,
   isGlobalCountryTimeline,
   timelineSource,
+  hubTimelineScope,
+  hubTimelineSource,
 } from '../../src/exporters/timeline-exporter.js'
 
 /**
@@ -98,5 +100,31 @@ describe('timelineSource', () => {
   it('returns null rather than guessing for an unknown or absent key', () => {
     expect(timelineSource(null)).toBeNull()
     expect(timelineSource('something:else')).toBeNull()
+  })
+})
+
+describe('hubTimelineScope and hubTimelineSource (pass 6, M5)', () => {
+  const named = [
+    { collection_id: 'dia-root', source: 'mwnf3' as const },
+    { collection_id: 'sh-exhibition-2', source: 'sharing_history' as const },
+  ]
+
+  it('selects by the named collections, with no legacy key, once the instance file names them', () => {
+    const scope = hubTimelineScope(named)
+    expect(scope.where).toBe('collection_id IN (?, ?)')
+    expect(scope.params).toEqual(['dia-root', 'sh-exhibition-2'])
+    expect(scope.where).not.toMatch(/backward_compatibility/)
+    expect(hubTimelineScope([]).where).toBe('1 = 0')
+  })
+
+  it('takes source from the collection, never from the key', () => {
+    expect(hubTimelineSource(named, { collection_id: 'sh-exhibition-2', backward_compatibility: 'mwnf3:hcr:country:dz' })).toBe('sharing_history')
+    expect(hubTimelineSource(named, { collection_id: 'dia-root', backward_compatibility: null })).toBe('mwnf3')
+    expect(hubTimelineSource(named, { collection_id: 'other', backward_compatibility: 'mwnf3:hcr:country:dz' })).toBeNull()
+  })
+
+  it('keeps the interim key-pattern selection while the instance file names none', () => {
+    expect(hubTimelineScope(null).where).toMatch(/backward_compatibility LIKE ?/)
+    expect(hubTimelineSource(null, { collection_id: null, backward_compatibility: 'mwnf3:hcr:country:dz' })).toBe('mwnf3')
   })
 })

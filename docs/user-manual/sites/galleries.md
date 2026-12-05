@@ -62,4 +62,4 @@ The level comes from the partner's visible participation in the *MWNF Galleries*
 
 ## Settings outside the panel
 
-The object the banner shows and captions is set in the exporter's code. The hub has no home page object. The website repository holds the banner picture, each gallery's tile picture and grid icon, the "Other Virtual Museums" pictures, and the fixed list of the old galleries.museumwnf.org addresses it redirects. The development team changes them on request.
+The hub's instance file (`scripts/exporters/instances/galleries.json`) names the collections whose timelines the hub shows (`timeline_collections`): a timeline appears on the hub when it is attached to one of them. The object the banner shows and captions is set in the exporter's code. The hub has no home page object. The website repository holds the banner picture, each gallery's tile picture and grid icon, the "Other Virtual Museums" pictures, and the fixed list of the old galleries.museumwnf.org addresses it redirects. The development team changes them on request.
