@@ -260,9 +260,17 @@ export class CollectionExporter extends BaseExporter {
       glossaryIds.get(key)!.push(link.glossary_id)
     }
     const byId = new Map(collections.map(c => [c.id, c]))
-    // The site records' legacy ids resolved to collection ids (`scope_ids`, a
-    // banner's `targets`, a country text's and an itinerary's countries).
+    // The theme texts' country texts are keyed by legacy country code until
+    // they are child collections (D5): the one legacy lookup left.
     const paths = legacyPaths(collectionIds.map(id => byId.get(id)).filter((c): c is CollectionRow => c !== undefined))
+    // The site records name their pages by collection id, an itinerary its
+    // countries by ISO-3 id (pass 6, G3–G5): kept when they ship.
+    const shipped = new Set(collectionIds)
+    const countryCollections = new Map<string, string>()
+    for (const id of collectionIds) {
+      const country = byId.get(id)?.country_id
+      if (country && !countryCollections.has(country)) countryCollections.set(country, id)
+    }
 
     // The collection credits are Contributors now (M16 I5); each translation's
     // `extra` gets them back under their keys, as the packages ship them.
@@ -324,7 +332,6 @@ export class CollectionExporter extends BaseExporter {
     // Pass 1: the relations as the model holds them, by id, beside the legacy
     // lists in `extra` (which go once the site reads these).
     const model = await loadModelRelations(this.db, collectionIds)
-    const shipped = new Set(collectionIds)
     const output = collectionIds
       .map(id => byId.get(id))
       .filter((c): c is CollectionRow => c !== undefined)
@@ -343,9 +350,9 @@ export class CollectionExporter extends BaseExporter {
         extra: withItineraryCountryIds(
           withScopeIds(
             withTravelDisplay(withPublicationLinks(withSiteCollectionExtra(parseJson(c.extra), c.id), publications)),
-            paths
+            shipped
           ),
-          paths
+          countryCollections
         ),
         related: Object.fromEntries(
           Object.entries(model.get(c.id)?.related ?? {})

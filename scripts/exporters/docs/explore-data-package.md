@@ -80,14 +80,10 @@ with the differences below.
   instance file that lists the project in its `project_ids`, or null: the
   "MWNF Database Search" opens such a record on that site's item page, as
   legacy opened it on its own site (#2424).
-- `legacy_paths` (pass 1, S14): legacy's address ids, per kind
-  (`thematiccycle`, `country`, `region`, `location`, `itinerary`), each to
-  the id of the collection that ships, e.g. `{ "location": { "337": "<uuid>" } }`.
-  The site resolves an old address (`/themes/t-1/c-es/tr-8/l-337`) through it,
-  without building a legacy key. It is frozen at cutover: a collection made in
-  the panel has no legacy address. An address's monument (`m-557`) still
-  resolves through the memberships, since an Explore monument has no record of
-  its own yet (pass 2, G2).
+- No `legacy_paths` (removed in pass 6, E1): the site keeps its own fixed
+  list of the old addresses' ids (explore `src/config/legacy-paths.json`,
+  frozen from 1.0.36; collection ids are deterministic, so they survive
+  re-imports).
 
 ## collections.json
 
@@ -118,7 +114,7 @@ Every collection record carries its relations as the model holds them, by id
 |---|---|---|
 | the root | `explore_home` | the home banners and the featured partnerships ("Site records" in `explore-legacy-analysis.md`, local research file) |
 | the root | `explore_travel` | the travel layer: books, tours, accommodations and their categories, guided visits, useful websites. A Travel Book (`books[]`) that names its publication (`publication_id`) also carries `publication: { site, path, url }`, the publication's page on the Publications site (M14 D5, #2539; `shared/sites.mjs`). The tour teasers (`tours[]`) stay as legacy has them while travels.museumwnf.org serves the tours (D-T4). Each picture also ships as an address (pass 3, B3): a book's `texts.<lang>.cover_url` (size `small`), a tour's and an accommodation's `image_url` (`hi_res`), on the legacy media host (`shared/legacy-media.mjs`). An accommodation also carries `category_names`, its category's name by language (pass 3, S12) |
-| an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171); `country_ids` is that list by country collection id, codes that ship no country left out (pass 3, A4). The list itself stays an instance-file setting until G3 gives it a model home |
+| an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171); `country_ids` is that list by country collection id, countries with no shipped country collection left out (pass 3, A4). The instance file writes `countries` as ISO-3 country ids (pass 6, G3) |
 | a location's membership | `explore_monument_ids` | the Explore monument ids the member stands for |
 | a location's membership | `explore_geo` | each of those monuments' position, by id: `{ latitude, longitude, map_zoom }` (G12, #2161). The member's own `latitude`/`longitude` are its own database's, when it has any: a map reads this |
 | a location's membership | `explore_museums` | the museums those monuments are, by id: their partners' keys (`backward_compatibility`), in legacy's order (G19, #2177). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own. Kept for comparison: read `explore_museum_ids` |
@@ -162,7 +158,8 @@ from each record's `scope_ids` (pass 1, S8): its lists (`themes`,
 ids that ship nowhere left out. `scope` keeps only `monuments`, legacy
 Explore monument ids, which have no record of their own yet (G2). A banner
 names its place by `targets` (`country`, `location`, collection ids, S19); its
-`monument` stays legacy.
+`monument` stays legacy. Since pass 6 (G4/G5) the instance file itself names
+these pages by collection id, so the exporter reads no legacy key for them.
 
 ## items.json
 
@@ -217,15 +214,16 @@ legacy site addresses rewritten to the new sites' pages (pass 3, B1): an
 address viewer-core's legacy address table knows (`legacyAddressRoute`, the
 same table the viewers rewrite links with at render time) becomes
 `<site origin>/#<route>`, the origins from `shared/sites.mjs`. Other
-addresses stay as they are; the `legacy_paths` keep legacy's.
+addresses stay as they are.
 
 ## glossary.json, countries.json, languages.json
 
 As in every package. The glossary is the entries a spelling of the shipped
 items or collections references. A country is keyed by its ISO-3 `id`;
-`iso2` is its ISO 3166-1 alpha-2 code, derived from that id (pass 1). `code`
-is legacy's two-letter code, which differs from ISO for 37 countries (`gbr`:
-`uk`, not `gb`) and is kept only while the site still reads it.
+`iso2` is its ISO 3166-1 alpha-2 code, derived from that id (pass 1).
+`backward_compatibility` is legacy's two-letter code, which differs from ISO
+for 37 countries (`gbr`: `uk`, not `gb`); like every record's, no logic
+reads it (it was `code` until pass 6, A11).
 
 ## Numbers (staging, 2026-09-29)
 
