@@ -1,3 +1,5 @@
+import type { Database } from '../core/database.js'
+import type { HomeSites } from '../core/instance.js'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 
@@ -6,7 +8,15 @@ interface TimelineRow {
   internal_name: string
   backward_compatibility: string | null
   country_id: string | null
+  collection_id: string | null
 }
+
+/** A timeline the package ships, with the chronology it belongs to. */
+export interface ShippedTimeline extends TimelineRow {
+  source: TimelineSource
+}
+
+export type TimelineSource = 'mwnf3' | 'sharing_history' | 'thg_local' | null
 
 interface TimelineEventRow {
   id: string
@@ -96,13 +106,108 @@ export const GLOBAL_TIMELINE_LIKE_PATTERNS = [
  * in one pair of files and each timeline says which chronology it belongs to
  * via `source`.
  *
+ * Pass 6: it is the timeline whose `collection_id` is the exhibition's own
+ * collection, never a key pattern.
+ *
  * Unlike the worldwide timelines this one has no `country_id` — it is a
  * narrative chronology of the exhibition's subject, not of a place — so it
- * contributes nothing to `countries.json`, which is why CountryExporter still
- * reads only GLOBAL_TIMELINE_LIKE_PATTERNS.
+ * contributes nothing to `countries.json`.
  */
-export const localTimelineLikePattern = (galleryId: string): string =>
-  `mwnf3\\_thematic\\_gallery:timeline:${galleryId}`
+const TIMELINE_COLUMNS = 'id, internal_name, backward_compatibility, country_id, collection_id'
+
+/**
+ * The worldwide country timelines as the package has always selected them:
+ * the two legacy key families of GLOBAL_TIMELINE_LIKE_PATTERNS (pass 6: kept
+ * as they are, behind this one function, until the instance files name the
+ * timelines' collections in `timeline_collection_ids`; see selectTimelines).
+ */
+export async function selectLegacyWorldwideTimelines(db: Database): Promise<TimelineRow[]> {
+  return db.query<TimelineRow>(
+    `SELECT ${TIMELINE_COLUMNS}
+     FROM timelines
+     WHERE ${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')}
+     ORDER BY id`,
+    [...GLOBAL_TIMELINE_LIKE_PATTERNS]
+  )
+}
+
+/**
+ * Every timeline the package ships, in the package's order: the exhibition's
+ * own (`collection_id` = the exhibition), then the worldwide country
+ * timelines — those of the collections the instance file lists in
+ * `timeline_collection_ids` when it has the field, else the legacy selection
+ * above. Ordered by country (the country-less own chronology first), then
+ * chronology (own, Discover Islamic Art's, Sharing History's), internal
+ * name and id. CountryExporter names the countries of exactly these.
+ *
+ * `source` comes from the model: `thg_local` for the exhibition's own,
+ * `sharing_history` for a timeline whose collection is in the context of a
+ * project the Sharing History site is home to, else `mwnf3`.
+ */
+export async function selectTimelines(
+  db: Database,
+  exhibitionId: string,
+  homeSites: HomeSites,
+  timelineCollectionIds: readonly string[] | undefined
+): Promise<ShippedTimeline[]> {
+  const own = await db.query<TimelineRow>(
+    `SELECT ${TIMELINE_COLUMNS} FROM timelines WHERE collection_id = ? ORDER BY id`,
+    [exhibitionId]
+  )
+  const worldwide =
+    timelineCollectionIds === undefined
+      ? await selectLegacyWorldwideTimelines(db)
+      : timelineCollectionIds.length === 0
+        ? []
+        : await db.query<TimelineRow>(
+            `SELECT ${TIMELINE_COLUMNS} FROM timelines
+             WHERE collection_id IN (${timelineCollectionIds.map(() => '?').join(', ')})
+             ORDER BY id`,
+            [...timelineCollectionIds]
+          )
+
+  const sharingHistoryProjects = [...homeSites.byProject].filter(([, slug]) => slug === 'sharinghistory').map(([id]) => id)
+  const collectionIds = [...new Set(worldwide.map(t => t.collection_id).filter((id): id is string => !!id))].sort()
+  const sharingHistoryCollections = new Set<string>()
+  if (collectionIds.length > 0 && sharingHistoryProjects.length > 0) {
+    const rows = await db.query<{ id: string }>(
+      `SELECT c.id FROM collections c
+       JOIN projects p ON p.context_id = c.context_id
+       WHERE c.id IN (${collectionIds.map(() => '?').join(', ')})
+         AND p.id IN (${sharingHistoryProjects.map(() => '?').join(', ')})
+       ORDER BY c.id`,
+      [...collectionIds, ...sharingHistoryProjects]
+    )
+    for (const row of rows) sharingHistoryCollections.add(row.id)
+  }
+
+  const shipped = new Map<string, ShippedTimeline>()
+  for (const timeline of own) shipped.set(timeline.id, { ...timeline, source: 'thg_local' })
+  for (const timeline of worldwide) {
+    if (shipped.has(timeline.id)) continue
+    const source: TimelineSource =
+      timeline.collection_id && sharingHistoryCollections.has(timeline.collection_id) ? 'sharing_history' : 'mwnf3'
+    shipped.set(timeline.id, { ...timeline, source })
+  }
+  return orderTimelines([...shipped.values()])
+}
+
+const SOURCE_RANK: Record<string, number> = { thg_local: 0, mwnf3: 1, sharing_history: 2 }
+
+/** The package's timeline order (see selectTimelines). */
+export function orderTimelines<T extends { id: string; internal_name: string; country_id: string | null; source: TimelineSource }>(
+  timelines: T[]
+): T[] {
+  const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+  return [...timelines].sort(
+    (a, b) =>
+      (a.country_id === null ? 0 : 1) - (b.country_id === null ? 0 : 1) ||
+      plain(a.country_id ?? '', b.country_id ?? '') ||
+      (SOURCE_RANK[a.source ?? ''] ?? 3) - (SOURCE_RANK[b.source ?? ''] ?? 3) ||
+      plain(a.internal_name, b.internal_name) ||
+      plain(a.id, b.id)
+  )
+}
 
 /**
  * The JS mirror of the SQL predicate below, kept next to the patterns it
@@ -148,23 +253,11 @@ export class TimelineExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting timelines.json / timeline_events.json...')
 
-    const galleryId = legacyGalleryId(this.exhibition.backwardCompatibility)
-    const patterns = [...GLOBAL_TIMELINE_LIKE_PATTERNS]
-    if (galleryId) {
-      patterns.push(localTimelineLikePattern(galleryId))
-    } else {
-      this.logger.warning(
-        `timelines.json: could not read the legacy gallery id from ` +
-          `${this.exhibition.backwardCompatibility} — the exhibition's own chronology is omitted`
-      )
-    }
-
-    const timelines = await this.db.query<TimelineRow>(
-      `SELECT id, internal_name, backward_compatibility, country_id
-       FROM timelines
-       WHERE ${patterns.map(() => 'backward_compatibility LIKE ?').join(' OR ')}
-       ORDER BY country_id, backward_compatibility`,
-      patterns
+    const timelines = await selectTimelines(
+      this.db,
+      this.exhibition.id,
+      this.context.homeSites,
+      this.context.timelineCollectionIds
     )
 
     if (timelines.length === 0) {
@@ -192,15 +285,14 @@ export class TimelineExporter extends BaseExporter {
       backward_compatibility: timeline.backward_compatibility,
       internal_name: timeline.internal_name,
       country_id: timeline.country_id,
-      source: timelineSource(timeline.backward_compatibility),
+      source: timeline.source,
     }))
 
     const countryCount = new Set(timelines.map(t => t.country_id).filter(Boolean)).size
     // Printed separately because conflating the two chronologies is exactly the
     // mistake this exporter exists to avoid: 37 worldwide timelines over 26
     // countries, plus 1 country-less chronology belonging to this exhibition.
-    const localCount = timelines.filter(t => timelineSource(t.backward_compatibility) === 'thg_local')
-      .length
+    const localCount = timelines.filter(t => t.source === 'thg_local').length
 
     if (events.length === 0) {
       await this.writeJson('timelines.json', timelineOutput)
@@ -250,7 +342,7 @@ export class TimelineExporter extends BaseExporter {
     // dxa-api returns no date text for a Sharing History event (its SQL selects
     // `null eventDate`), so the galleries print its years only. The text stays
     // in the inventory; this site leaves it out, as legacy did.
-    const sourceOfTimeline = new Map(timelines.map(t => [t.id, timelineSource(t.backward_compatibility)]))
+    const sourceOfTimeline = new Map(timelines.map(t => [t.id, t.source]))
     const sharingHistoryEvents = new Set(
       events.filter(e => sourceOfTimeline.get(e.timeline_id) === 'sharing_history').map(e => e.id)
     )
@@ -319,33 +411,4 @@ export class TimelineExporter extends BaseExporter {
   }
 }
 
-/**
- * Which chronology a timeline came from. `mwnf3` and `sharing_history` are the
- * two halves of the worldwide country timeline that legacy merges per country;
- * `thg_local` is the exhibition's own, which legacy serves from a separate
- * endpoint and renders as its own page. A viewer must not merge the third into
- * the first two — it has no country to merge on.
- */
-export function timelineSource(
-  backwardCompatibility: string | null
-): 'mwnf3' | 'sharing_history' | 'thg_local' | null {
-  if (!backwardCompatibility) return null
-  if (backwardCompatibility.startsWith('mwnf3_thematic_gallery:')) return 'thg_local'
-  if (backwardCompatibility.startsWith('mwnf3_sharing_history:')) return 'sharing_history'
-  if (backwardCompatibility.startsWith('mwnf3:')) return 'mwnf3'
-  return null
-}
 
-/**
- * The legacy gallery id from the exhibition's own key —
- * `mwnf3_thematic_gallery:thg_gallery:<id>` → `<id>`. Returns null rather than
- * guessing when the key does not have that shape, and the caller then omits the
- * local chronology instead of matching an unintended LIKE pattern.
- */
-export function legacyGalleryId(backwardCompatibility: string | null): string | null {
-  if (!backwardCompatibility) return null
-  const segments = backwardCompatibility.split(':')
-  if (segments[0] !== 'mwnf3_thematic_gallery' || segments[1] !== 'thg_gallery') return null
-  const id = segments[2]
-  return id && /^\d+$/.test(id) ? id : null
-}

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { bitToBoolean, isFeatured, isHidden } from '../../src/exporters/exhibition-exporter.js'
-import { relatedLinkThemeKey } from '../../src/exporters/theme-exporter.js'
+import { placementTheme } from '../../src/exporters/theme-exporter.js'
+import type { Theme } from '../../src/core/types.js'
 import {
+  compareRelatedContent,
   relatedContentKind,
   relatedContentLegacyId,
 } from '../../src/exporters/related-content-exporter.js'
@@ -75,56 +77,78 @@ describe('bitToBoolean', () => {
 })
 
 /**
- * Gap E5: some `theme_item_related` rows point at a picture curated under a
- * DIFFERENT theme. The link is real and must be kept, but the viewer has to be
- * able to tell an in-theme neighbour from a cross-theme jump, which is what the
- * theme segment of the key is for.
+ * Gap E5: some related pictures are curated under a DIFFERENT theme. The link
+ * is kept, and the viewer tells an in-theme neighbour from a cross-theme jump
+ * by `theme_id`: the theme placing the target, one placing the source too
+ * first, then the tree's order (pass 6: no key segment).
  */
-describe('relatedLinkThemeKey', () => {
-  it('extracts the theme the relation was curated under', () => {
-    expect(relatedLinkThemeKey('mwnf3_thematic_gallery:theme_item_related:47:10:1:2')).toBe(
-      'mwnf3_thematic_gallery:theme:47:10'
-    )
-    expect(relatedLinkThemeKey('mwnf3_thematic_gallery:theme_item_related:47:5:4:6')).toBe(
-      'mwnf3_thematic_gallery:theme:47:5'
-    )
+describe('placementTheme', () => {
+  const theme = (id: string, displayOrder: number, parentId = 'exh'): Theme => ({
+    id, backwardCompatibility: null, internalName: id, displayOrder, parentId, coverPictureItemId: null,
+  })
+  const themes = [theme('t2', 2), theme('t1', 1), theme('t1-sub', 1, 't1')]
+
+  it('prefers a theme that also places the source picture', () => {
+    const themeOf = placementTheme(themes, 'exh', [
+      { collection_id: 't1', item_id: 'target' },
+      { collection_id: 't2', item_id: 'target' },
+      { collection_id: 't2', item_id: 'source' },
+    ])
+    expect(themeOf('source', 'target')).toBe('t2')
   })
 
-  it('returns null for a key of any other family rather than mangling it', () => {
-    expect(relatedLinkThemeKey('mwnf3:link:1234')).toBeNull()
-    expect(relatedLinkThemeKey('mwnf3_explore:monument_sh:7')).toBeNull()
-    expect(relatedLinkThemeKey(null)).toBeNull()
+  it('prefers the theme showing the source picture when it places the target', () => {
+    const themeOf = placementTheme(themes, 'exh', [
+      { collection_id: 't1', item_id: 'target' },
+      { collection_id: 't2', item_id: 'target' },
+      { collection_id: 't1', item_id: 'source' },
+      { collection_id: 't2', item_id: 'source' },
+    ])
+    expect(themeOf('source', 'target', 't2')).toBe('t2')
+    expect(themeOf('source', 'target', 't1')).toBe('t1')
+    expect(themeOf('source', 'target', 't1-sub')).toBe('t1')
+  })
+
+  it('else takes the first in the tree order, a theme before its sub-themes', () => {
+    const themeOf = placementTheme(themes, 'exh', [
+      { collection_id: 't2', item_id: 'target' },
+      { collection_id: 't1-sub', item_id: 'target' },
+      { collection_id: 't1', item_id: 'target' },
+    ])
+    expect(themeOf('elsewhere', 'target')).toBe('t1')
+  })
+
+  it('is null for a picture no theme of the exhibition places', () => {
+    expect(placementTheme(themes, 'exh', [{ collection_id: 'other-exhibitions-theme', item_id: 'target' }])('s', 'target')).toBeNull()
   })
 })
 
 /**
- * The importer files related content twice — once from the base table
- * (`language_id` null) and once per translation — so the exporter groups on the
- * legacy id and lets the translated row win. Getting the id wrong ships the
- * four link entries of this exhibition twice.
+ * Pass 6 (D3): related content is the collection's categorized links read as
+ * they are — the importer writes each entry once (inventory-app#2924) — so
+ * nothing pairs base and translated rows on a legacy id.
  */
-describe('relatedContentLegacyId / relatedContentKind', () => {
-  it('reads the same legacy id from both keyspaces', () => {
-    expect(
-      relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content:6:link')
-    ).toBe('6')
-    expect(
-      relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content_i18n:6:en:link')
-    ).toBe('6')
-  })
-
-  it('ignores keys from other families', () => {
-    expect(relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_logo:4')).toBeNull()
+describe('relatedContentLegacyId / relatedContentKind / compareRelatedContent', () => {
+  it('passes the legacy id through from either keyspace (output only)', () => {
+    expect(relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content:6:link')).toBe('6')
+    expect(relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content_i18n:6:en:link')).toBe('6')
     expect(relatedContentLegacyId(null)).toBeNull()
   })
 
-  it('separates an external link from a legacy-hosted document', () => {
-    expect(relatedContentKind('mwnf3_thematic_gallery:exhibition_related_content:6:link')).toBe(
-      'link'
-    )
-    expect(
-      relatedContentKind('mwnf3_thematic_gallery:exhibition_related_content_i18n:1:en:document')
-    ).toBe('document')
-    expect(relatedContentKind('mwnf3_thematic_gallery:exhibition_related_content:6:other')).toBeNull()
+  it('separates an external link from a legacy-hosted document by the url, not a legacy key', () => {
+    expect(relatedContentKind('https://www.vam.ac.uk/articles/x')).toBe('link')
+    expect(relatedContentKind('thematic_gallery/thg_galleries/47/related/a.pdf')).toBe('document')
+    expect(relatedContentKind(null)).toBeNull()
+  })
+
+  it('orders by category, Display order, title, then id', () => {
+    const entries = [
+      { id: 'b', category_id: 3, display_order: 1, titles: { en: 'B' } },
+      { id: 'a', category_id: 3, display_order: 1, titles: { en: 'B' } },
+      { id: 'c', category_id: 3, display_order: 1, titles: { en: 'A' } },
+      { id: 'd', category_id: 2, display_order: 9, titles: {} },
+      { legacy_id: '7', category_id: 3, display_order: 0, texts: { en: 'x' } },
+    ]
+    expect([...entries].sort(compareRelatedContent).map(e => e.id ?? e.legacy_id)).toEqual(['d', '7', 'c', 'a', 'b'])
   })
 })

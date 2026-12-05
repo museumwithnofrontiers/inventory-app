@@ -17,6 +17,7 @@ import type { Logger } from '../../src/core/logger.js'
 const exhibition: Exhibition = {
   id: 'self-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+  contextId: null,
   slug: 'the_use_of_colours_in_art',
   host: 'https://exhibitions.museumwnf.org',
   mwnf3ProjectId: 'EXHCOLOUR',
@@ -44,7 +45,8 @@ const itemRow = (id: string, backwardCompatibility: string) => ({
   longitude: null,
 })
 
-const translationRow = (itemId: string, languageId: string, extra: Record<string, unknown> | null) => ({
+// The text's model columns (pass 6: read as they are, no legacy `extra` key).
+const translationRow = (itemId: string, languageId: string, columns: Record<string, unknown> | null) => ({
   item_id: itemId,
   language_id: languageId,
   context_id: 'own-context-uuid',
@@ -64,7 +66,8 @@ const translationRow = (itemId: string, languageId: string, extra: Record<string
   provenance: null,
   obtention: null,
   bibliography: null,
-  extra,
+  extra: null,
+  ...(columns ?? {}),
   author_name: null,
   copy_editor_name: null,
   translator_name: null,

@@ -65,10 +65,10 @@ The tabs under it:
 |---|---|
 | **Title** | The collection's name (a one-line field). On galleries and exhibitions, the languages with a title are the languages the site offers. |
 | **URL** | A legacy address part, where the site uses one (a one-line field). |
-| **Subtitle** | |
+| **Subtitle** | The line under the title. On a gallery or an exhibition, the subtitle under the site's title. |
 | **Description** | The main text. On an exhibition theme it is the theme's presentation. |
-| **Introduction** | The introduction, as written. |
-| **Quote** | The pull quote above a theme's presentation. |
+| **Introduction** | The introduction, as written. On a collection site it becomes the About page. |
+| **Quote** | The pull quote above a theme's presentation. On a gallery's or an exhibition's root collection, the headline under the title on the site's home page. |
 | **Duration** | A trail's duration, as written (a one-line field). |
 | **Cover caption** | The cover picture's caption, as written. |
 

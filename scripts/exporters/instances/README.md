@@ -104,6 +104,12 @@ specification doc. It is prose for humans, read by nothing at export time.
   projects whose items carry legacy's notice under the sheet (`items.json`
   `notice`): Exhibitions on the Map in every gallery but Wall Paintings.
   Absent, no item does.
+- `text_context_ids` — `kind: "exhibition"` only, optional: an ordered list of
+  context UUIDs an item's text may come from after the exhibition's context
+  and its project's. The item takes all its texts from the first of those
+  contexts holding any (never two contexts mixed). The Table Is Set and Arts
+  in Dialogue name the Travels context: legacy read a placed travel
+  monument's text from Travels. Absent, `[]`.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
@@ -174,7 +180,7 @@ Publications) shows no item.
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
 `name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`;
-`dxa-exhibition`: the first five plus `languages_enabled` and `project_id`) is rejected by that loader: an instance file is
+`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`
