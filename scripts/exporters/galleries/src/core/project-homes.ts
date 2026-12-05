@@ -63,24 +63,3 @@ export function projectTone(homeSite: string | null | undefined): string | null 
   const site = siteBySlug(homeSite)
   return site && (site.kind === 'exhibition' || site.kind === 'minisite') ? 'exh' : null
 }
-
-/**
- * Two records' legacy keys in the order the gallery viewer compared them
- * before pass 3 (viewer-core `compareKeys`): segment by segment, numbers as
- * numbers, text in English collation. A record without a key comes last.
- * Used only to cut `sort_key` at export (the frozen-at-cutover exception,
- * as `legacy_paths.json`), so the viewer never reads the key.
- */
-export function legacyKeyOrder(a: string | null, b: string | null): number {
-  if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1)
-  const left = a.split(':')
-  const right = b.split(':')
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const x = left[i] ?? ''
-    const y = right[i] ?? ''
-    if (x === y) continue
-    if (/^\d+$/.test(x) && /^\d+$/.test(y)) return Number(x) - Number(y)
-    return x.localeCompare(y, 'en')
-  }
-  return 0
-}
