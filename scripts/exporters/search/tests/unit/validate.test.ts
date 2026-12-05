@@ -15,7 +15,7 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
   const sites = new Map([A, B].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: `https://x.test/islamicart/#/item/${id}` }]]))
   const input: BuildInput = {
     items: [A, B].map(id => ({
-      id, type: 'object', parent_id: null, mwnf_reference: null, owner_reference: null,
+      id, type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
       start_date: null, end_date: null, partner_id: null, country_id: null,
     })),
     translations: [{
