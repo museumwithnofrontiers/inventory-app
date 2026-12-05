@@ -105,12 +105,12 @@ describe('the Publications exporters', () => {
     await new PublicationExporter(contextWith(db, outputDir, scope)).export()
 
     const [p] = read('publications.json')
+    expect(p).not.toHaveProperty('extra')
     expect(p).toMatchObject({
       id: 'p1',
       category: 'exhibition-trail',
       country_id: 'jor',
       language: 'en',
-      extra: { region: 'Middle East' },
       cover: { url: 'https://example.test/pub/en.jpg', alt_text: 'Cover', photographer: 'C', edition_id: 'e-en' },
       pages: [{ url: 'https://example.test/pub/page1.jpg', edition_id: null }],
       documents: [{ id: 'd1', kind: 'sample', url: `https://example.test/doc/${DOC}`, language: 'en' }],
@@ -174,6 +174,7 @@ describe('the Publications exporters', () => {
     expect(read('trails.json')).toEqual([
       {
         id: 't1',
+        backward_compatibility: 'mwnf3_travels:trail:IAM:jo:1',
         titles: { en: 'The Umayyads' },
         subtitles: {},
         site: 'travels',

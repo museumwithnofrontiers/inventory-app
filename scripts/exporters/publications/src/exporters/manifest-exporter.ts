@@ -59,7 +59,6 @@ export class ManifestExporter extends BaseExporter {
 
     const manifest = {
       generatedAt: new Date().toISOString(),
-      projectKeys: this.context.projectKeys,
       projectIds: this.context.projectIds,
       version: '1.0.0',
       kind: 'publications',
