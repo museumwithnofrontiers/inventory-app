@@ -94,14 +94,19 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 | On the site | In the panel |
 |---|---|
 | The item sheet | The item's translation in its project's context, its **Short description** included; where that is empty, the item's text in the other of the two contexts gives the short description ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
+| The *Period / Dynasty* line on a sheet | The item's **Dynasty** text; where it is empty, the names of the item's linked **Dynasties** in the sheet's language. |
+| The *Patrons* line on a monument's sheet | The item's **Patrons**; where it is empty, its **Original owner**. |
+| The holding museum's link on an object's sheet | The item's **Partner**, unless the partner takes part as an *associated partner*: then the holder text has no link. |
 | The related objects on a sheet, in order | The item's **Links**: monuments first, then objects, each by country, holding partner and name. |
 | The travel book on a sheet (main site) | The first *Islamic Art in the Mediterranean* publication of the item's country. It is chosen by a rule, not linked by hand. |
 | An exhibition's or a theme's texts | The collection's **Translations**: **Title**, **Subtitle**, **Description**, **Introduction**, **Quote**; its visible **Contributors** as credits. |
 | The objects of an exhibition page, in order | The theme's **Items** tab (placements). |
 | The caption of an object on an exhibition page | The placement's texts: **Caption of the item** (**Name**, **Date**, **Dynasty**, **Location**, **Museum**), **Title** and **Description** ([The placement's texts]({{ '/user-manual/master/collections' | relative_url }}#the-placements-texts)). |
 | The picture shown on an exhibition page | The placement's **Picture shown**; alternatives at the same place are **variants**. |
-| Dynasty pages | **Shared Data → Dynasties**: name, also known as, area, history, dates as written, linked items. |
-| Partners | The projects' participations with a level and **Visible** on. A partner's **Featured** flag and its **Contacts** tab (in their order) are what the site shows. A mini-site credits the partners its instance file names. |
+| Dynasty pages | **Shared Data → Dynasties**: name, also known as, area, history, dates as written, linked items (the page counts the linked objects and monuments). The dynasty lists run in the order the dynasties rose (**From (AD)**; one without it comes last). |
+| "On display in" on a sheet, and the links to the exhibitions | The placements on the exhibitions' pages; each exhibition's address is its mini-site's instance file. |
+| The timeline's events, in order | **Shared Data → Timelines**: each event's first year, then its order in the timeline. |
+| Partners | The projects' participations with a level and **Visible** on. A partner's **Featured** flag and its **Contacts** tab (in their order) are what the site shows. A mini-site credits the partners its instance file names. A partner whose English name starts with "Further Associated" is listed last under its parent and shows no About tab. |
 
 ## Things to know
 
@@ -113,6 +118,6 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 
 - In the main site's instance file (`scripts/exporters/instances/islamicart.json`): the two projects and their root collections, the Thematic Galleries' root collections, the travel books' project, and the languages of the language switcher (Arabic, German, Greek, English, Spanish, French, Italian, Portuguese, Swedish, Turkish), each kept only if some item is translated in it.
 - In the mini-site's instance file (`scripts/exporters/instances/islamicart-<name>.json`): the exhibition collection and the partners credited as curators. A mini-site offers the languages its exhibition has a title in.
-- The labels, menus and pages of the sites are in their website repositories.
+- In the website repository: the labels, menus and pages, and the home page's *Today's highlight* list (`src/home-items.json`, the items' ids, one shown per day of the year).
 
 The development team changes them on request.
