@@ -171,6 +171,7 @@ export {
   CollectionItemTranslationsImporter,
   PartnerColumnsImporter,
   CollectionItemExploreMonumentsImporter,
+  ExploreMonumentStructuresImporter,
   PictureCreditsImporter,
   ImageTextsImporter,
   CollectionRelationsImporter,

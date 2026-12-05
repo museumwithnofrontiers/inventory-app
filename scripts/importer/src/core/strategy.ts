@@ -76,6 +76,18 @@ import type { CollectionItemTranslationColumns } from '../utils/collection-item-
 import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
 
 /**
+ * One Explore monument row of a placement (M16 C4), with the placed item and
+ * the row's museums in legacy's order (Explore pass 6, D1).
+ */
+export interface ExploreMonumentStructureRow {
+  item_id: string;
+  latitude: number | null;
+  longitude: number | null;
+  map_zoom: number | null;
+  partner_ids: string[];
+}
+
+/**
  * What the project-shell cleanup removed, and the shells it kept with what
  * still refers to them (M16 J1, #2708).
  */
@@ -1080,6 +1092,26 @@ export interface IWriteStrategy {
       ExploreMonumentPlan & { location_collection_id: string | null; partner_ids: string[] }
     >
   ): Promise<void>;
+
+  /**
+   * Every placement's Explore monument rows (M16 C4) with their placed item
+   * and museums, in placement and position order (Explore pass 6, D1).
+   */
+  findExploreMonumentStructureRows(): Promise<ExploreMonumentStructureRow[]>;
+
+  /** Set an item's coordinates and zoom where it has no coordinates; the rows changed. */
+  setItemPositionIfUnset(
+    itemId: string,
+    latitude: number,
+    longitude: number,
+    mapZoom: number | null
+  ): Promise<number>;
+
+  /** Set an item's partner where it has none; the rows changed. */
+  setItemPartnerIdIfUnset(itemId: string, partnerId: string): Promise<number>;
+
+  /** Set a partner's `monument_item_id` where it has none; the rows changed. */
+  setPartnerMonumentItemIdIfUnset(partnerId: string, itemId: string): Promise<number>;
 
   /**
    * Read the extra JSON from a collection_item pivot row.
