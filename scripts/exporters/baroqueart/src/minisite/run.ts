@@ -17,6 +17,7 @@ import {
 } from '../exporters/index.js'
 import { loadMinisiteInstance } from './instance.js'
 import { resolveScope } from './scope.js'
+import { MinisiteFieldsExporter } from './fields-exporter.js'
 import { loadSiteInstance } from '../core/site-instance.js'
 
 export interface MinisiteOptions {
@@ -95,6 +96,9 @@ export async function runMinisite(ref: string, options: MinisiteOptions): Promis
       const result = await exporter.export()
       console.log(chalk.green(`  ✓ ${result.file} (${result.count})`))
     }
+    // The mini-site's ready fields, from what the exporters above wrote.
+    const fields = await new MinisiteFieldsExporter(context).export()
+    console.log(chalk.green(`  ✓ ${fields.file} (${fields.count})`))
     // M17 B3: the export fails if a draft item's id appears in any file it wrote.
     await assertNoDraftItems((sql, params) => db.query(sql, params), outputDir)
   } finally {

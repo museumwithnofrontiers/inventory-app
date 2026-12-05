@@ -27,7 +27,6 @@ export interface ExportScope {
   key: string
   /** The collection the mini-site is. */
   rootCollectionId: string
-  legacyUrl: string | null
   /** The site that carried it on legacy. */
   parentKey: string
   collectionIds: string[]

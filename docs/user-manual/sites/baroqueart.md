@@ -94,6 +94,10 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 | The caption of an object on an exhibition page | The placement's **Caption of the item**, **Title** and **Description** ([The placement's texts]({{ '/user-manual/master/collections' | relative_url }}#the-placements-texts)). |
 | The picture shown, and detail views | The placement's **Picture shown**, **Variant** and **Detail view of variant**. |
 | Related exhibition trails | The Travels trails the item is placed in ([Travels]({{ '/user-manual/sites/travels' | relative_url }})). |
+| The Partners lists | The partners of level **Partner** with an English name, by English country name; a group of their own for those whose translation has a **Region**; the associated partners (a **Parent** partner set) under them. |
+| The Province list of the Permanent Collection | Each item's **Province** in its English translation. |
+| The citation's writers | The **Author** of the item's English translation. |
+| An exhibition home page's curators | The partners named in the mini-site's instance file; each links to its partner page on the main site. |
 
 ## Things to know
 
@@ -101,6 +105,9 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 - **Exhibition captions** also print the **Artist** and the **Material** of the placement's **Caption of the item**.
 - **Related exhibition trails.** An item sheet lists the Travels trails the item is an entry of.
 - **Hiding an exhibition.** **Draft** on an exhibition hides it and everything under it.
+- **Place lines** print the location, the province and the country's name, without ending periods.
+- **"As Word" files** are named after the record's type and id and the page language (`object_<id>_en.doc`).
+- **Placeholder titles.** A theme or page title such as "Theme 5", written by the importer where legacy had none, is not shown: give it a real title in its translation.
 - **Drafts are left out.** Every object and monument of the project is shown, except a draft one; a draft translation is left out ([Draft]({{ '/user-manual/master/items' | relative_url }}#draft)).
 
 ## Settings outside the panel
