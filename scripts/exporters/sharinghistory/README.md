@@ -163,12 +163,15 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   `architects`, `notice`, `external_sources`, and the pass-1 ones). No column
   goes back under a legacy key in `extra` first, and only the keys no column
   holds are read from `extra` (`structured_bibliography`,
-  `country_id_present_days`, `monument_contact`,
-  `responsible_institution_org`, `copyright`). The names viewer-core's shared
-  sheet still reads (`artist_birthdate`, `artist_birthplace`,
-  `artist_deathdate`, `artist_deathplace`, `period_activity`, `scriber`,
-  `second_name`) ship beside them, from the same columns. `second_name` is
-  the text's `alternate_name`, whatever the text's legacy key.
+  `country_id_present_days`, `responsible_institution_org`, and `name2`,
+  the "Also known as" shipped as `alternate_name`). `copyright` is the
+  text's `image_rights` column, and `monument_contact` the item's visit
+  information (shared `withVisitInformation`), as before. The names
+  viewer-core's shared sheet still reads (`artist_birthdate`,
+  `artist_birthplace`, `artist_deathdate`, `artist_deathplace`,
+  `period_activity`, `scriber`, `second_name`) ship beside them, from the
+  same columns. `second_name` is the `alternate_name` column (a Sharing
+  History text's second name, B7).
 - **Collection texts** ship `subtitle`, `introduction`, `duration`,
   `cover_caption` and their credits (`curated_by`, `source_text_author`,
   `exhibition_credits`…) under their own names, beside `extra`.

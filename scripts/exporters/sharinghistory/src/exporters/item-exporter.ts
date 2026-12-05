@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { BaseExporter } from './base-exporter.js'
+import { visitInformationSelect, withVisitInformation } from '../../../shared/visit-information.mjs'
 import { exhibitionSiteCollectionIds } from '../core/site.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
@@ -82,6 +83,7 @@ interface ItemTranslationRow {
   context_id: string
   name: string
   alternate_name: string | null
+  image_rights?: string | null
   description: string | null
   type: string | null
   holder: string | null
@@ -303,7 +305,8 @@ export class ItemExporter extends BaseExporter {
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
               it.provenance, it.obtention, it.bibliography, it.extra,
-              ${ITEM_TEXT_COLUMNS.map(column => `it.${column}`).join(', ')},
+              ${ITEM_TEXT_COLUMNS.map(column => `it.${column}`).join(', ')}, it.image_rights,
+              ${visitInformationSelect('it', 'item_id')},
               JSON_UNQUOTE(JSON_EXTRACT(it.extra, '$.sh_display_status')) AS sh_display_status,
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
@@ -518,7 +521,9 @@ export class ItemExporter extends BaseExporter {
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
       const fields: Record<string, unknown> = {
         name: ownRow.name,
-        alternate_name: ownRow.alternate_name,
+        // A Sharing History text's "Also known as" (legacy name2): its alternate_name
+        // column holds the second name, shipped as `second_name` (B7).
+        alternate_name: typeof extra?.name2 === 'string' ? extra.name2 : null,
         description: ownRow.description,
         ...Object.fromEntries(ITEM_TEXT_COLUMNS.map(column => [column, textValue(ownRow[column])])),
         ...Object.fromEntries(Object.entries(SHARED_VIEWER_NAMES).map(([name, column]) => [name, textValue(ownRow[column])])),
@@ -542,6 +547,12 @@ export class ItemExporter extends BaseExporter {
         translator: ownRow.translator_name,
         translation_copy_editor: ownRow.translation_copy_editor_name,
       }
+      // An object's or monument's rights line (its image_rights column), and the
+      // visit information's contact as `monument_contact` (shared visit-information).
+      if (typeof ownRow.image_rights === 'string') fields.copyright = ownRow.image_rights
+      const visit = withVisitInformation(ownRow.extra ?? null, ownRow as unknown as Record<string, unknown>) as Record<string, unknown> | string | null
+      const contact = visit && typeof visit === 'object' ? visit.monument_contact : undefined
+      if (contact !== undefined) fields.monument_contact = contact
       if (extra) {
         for (const k of EXTRA_TEXT_KEYS) {
           const v = extra[k]
