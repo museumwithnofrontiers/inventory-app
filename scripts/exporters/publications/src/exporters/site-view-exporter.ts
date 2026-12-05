@@ -3,6 +3,7 @@ import { resolve } from 'path'
 import type { ExportResult } from '../core/types.js'
 import {
   availableLanguages,
+  bookViewOf,
   categoriesOf,
   categorySlugOf,
   defaultLanguage,
@@ -13,6 +14,7 @@ import {
   searchValuesOf,
   tileOf,
   type BookText,
+  type BookView,
   type PackageEdition,
   type PackagePublication,
   type Tile,
@@ -43,7 +45,8 @@ interface Manifest {
  *
  * - publications.json: each book's `category_slug`, `available_languages`,
  *   `default_language`, `edition_ids_by_language` (newest year first), its
- *   `tiles` per language and its `search` values;
+ *   `tiles` per language, its `book_views` (what its page shows in a
+ *   language where it has no version) and its `search` values;
  * - editions.json: each version's `display` texts and its `sample_url` and
  *   `credits_url`, in place of the version's raw `texts`;
  * - translations/publications.<lang>.json: every book's `country` and
@@ -106,9 +109,12 @@ export class SiteViewExporter extends BaseExporter {
       const available = availableLanguages(publication, editionById)
       const byLanguage: Record<string, string[]> = {}
       const tiles: Record<string, Tile> = {}
+      const bookViews: Record<string, BookView> = {}
       for (const code of available) {
         byLanguage[code] = editionsByYear(publication, editionById, code).map(edition => edition.id)
         tiles[code] = tileOf(publication, editionById, code, bookText(publication.id, code))
+        const view = bookViewOf(publication, editionById, code, bookText(publication.id, code))
+        if (view) bookViews[code] = view
       }
       return {
         ...publication,
@@ -117,6 +123,7 @@ export class SiteViewExporter extends BaseExporter {
         default_language: defaultLanguage(publication, editionById),
         edition_ids_by_language: byLanguage,
         tiles,
+        book_views: bookViews,
         search: searchValuesOf(
           publication,
           editionById,
