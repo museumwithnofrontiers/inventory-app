@@ -19,6 +19,12 @@ export interface ExportContext {
   homeSites?: ReadonlyMap<string, string>
   /** Every site of the instance files (`shared/sites.mjs`); a Travel Book links to the Publications site's page. */
   sites?: Site[]
+  /**
+   * Puts every legacy MWNF address a file holds on the new sites (pass 3, B1;
+   * `shared/new-site-links.mjs`). Applied to every file but the manifest,
+   * whose project addresses are kept as data. None: files are written as read.
+   */
+  newSiteLinks?: (value: unknown) => unknown
 }
 
 export interface ExportResult {
