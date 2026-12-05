@@ -5,6 +5,7 @@ import type {
   PartnerImage,
   PartnerLogo,
 } from '../core/types.js'
+import { projectTone } from '../core/project-homes.js'
 import { parseJson } from '../core/database.js'
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
@@ -278,6 +279,7 @@ export class PartnerExporter extends BaseExporter {
               backward_compatibility: project.backward_compatibility,
               level: levelMap.get(partner.id) ?? null,
               exhibition: false,
+              tone: projectTone(this.context.projectHomes.get(this.partnerProjectId) ?? null),
             }
           : null,
         featured: partner.featured === true || Number(partner.featured) === 1,

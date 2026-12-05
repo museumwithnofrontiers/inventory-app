@@ -69,6 +69,8 @@ export function context(db: Database, outputDir: string): ExportContext {
     pageUrlOf: (site: string, path: string) => `https://example.test/${site}/#${path}`,
     bannerItemId: null,
     shortDescriptionContextId: null,
+    projectHomes: new Map(),
+    noticeProjectIds: [],
     baseUrl: 'https://example.test',
     logger: silentLogger,
   }

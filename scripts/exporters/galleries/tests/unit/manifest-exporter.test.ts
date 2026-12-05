@@ -38,6 +38,7 @@ describe('ManifestExporter', () => {
           related_database_url: null,
           artistic_introduction_url: null,
           home_site: null,
+          tone: 'galleries',
         },
       },
     })
