@@ -3,6 +3,8 @@ import { languageKeyer, rekeyIfMap } from "../core/language-keys.js";
 import { BaseExporter } from "./base-exporter.js";
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs';
 import { itemIdShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs';
+import { resolveItemSites } from '../../../shared/sites.mjs';
+import { recordSource } from "../core/sources.js";
 
 /** The item texts' `extra` keys whose value is keyed by language. */
 const LANGUAGE_KEYED_EXTRA = new Set([
@@ -670,6 +672,12 @@ export class ItemExporter extends BaseExporter {
       }
     }
 
+    // Pass 3: where each record comes from (`source`), from the sites that
+    // show it and its project's home site, not from its legacy key.
+    const showing = this.context.sites
+      ? await resolveItemSites((sql, params) => this.db.query(sql, params), itemIds, this.context.sites)
+      : new Map<string, { site: string }[]>();
+    const homeSites = this.context.homeSites ?? new Map<string, string>();
     const output = items.map((item) => ({
       id: item.id,
       type: item.type,
@@ -681,6 +689,11 @@ export class ItemExporter extends BaseExporter {
       project_id: item.project_id,
       owner_reference: item.owner_reference,
       mwnf_reference: item.mwnf_reference,
+      source: recordSource(
+        item,
+        (showing.get(item.id) ?? []).map((link) => link.site),
+        item.project_id ? (homeSites.get(item.project_id) ?? null) : null,
+      ),
       start_date: item.start_date,
       end_date: item.end_date,
       latitude: item.latitude !== null ? parseFloat(item.latitude) : null,

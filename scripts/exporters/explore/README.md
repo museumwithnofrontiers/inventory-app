@@ -24,6 +24,15 @@ legacy behaviour it reproduces in
   partnerships, travel layer) are on the root, the historical background on a
   location, the Explore monument ids on a location's memberships: all shipped
   as they are.
+- **Links to the new sites.** Legacy site addresses in every shipped text
+  and field are rewritten to the new sites' pages, from viewer-core's legacy
+  address table (`@museumwnf/viewer-core/legacy-addresses`, a dependency of
+  this exporter); the container reinstalls dependencies when
+  `package-lock.json` changes.
+- **Display fields.** Travel pictures ship as addresses
+  (`shared/legacy-media.mjs`), accommodations with their category's names,
+  each item with its `source`, and collection texts with the glossary entries
+  they link to.
 - **No dynasty and no timeline** exporter.
 
 It is a fork of the `sharinghistory` exporter (see *Why forked per dataset* in

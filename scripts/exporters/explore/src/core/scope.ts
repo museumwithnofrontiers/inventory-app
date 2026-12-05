@@ -1,12 +1,6 @@
 import type { Database } from './database.js'
 import { loadModelRelations } from './model-relations.js'
-import {
-  loadCollectionRelations,
-  withCollectionRelations,
-  withTranslationRelations,
-} from '../../../shared/collection-relations.mjs'
-import { loadCollectionFlags, withCollectionFlags } from '../../../shared/collection-flags.mjs'
-import { withSiteCollectionExtra, withSiteTranslationExtra } from '../../../shared/site-configuration.mjs'
+import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
 /**
@@ -52,8 +46,6 @@ export interface TreeCollection {
   internal_name: string
   /** `collections.extra`, parsed. */
   extra: Record<string, unknown> | null
-  /** The English translation's `extra`, parsed. */
-  english_extra: Record<string, unknown> | null
   /** The collections it links to, by kind, in display order (`collection_collection`). */
   related?: Record<string, string[]>
 }
@@ -67,7 +59,7 @@ function objectAt(value: unknown, key: string): Record<string, unknown> | null {
 /**
  * Whether legacy shows a collection, per the Explore analysis
  * (`scripts/exporters/docs/explore-legacy-analysis.md`):
- * - a theme only when its status is `e` (6 of the 11 thematic cycles);
+ * - every theme that is not a draft (drafts never reach the tree);
  * - an itinerary only when it is Explore's own (`explore_itinerary`), not the
  *   old site's;
  * - under the itineraries root, a thematic itinerary (legacy type 4), and a
@@ -188,43 +180,22 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
     display_order: number | null
     internal_name: string
     extra: unknown
-    english_id: string | null
-    english_extra: unknown
   }>(
-    `SELECT c.id, c.parent_id, c.type, c.purpose, c.display_order, c.internal_name, c.extra,
-            ct.id AS english_id, ct.extra AS english_extra
+    `SELECT c.id, c.parent_id, c.type, c.purpose, c.display_order, c.internal_name, c.extra
      FROM collections c
-     LEFT JOIN collection_translations ct
-       ON ct.collection_id = c.id AND ct.language_id = 'eng' AND ct.context_id = c.context_id
      WHERE c.context_id = ?
      ORDER BY c.id`,
     [exploreContextId]
   )
-  // A draft collection and everything under it ship nowhere (M17 B3). A draft
-  // theme is also one `isShown` hides (its `legacy_status` is `i`).
+  // A draft collection and everything under it ship nowhere (M17 B3).
   const drafts = await loadDraftCollectionIds((sql, params) => db.query(sql, params))
 
-  // The relations legacy kept as id lists are the model's now (M16 E3): the
-  // collection's and its English text's `extra` get them back, as the tree
-  // reads them (`location_ids`, `historical_background`).
-  // A link to a collection made in the panel has no legacy key: the legacy
-  // lists leave it out, and `related` (the model's relations by id) keeps it.
-  const relations = await loadCollectionRelations(
-    (sql, params) => db.query(sql, params),
-    rows.map(r => r.id),
-    { onUnkeyed: 'skip' }
-  )
-  // A theme's `legacy_status` is its `draft` flag now (M17 A1): `i` for a draft.
+  // The tree reads the model's relations by id (`related`) and the instance
+  // file's itinerary settings (`extra.explore_itinerary`), nothing else.
   const model = await loadModelRelations(db, rows.map(r => r.id))
-  const flags = await loadCollectionFlags(
-    (sql, params) => db.query(sql, params),
-    rows.map(r => r.id)
-  )
   const tree = shippedTree(
     rootId,
     rows.filter(r => !drafts.has(r.id)).map(r => {
-      const own = relations.get(r.id)
-      const english = { collection_id: r.id, language_id: 'eng', context_id: exploreContextId }
       return {
         id: r.id,
         parent_id: r.parent_id,
@@ -233,17 +204,7 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
         display_order: r.display_order,
         internal_name: r.internal_name,
         related: model.get(r.id)?.related ?? {},
-        extra: parse(withCollectionRelations(withSiteCollectionExtra(r.extra, r.id), own)),
-        english_extra:
-          r.english_id === null
-            ? null
-            : parse(
-                withTranslationRelations(
-                  withCollectionFlags(withSiteTranslationExtra(r.english_extra, r.id, 'eng'), flags.get(r.id), english),
-                  own,
-                  english
-                )
-              ),
+        extra: parse(withSiteCollectionExtra(r.extra, r.id)),
       }
     })
   )
