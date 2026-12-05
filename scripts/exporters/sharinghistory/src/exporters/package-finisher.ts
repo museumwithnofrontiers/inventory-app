@@ -356,7 +356,15 @@ export function addNameRanks(pkg: PackageData): void {
 
 // ── W17: timelines ───────────────────────────────────────────────────────────
 
-const plainHtml = (html: unknown) => String(html ?? '').replace(/<[^>]*>/g, '').trim()
+/** Plain text: the tags taken out, again until none is left (a tag split by another). */
+function plainHtml(html: unknown): string {
+  let text = String(html ?? '')
+  for (let previous = ''; previous !== text; ) {
+    previous = text
+    text = text.replace(/<[^>]*>/g, '')
+  }
+  return text.trim()
+}
 
 /**
  * The timeline pages' ready-made fields: which countries have events; each
