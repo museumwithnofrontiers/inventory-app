@@ -207,9 +207,9 @@ Fields, all required unless marked:
   holds their records.
 - `legacy_url` — optional: the site's address on legacy, written into
   `manifest.site.legacy_url` by the `baroqueart` and `sharinghistory`
-  exporters. The `islamicart`
-  exporter no longer ships it, nor the collection's `legacy_exhibition`
-  extra (pass 1 of its legacy-free export).
+  exporters. The `islamicart` exporter neither reads nor ships it, nor
+  a `collections` block, and its instance files carry neither (pass 3 of
+  its legacy-free export); `legacy-minisite.mjs` may still write them.
 
 Any other field is rejected.
 

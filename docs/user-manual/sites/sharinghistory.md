@@ -103,10 +103,13 @@ A mini-site is one exhibition published as a site of its own: the exhibition col
 | The picture captions of Historical Background pages | The collection's **Images** → **Edit** → **Translations**: **Name**, **Date**, **Museum**, **Location** ([The image's own fields]({{ '/user-manual/master/images' | relative_url }}#the-images-own-fields)). |
 | The map captions of Historical Profiles | The same **Translations**: **Caption**. |
 | The timelines | **Timelines** and **Timeline Events** of each country and exhibition ([Timelines]({{ '/user-manual/master/reference-data' | relative_url }}#timelines)). |
-| The partner list | The partner's **name** (its translation) and **City**. |
+| The partner list | The partner's **name** (its translation) and **City**. A partner is listed only when it has an English name and a **Country**. |
+| "On display in" on an item sheet | The item's placements in published exhibitions, themes and chapters whose **Curator selection** is not *Not selected*. A placement in a National Context links to the exhibition's introduction. |
+| A National Context's title | The country's name in each language (a National Context has no title of its own). |
 
 ## Things to know
 
+- **The order of lists.** Countries, partners and exhibitions are listed by their name in the page's language, accents and case ignored. A partner's items, and the items of a timeline's gallery when their dates are equal, are ordered by the item's country, then by its MWNF reference, which came with the import and is not in the panel. Timeline events are ordered by their **from** year, then by their date. Exhibitions, themes and chapters keep their **display order**.
 - **Draft works differently here.** A Draft collection, and everything under it, is not removed from the site: it keeps its titles and placements, marked unpublished, and its national contexts are left out. A timeline bound to a Draft exhibition becomes a Permanent Collection timeline. This holds for any collection under **Sharing History**, an exhibition created in the panel included. Ask the team if a collection must leave the site entirely.
 - **A picture's languages.** A picture of an item is shown in every language it has a text in (its **Translations**). Its photographer and credit are the image's (**Images** → **Edit**), or the ones in the image's own translations where it has them.
 - **Illustration-only items.** Some items are marked "Historical Background illustration only": they are left out of the search and of the Permanent Collection, but the exhibition, National Context, Historical Background and timeline pages that use them still show them. The mark came with the import (`sh_display_status` in the item's Sharing History texts) and is not in the panel. Ask the team to change it.

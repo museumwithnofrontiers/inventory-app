@@ -12,3 +12,7 @@ export function itemColumnsSelect(alias: string): string
 export function withItemTranslationColumns(extra: unknown, row: Record<string, unknown>): unknown
 
 export function restoreItemColumns<T extends { extra?: unknown }>(rows: T[]): T[]
+
+export function pictureCreditsSelect(alias: string): string
+
+export function pictureCredits(row: Record<string, unknown>): { photographer: string | null; copyright: string | null }
