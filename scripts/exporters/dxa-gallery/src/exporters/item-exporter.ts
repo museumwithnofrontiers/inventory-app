@@ -427,13 +427,16 @@ export class ItemExporter extends BaseExporter {
         rows[0]!
       const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
 
-      // For an EPM-native item the own row IS the EPM row, and its text is the
-      // short description — legacy shows an empty long description there.
-      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const description = ownIsEpm ? null : ownRow.description
-      const shortDescription = epmRow ? epmRow.description : null
-
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
+
+      // The short description is the own text's `short_description` (legacy
+      // description2, restored as `extra.description2`). Until the re-import
+      // of decision A1 (2026-12-05) it was filed as an EPM-context text, and
+      // an EPM-native item's own row held it as its description: both are
+      // still read for data imported before. To drop after the re-import.
+      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
+      const description = ownIsEpm && !extra?.['description2'] ? null : ownRow.description
+      const shortDescription = extra?.['description2'] ?? (epmRow ? epmRow.description : null)
 
       const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {

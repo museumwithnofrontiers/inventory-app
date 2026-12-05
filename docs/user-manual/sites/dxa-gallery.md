@@ -72,7 +72,7 @@ So, to add an object to a gallery, place it in the gallery's collection (**Attac
 |---|---|
 | The gallery's name, in each language | The gallery collection's **Translations**: **Title**. The site offers the languages in which the gallery has a title. |
 | The item sheet | The item's translation in the gallery's context, else in its own project's context ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)), including the artist, dynasty and credit lines as printed and the linked authors. |
-| A second, short text on some sheets | The **Description** of the item's *Explore Islamic Art Collections* translation. For a Sharing History object, the **Short description** of its own translation. |
+| A second, short text on some sheets | The **Short description** of the item's own translation. Until the next re-import, an imported item may still hold it as the **Description** of a translation in the *Explore Islamic Art Collections* context, which is read when the own one is empty. |
 | The pictures of a sheet | The item's **picture items**, in their order ([Pictures]({{ '/user-manual/master/items' | relative_url }}#pictures)). A draft picture is left out; a picture of another project than the item's is shown. |
 | Audio and video | The item's **Links** of type Video or Audio (**Media** tab), the ones added in the panel included. |
 | Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications, in the order of the related items' names. The links added in the panel are shown. |

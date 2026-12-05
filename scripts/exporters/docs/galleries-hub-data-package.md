@@ -292,9 +292,11 @@ logic reads it.
   no longer by the legacy reference `thg_gallery.banner_item`. A draft or
   missing object gives `null`. `homepage_item_id` is `null`: the hub has
   none.
-- **Short descriptions**: the context they are filed in (the EPM project's)
-  is named by its UUID in `src/cli/export.ts`
-  (`SHORT_DESCRIPTION_CONTEXT_ID`), no longer found by its legacy key.
+- **Short descriptions**: the own text's `short_description` (legacy
+  `description2`, decision A1, 2026-12-05). For data imported before, the
+  context they were filed in (the EPM project's) is named by its UUID in
+  `src/cli/export.ts` (`SHORT_DESCRIPTION_CONTEXT_ID`) and read when the own
+  text has none.
 - **`countries.json`** and **`manifest.projects[].home_site`**: see above.
 - **The dxa-gallery packages' pass 3 fields** (from 1.0.22, inventory-app#2883's rules, `src/core/project-homes.ts`): `manifest.projects[].tone` and `partners.json` `own_project.tone` (the project's colour token: `galleries` for MWNF Galleries, which has no home site); on `items.json`, `sort_key` (the default order's rank from 0: English country name, English partner name, then a tiebreak that 1.0.23 changes, see Pass 6), `notice` (the item's project is in the hub instance file's `notice_project_ids`; none today), `source_url` (the item's page on its project's home site; null for the hub's objects) and `related_items[].url` (an outside related item's page on its home site). `legacy_paths.json` keeps the hub's own shape.
 

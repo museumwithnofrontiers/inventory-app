@@ -9,7 +9,6 @@ import {
   transformObjectTranslation,
   extractObjectTags,
   parseTagString,
-  planTranslations,
   parseItemYear,
 } from '../../src/domain/transformers/object-transformer.js';
 import type { LegacyObject, ObjectGroup } from '../../src/domain/types/legacy.js';
@@ -109,7 +108,7 @@ describe('transformObjectTranslation', () => {
       description: 'A test description',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result).not.toBeNull();
     expect(result?.data.name).toBe('Test Object');
@@ -129,7 +128,7 @@ describe('transformObjectTranslation', () => {
       province: 'Escocia.',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result?.data.location).toBe('Edimburgo');
     expect(JSON.parse(result?.data.extra ?? '{}')).toMatchObject({ province: 'Escocia.' });
@@ -146,9 +145,11 @@ describe('transformObjectTranslation', () => {
       artist: 'Attributed to Dust Muhammad',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
-    expect(JSON.parse(result?.data.extra ?? '{}')).toMatchObject({ artist: 'Attributed to Dust Muhammad' });
+    expect(JSON.parse(result?.data.extra ?? '{}')).toMatchObject({
+      artist: 'Attributed to Dust Muhammad',
+    });
   });
 
   it('should keep the record and null the description when the description is empty', () => {
@@ -163,7 +164,7 @@ describe('transformObjectTranslation', () => {
       dimensions: 'Height: 22.2 cm',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     // `item_translations.description` is nullable, and legacy publishes objects
     // that were catalogued without descriptive text. Dropping the translation
@@ -184,7 +185,7 @@ describe('transformObjectTranslation', () => {
       description: 'Test',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result).toBeNull();
   });
@@ -202,7 +203,7 @@ describe('transformObjectTranslation', () => {
       description: 'Test description',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result?.data.alternate_name).toBe(longName);
   });
@@ -220,7 +221,7 @@ describe('transformObjectTranslation', () => {
       copyeditedby: 'Jane Doe',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result?.authorName).toBe('John Doe');
     expect(result?.textCopyEditorName).toBe('Jane Doe');
@@ -238,7 +239,7 @@ describe('transformObjectTranslation', () => {
       provenance: 'Egypt, probably Cairo.',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result).not.toBeNull();
     expect(result?.data.provenance).toBe('Egypt, probably Cairo.');
@@ -255,7 +256,7 @@ describe('transformObjectTranslation', () => {
       description: 'A test description',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(result).not.toBeNull();
     expect(result?.data.provenance === null || result?.data.provenance === undefined).toBe(true);
@@ -273,7 +274,7 @@ describe('transformObjectTranslation', () => {
       dynasty: 'Qajar',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     expect(JSON.parse(result?.data.extra ?? '{}').dynasty).toBe('Qajar');
   });
@@ -290,7 +291,7 @@ describe('transformObjectTranslation', () => {
       materials: 'Brass with decoration in <i>niello</i>-technique; silver',
     };
 
-    const result = transformObjectTranslation(obj, 'description2');
+    const result = transformObjectTranslation(obj);
 
     const materials = JSON.parse(result?.data.extra ?? '{}').materials as string;
     expect(materials).toMatch(/^Brass with decoration in \*niello\*.*technique; silver$/);
@@ -310,7 +311,7 @@ describe('transformObjectTranslation', () => {
       dynasty: 'Mamluk',
     };
 
-    const result = transformObjectTranslation(obj, 'description2');
+    const result = transformObjectTranslation(obj);
 
     expect(JSON.parse(result?.data.extra ?? '{}')).not.toHaveProperty('materials');
   });
@@ -327,7 +328,7 @@ describe('transformObjectTranslation', () => {
       keywords: 'خزف؛ فاطمي؛ بريق معدني.',
     };
 
-    const result = transformObjectTranslation(obj, 'description');
+    const result = transformObjectTranslation(obj);
 
     // The Arabic separator and the final period stay: legacy prints the column as written.
     expect(JSON.parse(result?.data.extra ?? '{}').keywords).toBe('خزف؛ فاطمي؛ بريق معدني.');
@@ -346,10 +347,10 @@ describe('transformObjectTranslation', () => {
     };
     const empty: LegacyObject = { ...withHtml, number: '14', keywords: ' ' };
 
-    expect(JSON.parse(transformObjectTranslation(withHtml, 'description')?.data.extra ?? '{}').keywords).toBe(
+    expect(JSON.parse(transformObjectTranslation(withHtml)?.data.extra ?? '{}').keywords).toBe(
       'Ceramics; *lustre*'
     );
-    expect(JSON.parse(transformObjectTranslation(empty, 'description')?.data.extra ?? '{}')).not.toHaveProperty(
+    expect(JSON.parse(transformObjectTranslation(empty)?.data.extra ?? '{}')).not.toHaveProperty(
       'keywords'
     );
   });
@@ -416,136 +417,55 @@ describe('parseTagString', () => {
   });
 });
 
-describe('planTranslations', () => {
-  it('still plans an EPM translation without description2', () => {
-    const group: ObjectGroup = {
-      project_id: 'EPM',
-      country: 'gr',
-      museum_id: 'Mus21',
-      number: '30',
-      translations: [
-        {
-          project_id: 'EPM',
-          country: 'gr',
-          museum_id: 'Mus21',
-          number: '30',
-          lang: 'el',
-          name: 'Door panel',
-        },
-      ],
-    };
+describe('the short description (legacy description2)', () => {
+  const row = (fields: Partial<LegacyObject>): LegacyObject => ({
+    project_id: 'ISL',
+    country: 'de',
+    museum_id: 'Mus01',
+    number: '2',
+    lang: 'en',
+    name: 'Lion',
+    ...fields,
+  });
+  const extraOf = (obj: LegacyObject) =>
+    JSON.parse(transformObjectTranslation(obj)?.data.extra ?? '{}') as Record<string, unknown>;
 
-    const plans = planTranslations(group, false);
+  it('keeps both texts of a row in its one translation: description, and description2 for the short description', () => {
+    const obj = row({
+      description: 'The <b>long</b> text.',
+      description2: 'The <i>short</i> text.',
+    });
 
-    expect(plans).toHaveLength(1);
-    expect(plans[0]?.descriptionField).toBe('description2');
-    expect(
-      transformObjectTranslation(plans[0]!.translation, 'description2')?.data.description
-    ).toBeNull();
+    expect(transformObjectTranslation(obj)?.data.description).toBe('The **long** text.');
+    expect(extraOf(obj).description2).toBe('The *short* text.');
   });
 
-  it('should plan EPM translations using description2', () => {
-    const group: ObjectGroup = {
-      project_id: 'EPM',
-      country: 'eg',
-      museum_id: 'cairo',
-      number: '001',
-      translations: [
-        {
-          project_id: 'EPM',
-          country: 'eg',
-          museum_id: 'cairo',
-          number: '001',
-          lang: 'en',
-          description2: 'EPM content',
-        },
-      ],
-    };
+  it('gives an EPM row, which has only description2, a short description and no description', () => {
+    const obj = row({ project_id: 'EPM', museum_id: 'Mus21', description2: 'A brass plate.' });
 
-    const plans = planTranslations(group, false);
-
-    expect(plans.length).toBe(1);
-    expect(plans[0]?.contextType).toBe('own');
-    expect(plans[0]?.descriptionField).toBe('description2');
+    expect(transformObjectTranslation(obj)?.data.description).toBeNull();
+    expect(extraOf(obj).description2).toBe('A brass plate.');
   });
 
-  it('should plan non-EPM translations with description and description2', () => {
-    const group: ObjectGroup = {
-      project_id: 'VM',
-      country: 'eg',
-      museum_id: 'cairo',
-      number: '001',
-      translations: [
-        {
-          project_id: 'VM',
-          country: 'eg',
-          museum_id: 'cairo',
-          number: '001',
-          lang: 'en',
-          description: 'VM content',
-          description2: 'EPM content',
-        },
-      ],
-    };
+  it('does the same for a row of another project with only description2', () => {
+    const obj = row({ project_id: 'DGA', description2: 'Only a short text.' });
 
-    const plans = planTranslations(group, true);
-
-    expect(plans.length).toBe(2);
-    expect(plans[0]?.contextType).toBe('own');
-    expect(plans[0]?.descriptionField).toBe('description');
-    expect(plans[1]?.contextType).toBe('epm');
-    expect(plans[1]?.descriptionField).toBe('description2');
+    expect(transformObjectTranslation(obj)?.data.description).toBeNull();
+    expect(extraOf(obj).description2).toBe('Only a short text.');
   });
 
-  it('should still plan an own-context translation when neither description exists', () => {
-    const group: ObjectGroup = {
-      project_id: 'GalEx6',
-      country: 'us',
-      museum_id: 'Mus82',
-      number: '3',
-      translations: [
-        {
-          project_id: 'GalEx6',
-          country: 'us',
-          museum_id: 'Mus82',
-          number: '3',
-          lang: 'en',
-          name: '"Alexander and the Circle of Seven Sages"',
-          materials: 'Ink, opaque watercolour, and gold on paper',
-        },
-      ],
-    };
+  it('stores a description2 equal to the description once, as the description', () => {
+    const obj = row({ description: 'Same text.', description2: ' Same text. ' });
 
-    const plans = planTranslations(group, true);
-
-    expect(plans.length).toBe(1);
-    expect(plans[0]?.contextType).toBe('own');
-    expect(plans[0]?.descriptionField).toBe('description');
+    expect(transformObjectTranslation(obj)?.data.description).toBe('Same text.');
+    expect(extraOf(obj)).not.toHaveProperty('description2');
   });
 
-  it('should not plan an own-context translation when only description2 exists', () => {
-    const group: ObjectGroup = {
-      project_id: 'VM',
-      country: 'eg',
-      museum_id: 'cairo',
-      number: '001',
-      translations: [
-        {
-          project_id: 'VM',
-          country: 'eg',
-          museum_id: 'cairo',
-          number: '001',
-          lang: 'en',
-          description2: 'EPM content',
-        },
-      ],
-    };
+  it('still makes the translation of a row with neither text', () => {
+    const obj = row({ project_id: 'GalEx6', materials: 'Ink on paper' });
 
-    const plans = planTranslations(group, true);
-
-    expect(plans.length).toBe(1);
-    expect(plans[0]?.contextType).toBe('epm');
-    expect(plans[0]?.descriptionField).toBe('description2');
+    expect(transformObjectTranslation(obj)?.data.description).toBeNull();
+    expect(extraOf(obj)).not.toHaveProperty('description2');
   });
 });
 

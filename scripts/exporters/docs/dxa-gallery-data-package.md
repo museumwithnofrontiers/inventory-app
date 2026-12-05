@@ -317,11 +317,11 @@ gallery deltas:
   collection's own context) first, then the item's own project context (the
   rule established for islamicart/baroqueart), then the first row (pass 1; no
   gallery has a text of its own today, so a borrowed EPM item still shows its
-  EPM texts exactly as legacy does). **EPM is a special case**: legacy keeps the
-  short text in `objects.description2`, which the importer files as an
-  EPM-context translation, so the EPM row is the short description for every
-  item — including EPM-native items, whose long description is then correctly
-  empty (`planTranslations` in the importer's `object-transformer.ts`).
+  EPM texts exactly as legacy does). **The short description** is the own text's
+  `short_description` (legacy `objects.description2`, decision A1, 2026-12-05).
+  For data imported before, the importer filed it as an EPM-context
+  translation, and the EPM row is read when the own text has none; an
+  EPM-native item's long description is then empty.
 - Translations also carry **`materials[]`**, the sheet's Material(s) /
   Technique(s) line (#2233 C23).
   - It is the record's own column in that language
