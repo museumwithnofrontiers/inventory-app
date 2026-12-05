@@ -251,7 +251,16 @@ every Explore monument it stands for gives the same place; the zoom only when th
 `partner_id` (the first museum, in legacy's ISL, BAR, DGA order), and the museum's `monument_item_id` (when the
 monument resolves to one item; Santarém, 225, resolves to two and is left for a curator). Staging, 2026-12-05:
 1,850 positions, 48 partners, 35 buildings; 15 items standing for monuments at different places get no
-position. Run alone with `--only explore-monument-structures`.
+position. It then links the records of one Explore monument: the items one Explore monument resolves to,
+every pair both ways, as `item_item_links` in the Explore context (`mwnf3_explore:monument_items:<n>:<src>:<tgt>`),
+and an Explore item with its museum's building where DIA set that on another record
+(`mwnf3_explore:museum_building:<src>:<tgt>`). Legacy Explore grouped these records under one monument number; the
+link states that and does not say whether they are one monument recorded twice or the parts of a complex (840
+Haram al-Sharif, 13 items; 1747 Yıldız Palace, 7 kiosks): a link type is a model question, (c). Staging,
+2026-12-05: 259 monument numbers resolve to more than one item (229 to two, 30 to three or more); 849 links
+written of 910 planned (823 between records, 26 to museum buildings); the 61 not written were already there (10
+pairs under two monument numbers, 47 joined by the Explore cross-reference links, 4 building pairs). Run alone with
+`--only explore-monument-structures`.
 
 | Key                                                                                                                                                                                                              | Legacy source                                                                        | Written by                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |

@@ -81,6 +81,8 @@ import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
  */
 export interface ExploreMonumentStructureRow {
   item_id: string;
+  /** The row's Explore monument key, `mwnf3_explore:monument:<id>`. */
+  monument_key: string | null;
   latitude: number | null;
   longitude: number | null;
   map_zoom: number | null;
@@ -1112,6 +1114,15 @@ export interface IWriteStrategy {
 
   /** Set a partner's `monument_item_id` where it has none; the rows changed. */
   setPartnerMonumentItemIdIfUnset(partnerId: string, itemId: string): Promise<number>;
+
+  /** Each of these partners' `monument_item_id`, where it has one. */
+  findPartnerMonumentItemIds(partnerIds: string[]): Promise<Map<string, string>>;
+
+  /**
+   * Write an item-to-item link unless one already joins the two items in
+   * that context (or has that legacy key); the rows written (Explore pass 6, D1).
+   */
+  writeItemItemLinkIfAbsent(data: ItemItemLinkData): Promise<number>;
 
   /**
    * Read the extra JSON from a collection_item pivot row.
