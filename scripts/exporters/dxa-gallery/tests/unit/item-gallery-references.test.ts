@@ -247,8 +247,8 @@ describe('loadHomeSites', () => {
 
     const homes = loadHomeSites(dir)
     expect([...homes.exhibitionSites]).toEqual([
-      ['ms-uuid', { slug: 'muslim-west', kind: 'minisite', projectId: ISL }],
-      ['ex-uuid', { slug: 'qalam', kind: 'exhibition', projectId: null }],
+      ['ms-uuid', { slug: 'muslim-west', kind: 'minisite', projectId: ISL, parent: 'islamicart' }],
+      ['ex-uuid', { slug: 'qalam', kind: 'exhibition', projectId: null, parent: null }],
     ])
   })
 

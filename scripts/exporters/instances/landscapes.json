@@ -4,6 +4,7 @@
   "name": "Landscapes",
   "collection_id": "a2313f76-4eef-542a-9570-c97b2bd331f2",
   "package_name": "@museumwnf/landscapes-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "a2313f76-4eef-542a-9570-c97b2bd331f2": {
       "extra": {

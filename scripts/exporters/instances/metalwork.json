@@ -4,6 +4,7 @@
   "name": "Metalwork",
   "collection_id": "7a233a08-8cc7-5372-98a7-a3ba85059928",
   "package_name": "@museumwnf/metalwork-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "7a233a08-8cc7-5372-98a7-a3ba85059928": {
       "extra": {

@@ -40,6 +40,9 @@ const KNOWN_FIELDS = new Set([
   'collection_id',
   'package_name',
   'languages_enabled',
+  // The site's own project (shared/site-configuration.mjs `siteProjectId`),
+  // read by the dxa-gallery exporter; ignored here.
+  'project_id',
   'collections',
 ])
 

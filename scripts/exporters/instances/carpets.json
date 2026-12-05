@@ -4,6 +4,8 @@
   "name": "Carpets",
   "collection_id": "743fd119-f663-54ae-b92a-933fc1fdbfd8",
   "package_name": "@museumwnf/carpets-data",
+  "project_id": "dcf7b4d2-03c8-568a-8209-2817950fe05e",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "743fd119-f663-54ae-b92a-933fc1fdbfd8": {
       "extra": {

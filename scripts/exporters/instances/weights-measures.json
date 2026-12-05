@@ -4,6 +4,7 @@
   "name": "Weights and Measures",
   "collection_id": "911715e0-bf81-5aa4-b8f0-ba3b59c392bd",
   "package_name": "@museumwnf/weights-measures-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "911715e0-bf81-5aa4-b8f0-ba3b59c392bd": {
       "extra": {

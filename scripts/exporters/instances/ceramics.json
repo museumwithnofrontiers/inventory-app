@@ -4,6 +4,7 @@
   "name": "Ceramics",
   "collection_id": "2d8735bb-4fae-5cce-ac94-058edd1c9b0e",
   "package_name": "@museumwnf/ceramics-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "2d8735bb-4fae-5cce-ac94-058edd1c9b0e": {
       "extra": {

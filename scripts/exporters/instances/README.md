@@ -91,9 +91,19 @@ specification doc. It is prose for humans, read by nothing at export time.
   its home database; `dxa-gallery` and `dxa-exhibition` write the slug into
   `manifest.projects`' `home_site`, so a gallery's sheet points at the record
   on this site and a website derives each project's source chip. A
-  gallery or exhibition site needs no such list: it is home to its
-  collection's own project, read from the database. A project may be listed
-  by one site only.
+  gallery or exhibition site uses `project_id` below instead. A project may
+  be listed by one site only.
+- `project_id` — `kind: "gallery"` or `kind: "exhibition"`, optional: the
+  UUID of the project whose collection this site is (Carpets: Discover
+  Carpet Art; Glass; each of the six online exhibitions). The gallery's own
+  project, its partners' "museums of the gallery's project", and the
+  `home_site` of that project come from it; no legacy project code is read
+  (inventory-app pass 3). Absent, the site has no project of its own, like
+  most galleries.
+- `notice_project_ids` — `kind: "gallery"` only, optional: the UUIDs of the
+  projects whose items carry legacy's notice under the sheet (`items.json`
+  `notice`): Exhibitions on the Map in every gallery but Wall Paintings.
+  Absent, no item does.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
@@ -151,8 +161,8 @@ Publications) shows no item.
   unrecognised code fails the export rather than silently shipping nothing.
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
-`name`, `collection_id`, `package_name`; `dxa-exhibition`: the same five plus
-`languages_enabled`) is rejected by that loader: an instance file is
+`name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`;
+`dxa-exhibition`: the first five plus `languages_enabled` and `project_id`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`

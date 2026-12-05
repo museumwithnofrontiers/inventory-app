@@ -4,6 +4,7 @@
   "name": "Precious Stones",
   "collection_id": "6b8c4c9c-4762-5c85-9684-e30288082992",
   "package_name": "@museumwnf/precious-stones-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "6b8c4c9c-4762-5c85-9684-e30288082992": {
       "extra": {
