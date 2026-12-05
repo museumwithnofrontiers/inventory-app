@@ -169,3 +169,39 @@ export function restoreCollectionColumns(rows) {
   }
   return rows
 }
+
+/**
+ * The named fields a package ships instead of the legacy `extra` keys
+ * (Travels pass 3): each text column under its own name, for an exporter that
+ * no longer restores them into `extra` (`restoreCollectionColumns`). Select
+ * them with `collectionColumnFieldsSelect`.
+ */
+export const COLLECTION_COLUMN_FIELDS = Object.freeze(COLUMNS.slice())
+
+/**
+ * The columns `collectionColumnFields` reads, for a SELECT list: `ct.subtitle, ct.introduction, …`.
+ *
+ * @param {string} alias the collection_translations alias (or table name) in the query
+ * @returns {string}
+ */
+export function collectionColumnFieldsSelect(alias) {
+  return COLLECTION_COLUMN_FIELDS.map(column => `${alias}.${column}`).join(', ')
+}
+
+/**
+ * The row's text columns as named fields, each one that holds a text
+ * (`{ subtitle, introduction, duration, cover_caption }`, empty ones left
+ * out). The row and its `extra` are not changed.
+ *
+ * @param {Record<string, unknown>} row
+ * @returns {Record<string, string>}
+ */
+export function collectionColumnFields(row) {
+  /** @type {Record<string, string>} */
+  const fields = {}
+  for (const column of COLLECTION_COLUMN_FIELDS) {
+    const value = row[column]
+    if (typeof value === 'string' && value !== '') fields[column] = value
+  }
+  return fields
+}
