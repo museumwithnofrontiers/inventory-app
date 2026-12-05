@@ -72,6 +72,10 @@ describe('the site view rules', () => {
     expect(defaultLanguage(book({ language: 'de', edition_ids: ['e-fr'] }), index)).toBe('fr')
   })
 
+  it('invents no language for a book that has none', () => {
+    expect(defaultLanguage(book({ language: null, languages: [], edition_ids: [] }), index)).toBeNull()
+  })
+
   it("orders a language's versions by year, newest first", () => {
     expect(editionsByYear(p, index, 'en').map(e => e.id)).toEqual(['e2', 'e1'])
   })
@@ -107,9 +111,9 @@ describe('the site view rules', () => {
     const books = [book({ id: 'a', country_id: 'tur' }), book({ id: 'b', country_id: null }), book({ id: 'c', country_id: 'egy' }), book({ id: 'd', category: 'other' })]
     const names: Record<string, string> = { tur: 'Turkey', egy: 'Egypt', jor: 'Jordan' }
     const entries = categoriesOf(books, id => (id ? names[id]! : ''))
-    expect(entries.map(e => e.slug)).toEqual(['new', 'virtual-museum-books', 'travel-books', 'educational-books', 'other-books'])
+    // "new" is the site's own rule (U2): the package ships no such list.
+    expect(entries.map(e => e.slug)).toEqual(['virtual-museum-books', 'travel-books', 'educational-books', 'other-books'])
     expect(entries.find(e => e.slug === 'travel-books')!.publication_ids).toEqual(['b', 'c', 'a'])
-    expect(entries.find(e => e.slug === 'new')!.publication_ids).toEqual([])
   })
 
   it("collects what the search matches, the versions' own texts included", () => {
