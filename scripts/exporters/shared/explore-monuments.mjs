@@ -9,7 +9,9 @@
  * `restoreExploreMonuments` before reading `extra`.
  *
  * - On an Explore location (`mwnf3_explore:location:…`): `explore_monument_ids`
- *   (in position order), `explore_geo` and `explore_museums`, keyed by id.
+ *   (in position order), `explore_geo` and `explore_museums`, keyed by id;
+ *   with `{ partnerIds: true }` also `explore_museum_ids`, the same museums by
+ *   partner id (Explore pass 3), so a site matches them without a legacy key.
  * - On an itinerary (`mwnf3_explore:itinerary:…`): `explore_monument_id`,
  *   `location_id`, and `desc_types`, `tr_mn_desc`, `explore_mn_desc`,
  *   `vm_mn_desc` where set.
@@ -54,7 +56,7 @@ export function exploreMonumentsSelect(alias) {
     " 'latitude', em_m.latitude, 'longitude', em_m.longitude, 'map_zoom', em_m.map_zoom," +
     ' \'location\', (SELECT em_l.backward_compatibility FROM collections em_l WHERE em_l.id = em_m.location_collection_id),' +
     ` ${references},` +
-    " 'museums', (SELECT JSON_ARRAYAGG(JSON_OBJECT('order', em_mp.display_order, 'key', em_p.backward_compatibility))" +
+    " 'museums', (SELECT JSON_ARRAYAGG(JSON_OBJECT('order', em_mp.display_order, 'key', em_p.backward_compatibility, 'id', em_p.id))" +
     ' FROM collection_item_explore_monument_partner em_mp JOIN partners em_p ON em_p.id = em_mp.partner_id' +
     ' WHERE em_mp.collection_item_explore_monument_id = em_m.id)))' +
     ` FROM collection_item_explore_monuments em_m WHERE em_m.collection_item_id = ${alias}.id) AS ${ROWS}, ` +
@@ -77,9 +79,9 @@ function lastNumber(key) {
  * A row's museums, by their order, then their key.
  *
  * @param {unknown} value
- * @returns {string[]}
+ * @returns {Record<string, unknown>[]}
  */
-function museumKeys(value) {
+function museumsOf(value) {
   return listOf(value)
     .filter(isObject)
     .filter(m => typeof m.key === 'string')
@@ -88,7 +90,6 @@ function museumKeys(value) {
       const right = typeof b.order === 'number' ? b.order : Number.MAX_SAFE_INTEGER
       return left - right || (String(a.key) < String(b.key) ? -1 : String(a.key) > String(b.key) ? 1 : 0)
     })
-    .map(m => /** @type {string} */ (m.key))
 }
 
 /**
@@ -96,9 +97,10 @@ function museumKeys(value) {
  *
  * @param {unknown} value the selected JSON list (a string, a list or null)
  * @param {unknown} source the collection's legacy key
+ * @param {{ partnerIds?: boolean }} [options] `partnerIds`: also ship `explore_museum_ids`
  * @returns {Record<string, unknown>}
  */
-export function exploreMonumentKeys(value, source) {
+export function exploreMonumentKeys(value, source, options = {}) {
   const rows = listOf(value)
     .filter(isObject)
     .filter(row => typeof row.key === 'string' && row.key.startsWith(MONUMENT_PREFIX))
@@ -123,16 +125,21 @@ export function exploreMonumentKeys(value, source) {
   const geo = {}
   /** @type {Record<string, unknown>} */
   const museums = {}
+  /** @type {Record<string, unknown>} */
+  const museumIds = {}
   for (const row of rows) {
     const id = String(lastNumber(row.key))
     if (typeof row.latitude === 'number' && typeof row.longitude === 'number' && typeof row.map_zoom === 'number') {
       geo[id] = mysqlJsonOrder({ latitude: row.latitude, longitude: row.longitude, map_zoom: row.map_zoom })
     }
-    const partners = museumKeys(row.museums)
-    if (partners.length > 0) museums[id] = partners
+    const partners = museumsOf(row.museums)
+    if (partners.length > 0) museums[id] = partners.map(m => m.key)
+    const ids = partners.map(m => m.id).filter(partnerId => typeof partnerId === 'string')
+    if (ids.length > 0) museumIds[id] = ids
   }
   if (Object.keys(geo).length > 0) keys.explore_geo = mysqlJsonOrder(geo)
   if (Object.keys(museums).length > 0) keys.explore_museums = mysqlJsonOrder(museums)
+  if (options.partnerIds && Object.keys(museumIds).length > 0) keys.explore_museum_ids = mysqlJsonOrder(museumIds)
   return keys
 }
 
@@ -143,10 +150,11 @@ export function exploreMonumentKeys(value, source) {
  *
  * @param {unknown} extra the row's `extra`: a JSON string, an object or null
  * @param {Record<string, unknown>} row the row, holding the selected rows
+ * @param {{ partnerIds?: boolean }} [options] as `exploreMonumentKeys`
  * @returns {unknown}
  */
-export function withExploreMonuments(extra, row) {
-  const keys = exploreMonumentKeys(row[ROWS], row[SOURCE])
+export function withExploreMonuments(extra, row, options = {}) {
+  const keys = exploreMonumentKeys(row[ROWS], row[SOURCE], options)
   if (Object.keys(keys).length === 0) return extra
   const parsed = typeof extra === 'string' ? JSON.parse(extra) : extra
   const base = isObject(parsed) ? parsed : {}
@@ -160,12 +168,13 @@ export function withExploreMonuments(extra, row) {
  *
  * @template {{ extra?: unknown }} T
  * @param {T[]} rows
+ * @param {{ partnerIds?: boolean }} [options] as `exploreMonumentKeys`
  * @returns {T[]}
  */
-export function restoreExploreMonuments(rows) {
+export function restoreExploreMonuments(rows, options = {}) {
   for (const row of rows) {
     const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (row))
-    record.extra = withExploreMonuments(record.extra, record)
+    record.extra = withExploreMonuments(record.extra, record, options)
     delete record[ROWS]
     delete record[SOURCE]
   }

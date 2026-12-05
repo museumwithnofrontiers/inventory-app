@@ -12,7 +12,6 @@ const collection = (id: string, parentId: string | null, type: string, purpose: 
   display_order: null,
   internal_name: id,
   extra: null,
-  english_extra: null,
 })
 
 describe('drafts in the Explore scope (M17 B3)', () => {
