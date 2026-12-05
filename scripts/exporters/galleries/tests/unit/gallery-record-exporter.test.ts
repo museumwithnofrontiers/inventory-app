@@ -33,12 +33,12 @@ describe('GalleryRecordExporter', () => {
           },
         ],
       ],
-      [/FROM items WHERE backward_compatibility = \?/, () => bannerRows],
+      [/FROM items WHERE id = \?/, () => bannerRows],
     ])
 
-  it("writes the hub's record in a gallery package's shape, its banner object resolved", async () => {
+  it("writes the hub's record in a gallery package's shape, its banner object by UUID", async () => {
     const db = routes()
-    const result = await new GalleryRecordExporter(context(db, out.dir)).export()
+    const result = await new GalleryRecordExporter({ ...context(db, out.dir), bannerItemId: 'chest-uuid' }).export()
 
     expect(result).toEqual({ file: 'gallery.json', count: 1 })
     expect(out.read('gallery.json')).toMatchObject({
@@ -55,13 +55,21 @@ describe('GalleryRecordExporter', () => {
       has_timeline: false,
       sibling_galleries: [],
     })
-    const lookup = db.calls.find(call => /FROM items WHERE backward_compatibility/.test(call.sql))
-    expect(lookup?.params).toEqual(['mwnf3:objects:GALLERIES:sw:Mus01:42'])
+    const lookup = db.calls.find(call => /FROM items WHERE id = \?/.test(call.sql))
+    expect(lookup?.params).toEqual(['chest-uuid'])
+    expect(db.calls.some(call => /backward_compatibility =/.test(call.sql))).toBe(false)
   })
 
-  it('names no banner object when its reference does not resolve', async () => {
-    await new GalleryRecordExporter(context(routes([]), out.dir)).export()
+  it('names no banner object when the configured one is not in the database', async () => {
+    await new GalleryRecordExporter({ ...context(routes([]), out.dir), bannerItemId: 'gone-uuid' }).export()
     expect(out.read('gallery.json')).toMatchObject({ banner_item_id: null })
+  })
+
+  it('names no banner object when none is configured', async () => {
+    const db = routes()
+    await new GalleryRecordExporter(context(db, out.dir)).export()
+    expect(out.read('gallery.json')).toMatchObject({ banner_item_id: null, homepage_item_id: null })
+    expect(db.calls.some(call => /FROM items/.test(call.sql))).toBe(false)
   })
 })
 

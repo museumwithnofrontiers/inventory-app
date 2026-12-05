@@ -44,6 +44,15 @@ export interface ExportContext {
    * collection has no website: the shared viewer's `item_url` (pass 1).
    */
   itemUrlOf: (collectionId: string, itemId: string) => string | null
+  /** A page's address on a site of the instance files: its origin and the route, hash form. */
+  pageUrlOf: (site: string, path: string) => string
+  /** The object the hub's banner shows (gallery.json `banner_item_id`), by UUID; null for none. */
+  bannerItemId: string | null
+  /**
+   * The context whose item texts are the objects' short descriptions (the EPM
+   * project's: legacy `objects.description2`), by UUID; null for none.
+   */
+  shortDescriptionContextId: string | null
   baseUrl: string
   logger: Logger
 }
