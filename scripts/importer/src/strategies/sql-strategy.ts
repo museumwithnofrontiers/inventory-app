@@ -2538,7 +2538,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     );
     return rows.map((row) => {
       const extra = typeof row.extra === 'string' ? JSON.parse(row.extra) : row.extra;
-      const tags = typeof row.image_type_tags === 'string' ? JSON.parse(row.image_type_tags) : row.image_type_tags;
+      const tags =
+        typeof row.image_type_tags === 'string'
+          ? JSON.parse(row.image_type_tags)
+          : row.image_type_tags;
       return {
         id: row.id as string,
         extra: extra as Record<string, unknown>,
@@ -2894,7 +2897,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
       const raw = row.extra;
       return {
         id: row.id as string,
-        collection_backward_compatibility: (row.collection_backward_compatibility as string | null) ?? null,
+        collection_backward_compatibility:
+          (row.collection_backward_compatibility as string | null) ?? null,
         extra: (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown>,
       };
     });
@@ -2909,7 +2913,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     const names = COLLECTION_ITEM_TRANSLATION_COLUMNS.filter((name) =>
       Object.prototype.hasOwnProperty.call(columns, name)
     );
-    const updates = [...names.map((name) => `${name} = VALUES(${name})`), 'updated_at = VALUES(updated_at)'];
+    const updates = [
+      ...names.map((name) => `${name} = VALUES(${name})`),
+      'updated_at = VALUES(updated_at)',
+    ];
     await this.db.execute(
       `INSERT INTO collection_item_translations
          (id, collection_item_id, language_id, ${names.map((name) => `${name}, `).join('')}created_at, updated_at)
@@ -3061,9 +3068,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     >
   ): Promise<void> {
     // The values were sanitized when they were first written: copied as stored.
-    await this.db.execute('DELETE FROM collection_item_explore_monuments WHERE collection_item_id = ?', [
-      placementId,
-    ]);
+    await this.db.execute(
+      'DELETE FROM collection_item_explore_monuments WHERE collection_item_id = ?',
+      [placementId]
+    );
     for (const monument of monuments) {
       const id = deterministicUuid(exploreMonumentUuidName(placementId, monument.position));
       await this.db.execute(
@@ -3117,6 +3125,42 @@ export class SqlWriteStrategy implements IWriteStrategy {
     await this.db.execute(
       `UPDATE collection_item SET extra = ?, updated_at = ? WHERE collection_id = ? AND item_id = ?`,
       [sanitizeJsonField(extra), this.now, collectionId, itemId]
+    );
+  }
+
+  async findCollectionItemKeys(
+    collectionId: string
+  ): Promise<Array<{ item_id: string; backward_compatibility: string | null }>> {
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT ci.item_id, i.backward_compatibility
+       FROM collection_item ci
+       JOIN items i ON i.id = ci.item_id
+       WHERE ci.collection_id = ? AND i.type IN ('object', 'monument')
+       ORDER BY ci.item_id`,
+      [collectionId]
+    );
+    return rows.map((row) => ({
+      item_id: String(row['item_id']),
+      backward_compatibility: (row['backward_compatibility'] as string | null) ?? null,
+    }));
+  }
+
+  async findChildCollectionIds(parentId: string, type: string): Promise<string[]> {
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT id FROM collections WHERE parent_id = ? AND type = ? ORDER BY id`,
+      [parentId, type]
+    );
+    return rows.map((row) => String(row['id']));
+  }
+
+  async setCollectionItemDisplayOrder(
+    collectionId: string,
+    itemId: string,
+    displayOrder: number
+  ): Promise<void> {
+    await this.db.execute(
+      `UPDATE collection_item SET display_order = ?, updated_at = ? WHERE collection_id = ? AND item_id = ?`,
+      [displayOrder, this.now, collectionId, itemId]
     );
   }
 
