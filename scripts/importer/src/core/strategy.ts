@@ -1135,6 +1135,24 @@ export interface IWriteStrategy {
   collectionItemPivotExists(collectionId: string, itemId: string): Promise<boolean>;
 
   /**
+   * The objects and monuments placed directly in a collection, with their
+   * legacy keys: what the gallery placement-order step ranks.
+   */
+  findCollectionItemKeys(
+    collectionId: string
+  ): Promise<Array<{ item_id: string; backward_compatibility: string | null }>>;
+
+  /** The ids of a collection's direct children of one type, by id. */
+  findChildCollectionIds(parentId: string, type: string): Promise<string[]>;
+
+  /** Set one placement's display_order. */
+  setCollectionItemDisplayOrder(
+    collectionId: string,
+    itemId: string,
+    displayOrder: number
+  ): Promise<void>;
+
+  /**
    * Read the extra JSON from a collection_images row.
    * Returns null if no matching row or if extra is null.
    */
