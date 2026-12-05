@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { planExploreMonumentStructures } from '../../src/importers/phase-11/explore-monument-structures-importer.js';
+import {
+  buildingLinks,
+  planExploreMonumentStructures,
+} from '../../src/importers/phase-11/explore-monument-structures-importer.js';
 import type { ExploreMonumentStructureRow } from '../../src/core/strategy.js';
 
 const row = (over: Partial<ExploreMonumentStructureRow>): ExploreMonumentStructureRow => ({
   item_id: 'item',
+  monument_key: null,
   latitude: null,
   longitude: null,
   map_zoom: null,
@@ -61,6 +65,39 @@ describe('planExploreMonumentStructures', () => {
     ]);
     expect(plan.partners).toHaveLength(2);
     expect(plan.buildings).toEqual([]);
-    expect(plan.buildingsOpen).toEqual([{ partner_id: 'santarem', item_ids: ['santarem-gpa', 'santarem-iam'] }]);
+    expect(plan.buildingsOpen).toEqual([
+      { partner_id: 'santarem', item_ids: ['santarem-gpa', 'santarem-iam'] },
+    ]);
+  });
+
+  it('links the records of one Explore monument both ways', () => {
+    const plan = planExploreMonumentStructures([
+      row({ item_id: 'gpa', monument_key: 'mwnf3_explore:monument:225' }),
+      row({ item_id: 'iam', monument_key: 'mwnf3_explore:monument:225' }),
+      row({ item_id: 'gpa', monument_key: 'mwnf3_explore:monument:225' }),
+      row({ item_id: 'alone', monument_key: 'mwnf3_explore:monument:1' }),
+    ]);
+    expect(plan.sameMonument).toEqual([
+      { monument_key: 'mwnf3_explore:monument:225', source_id: 'gpa', target_id: 'iam' },
+      { monument_key: 'mwnf3_explore:monument:225', source_id: 'iam', target_id: 'gpa' },
+    ]);
+  });
+
+  it("links a museum's Explore items with its building where it is another item", () => {
+    const links = buildingLinks(
+      new Map([
+        ['dia-museum', ['explore-item']],
+        ['same', ['building']],
+        ['none', ['x']],
+      ]),
+      new Map([
+        ['dia-museum', 'dia-building'],
+        ['same', 'building'],
+      ])
+    );
+    expect(links).toEqual([
+      { partner_id: 'dia-museum', source_id: 'explore-item', target_id: 'dia-building' },
+      { partner_id: 'dia-museum', source_id: 'dia-building', target_id: 'explore-item' },
+    ]);
   });
 });

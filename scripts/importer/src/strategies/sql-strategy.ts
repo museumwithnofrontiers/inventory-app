@@ -25,7 +25,11 @@ import type {
 import type { CatalogueRow, LinkData, PartnerUrlRow, ShopLinkRow } from '../utils/links.js';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { ImageTextData, ImageTextRow } from '../utils/image-texts.js';
-import type { ExploreMonumentStructureRow, IWriteStrategy, ProjectShellCleanup } from '../core/strategy.js';
+import type {
+  ExploreMonumentStructureRow,
+  IWriteStrategy,
+  ProjectShellCleanup,
+} from '../core/strategy.js';
 import type {
   EntityType,
   LanguageData,
@@ -2538,7 +2542,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     );
     return rows.map((row) => {
       const extra = typeof row.extra === 'string' ? JSON.parse(row.extra) : row.extra;
-      const tags = typeof row.image_type_tags === 'string' ? JSON.parse(row.image_type_tags) : row.image_type_tags;
+      const tags =
+        typeof row.image_type_tags === 'string'
+          ? JSON.parse(row.image_type_tags)
+          : row.image_type_tags;
       return {
         id: row.id as string,
         extra: extra as Record<string, unknown>,
@@ -2894,7 +2901,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
       const raw = row.extra;
       return {
         id: row.id as string,
-        collection_backward_compatibility: (row.collection_backward_compatibility as string | null) ?? null,
+        collection_backward_compatibility:
+          (row.collection_backward_compatibility as string | null) ?? null,
         extra: (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, unknown>,
       };
     });
@@ -2909,7 +2917,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     const names = COLLECTION_ITEM_TRANSLATION_COLUMNS.filter((name) =>
       Object.prototype.hasOwnProperty.call(columns, name)
     );
-    const updates = [...names.map((name) => `${name} = VALUES(${name})`), 'updated_at = VALUES(updated_at)'];
+    const updates = [
+      ...names.map((name) => `${name} = VALUES(${name})`),
+      'updated_at = VALUES(updated_at)',
+    ];
     await this.db.execute(
       `INSERT INTO collection_item_translations
          (id, collection_item_id, language_id, ${names.map((name) => `${name}, `).join('')}created_at, updated_at)
@@ -3002,7 +3013,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
     // Rows sorted so the first museum of an item is legacy's first (ISL, BAR,
     // DGA, kept as display_order by CollectionItemExploreMonumentsImporter).
     const [rows] = await this.db.execute<RowDataPacket[]>(
-      `SELECT ci.item_id, m.id AS row_id, m.latitude, m.longitude, m.map_zoom, mp.partner_id
+      `SELECT ci.item_id, m.id AS row_id, m.backward_compatibility AS monument_key, m.latitude, m.longitude, m.map_zoom, mp.partner_id
        FROM collection_item_explore_monuments m
        JOIN collection_item ci ON ci.id = m.collection_item_id
        LEFT JOIN collection_item_explore_monument_partner mp ON mp.collection_item_explore_monument_id = m.id
@@ -3013,6 +3024,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
       const key = String(row['row_id']);
       const existing = byRow.get(key) ?? {
         item_id: String(row['item_id']),
+        monument_key: row['monument_key'] === null ? null : String(row['monument_key']),
         latitude: row['latitude'] === null ? null : Number(row['latitude']),
         longitude: row['longitude'] === null ? null : Number(row['longitude']),
         map_zoom: row['map_zoom'] === null ? null : Number(row['map_zoom']),
@@ -3054,6 +3066,42 @@ export class SqlWriteStrategy implements IWriteStrategy {
     return result.affectedRows;
   }
 
+  async findPartnerMonumentItemIds(partnerIds: string[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    if (partnerIds.length === 0) return found;
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT id, monument_item_id FROM partners
+       WHERE monument_item_id IS NOT NULL AND id IN (${partnerIds.map(() => '?').join(', ')})`,
+      partnerIds
+    );
+    for (const row of rows) found.set(String(row['id']), String(row['monument_item_id']));
+    return found;
+  }
+
+  async writeItemItemLinkIfAbsent(data: ItemItemLinkData): Promise<number> {
+    const sanitized = sanitizeAllStrings(data);
+    const backwardCompat = sanitized.backward_compatibility ?? null;
+    const id = backwardCompat
+      ? deterministicUuid(`item_item_link:${backwardCompat.toLowerCase()}`)
+      : uuidv4();
+    // IGNORE: the unique (source, target, context) and legacy key keep a
+    // rerun, or a pair a cross-reference link already joins, from a second row.
+    const [result] = await this.db.execute<ResultSetHeader>(
+      `INSERT IGNORE INTO item_item_links (id, source_id, target_id, context_id, backward_compatibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        sanitized.source_id,
+        sanitized.target_id,
+        sanitized.context_id,
+        backwardCompat,
+        this.now,
+        this.now,
+      ]
+    );
+    return result.affectedRows;
+  }
+
   async replaceCollectionItemExploreMonuments(
     placementId: string,
     monuments: Array<
@@ -3061,9 +3109,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     >
   ): Promise<void> {
     // The values were sanitized when they were first written: copied as stored.
-    await this.db.execute('DELETE FROM collection_item_explore_monuments WHERE collection_item_id = ?', [
-      placementId,
-    ]);
+    await this.db.execute(
+      'DELETE FROM collection_item_explore_monuments WHERE collection_item_id = ?',
+      [placementId]
+    );
     for (const monument of monuments) {
       const id = deterministicUuid(exploreMonumentUuidName(placementId, monument.position));
       await this.db.execute(

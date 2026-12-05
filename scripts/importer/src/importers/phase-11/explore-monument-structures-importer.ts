@@ -21,6 +21,17 @@
  *   monument resolves to, when the partner has none and the monument resolves
  *   to one item. A monument resolving to several items (Santarém, 225) is
  *   left for a curator (user, 2026-12-05), reported.
+ * - **Records of one Explore monument**: the items one Explore monument
+ *   resolves to (259 monument numbers) are linked: `item_item_links` in the
+ *   Explore context, written both ways, so no record is the main one. Legacy
+ *   Explore grouped these records under one monument number; the link states
+ *   that and no more. A group may be one monument recorded several times
+ *   (Santarém, an ISL and a Travels record) or the parts of a complex (840
+ *   Haram al-Sharif, 13 items; 1747 Yıldız Palace, 7 kiosks). An Explore item
+ *   and its museum's building, where DIA set the building on another record,
+ *   are linked the same way. Interim (user, 2026-12-05): a link type for the
+ *   whole inventory (same monument vs part of), or a complex as a parent item
+ *   or a collection, is a model question, (c).
  *
  * It reads the placements' Explore monuments, which carry legacy's values as
  * written (ExploreMonumentImporter, then CollectionItemExploreMonumentsImporter),
@@ -36,13 +47,46 @@ import type { ImportResult } from '../../core/types.js';
 import type { ExploreMonumentStructureRow } from '../../core/strategy.js';
 
 export interface ExploreMonumentStructurePlan {
-  positions: Array<{ item_id: string; latitude: number; longitude: number; map_zoom: number | null }>;
+  positions: Array<{
+    item_id: string;
+    latitude: number;
+    longitude: number;
+    map_zoom: number | null;
+  }>;
   /** Items whose Explore monuments give different places. */
   positionConflicts: string[];
   partners: Array<{ item_id: string; partner_id: string }>;
   buildings: Array<{ partner_id: string; item_id: string }>;
   /** Partners whose monument resolves to several items. */
   buildingsOpen: Array<{ partner_id: string; item_ids: string[] }>;
+  /** Both-way pairs of the items one Explore monument resolves to, keyed by it. */
+  sameMonument: Array<{ monument_key: string; source_id: string; target_id: string }>;
+  /** Each museum's items, for the building links once the buildings are known. */
+  partnerItems: Map<string, string[]>;
+}
+
+/** Every ordered pair of two different items of a list. */
+const bothWays = (ids: string[]): Array<[string, string]> =>
+  ids.flatMap((a) => ids.filter((b) => b !== a).map((b) => [a, b] as [string, string]));
+
+/**
+ * The both-way links between each museum's Explore items and its building,
+ * where the building is another item (`buildings`: partner → monument_item_id).
+ */
+export function buildingLinks(
+  partnerItems: Map<string, string[]>,
+  buildings: Map<string, string>
+): Array<{ partner_id: string; source_id: string; target_id: string }> {
+  const links: Array<{ partner_id: string; source_id: string; target_id: string }> = [];
+  for (const [partnerId, itemIds] of partnerItems) {
+    const building = buildings.get(partnerId);
+    if (!building) continue;
+    for (const itemId of itemIds.filter((id) => id !== building)) {
+      links.push({ partner_id: partnerId, source_id: itemId, target_id: building });
+      links.push({ partner_id: partnerId, source_id: building, target_id: itemId });
+    }
+  }
+  return links;
 }
 
 /**
@@ -52,15 +96,28 @@ export interface ExploreMonumentStructurePlan {
 export function planExploreMonumentStructures(
   rows: ExploreMonumentStructureRow[]
 ): ExploreMonumentStructurePlan {
-  const places = new Map<string, Map<string, { latitude: number; longitude: number; zooms: Set<number | null> }>>();
+  const places = new Map<
+    string,
+    Map<string, { latitude: number; longitude: number; zooms: Set<number | null> }>
+  >();
   const firstPartner = new Map<string, string>();
   const partnerItems = new Map<string, string[]>();
+  const monumentItems = new Map<string, string[]>();
 
   for (const row of rows) {
+    if (row.monument_key) {
+      const items = monumentItems.get(row.monument_key) ?? [];
+      if (!items.includes(row.item_id)) items.push(row.item_id);
+      monumentItems.set(row.monument_key, items);
+    }
     if (row.latitude !== null && row.longitude !== null) {
       const byPlace = places.get(row.item_id) ?? new Map();
       const key = `${row.latitude},${row.longitude}`;
-      const place = byPlace.get(key) ?? { latitude: row.latitude, longitude: row.longitude, zooms: new Set() };
+      const place = byPlace.get(key) ?? {
+        latitude: row.latitude,
+        longitude: row.longitude,
+        zooms: new Set(),
+      };
       place.zooms.add(row.map_zoom);
       byPlace.set(key, place);
       places.set(row.item_id, byPlace);
@@ -79,7 +136,14 @@ export function planExploreMonumentStructures(
     partners: [],
     buildings: [],
     buildingsOpen: [],
+    sameMonument: [],
+    partnerItems,
   };
+  for (const [monumentKey, itemIds] of monumentItems) {
+    for (const [source, target] of bothWays(itemIds)) {
+      plan.sameMonument.push({ monument_key: monumentKey, source_id: source, target_id: target });
+    }
+  }
   for (const [itemId, byPlace] of places) {
     if (byPlace.size > 1) {
       plan.positionConflicts.push(itemId);
@@ -94,7 +158,8 @@ export function planExploreMonumentStructures(
       map_zoom: zooms.length === 1 ? (zooms[0] ?? null) : null,
     });
   }
-  for (const [itemId, partnerId] of firstPartner) plan.partners.push({ item_id: itemId, partner_id: partnerId });
+  for (const [itemId, partnerId] of firstPartner)
+    plan.partners.push({ item_id: itemId, partner_id: partnerId });
   for (const [partnerId, itemIds] of partnerItems) {
     if (itemIds.length === 1) plan.buildings.push({ partner_id: partnerId, item_id: itemIds[0]! });
     else plan.buildingsOpen.push({ partner_id: partnerId, item_ids: itemIds });
@@ -110,14 +175,18 @@ export class ExploreMonumentStructuresImporter extends BaseImporter {
   async import(): Promise<ImportResult> {
     const result = this.createResult();
     try {
-      this.logInfo("Writing the Explore monuments' positions, museums and museum buildings to the model's columns...");
+      this.logInfo(
+        "Writing the Explore monuments' positions, museums and museum buildings to the model's columns..."
+      );
       const rows = await this.context.strategy.findExploreMonumentStructureRows();
       const plan = planExploreMonumentStructures(rows);
       this.logInfo(
         `${rows.length} Explore monument row(s): ${plan.positions.length} position(s), ${plan.partners.length} partner(s), ${plan.buildings.length} museum building(s) to write where empty`
       );
       for (const itemId of plan.positionConflicts) {
-        this.logWarning(`Item ${itemId} stands for Explore monuments at different places: no position written`);
+        this.logWarning(
+          `Item ${itemId} stands for Explore monuments at different places: no position written`
+        );
       }
       for (const open of plan.buildingsOpen) {
         this.logWarning(
@@ -146,18 +215,58 @@ export class ExploreMonumentStructuresImporter extends BaseImporter {
       };
       const positions = await count(
         plan.positions.map(
-          (p) => () => this.context.strategy.setItemPositionIfUnset(p.item_id, p.latitude, p.longitude, p.map_zoom)
+          (p) => () =>
+            this.context.strategy.setItemPositionIfUnset(
+              p.item_id,
+              p.latitude,
+              p.longitude,
+              p.map_zoom
+            )
         )
       );
       const partners = await count(
-        plan.partners.map((p) => () => this.context.strategy.setItemPartnerIdIfUnset(p.item_id, p.partner_id))
+        plan.partners.map(
+          (p) => () => this.context.strategy.setItemPartnerIdIfUnset(p.item_id, p.partner_id)
+        )
       );
       const buildings = await count(
         plan.buildings.map(
-          (b) => () => this.context.strategy.setPartnerMonumentItemIdIfUnset(b.partner_id, b.item_id)
+          (b) => () =>
+            this.context.strategy.setPartnerMonumentItemIdIfUnset(b.partner_id, b.item_id)
         )
       );
-      this.logInfo(`Written: ${positions} position(s), ${partners} partner(s), ${buildings} museum building(s)`);
+      this.logInfo(
+        `Written: ${positions} position(s), ${partners} partner(s), ${buildings} museum building(s)`
+      );
+
+      // Links between the records of one Explore monument, once the museums' buildings are known.
+      const contextId = await this.getEntityUuidAsync('mwnf3_explore:context', 'context');
+      if (!contextId) throw new Error('Explore context not found (mwnf3_explore:context)');
+      const current = await this.context.strategy.findPartnerMonumentItemIds([
+        ...plan.partnerItems.keys(),
+      ]);
+      const links = [
+        ...plan.sameMonument.map((l) => ({
+          ...l,
+          key: `${l.monument_key.replace('mwnf3_explore:monument:', 'mwnf3_explore:monument_items:')}:${l.source_id}:${l.target_id}`,
+        })),
+        ...buildingLinks(plan.partnerItems, current).map((l) => ({
+          ...l,
+          key: `mwnf3_explore:museum_building:${l.source_id}:${l.target_id}`,
+        })),
+      ];
+      const linked = await count(
+        links.map(
+          (l) => () =>
+            this.context.strategy.writeItemItemLinkIfAbsent({
+              source_id: l.source_id,
+              target_id: l.target_id,
+              context_id: contextId,
+              backward_compatibility: l.key,
+            })
+        )
+      );
+      this.logInfo(`Records of one Explore monument: ${linked} link(s) written of ${links.length}`);
     } catch (error) {
       result.success = false;
       const message = error instanceof Error ? error.message : String(error);
