@@ -3,6 +3,7 @@
  */
 
 export { ProjectImporter } from './project-importer.js';
+export { Mwnf3ExhibitionImageImporter } from './mwnf3-exhibition-image-importer.js';
 export { PartnerImporter, type DeferredMonumentLink } from './partner-importer.js';
 export { ObjectImporter } from './object-importer.js';
 export { MonumentImporter } from './monument-importer.js';
