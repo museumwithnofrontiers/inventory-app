@@ -6,6 +6,7 @@ import {
 } from '../../src/importers/phase-06/explore-home-importer.js';
 import { ExploreRootCollectionsImporter } from '../../src/importers/phase-06/explore-root-collections-importer.js';
 import { exploreScope } from '../../src/importers/phase-06/explore-scope.js';
+import { collectionUuid } from '../../src/site-config/collect.js';
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
 import type { IWriteStrategy } from '../../src/core/strategy.js';
@@ -29,8 +30,21 @@ const legacyDb = (query: (sql: string) => unknown[]): ILegacyDatabase => ({
   disconnect: vi.fn(),
 });
 
+/** A scope's legacy ids as the collection ids the builders write (pass 6, G4/G5). */
+const KIND: Record<string, string> = { themes: 'thematiccycle', countries: 'country', territories: 'region', locations: 'location', itineraries: 'itinerary' };
+const scopeIds = (scope: Record<string, (number | string)[]>) =>
+  Object.fromEntries(
+    Object.entries(scope).map(([level, ids]) => [
+      level,
+      level === 'monuments' ? ids : ids.map((id) => collectionUuid(`mwnf3_explore:${KIND[level]}:${id}`)),
+    ])
+  );
+
 describe('exploreScope', () => {
-  it("reads legacy's comma-separated lists, one level each, as ids", () => {
+  // Each legacy id is written as the id of the Explore collection it names.
+  const id = (kind: string, legacy: number | string) => collectionUuid(`mwnf3_explore:${kind}:${legacy}`);
+
+  it("reads legacy's comma-separated lists, one level each, as collection ids", () => {
     expect(
       exploreScope([
         {
@@ -42,17 +56,21 @@ describe('exploreScope', () => {
         },
       ])
     ).toEqual({
-      themes: [1],
-      countries: ['dz', 'eg', 'jo'],
-      locations: [42],
-      itineraries: [1, 60, 79],
+      themes: [id('thematiccycle', 1)],
+      countries: [id('country', 'dz'), id('country', 'eg'), id('country', 'jo')],
+      locations: [id('location', 42)],
+      itineraries: [id('itinerary', 1), id('itinerary', 60), id('itinerary', 79)],
     });
   });
 
   it('scopes a record stored over several rows by all of them, and leaves out empty levels', () => {
     expect(exploreScope([{ locations: '558' }, { locations: '558,12', monuments: null }])).toEqual({
-      locations: [12, 558],
+      locations: [id('location', 12), id('location', 558)],
     });
+  });
+
+  it('keeps monuments as legacy Explore monument ids', () => {
+    expect(exploreScope([{ monuments: '7,3' }])).toEqual({ monuments: [3, 7] });
   });
 });
 
@@ -72,8 +90,8 @@ describe('exploreBanner', () => {
     ).toEqual({
       id: 2,
       name: 'Jesuitenkirche Innsbruck',
-      country: 'at',
-      location: 558,
+      country: collectionUuid('mwnf3_explore:country:at'),
+      location: collectionUuid('mwnf3_explore:location:558'),
       monument: 1501,
       link: 'monument',
       url: 'https://explore.museumwnf.org/countries/c-at/l-558/m-1501',
@@ -196,7 +214,7 @@ describe('ExploreHomeImporter', () => {
         id: 8,
         logo: 'explore/partners/8/8.jpg',
         home: true,
-        scope: { themes: [1], countries: ['dz', 'eg'], locations: [42], itineraries: [60, 79] },
+        scope: scopeIds({ themes: [1], countries: ['dz', 'eg'], locations: [42], itineraries: [60, 79] }),
         texts: {
           eng: { title: 'Barakat', name: 'Barakat Trust', url: 'https://barakat.org/' },
           ita: { title: 'Barakat', name: 'Con il contributo di', url: 'https://barakat.org/' },
@@ -206,7 +224,7 @@ describe('ExploreHomeImporter', () => {
         id: 12,
         logo: 'explore/partners/12/12.jpg',
         home: false,
-        scope: { themes: [8], territories: [12], locations: [558] },
+        scope: scopeIds({ themes: [8], territories: [12], locations: [558] }),
         texts: {
           eng: {
             title: 'Tirol Werbung',

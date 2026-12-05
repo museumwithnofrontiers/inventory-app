@@ -3153,6 +3153,14 @@ export class SqlWriteStrategy implements IWriteStrategy {
     return rows.map((row) => String(row['id']));
   }
 
+  async setCollectionCoverItem(collectionId: string, itemId: string): Promise<void> {
+    await this.db.execute(`UPDATE collections SET cover_item_id = ?, updated_at = ? WHERE id = ?`, [
+      itemId,
+      this.now,
+      collectionId,
+    ]);
+  }
+
   async setCollectionItemDisplayOrder(
     collectionId: string,
     itemId: string,

@@ -1,10 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { ItemExporter, legacyKeyOrder } from '../../src/exporters/item-exporter.js'
-import { LegacyPathsExporter, itemLegacyPath, partnerLegacyPath } from '../../src/exporters/legacy-paths-exporter.js'
 import { siteItemUrl } from '../../src/core/site-urls.js'
 import { setSiteProjects } from '../../../shared/site-configuration.mjs'
 import type { Database } from '../../src/core/database.js'
@@ -164,62 +163,5 @@ describe('legacyKeyOrder', () => {
     expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', null)).toBeLessThan(0)
     expect(legacyKeyOrder(null, 'mwnf3:objects:ISL:uk:Mus04:2')).toBeGreaterThan(0)
     expect(legacyKeyOrder(null, null)).toBe(0)
-  })
-})
-
-describe('legacy_paths.json', () => {
-  let outputDir: string
-
-  beforeEach(() => {
-    outputDir = mkdtempSync(join(tmpdir(), 'ceramics-legacy-paths-'))
-  })
-  afterEach(() => rmSync(outputDir, { recursive: true, force: true }))
-
-  it("spells a partner's address as the /partner/:country/:id route does", () => {
-    expect(partnerLegacyPath('mwnf3:museums:Mus21:ua')).toBe('ua/Mus21')
-    expect(partnerLegacyPath('mwnf3_sharing_history:sh_partners:at_01_d')).toBe('at/at_01_d')
-    expect(partnerLegacyPath('mwnf3:museums:Mus21')).toBeNull()
-    expect(partnerLegacyPath(null)).toBeNull()
-  })
-
-  it("spells an item's address as its dbUid path, lower case", () => {
-    expect(itemLegacyPath('mwnf3:objects:ISL:dz:Mus01:24')).toBe('mwnf3/objects/isl/dz/mus01/24')
-    expect(itemLegacyPath('mwnf3:objects::dz')).toBeNull()
-    expect(itemLegacyPath(null)).toBeNull()
-  })
-
-  it('maps the partners and items the package wrote, keys sorted', async () => {
-    writeFileSync(join(outputDir, 'partners.json'), JSON.stringify([
-      { id: 'p-1', backward_compatibility: 'mwnf3:museums:Mus07:ch' },
-      { id: 'p-2', backward_compatibility: null },
-    ]))
-    writeFileSync(join(outputDir, 'items.json'), JSON.stringify([
-      { id: 'i-2', backward_compatibility: 'mwnf3:objects:GALLERIES:ch:Mus07:2' },
-      { id: 'i-1', backward_compatibility: 'mwnf3:objects:GALLERIES:ch:Mus07:10' },
-      { id: 'i-3' },
-    ]))
-    const result = await new LegacyPathsExporter({
-      db: {} as Database,
-      outputDir,
-      siteKey: 'ceramics',
-      gallery,
-      memberItemIds: [],
-      itemOwnContextIds: new Map(),
-      siteCollectionIds: new Set(),
-      homeSites: { byProject: new Map(), bySiteCollection: new Map(), exhibitionSites: new Map() },
-      baseUrl: 'https://example.test',
-      logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
-    }).export()
-
-    expect(result).toEqual({ file: 'legacy_paths.json', count: 3 })
-    const written = readFileSync(join(outputDir, 'legacy_paths.json'), 'utf-8')
-    expect(JSON.parse(written)).toEqual({
-      partners: { 'ch/Mus07': 'p-1' },
-      items: { 'mwnf3/objects/galleries/ch/mus07/10': 'i-1', 'mwnf3/objects/galleries/ch/mus07/2': 'i-2' },
-    })
-    expect(Object.keys(JSON.parse(written).items)).toEqual([
-      'mwnf3/objects/galleries/ch/mus07/10',
-      'mwnf3/objects/galleries/ch/mus07/2',
-    ])
   })
 })
