@@ -1,9 +1,10 @@
 import type { ExportResult, PublicationDocument, PublicationImage } from '../core/types.js'
-import { BaseExporter, parseJson } from './base-exporter.js'
+import { BaseExporter } from './base-exporter.js'
 
 interface PublicationRow {
   id: string
   internal_name: string
+  backward_compatibility: string | null
   category: string
   project_id: string | null
   project_context_id: string | null
@@ -11,7 +12,6 @@ interface PublicationRow {
   language_id: string
   status: string
   display_order: number | null
-  extra: unknown
 }
 
 interface TranslationRow {
@@ -110,9 +110,9 @@ export class PublicationExporter extends BaseExporter {
 
     const [publications, translations, editions, images, documents, tags] = await Promise.all([
       this.db.query<PublicationRow>(
-        `SELECT p.id, p.internal_name, p.category, p.project_id,
+        `SELECT p.id, p.internal_name, p.backward_compatibility, p.category, p.project_id,
                 pr.context_id AS project_context_id, p.country_id, p.language_id, p.status,
-                p.display_order, p.extra
+                p.display_order
          FROM publications p
          LEFT JOIN projects pr ON pr.id = p.project_id
          WHERE p.id IN (${ph})`,
@@ -212,6 +212,7 @@ export class PublicationExporter extends BaseExporter {
         const covers = imagesOf(p.id, 'cover')
         return {
           id: p.id,
+          backward_compatibility: p.backward_compatibility,
           internal_name: p.internal_name,
           category: p.category,
           project_id: p.project_id,
@@ -219,7 +220,6 @@ export class PublicationExporter extends BaseExporter {
           language: langCodeMap.get(p.language_id) ?? null,
           status: p.status,
           display_order: p.display_order,
-          extra: parseJson(p.extra),
           cover: pickCover(covers, editionLanguage, p.language_id),
           pages: imagesOf(p.id, 'page'),
           documents: documentsOf(p.id),
