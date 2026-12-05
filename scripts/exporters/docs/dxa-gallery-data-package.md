@@ -258,16 +258,20 @@ gallery deltas:
   `type` (`object` or `monument`): legacy's Related Objects showed only the
   object targets, and Discover Islamic Art's sheet drew the monuments apart
   under "Related monuments". A target outside the gallery also carries `url` (pass 3, V13): its page
-  on its project's home site, or null; null for a member. Entries come in the target's legacy-key order
-  (project, country, partner, number, numbers as numbers), the order legacy
-  listed them in.
+  on its project's home site, or null; null for a member. Entries come in
+  the order of the target's name in the inventory (its internal name, case
+  aside, numbers as numbers), then id (pass 6, M3, user decision). No legacy
+  key is read.
 - **`gallery_references`** replaces the legacy `galleries` array of
   constructed URLs: the thematic galleries and exhibitions featuring this
-  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, item_url, name}`
+  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, item_url, name, names}`
   (`site`: the website's own slug, from its instance file; `url`: that
   site's home page, the same field the galleries hub package ships;
   `item_url`: the item's page on that site, which the sheet links; both
-  null when the site has no instance file),
+  null when the site has no instance file; `name`: the English title, kept
+  for sites that predate `names`; `names` (pass 6, P3): the title by
+  language code, every language the collection has a non-empty title in,
+  nothing filled from another language),
   the exporting gallery itself included, as legacy's "On display in" named
   it (inventory-app#2423). A thematic gallery or exhibition is a collection
   under the galleries root (purpose `galleries-root`), or under the
@@ -277,6 +281,10 @@ gallery deltas:
   `scripts/exporters/instances/` names: a reference to one with none (e.g.
   "Doubts") would lead nowhere. Legacy's live/hidden `status` is not read
   here; it is the old sites' runtime state (Pascal, 2026-10-20, #2233 C15).
+  Every placement counts, including the 58 the importer added because the
+  item's project is the gallery's own (pass 6, M6): legacy listed only the
+  galleries a link table named, so an item of Carpets' own project now also
+  lists Carpets.
 - **`exhibition_references`**: the exhibition pages that show the item, as
   legacy's "On display in → Exhibition(s)" listed them (dxa-api's
   `exhibitions`, `sharingHistoryExhibitions` and `x_all_exhibitions`), each
@@ -348,7 +356,9 @@ gallery deltas:
     `{name}` for the original spelling on an Arabic row and for a role's text
     as written;
   - a role the credit table has nobody for falls back to the row's own credit
-    column (`extra.credits_as_written`), printed as written, as dxa-api did.
+    column (`extra.credits_as_written`), printed as written, as dxa-api did,
+    for every record. Sharing History monuments included: dxa-api's lower-case
+    keys made legacy's galleries drop theirs, a bug not copied (pass 6, P2).
 - Each picture carries **`languages`**: the languages it has a row in, empty
   or not. Legacy lists a picture on a page only where it has one.
 
