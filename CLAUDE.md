@@ -139,18 +139,14 @@ Never hardcode lists of image models — always use the registry.
 
 ## Inventory Principles (Critical)
 
-Read docs/understanding/inventory-principles.md before you propose any model, panel, importer, exporter or site change, and apply it.
-- The Inventory is global and curatorial. A value, setting or rule that matters to one site or one site family goes in that site (its instance file or its own config, with Inventory ids if needed), never in a column, flag or model. Only a concern most sites share may reach the model, and existing structures come first: the collection tree, translation fields, tags, contributors, collection partners, item links, picture children.
-- Special products (the Galleries hub, the global Search) never drive a model or panel change.
-- Featured items or partners are a random pick in the site. A timeline belongs to a collection; the site config names which collections' timelines it shows.
-- Site structure is a tree of collections and child collections with ordered items, never a family-specific placement table or record type.
-- Every item carries its main picture directly, and every picture, the main one included, is also a child Item of type `picture`.
-- The importer puts legacy data where it best fits and never stores unrelated data in a field. `extra` is for rare data. Data that is not rare and has no home gets an assessment for a field or model for the whole Inventory.
-- The importer and exporters never invent data. A missing translation falls back at runtime, for the whole record.
-- Legacy interface labels are imported where they existed: viewer-i18n if global, the site's own translations otherwise, only in the languages the legacy site offered.
-- `backward_compatibility` stays in the data packages for comparison, but no exporter, viewer or site logic may read it. Old addresses are a frozen redirect list in each site.
-- "Keep legacy for now" is never a valid design option: the goal is sites that run on the Inventory alone.
-- `comics-library` and `pilot-stations-of-the-levant` are test instances; leave them out of legacy and readiness work. `comics-library` is always ignored, and its pictures never go online.
+Before you propose a model, panel, importer, exporter or website change, read docs/understanding/inventory-principles.md, then docs/understanding/core-model.md and docs/adr/006-what-goes-in-extra.md, and follow them. In short, each part has one job:
+- **The Inventory holds curatorial content, for every product.** It holds no site's or family's settings or business rules: those belong to the site (its instance file or repository), even when the panel then can't edit them. A concern most sites share may reach the model, using its existing structures first (the collection tree, translations, tags, contributors, partners in a collection, item links, picture items). Special products (the Galleries hub, the global search) never drive a model or panel change.
+- **The importer is a development tool** that fits legacy content into the model. It puts each value where it fits best, never stores unrelated data in a field, keeps text as written, and keeps only true one-offs in `extra`. Legacy data that is not rare and has no home calls for an assessment of a new field or model for the whole Inventory.
+- **An exporter serves one product or family.** It reshapes the content to what that product needs (a package is not a copy of the model), reads no legacy key or legacy setting, leaves drafts out, and never invents content: no text filled from another language or another record.
+- **A website defines its own needs** and reads only its data package. It knows neither the Inventory's structure and rules nor legacy's. A missing translation falls back at runtime, for the whole record. Interface labels come from legacy where legacy had them, in the languages legacy offered.
+- `backward_compatibility` stays in records and packages for comparison with legacy; no exporter, viewer or website logic reads it.
+- "Keep the legacy behaviour for now" is not a design option: the goal is websites that run on the Inventory alone.
+- `comics-library` and `pilot-stations-of-the-levant` are the owner's test instances, not MWNF products. Leave them out of legacy comparisons and readiness work. `comics-library` is always ignored, and its pictures never go online.
 
 ## Model: what goes in `extra` (ADR 006)
 
