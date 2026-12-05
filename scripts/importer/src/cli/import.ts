@@ -168,6 +168,7 @@ import {
   PartnerColumnsImporter,
   CollectionItemTranslationsImporter,
   CollectionItemExploreMonumentsImporter,
+  ExploreMonumentStructuresImporter,
   PictureCreditsImporter,
   ImageTextsImporter,
   CollectionRelationsImporter,
@@ -1309,6 +1310,15 @@ const ALL_IMPORTERS: ImporterConfig[] = [
       "Move Explore's monuments (a location's list with its coordinates and museums, an itinerary's monument with its location and description references) out of collection_item.extra to the placements' Explore monuments, after every importer that writes them (M16 C4, #2644)",
     importerClass: CollectionItemExploreMonumentsImporter,
     // The Explore location and itinerary importers write these keys.
+    runsLast: true,
+  },
+  {
+    key: 'explore-monument-structures',
+    name: 'Explore Monument Structures',
+    description:
+      "Write each Explore monument's position onto its item (where it has none and the monuments agree), its museum as the item's partner (where it has none) and the item as the museum's building (partners.monument_item_id, where empty), from the placements' Explore monuments (Explore pass 6, D1)",
+    importerClass: ExploreMonumentStructuresImporter,
+    // Reads the rows collection-item-explore-monuments writes.
     runsLast: true,
   },
   {

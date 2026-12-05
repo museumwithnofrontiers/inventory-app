@@ -160,7 +160,7 @@ A placement holds:
 
 A placement has its own translations (`CollectionItemTranslation`), one per language, because the same Item can carry different texts on two themes: `title` (a detail view's name), `description`, `curator_justification`, `partner_justification`, `justification`, `caption`, and the caption fields `item_name`, `item_date`, `item_location`, `item_museum`, `item_dynasty`, `item_artist`, `item_material`. The panel edits them on the placement's page, opened from the collection's Items list with **View appearance**.
 
-On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed.
+On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed. The importer also writes what these rows hold into the model's own columns, so the rows can later go: the coordinates onto the Item when it has none and its Explore monuments agree, the museum as the Item's Partner when it has none, and the Item as the museum's building (`monument_item_id`) when the Partner has none.
 
 ### Partners in a collection
 
