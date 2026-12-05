@@ -62,7 +62,21 @@ describe('loadInstance', () => {
       name: 'The Use of Colours in Art',
       collectionId: '3854e510-66bb-5f9a-a6b8-dd1193551c88',
       packageName: '@museumwnf/the-use-of-colours-in-art-data',
+      noticeProjectIds: [],
     })
+  })
+
+  it('reads project_id, notice_project_ids and timeline_collection_ids (pass 6)', () => {
+    const P = '08eff25c-24af-5d7d-8635-18ea15aca879'
+    const C = '800eafca-271f-5e32-b26c-35205b5d53db'
+    const instance = loadInstance(
+      write({ ...VALID, project_id: P, notice_project_ids: [P], timeline_collection_ids: [C, C] })
+    )
+    expect(instance.noticeProjectIds).toEqual([P])
+    expect(instance.timelineCollectionIds).toEqual([C])
+    expect(() => loadInstance(write({ ...VALID, project_id: 'EXHCOLOUR' }))).toThrow(/project_id/)
+    expect(() => loadInstance(write({ ...VALID, notice_project_ids: ['EPM'] }))).toThrow(/notice_project_ids/)
+    expect(() => loadInstance(write({ ...VALID, timeline_collection_ids: 'x' }))).toThrow(/timeline_collection_ids/)
   })
 
   it('resolves a bare name against ../instances/ next to the exporter directory', () => {
@@ -201,8 +215,8 @@ describe('loadExhibitionSites', () => {
     writeFileSync(join(dir, 'glass.json'), JSON.stringify({ kind: 'gallery', slug: 'glass', collection_id: 'gallery-uuid' }))
 
     expect([...loadExhibitionSites(dir)]).toEqual([
-      ['ms-uuid', { slug: 'muslim-west', kind: 'minisite', projectId: ISL }],
-      ['ex-uuid', { slug: 'qalam', kind: 'exhibition', projectId: null }],
+      ['ms-uuid', { slug: 'muslim-west', kind: 'minisite', projectId: ISL, parent: 'islamicart' }],
+      ['ex-uuid', { slug: 'qalam', kind: 'exhibition', projectId: null, parent: null }],
     ])
   })
 

@@ -4,7 +4,7 @@ import { dirname, join } from 'path'
 import { fileURLToPath } from 'url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ItemExporter, sharingHistoryArtistNames } from '../../src/exporters/item-exporter.js'
+import { ItemExporter, artistNamesByLanguage, sharingHistoryArtistNames } from '../../src/exporters/item-exporter.js'
 import { loadSiteCollectionIds } from '../../src/core/instance.js'
 import type { Database } from '../../src/core/database.js'
 import type { ExportContext, Exhibition } from '../../src/core/types.js'
@@ -17,6 +17,7 @@ const WITHOUT_SITE = 'doubts-uuid'
 const exhibition: Exhibition = {
   id: SELF,
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+  contextId: null,
   slug: 'the_use_of_colours_in_art',
   host: 'https://exhibitions.museumwnf.org',
   mwnf3ProjectId: 'EXHCOLOUR',
@@ -110,7 +111,8 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     itemOwnContextIds: new Map([['item-a', 'awe-context-uuid']]),
     siteCollectionIds: new Set([SELF, WITH_SITE]),
     exhibitionSites: new Map(),
-    homeSites: { byProject: new Map(), bySiteCollection: new Map() },
+    // A Sharing History record is one of a project its site is home to (pass 6).
+    homeSites: { byProject: new Map([['awe-project-uuid', 'sharinghistory']]), bySiteCollection: new Map([[WITH_SITE, 'glass']]) },
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
@@ -141,6 +143,16 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
 
     const references = readItem().gallery_references as Array<Record<string, unknown>>
     expect(references.map(r => r.id)).toEqual([WITH_SITE])
+    // The site, its home page and the item's page there (as the dxa-gallery packages).
+    expect(references[0]).toMatchObject({ site: 'glass', name: 'Glass' })
+    expect(references[0]?.url).toMatch(/\/#\/$/)
+    expect(references[0]?.item_url).toContain('item-a')
+  })
+
+  it('never names a gallery by its internal name', async () => {
+    const db = stubDb({ galleries: [{ ...galleryRow(WITH_SITE, 'Glass'), title: null }] })
+    await new ItemExporter(context(db)).export()
+    expect((readItem().gallery_references as Array<Record<string, unknown>>)[0]?.name).toBeNull()
   })
 
   it("exports a Sharing History record's artist in each language and on the item", async () => {
@@ -153,6 +165,7 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     await new ItemExporter(context(db)).export()
 
     expect(readItem().artist_names).toEqual(['Unknown'])
+    expect(readItem().artist_names_by_language).toEqual({ en: ['Unknown'], fr: ['Inconnu'] })
     const en = readJson('translations/items.en.json')['item-a'] as Record<string, unknown>
     const fr = readJson('translations/items.fr.json')['item-a'] as Record<string, unknown>
     expect(en.artist).toBe('Unknown')
@@ -183,10 +196,22 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
 })
 
 describe('sharingHistoryArtistNames', () => {
-  it('takes the English spelling when there is one, else the first language', () => {
+  // Pass 6: no other language's spelling stands in for a missing English one.
+  it('takes the English spelling, and none without one', () => {
     expect(sharingHistoryArtistNames(new Map([['fr', 'Inconnu'], ['en', 'Unknown']]))).toEqual(['Unknown'])
-    expect(sharingHistoryArtistNames(new Map([['it', 'Ignoto'], ['fr', 'Inconnu']]))).toEqual(['Inconnu'])
+    expect(sharingHistoryArtistNames(new Map([['it', 'Ignoto'], ['fr', 'Inconnu']]))).toEqual([])
     expect(sharingHistoryArtistNames(undefined)).toEqual([])
+  })
+})
+
+describe('artistNamesByLanguage', () => {
+  it("gives each language its own spelling, or the record's artists in the languages its text has", () => {
+    expect(artistNamesByLanguage(undefined, new Map([['fr', 'Inconnu']]), ['en', 'fr'])).toEqual({ fr: ['Inconnu'] })
+    expect(artistNamesByLanguage(['Osman Hamdi Bey'], undefined, ['fr', 'en'])).toEqual({
+      en: ['Osman Hamdi Bey'],
+      fr: ['Osman Hamdi Bey'],
+    })
+    expect(artistNamesByLanguage(undefined, undefined, ['en'])).toEqual({})
   })
 })
 

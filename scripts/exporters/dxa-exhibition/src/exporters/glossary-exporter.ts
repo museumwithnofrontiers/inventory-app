@@ -51,7 +51,8 @@ export class GlossaryExporter extends BaseExporter {
        FROM glossary_spellings gs
        JOIN item_translation_spelling its ON its.spelling_id = gs.id
        JOIN item_translations it ON it.id = its.item_translation_id
-       WHERE it.item_id IN (${itemPh}) AND ${textShipped('it')}`,
+       WHERE it.item_id IN (${itemPh}) AND ${textShipped('it')}
+       ORDER BY gs.glossary_id`,
       this.memberItemIds
     )
 
@@ -67,12 +68,14 @@ export class GlossaryExporter extends BaseExporter {
     const [entries, translations, spellings] = await Promise.all([
       this.db.query<GlossaryRow>(
         `SELECT id, internal_name, backward_compatibility
-         FROM glossaries WHERE id IN (${glossaryPh}) ORDER BY internal_name`,
+         FROM glossaries WHERE id IN (${glossaryPh}) ORDER BY internal_name, id`,
         glossaryIds
       ),
       this.db.query<GlossaryTranslationRow>(
+        // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT glossary_id, language_id, definition
-         FROM glossary_translations WHERE glossary_id IN (${glossaryPh})`,
+         FROM glossary_translations WHERE glossary_id IN (${glossaryPh})
+         ORDER BY glossary_id, language_id`,
         glossaryIds
       ),
       this.db.query<GlossarySpellingRow>(

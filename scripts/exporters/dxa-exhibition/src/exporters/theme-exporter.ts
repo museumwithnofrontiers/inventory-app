@@ -1,7 +1,8 @@
 import { placementTranslationsSelect, restorePlacementTranslations } from '../../../shared/placement-translations.mjs'
 import type { ExportResult, Theme } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { itemIdShipped, loadDraftItemIds } from '../../../shared/drafts.mjs'
+import { itemIdShipped, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
+import { byName } from './item-exporter.js'
 
 interface ThemeItemRow {
   collection_id: string
@@ -33,7 +34,6 @@ interface ThemeTranslationRow {
 interface RelatedLinkRow {
   source_id: string
   target_id: string
-  backward_compatibility: string | null
 }
 
 interface RelatedLinkTranslationRow {
@@ -120,7 +120,7 @@ export class ThemeExporter extends BaseExporter {
     const pictureIds = [...new Set(selections.map(row => row.item_id))]
     const { parentByPicture, imageByPicture, backwardCompatibilityByPicture } =
       await this.loadPictures(pictureIds)
-    const relatedByPicture = await this.loadRelated(pictureIds, langCodeMap)
+    const relatedByPicture = await this.loadRelated(pictureIds, selections, langCodeMap)
     // Each theme's and sub-theme's audio and video, which legacy listed under
     // "Related Audio/Videos" on its page.
     const mediaByTheme = await this.loadThemeMedia(themeIds, langCodeMap)
@@ -197,7 +197,8 @@ export class ThemeExporter extends BaseExporter {
           parent_in_package: parentInPackage,
           display_order: row.display_order ?? index + 1,
           image_url: imagePath ? this.imageUrl(imagePath) : null,
-          related: relatedByPicture.get(row.item_id) ?? [],
+          // Per occurrence: the theme showing the picture is the related target's theme when it places it.
+          related: (relatedByPicture.get(row.item_id) ?? []).map(entry => entry(themeId)),
         }
       })
 
@@ -300,35 +301,58 @@ export class ThemeExporter extends BaseExporter {
   }
 
   /**
-   * `theme_item_related` → `item_item_links`, the per-picture "related
-   * pictures" strip with its directional per-language description.
+   * Legacy's `theme_item_related` → `item_item_links`, the per-picture
+   * "related pictures" strip with its directional per-language description.
    *
-   * The keyspace is `mwnf3_thematic_gallery:theme_item_related:<gallery>:<theme>:<from>:<to>`,
-   * and gap E5 is that some rows point at a picture curated under a DIFFERENT
-   * theme. Those are kept: the link is real, the target picture is real, and
-   * dropping them was the bug. `theme_backward_compatibility` carries the theme
-   * segment of the key so a viewer can tell an in-theme neighbour from a
-   * cross-theme jump without re-parsing.
+   * Pass 6: the links written in the exhibition's own context (the importer
+   * files every one of them there) whose source is a picture the exhibition
+   * selects, by the target picture's English name, then the link's id — no
+   * legacy key. Gap E5 is that some point at a picture curated under a
+   * DIFFERENT theme: they are kept. `theme_id` is the theme of this
+   * exhibition that places the target picture (the theme showing the
+   * source first, then one placing the source too, then the tree's Display
+   * order), null when none does;
+   * `theme_backward_compatibility` passes that theme's legacy key through,
+   * for the viewers that still read it.
    */
   private async loadRelated(
     pictureIds: string[],
+    selections: ThemeItemRow[],
     langCodeMap: Map<string, string>
-  ): Promise<Map<string, unknown[]>> {
-    const byPicture = new Map<string, unknown[]>()
-    if (pictureIds.length === 0) return byPicture
+  ): Promise<Map<string, ((currentThemeId: string) => unknown)[]>> {
+    const byPicture = new Map<string, ((currentThemeId: string) => unknown)[]>()
+    if (pictureIds.length === 0 || !this.exhibition.contextId) return byPicture
 
     const picturePh = this.placeholders(pictureIds.length)
     const links = await this.db.query<RelatedLinkRow & { id: string }>(
-      `SELECT id, source_id, target_id, backward_compatibility
+      `SELECT id, source_id, target_id
        FROM item_item_links
-       WHERE source_id IN (${picturePh})
-         AND backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:theme\\_item\\_related:%'
+       WHERE context_id = ?
+         AND source_id IN (${picturePh})
          AND ${itemIdShipped('item_item_links.target_id', 'dr_related')}
-       ORDER BY backward_compatibility`,
-      pictureIds
+       ORDER BY id`,
+      [this.exhibition.contextId, ...pictureIds]
     )
 
     if (links.length === 0) return byPicture
+
+    const targetIds = [...new Set(links.map(link => link.target_id))].sort()
+    const nameRows = await this.db.query<{ item_id: string; name: string | null }>(
+      `SELECT it.item_id, it.name
+       FROM item_translations it
+       JOIN items i ON i.id = it.item_id
+       LEFT JOIN projects p ON p.id = i.project_id
+       WHERE it.item_id IN (${this.placeholders(targetIds.length)}) AND it.language_id = 'eng' AND ${textShipped('it')}
+       ORDER BY it.item_id, CASE WHEN it.context_id = p.context_id THEN 0 ELSE 1 END, it.context_id`,
+      targetIds
+    )
+    const targetNames = new Map<string, string>()
+    for (const row of nameRows) if (row.name && !targetNames.has(row.item_id)) targetNames.set(row.item_id, row.name)
+    const compare = byName(targetNames)
+    links.sort((a, b) => compare({ id: a.target_id }, { id: b.target_id }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+
+    const themeOf = placementTheme(this.themes, this.exhibition.id, selections)
+    const themeById = new Map(this.themes.map(theme => [theme.id, theme]))
 
     const linkIds = links.map(link => link.id)
     const translations = await this.db.query<RelatedLinkTranslationRow>(
@@ -360,15 +384,19 @@ export class ThemeExporter extends BaseExporter {
     }
 
     for (const link of links) {
-      const entry = this.stripNulls({
+      const entry = (currentThemeId: string): unknown => {
+        const themeId = themeOf(link.source_id, link.target_id, currentThemeId)
+        return this.stripNulls({
         picture_item_id: link.target_id,
-        theme_backward_compatibility: relatedLinkThemeKey(link.backward_compatibility),
+        theme_id: themeId,
+        theme_backward_compatibility: themeId ? (themeById.get(themeId)?.backwardCompatibility ?? null) : null,
         descriptions: descriptionsByLink.get(link.id) ?? {},
         // The text shown when the pair is walked the other way. Legacy stores
         // one row per direction, so this is usually empty; it ships when
         // present rather than being silently discarded.
         reciprocal_descriptions: reciprocalsByLink.get(link.id) ?? {},
-      })
+        })
+      }
       const bucket = byPicture.get(link.source_id)
       if (bucket) bucket.push(entry)
       else byPicture.set(link.source_id, [entry])
@@ -379,20 +407,44 @@ export class ThemeExporter extends BaseExporter {
 }
 
 /**
- * The theme a `theme_item_related` row was curated under, as a theme
- * backward_compatibility key. `…:theme_item_related:47:10:1:2` is gallery 47,
- * theme 10 — so the theme key is `mwnf3_thematic_gallery:theme:47:10`. Returns
- * null for any key that does not have that shape rather than guessing.
+ * The theme of the exhibition that places a related picture: among the
+ * themes and sub-themes selecting the target, the theme showing the source
+ * picture (`currentThemeId`) first, then one that also selects the source, then the tree's order (a theme's Display order, its
+ * sub-themes after it in theirs), then id. Null when no theme selects it.
  */
-export function relatedLinkThemeKey(backwardCompatibility: string | null): string | null {
-  if (!backwardCompatibility) return null
-  const segments = backwardCompatibility.split(':')
-  // [mwnf3_thematic_gallery, theme_item_related, gallery, theme, from, to]
-  if (segments.length < 4 || segments[1] !== 'theme_item_related') return null
-  const gallery = segments[2]
-  const theme = segments[3]
-  if (!gallery || !theme) return null
-  return `mwnf3_thematic_gallery:theme:${gallery}:${theme}`
+export function placementTheme(
+  themes: Theme[],
+  exhibitionId: string,
+  selections: { collection_id: string; item_id: string }[]
+): (sourceId: string, targetId: string, currentThemeId?: string) => string | null {
+  const byId = new Map(themes.map(theme => [theme.id, theme]))
+  const rank = (theme: Theme): [number, number, string] => {
+    if (theme.parentId === exhibitionId || !theme.parentId || !byId.has(theme.parentId)) {
+      return [theme.displayOrder, -1, theme.id]
+    }
+    return [byId.get(theme.parentId)!.displayOrder, theme.displayOrder, theme.id]
+  }
+  const themesOf = new Map<string, Set<string>>()
+  for (const row of selections) {
+    if (!byId.has(row.collection_id)) continue
+    const bucket = themesOf.get(row.item_id) ?? new Set<string>()
+    bucket.add(row.collection_id)
+    themesOf.set(row.item_id, bucket)
+  }
+  return (sourceId, targetId, currentThemeId) => {
+    const candidates = [...(themesOf.get(targetId) ?? [])]
+    if (candidates.length === 0) return null
+    if (currentThemeId && candidates.includes(currentThemeId)) return currentThemeId
+    const withSource = themesOf.get(sourceId) ?? new Set<string>()
+    candidates.sort((a, b) => {
+      const shared = Number(withSource.has(b)) - Number(withSource.has(a))
+      if (shared !== 0) return shared
+      const [a1, a2, a3] = rank(byId.get(a)!)
+      const [b1, b2, b3] = rank(byId.get(b)!)
+      return a1 - b1 || a2 - b2 || (a3 < b3 ? -1 : a3 > b3 ? 1 : 0)
+    })
+    return candidates[0]!
+  }
 }
 
 function parseJson<T>(raw: unknown): T | null {

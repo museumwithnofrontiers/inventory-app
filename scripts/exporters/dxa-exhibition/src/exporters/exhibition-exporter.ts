@@ -3,6 +3,7 @@ import { bannerRefToBackwardCompatibility } from '../core/banner-reference.js'
 import { BaseExporter } from './base-exporter.js'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
+import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, siteHomeUrl } from '../core/site-urls.js'
 
 interface TranslationRow {
   collection_id: string
@@ -167,6 +168,11 @@ export class ExhibitionExporter extends BaseExporter {
       legacy_host: this.exhibition.host,
       mwnf3_project_id: this.exhibition.mwnf3ProjectId,
       project_id: this.exhibition.projectId,
+      // The site's own slug and home page, from its instance file (pass 6, as
+      // the dxa-gallery packages' gallery.json): what a page links to instead
+      // of the legacy host.
+      site: this.siteKey,
+      url: siteHomeUrl(this.siteKey),
       languages: Object.keys(titles).sort(),
       languages_enabled: languagesOverride ? [...languagesOverride].sort() : languagesEnabled.sort(),
       titles,
@@ -233,44 +239,30 @@ export class ExhibitionExporter extends BaseExporter {
   }
 
   /**
-   * Gap E6 — `exhibition_hidden_mwnf3_museums`, imported into
-   * `extra.thg_gallery.hidden_partners`. Such a partner is excluded from every
+   * Gap E6 — `exhibition_hidden_mwnf3_museums`, kept in the instance file's
+   * `thg_gallery.hidden_partners`. Such a partner is excluded from every
    * list and profile page while its items still render, so the package flags
    * them rather than dropping them. Empty on most exhibitions, and the field
    * ships anyway so a viewer written against this package handles the case
    * without a shape change.
+   *
+   * Each entry names its partner by `partner_id` (pass 6): the legacy key
+   * beside it is not read. Returned in the curated order, each id once, only
+   * for partners that exist.
    */
   private async resolveHiddenPartnerIds(): Promise<string[]> {
-    const raw = (this.exhibition.anchor as { hidden_partners?: unknown }).hidden_partners
-    if (!Array.isArray(raw) || raw.length === 0) return []
+    const ids = hiddenPartnerIds((this.exhibition.anchor as { hidden_partners?: unknown }).hidden_partners)
+    if (ids.length === 0) return []
 
-    const keys = raw
-      .map(entry =>
-        typeof entry === 'string'
-          ? entry
-          : ((entry as { backward_compatibility?: string })?.backward_compatibility ?? null)
-      )
-      .filter((key): key is string => !!key)
-
-    if (keys.length === 0) return []
-
-    const rows = await this.db.query<{ id: string; backward_compatibility: string }>(
-      `SELECT id, backward_compatibility FROM partners
-       WHERE backward_compatibility IN (${this.placeholders(keys.length)})`,
-      keys
+    const rows = await this.db.query<{ id: string }>(
+      `SELECT id FROM partners WHERE id IN (${this.placeholders(ids.length)})`,
+      ids
     )
-
-    if (rows.length !== keys.length) {
-      this.logger.warning(
-        `exhibition.json: ${keys.length - rows.length} hidden-partner reference(s) did not resolve`
-      )
+    const known = new Set(rows.map(row => row.id))
+    if (known.size !== ids.length) {
+      this.logger.warning(`exhibition.json: ${ids.length - known.size} hidden partner(s) do not exist`)
     }
-
-    // Returned in the curated `keys` order, not the query's row order (which
-    // an IN (...) list does not guarantee) — sorted so two exports of one
-    // database are byte-identical.
-    const idByKey = new Map(rows.map(row => [row.backward_compatibility, row.id]))
-    return keys.map(key => idByKey.get(key)).filter((id): id is string => !!id)
+    return ids.filter(id => known.has(id))
   }
 
   /**
@@ -309,21 +301,27 @@ export class ExhibitionExporter extends BaseExporter {
   /**
    * The sibling strip — the other DXA sites, galleries and exhibitions alike.
    *
-   * Per decision Q3 each entry is a REFERENCE, not a link: the exporter records
-   * identity plus whatever metadata the import carried (slug, legacy host, kind)
-   * and never constructs a target URL. Resolution is a later, separate
-   * mechanism, and a viewer degrades gracefully where a reference cannot be
-   * resolved yet.
+   * The galleries under the galleries root, as the hub lists them, then the
+   * exhibitions under the thematic exhibitions root (the exhibitions root
+   * sharing the galleries root's context), each in its root's Display order,
+   * then by id (pass 6, as the dxa-gallery exporter's siblings: no legacy
+   * key). Only those with a site of their own ship (`hidden` below).
+   *
+   * Each entry carries its site's slug and home page (`site`, `url`, from
+   * the instance files); `slug` and `legacy_host` still ship beside them as
+   * the old fields.
    */
   private async exportSiblings(langCodeMap: Map<string, string>): Promise<unknown[]> {
     const allSiblings = await this.db.query<SiblingRow>(
-      `SELECT id, backward_compatibility, type, extra
-       FROM collections
-       WHERE type IN ('gallery', 'exhibition')
-         AND id <> ?
-         AND backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
-       ORDER BY backward_compatibility`,
-      [this.exhibition.id]
+      `SELECT c.id, c.backward_compatibility, c.type, c.extra
+       FROM collections c
+       JOIN collections root ON root.id = c.parent_id
+       JOIN collections galleries ON galleries.purpose = ?
+       WHERE ((root.purpose = ? AND c.type = 'gallery')
+              OR (root.purpose = ? AND root.context_id = galleries.context_id AND c.type = 'exhibition'))
+         AND c.id <> ?
+       ORDER BY root.purpose = ? DESC, c.display_order IS NULL, c.display_order, c.id`,
+      [GALLERIES_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, EXHIBITIONS_ROOT_PURPOSE, this.exhibition.id, GALLERIES_ROOT_PURPOSE]
     )
 
     // A draft gallery or exhibition (or one under a draft) ships nowhere: no sibling (M17 B3).
@@ -375,11 +373,15 @@ export class ExhibitionExporter extends BaseExporter {
         const anchor =
           parseJson<{ thg_gallery?: Record<string, unknown> }>(withSiteCollectionExtra(sibling.extra, sibling.id))?.thg_gallery ?? {}
         const chrome = chromeById.get(sibling.id) ?? {}
+        const site = this.context.homeSites.bySiteCollection.get(sibling.id) ?? null
         return {
           id: sibling.id,
           backward_compatibility: sibling.backward_compatibility,
           kind: sibling.type,
           slug: (anchor['slug'] as string | undefined) ?? null,
+          // The sibling's own site and home page, ready to link (pass 6).
+          site,
+          url: siteHomeUrl(site),
           // Imported metadata, NOT a resolved link (decision Q3).
           legacy_host: (anchor['host'] as string | undefined) ?? null,
           names: namesById.get(sibling.id) ?? {},
@@ -391,6 +393,21 @@ export class ExhibitionExporter extends BaseExporter {
       })
       .filter(sibling => !sibling.hidden)
   }
+}
+
+/**
+ * The partner ids of `thg_gallery.hidden_partners` entries, in order, each
+ * once. An entry is `{ partner_id, backward_compatibility }`; only
+ * `partner_id` is read.
+ */
+export function hiddenPartnerIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const ids: string[] = []
+  for (const entry of raw) {
+    const id = (entry as { partner_id?: unknown } | null)?.partner_id
+    if (typeof id === 'string' && id !== '' && !ids.includes(id)) ids.push(id)
+  }
+  return ids
 }
 
 /**

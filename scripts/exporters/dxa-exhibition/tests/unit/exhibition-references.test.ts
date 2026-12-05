@@ -8,10 +8,10 @@ const ISL = 'isl-project'
 const AWE = 'awe-project'
 
 const sites = new Map<string, ExhibitionSite>([
-  ['muslim-west', { slug: 'islamicart-muslim-west', kind: 'minisite', projectId: ISL }],
-  ['travelling', { slug: 'sharinghistory-travelling', kind: 'minisite', projectId: AWE }],
-  ['qalam', { slug: 'with-brush-and-qalam', kind: 'exhibition', projectId: null }],
-  ['artintro', { slug: 'islamicart-artistic-introduction', kind: 'minisite', projectId: ISL }],
+  ['muslim-west', { slug: 'islamicart-muslim-west', kind: 'minisite', projectId: ISL, parent: 'islamicart' }],
+  ['travelling', { slug: 'sharinghistory-travelling', kind: 'minisite', projectId: AWE, parent: 'sharinghistory' }],
+  ['qalam', { slug: 'with-brush-and-qalam', kind: 'exhibition', projectId: null, parent: null }],
+  ['artintro', { slug: 'islamicart-artistic-introduction', kind: 'minisite', projectId: ISL, parent: 'islamicart' }],
 ])
 
 interface Rows {
@@ -25,12 +25,14 @@ interface Rows {
 function stubDb(rows: Rows): Database {
   return {
     query: async (sql: string) => {
-      if (sql.includes('SELECT id, backward_compatibility FROM collections')) {
+      // The roots' type says which mini-sites are exhibitions; the legacy
+      // keys only feed `legacy_order`.
+      if (sql.includes('SELECT id, type, display_order, backward_compatibility FROM collections')) {
         return [
-          { id: 'artintro', backward_compatibility: 'mwnf3:artintro:1' },
-          { id: 'muslim-west', backward_compatibility: 'mwnf3:exhibitions:27' },
-          { id: 'qalam', backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:47' },
-          { id: 'travelling', backward_compatibility: 'mwnf3_sharing_history:sh_exhibitions:11' },
+          { id: 'artintro', type: 'collection', display_order: 1, backward_compatibility: 'mwnf3:artintro:1' },
+          { id: 'muslim-west', type: 'exhibition', display_order: 4, backward_compatibility: 'mwnf3:exhibitions:27' },
+          { id: 'qalam', type: 'exhibition', display_order: 2, backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:47' },
+          { id: 'travelling', type: 'exhibition', display_order: 3, backward_compatibility: 'mwnf3_sharing_history:sh_exhibitions:11' },
         ]
       }
       if (sql.includes('AS page_bc')) return rows.virtual ?? []
@@ -59,8 +61,8 @@ describe('buildExhibitionReferences', () => {
   it('lists a virtual exhibition once, on the first page placing the item', async () => {
     const db = stubDb({
       virtual: [
-        { item_id: 'item', root_id: 'muslim-west', theme_id: 't6', theme_order: 6, page_bc: 'mwnf3:exhibition_pages:300', page_order: 4 },
-        { item_id: 'item', root_id: 'muslim-west', theme_id: 't6', theme_order: 6, page_bc: 'mwnf3:exhibition_pages:264', page_order: 3 },
+        { item_id: 'item', root_id: 'muslim-west', theme_id: 't6', theme_order: 6, page_id: 'p300', page_bc: 'mwnf3:exhibition_pages:300', page_order: 4 },
+        { item_id: 'item', root_id: 'muslim-west', theme_id: 't6', theme_order: 6, page_id: 'p264', page_bc: 'mwnf3:exhibition_pages:264', page_order: 3 },
       ],
       titles: [
         { collection_id: 'muslim-west', language_id: 'eng', title: 'The Muslim West' },
@@ -79,6 +81,7 @@ describe('buildExhibitionReferences', () => {
         theme: { id: 't6', titles: { en: 'Settlements and Domestic Life', fr: 'Habitat et vie domestique' } },
         subtheme: null,
         legacy_order: [27],
+        order: 1,
       },
     ])
   })
@@ -120,9 +123,37 @@ describe('buildExhibitionReferences', () => {
       ],
     })
     const refs = (await buildExhibitionReferences(db, ['item'], sites, langs, ph)).get('item') ?? []
-    expect(refs.map(r => [r.list, r.site, r.path, r.theme.id, r.subtheme?.id, r.project, r.legacy_order])).toEqual([
-      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, [12]],
+    expect(refs.map(r => [r.list, r.site, r.path, r.theme.id, r.subtheme?.id, r.project, r.legacy_order, r.order])).toEqual([
+      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, [12], 1],
     ])
+  })
+
+  it('ranks every line by list, then by Display order, never by a legacy key', async () => {
+    const db = stubDb({
+      virtual: [
+        { item_id: 'item', root_id: 'muslim-west', theme_id: 't6', theme_order: 6, page_id: 'p1', page_bc: 'mwnf3:exhibition_pages:1', page_order: 2 },
+      ],
+      exhibition: [
+        { item_id: 'item', root_id: 'qalam', theme_id: 'th3', theme_bc: 'x', theme_order: 3, subtheme_id: 's1', subtheme_order: 1, picture_order: 9, extra: null },
+        { item_id: 'item', root_id: 'qalam', theme_id: 'th2', theme_bc: 'y', theme_order: 2, subtheme_id: 's2', subtheme_order: 4, picture_order: 1, extra: null },
+      ],
+    })
+    const refs = (await buildExhibitionReferences(db, ['item'], sites, langs, ph)).get('item') ?? []
+    expect(refs.map(r => [r.list, r.theme.id, r.order])).toEqual([
+      ['virtual', 't6', 1],
+      ['exhibition', 'th2', 2],
+      ['exhibition', 'th3', 3],
+    ])
+  })
+
+  it('lists nothing for a mini-site that is no exhibition (an artistic introduction)', async () => {
+    const db = stubDb({
+      virtual: [{ item_id: 'item', root_id: 'artintro', theme_id: 't', theme_order: 1, page_id: 'p', page_bc: null, page_order: 1 }],
+    })
+    // The virtual query only asks about exhibition mini-sites; a stray row
+    // from the artistic introduction would carry a root the list never names.
+    const refs = (await buildExhibitionReferences(db, ['item'], new Map([...sites].filter(([id]) => id === 'artintro')), langs, ph)).get('item') ?? []
+    expect(refs).toEqual([])
   })
 
   it('asks nothing of the database when no exhibition has a site', async () => {

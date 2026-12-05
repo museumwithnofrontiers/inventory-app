@@ -22,6 +22,7 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:52',
+    contextId: null,
     slug: 'the_table_is_set',
     host: 'https://exhibitions.museumwnf.org/the_table_is_set',
     mwnf3ProjectId: 'EXH',
@@ -81,22 +82,25 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it("ships each theme's audio and video in legacy's order, item media's shape", async () => {
+  // Pass 6: in the links' Display order as the query returns them, never re-sorted by a legacy key.
+  it("ships each theme's audio and video in their Display order, item media's shape", async () => {
     await new ThemeExporter(context(stubDb())).export()
     const output = JSON.parse(readFileSync(join(outputDir, 'themes.json'), 'utf8'))
     const [five, six] = output
     expect(five.media).toEqual([
-      { type: 'audio', title: 'A recording', description: null, url: 'https://example.test/a.mp3', language: 'en' },
+      { type: 'video', title: 'Dine Like a Sultan', description: 'By LACMA', url: 'https://youtu.be/9', language: 'en' },
       { type: 'video', title: 'Nael Chami (English)', description: null, url: 'https://youtu.be/3', language: 'en' },
       { type: 'video', title: 'Nael Chami (Arabic)', description: null, url: 'https://youtu.be/4', language: 'en' },
-      { type: 'video', title: 'Dine Like a Sultan', description: 'By LACMA', url: 'https://youtu.be/9', language: 'en' },
+      { type: 'audio', title: 'A recording', description: null, url: 'https://example.test/a.mp3', language: 'en' },
     ])
     expect(six.media).toEqual([])
   })
 
-  it("reads only the theme media of the collection's links, not the related content", async () => {
+  it("reads the collection's audio and video links by type and Display order, never by legacy key", async () => {
     await new ThemeExporter(context(stubDb())).export()
-    expect(mediaSql).toContain("mwnf3\\_thematic\\_gallery:theme\\_%")
+    expect(mediaSql).toContain("type IN ('audio', 'video')")
     expect(mediaSql).toContain("linkable_type = 'collection'")
+    expect(mediaSql).toContain('display_order, id')
+    expect(mediaSql).not.toContain('backward_compatibility')
   })
 })

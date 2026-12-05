@@ -112,7 +112,10 @@ pictures inline:
     "image_url": "https://inventory.metanull.eu/pub/….jpg",
     "related": [{                          // theme_item_related (directional)
       "picture_item_id": "<uuid>",
-      "theme_id": "<uuid>",               // may be another theme (E5 cross-theme rows)
+      "theme_id": "<uuid|null>",          // pass 6: the theme of THIS exhibition placing the target —
+                                          // the theme showing the source first, then one placing the
+                                          // source too, then tree order; null when none places it
+      "theme_backward_compatibility": "…", // that theme's legacy key, passthrough (absent when theme_id is null)
       "descriptions": { "en": "…" }        // directional text, per language
     }]
   }]
@@ -196,8 +199,10 @@ Gallery package's partners.json section):
   name from every DXA partner list, with no explanation in the source. The
   amulets and carpets forks recorded the rule and skipped it because it matched
   nobody there; on Colours both rows hold member items (6 and 17) and skipping
-  it ships 77 museums instead of 75. See `EXCLUDED_PARTNER_KEYS` in
-  [`../the-use-of-colours-in-art/src/exporters/partner-exporter.ts`](../the-use-of-colours-in-art/src/exporters/partner-exporter.ts).
+  it ships 77 museums instead of 75. Since pass 6 the two are named by their
+  partner ids, `EXCLUDED_PARTNER_IDS` in
+  [`../dxa-exhibition/src/exporters/partner-exporter.ts`](../dxa-exhibition/src/exporters/partner-exporter.ts),
+  not by legacy key.
 - Entries listed in `exhibition.json.hidden_partner_ids` are exported but
   flagged — the viewer must exclude them from every list/profile page while
   their items still render (legacy behaviour: the museum is hidden, the item
@@ -208,25 +213,47 @@ Gallery package's partners.json section):
   carries them itself; an institution has none of its own, and the importer
   takes them from its Virtual Office "All Partners" record, as dxa-api does
   since MWNF-656 (2026-11-16).
-- **A mwnf3 museum is named in every language.** dxa-api names it
-  `nvl(museumnames.name, museums.name)` in the language asked, so a museum with
-  no name row in a language (MATHAF, `Mus51;qt`, has none at all) is listed
-  under its own name, `museums.name` (the partner's `internal_name`). The
-  package gives it an entry holding only that `name` in each
-  `translations/partners.<lang>.json` it has no row for. Its `languages` stay
-  the rows it has, as dxa-api's `i18n` does. A Sharing History partner gets no
-  such entry: dxa-api's query for it needs a name row.
+- **A partner is named only in the languages it has a row for** (pass 6).
+  dxa-api fell back to `museums.name` (the partner's `internal_name`) for a
+  museum with no name row in a language; the package no longer does: an
+  internal name is no display name, so a partner with no row in a language is
+  absent from that language's `translations/partners.<lang>.json`, and a
+  viewer falls back as it sees fit. Each translation also carries
+  `address_line_1`, `address_line_2` and `postal_code`.
 - `own_project` is the Gallery package's field too: the project the partner
   record belongs to, with its tier there and whether it is an exhibition's,
   which legacy's partner list badged each partner with (inventory-app#2379).
+  Since pass 6 it also carries `tone`: `exh` for an exhibition's project,
+  else the tone of the project's home site (as the Gallery package), null when
+  none.
 
 ## related_content.json
 
-`exhibition_related_content` (32 rows across the 6 exhibitions):
+The exhibition collection's links that carry a reading-list `category`,
+read as they are (pass 6, decision D3): one entry per link, never paired or
+deduplicated on a legacy id — the importer writes each legacy entry once
+(inventory-app#2924). Plus the bibliography-only blocks from the collection's
+`extra.further_readings` (`kind: "text"`).
 
 ```jsonc
-[{ "category": "…", "url": "…", "titles": { "en": "…" }, "display_order": 1 }]
+[{
+  "id": "<link uuid>",                   // pass 6
+  "legacy_id": "6",                      // passthrough only; nothing is paired on it
+  "language": "en",                      // pass 6; null = for every language (texts keyed "und")
+  "category_id": 3,                      // the site names it (site-i18n)
+  "kind": "link",                        // link | document | text — by the url: absolute = link, a path = document
+  "display_order": 1,
+  "url": "https://…",                    // kind link
+  "document_path": "thematic_gallery/…", // kind document: a path on the legacy media server
+  "titles": { "en": "…" }, "descriptions": { "en": "…" },
+  "authors": "…", "type_resource": "…", "further_reading": "…",
+  "entity_country": "…", "entity_location": "…"
+}]
 ```
+
+Order: category, Display order, title, then id. A database imported before
+inventory-app#2924 still holds an untranslated base link beside each
+translated one, and ships both.
 
 ## media
 
@@ -235,11 +262,12 @@ Exhibition/theme audio+video (`exhibition_audio/video` assigned by
 `mwnf3_thematic_gallery:theme_<audio|video>:<media>:<gallery>:<theme>`) ride on
 a `media` array: `exhibition.json`'s for theme 0 (legacy's About page), each
 `themes.json` theme's and sub-theme's for its own. The shape is item media's,
-`{ type, title, description, url, language }`, each kind in legacy's order
-(dxa-api THG Audio/Video: by the media's legacy id). Legacy listed the rows of
+`{ type, title, description, url, language }`: the collection's links of type
+`audio` or `video` with no reading-list category, in their Display order, then
+id (pass 6: no longer each kind in legacy's order by the media's legacy id). Legacy listed the rows of
 the page's language under "Related Audio/Videos" (exhibitions-client
-ThemeComponent). The related content's rows in `collection_media` are not
-media; they go to `related_content.json`.
+ThemeComponent). The related content's links (those with a category, a video
+among them) are not media; they go to `related_content.json`.
 
 ## timelines.json / timeline_events.json
 
@@ -254,10 +282,51 @@ note at the top):
 The local timeline has **no `country_id`** — it is a chronology of a subject,
 not of a place — so it contributes nothing to `countries.json` and a viewer must
 not fold it into the per-country merge. That is what the `source` field is for.
-Reference implementation: `localTimelineLikePattern` and `timelineSource` in
-[`../the-use-of-colours-in-art/src/exporters/timeline-exporter.ts`](../the-use-of-colours-in-art/src/exporters/timeline-exporter.ts),
-pinned by `tests/unit/timeline-scope.test.ts`. Note the local pattern has no
-trailing `%`: `…:timeline:4` must not match gallery 47.
+Reference implementation: `selectTimelines` and `orderTimelines` in
+[`../dxa-exhibition/src/exporters/timeline-exporter.ts`](../dxa-exhibition/src/exporters/timeline-exporter.ts),
+pinned by `tests/unit/timeline-scope.test.ts`. Since pass 6 the local
+timeline is the one whose `collection_id` is the exhibition (no key pattern);
+the worldwide ones are the instance's `timeline_collection_ids` when it sets
+them, else still the legacy worldwide key patterns (the Discover Islamic Art
+timelines have no `collection_id` to select them by). `source` is
+`sharing_history` when the timeline's collection belongs to a project homed at
+Sharing History, else `mwnf3`. Order: no country first, then country, then
+source (`thg_local`, `mwnf3`, `sharing_history`), internal name, id.
+
+## Pass 6: the Inventory model only (2026-12-05)
+
+The exporter reads the model — instance files, contexts, projects, Display
+orders, ids — and no logic reads `backward_compatibility` to choose, order,
+filter, name or link anything (it still ships as a passthrough). It invents no
+text: nothing is filled from another language, context or record, and no
+`internal_name` stands in for a display name. Every change is additive; the
+old fields keep shipping. New and changed fields, by file:
+
+| File | Field | Meaning |
+|---|---|---|
+| `exhibition.json` | `site`, `url` | The instance's site slug and its home address (shared `sites.mjs`) |
+| `exhibition.json` | `sibling_sites[].site`, `.url` | Each sibling's site slug and home address. Siblings: the galleries under the galleries root, then the exhibitions under the exhibitions root sharing its context, each by Display order then id |
+| `exhibition.json` | `hidden_partner_ids` | Read in the collection's order, each once, checked against `partners` |
+| `manifest.json` | `projects.<id>.tone` | The project's tone (`exh` for an exhibition's, else its home site's: `isl`, `awe`, `explore`, …); names now from `project_translations` |
+| `items.json` | `sort_key` | The exhibition's default order as a rank from 0: by English country name, English partner name, the item's placement Display order in the exhibition, internal name, id |
+| `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none) |
+| `items.json` | `source_url` | The item's page on its project's home site; null when this site is that home or the project has none |
+| `items.json` | `details` | A monument's details, each with its name per language and Display order, as the Gallery package |
+| `items.json` | `artist_names_by_language` | The artist line per language: a Sharing History record's own spelling in each language that has one, else the record's artist entities in every language its text has (dxa-exhibition only; `artist_names` stays, a Sharing History record's in English only) |
+| `items.json` | `gallery_references[].site`, `.url`, `.item_url` | The gallery's site slug, home address and the item's address there; `name` is the gallery's title, never its internal name |
+| `items.json` | `exhibition_references[].order` | The Gallery package's field: 1-based order; `legacy_order` still ships |
+| `items.json` | `related_items[].url` | The related item's page on its home site, null when none; related items by English name, then id |
+| `items.json` | `images[].photographer`, `.copyright` | The flat values are the English ones only (the per-language maps are unchanged) |
+| `themes.json` | `pictures[].related[].theme_id` | See themes.json above; related pictures are the links in the exhibition's own context, by the target's English name, then id |
+| `countries.json` | `iso_code` | The two-letter code derived from the three-letter id; `code` still ships |
+| `partners.json` | `own_project.tone` | See partners.json above |
+| `related_content.json` | `id`, `language` | See related_content.json above |
+
+Text: an item's text in a language is its row in the exhibition's context,
+else in its project's context (an item with no project: the one context it has
+text in, none when several). A language with no such row but an EPM short
+description ships the `short_description` alone; with neither, the language
+is not the item's.
 
 ## Sizing expectation
 

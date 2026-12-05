@@ -4,6 +4,7 @@ import { buildExhibitionReferences } from './exhibition-references.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
 
 // A Sharing History record shown in a gallery or exhibition: the fields the
 // galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
@@ -268,9 +269,6 @@ export class ItemExporter extends BaseExporter {
            -- A custom exhibition photo is the exhibition's picture, not one of the item's own.
            AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                            WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-           -- The item's own pictures, which carry its project: an Explore record merged
-           -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-           AND pic.project_id <=> parent.project_id
            AND pic.parent_id IN (${itemPh})
            AND ${itemShipped('pic')}
          ORDER BY pic.parent_id, pic.display_order, pic.id`,
@@ -351,12 +349,20 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN collection_translations ct
            ON ct.collection_id = c.id AND ct.language_id = 'eng'
          WHERE ci.item_id IN (${itemPh})
-           AND c.backward_compatibility LIKE 'mwnf3\\_thematic\\_gallery:thg\\_gallery:%'
+           -- The thematic galleries and exhibitions: the collections under the
+           -- galleries root, or under the exhibitions root sharing its context
+           -- (pass 6, as the dxa-gallery exporter reads them).
+           AND c.type IN ('gallery', 'exhibition')
+           AND c.parent_id IN (
+             SELECT root.id FROM collections root
+             WHERE root.purpose IN (?, ?)
+               AND root.context_id IN (SELECT g.context_id FROM collections g WHERE g.purpose = ?)
+           )
            -- Legacy names only the galleries a link table lists, never the one
            -- a record belongs to through its project alone.
            AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ci.extra, '$.membership')), '') <> 'project'
          ORDER BY ci.item_id, c.id`,
-        this.memberItemIds
+        [...this.memberItemIds, GALLERIES_ROOT_PURPOSE, EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE]
       ),
     ])
 
@@ -378,9 +384,22 @@ export class ItemExporter extends BaseExporter {
       if (bucket) bucket.push(creditName(row))
       else credits.set(key, [creditName(row)])
     }
-    const sharingHistoryIds = new Set(
-      items.filter(item => item.backward_compatibility?.startsWith('mwnf3_sharing_history:')).map(item => item.id)
+    // Sharing History's records: those of the projects its site is home to
+    // (instances/sharinghistory.json's `project_ids`), not a legacy key prefix
+    // (pass 6, as the dxa-gallery exporter reads them).
+    const sharingHistoryProjects = new Set(
+      [...this.context.homeSites.byProject].filter(([, slug]) => slug === 'sharinghistory').map(([id]) => id)
     )
+    const sharingHistoryIds = new Set(
+      items.filter(item => item.project_id !== null && sharingHistoryProjects.has(item.project_id)).map(item => item.id)
+    )
+    // The contexts each item has text in, for an item with no project (see ownTranslationRow).
+    const contextsByItem = new Map<string, Set<string>>()
+    for (const row of translations) {
+      const bucket = contextsByItem.get(row.item_id) ?? new Set<string>()
+      bucket.add(row.context_id)
+      contextsByItem.set(row.item_id, bucket)
+    }
     // dxa-api returns a Sharing History monument's credit columns in lower case
     // (`translationby`), which its client, reading `translationBy`, never finds:
     // the galleries print no column credit for those records.
@@ -420,19 +439,34 @@ export class ItemExporter extends BaseExporter {
       const itemId = key.slice(0, separator)
       const code = key.slice(separator + 1)
 
-      const ownContextId = this.context.itemOwnContextIds.get(itemId)
-      const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
+      const ownRow = ownTranslationRow(
+        rows,
+        this.exhibition.contextId,
+        this.context.itemOwnContextIds.get(itemId) ?? null,
+        contextsByItem.get(itemId)
+      )
       const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
+      // No text of the item's own in this language, and no EPM short
+      // description either: the language is not the item's (pass 6, nothing
+      // filled from another context).
+      if (!ownRow && !epmRow) continue
 
       // For an EPM-native item the own row IS the EPM row, and its text is the
       // short description — legacy shows an empty long description there.
       const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const description = ownIsEpm ? null : ownRow.description
       const shortDescription = epmRow ? epmRow.description : null
+      const byLang = translationMap.get(itemId) ?? {}
+      if (!ownRow) {
+        // Only the EPM short description is the item's in this language: it
+        // ships alone, without the EPM row's other texts (pass 6).
+        byLang[code] = { short_description: shortDescription }
+        translationMap.set(itemId, byLang)
+        continue
+      }
+      const description = ownIsEpm ? null : ownRow.description
 
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
 
-      const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
@@ -541,6 +575,18 @@ export class ItemExporter extends BaseExporter {
 
     const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
     await this.describeOutsideRelated(relatedMap, langCodeMap)
+    await this.orderRelatedByName(relatedMap)
+    // Each project's home site (V13, as the dxa-gallery packages): legacy's
+    // sheet linked an item and an outside related item to the record in its
+    // home database.
+    const homes = homeSiteByProject(this.context.homeSites)
+    const homeItemUrl = (projectId: string | null, itemId: string): string | null => {
+      const home = projectId ? homes.get(projectId) : undefined
+      return home && home !== this.siteKey ? siteItemUrl(home, itemId) : null
+    }
+    for (const entries of relatedMap.values()) {
+      for (const entry of entries) entry.url = entry.in_package ? null : homeItemUrl(entry.project_id, entry.id)
+    }
     // A draft gallery or exhibition (or one under a draft) is on no site: not listed (M17 B3).
     const draftCollections = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
     const galleryMap = this.buildGalleryMap(galleryLinks.filter(row => !draftCollections.has(row.collection_id)))
@@ -551,6 +597,10 @@ export class ItemExporter extends BaseExporter {
       langCodeMap,
       count => this.placeholders(count)
     )
+
+    const detailMap = await this.buildDetailMap(langCodeMap)
+    const sortKeys = await this.buildSortKeys(items)
+    const noticeProjects = new Set(this.context.noticeProjectIds ?? [])
 
     const output = items.map(item => ({
       id: item.id,
@@ -571,10 +621,29 @@ export class ItemExporter extends BaseExporter {
       dynasty_ids: dynastyMap.get(item.id) ?? [],
       glossary_ids: glossaryMap.get(item.id) ?? [],
       artist_names: artistMap.get(item.id) ?? sharingHistoryArtistNames(sharingHistoryArtists.get(item.id)),
+      // Pass 6: the artist line per language (the record's artist entities in
+      // every language its text has, a Sharing History record's own spelling
+      // in each); `artist_names` stays beside it.
+      artist_names_by_language: artistNamesByLanguage(
+        artistMap.get(item.id),
+        sharingHistoryArtists.get(item.id),
+        Object.keys(translationMap.get(item.id) ?? {})
+      ),
       media: mediaMap.get(item.id) ?? [],
       related_items: relatedMap.get(item.id) ?? [],
       gallery_references: galleryMap.get(item.id) ?? [],
       exhibition_references: exhibitionMap.get(item.id) ?? [],
+      // A monument's details (as the dxa-gallery packages, pass 1).
+      details: detailMap.get(item.id) ?? [],
+      // The exhibition's default order as a rank from 0 (pass 6, the
+      // dxa-gallery packages' field; see buildSortKeys).
+      sort_key: sortKeys.get(item.id) ?? 0,
+      // Legacy's notice under the sheet, for the instance's notice projects
+      // (`notice_project_ids`); false when the file names none.
+      notice: item.project_id !== null && noticeProjects.has(item.project_id),
+      // The item's page on its project's home site; null when this site is
+      // that home or the project has none.
+      source_url: homeItemUrl(item.project_id, item.id),
       languages: Object.keys(translationMap.get(item.id) ?? {}).sort(),
     }))
 
@@ -582,6 +651,108 @@ export class ItemExporter extends BaseExporter {
     this.logger.success(`items.json (${output.length} items, ${byLang.size} languages)`)
 
     return { file: 'items.json', count: output.length }
+  }
+
+  /**
+   * The exhibition's default order (V3) as a rank from 0, as the dxa-gallery
+   * packages ship `sort_key`: English country name, English partner name,
+   * then — where the dxa-gallery exporter still breaks ties by the legacy
+   * key — the member's placement Display order in the exhibition collection,
+   * its internal name and its id (pass 6: no legacy key).
+   */
+  private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
+    const present = (ids: (string | null)[]): string[] =>
+      [...new Set(ids.filter((id): id is string => id !== null))].sort()
+    const englishNames = async (table: string, column: string, ids: string[]): Promise<Map<string, string>> => {
+      const names = new Map<string, string>()
+      if (ids.length === 0) return names
+      const rows = await this.db.query<{ id: string; name: string | null }>(
+        `SELECT ${column} AS id, name FROM ${table}
+         WHERE language_id = 'eng' AND ${column} IN (${this.placeholders(ids.length)})
+         ORDER BY ${column}, name`,
+        ids
+      )
+      for (const row of rows) if (row.name && !names.has(row.id)) names.set(row.id, row.name)
+      return names
+    }
+    const [countryNames, partnerNames, placements] = await Promise.all([
+      englishNames('country_translations', 'country_id', present(items.map(item => item.country_id))),
+      englishNames('partner_translations', 'partner_id', present(items.map(item => item.partner_id))),
+      this.db.query<{ item_id: string; display_order: number | null }>(
+        `SELECT item_id, MIN(display_order) AS display_order FROM collection_item
+         WHERE collection_id = ? GROUP BY item_id ORDER BY item_id`,
+        [this.exhibition.id]
+      ),
+    ])
+    const placementOrder = new Map(placements.map(row => [row.item_id, row.display_order]))
+    return rankItems(items, countryNames, partnerNames, placementOrder)
+  }
+
+  /**
+   * A member's details, each with its name per language (the detail's own
+   * Project's context first) and its display order, as the dxa-gallery
+   * packages ship `details`.
+   */
+  private async buildDetailMap(langCodeMap: Map<string, string>): Promise<Map<string, DetailEntry[]>> {
+    const result = new Map<string, DetailEntry[]>()
+    const ph = this.placeholders(this.memberItemIds.length)
+    const rows = await this.db.query<{
+      id: string
+      parent_id: string
+      internal_name: string
+      display_order: number | null
+      language_id: string | null
+      name: string | null
+    }>(
+      // Sorted so two exports of one database are byte-identical, and so the
+      // detail's own project's context row comes first in each language.
+      `SELECT d.id, d.parent_id, d.internal_name, d.display_order, it.language_id, it.name
+       FROM items d
+       LEFT JOIN projects p ON p.id = d.project_id
+       LEFT JOIN item_translations it ON it.item_id = d.id AND ${textShipped('it')}
+       WHERE d.type = 'detail'
+         AND d.parent_id IN (${ph})
+         AND ${itemShipped('d')}
+       ORDER BY d.parent_id, d.display_order, d.id, it.language_id,
+                CASE WHEN it.context_id = p.context_id THEN 0 ELSE 1 END, it.context_id`,
+      this.memberItemIds
+    )
+    const byId = new Map<string, DetailEntry>()
+    for (const row of rows) {
+      let entry = byId.get(row.id)
+      if (!entry) {
+        entry = { id: row.id, internal_name: row.internal_name, display_order: row.display_order, names: {} }
+        byId.set(row.id, entry)
+        const bucket = result.get(row.parent_id)
+        if (bucket) bucket.push(entry)
+        else result.set(row.parent_id, [entry])
+      }
+      const code = row.language_id ? langCodeMap.get(row.language_id) : undefined
+      if (code && row.name && !(code in entry.names)) entry.names[code] = row.name
+    }
+    return result
+  }
+
+  /**
+   * A sheet's related items by name (the galleries' rule M3): the related
+   * item's English name (its own project's context first), then its id; an
+   * item with no English name after the named ones.
+   */
+  private async orderRelatedByName(relatedMap: Map<string, RelatedEntry[]>): Promise<void> {
+    const ids = [...new Set([...relatedMap.values()].flat().map(entry => entry.id))].sort()
+    if (ids.length === 0) return
+    const rows = await this.db.query<{ item_id: string; name: string | null }>(
+      `SELECT it.item_id, it.name
+       FROM item_translations it
+       JOIN items i ON i.id = it.item_id
+       LEFT JOIN projects p ON p.id = i.project_id
+       WHERE it.item_id IN (${this.placeholders(ids.length)}) AND it.language_id = 'eng' AND ${textShipped('it')}
+       ORDER BY it.item_id, CASE WHEN it.context_id = p.context_id THEN 0 ELSE 1 END, it.context_id`,
+      ids
+    )
+    const names = new Map<string, string>()
+    for (const row of rows) if (row.name && !names.has(row.item_id)) names.set(row.item_id, row.name)
+    for (const entries of relatedMap.values()) entries.sort(byName(names))
   }
 
   private async resolveEpmContextId(): Promise<string | null> {
@@ -630,9 +801,9 @@ export class ItemExporter extends BaseExporter {
     for (const picture of pictureItems) {
       const perLanguage = byPicture.get(picture.picture_id) ?? {}
       // Legacy keeps a picture's credits per language, like its caption, and prints only the
-      // page language's. The flat photographer/copyright (first language found) stay for the
-      // viewers that don't read the per-language maps yet.
-      const first = Object.values(perLanguage)[0]
+      // page language's. The flat photographer/copyright stay for the viewers that don't read
+      // the per-language maps yet: the English ones only, never another language's (pass 6).
+      const english = perLanguage['en']
 
       const captions: Record<string, string> = {}
       const photographers: Record<string, string> = {}
@@ -653,8 +824,8 @@ export class ItemExporter extends BaseExporter {
         captions,
         photographers,
         copyrights,
-        photographer: first?.photographer ?? null,
-        copyright: first?.copyright ?? null,
+        photographer: english?.photographer ?? null,
+        copyright: english?.copyright ?? null,
       }
       const bucket = imageMap.get(picture.item_id)
       if (bucket) bucket.push(entry)
@@ -706,9 +877,10 @@ export class ItemExporter extends BaseExporter {
       if (code && link.justification) entry.justifications[code] = link.justification
     }
 
+    // Ordered by name afterwards (orderRelatedByName); by id until then.
     const result = new Map<string, RelatedEntry[]>()
     for (const [sourceId, byTarget] of bySource) {
-      result.set(sourceId, [...byTarget.values()].sort(byLegacyOrder))
+      result.set(sourceId, [...byTarget.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))
     }
     return result
   }
@@ -761,9 +933,6 @@ export class ItemExporter extends BaseExporter {
          WHERE pic.type = 'picture'
            AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                            WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-           -- The item's own pictures, which carry its project: an Explore record merged
-           -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-           AND pic.project_id <=> parent.project_id
            AND pic.parent_id IN (${ph})
            AND ${itemShipped('pic')}
          ORDER BY pic.parent_id, pic.display_order, pic.id`,
@@ -794,7 +963,11 @@ export class ItemExporter extends BaseExporter {
     }
   }
 
-  /** The other thematic galleries/exhibitions featuring an item, as references. */
+  /**
+   * The other thematic galleries/exhibitions featuring an item, as references.
+   * This exhibition itself is left out (the dxa-gallery packages list their
+   * own gallery; the exhibitions' sheet never did).
+   */
   private buildGalleryMap(rows: ItemGalleryRow[]): Map<string, unknown[]> {
     const result = new Map<string, unknown[]>()
     for (const row of rows) {
@@ -807,13 +980,20 @@ export class ItemExporter extends BaseExporter {
       // Legacy's live/hidden status is the old sites' runtime state, which the
       // inventory doesn't keep for this.
       if (!this.context.siteCollectionIds.has(row.collection_id)) continue
+      const site = this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null
       const entry = {
         id: row.collection_id,
         backward_compatibility: row.backward_compatibility,
         kind: row.collection_type,
         slug: (anchor['slug'] as string | undefined) ?? null,
         legacy_host: (anchor['host'] as string | undefined) ?? null,
-        name: row.title ?? row.internal_name,
+        // The English title; never the internal name in its place (pass 6).
+        name: row.title ?? null,
+        // The website's own slug, its home page and the item's page there,
+        // ready to link (as the dxa-gallery packages, pass 1).
+        site,
+        url: siteHomeUrl(site),
+        item_url: siteItemUrl(site, row.item_id),
       }
       const bucket = result.get(row.item_id)
       if (bucket) bucket.push(entry)
@@ -834,41 +1014,115 @@ interface RelatedEntry {
   names?: Record<string, string>
   country_id?: string | null
   image?: string | null
+  /** An outside item's page on its home site; null when in the package. */
+  url?: string | null
+}
+
+interface DetailEntry {
+  id: string
+  internal_name: string
+  display_order: number | null
+  /** The detail's name by language code. */
+  names: Record<string, string>
 }
 
 /**
- * Legacy's order of a sheet's related items: by the related item's own legacy
- * key (project, country, partner, number), numbers as numbers. dxa-api's query
- * had no ORDER BY and its rows came in that order; the inventory's links keep
- * no legacy row id to sort by instead.
+ * The translation row that is the item's own in one language (pass 6):
+ * the exhibition's own context first (text written for it), then the
+ * item's project's context. An item with no project has no own context:
+ * its text is the one context it has text in, none when it has several.
+ * Never another context's row in place of a missing one.
  */
-export function byLegacyOrder(
-  a: { id: string; backward_compatibility: string | null },
-  b: { id: string; backward_compatibility: string | null }
-): number {
-  const left = (a.backward_compatibility ?? '').split(':')
-  const right = (b.backward_compatibility ?? '').split(':')
-  for (let i = 0; i < Math.min(left.length, right.length); i++) {
-    const x = left[i]!
-    const y = right[i]!
-    if (x === y) continue
-    if (/^\d+$/.test(x) && /^\d+$/.test(y)) return Number(x) - Number(y)
-    return x < y ? -1 : 1
+export function ownTranslationRow<T extends { context_id: string }>(
+  rows: T[],
+  exhibitionContextId: string | null,
+  ownContextId: string | null,
+  itemContexts: ReadonlySet<string> | undefined
+): T | undefined {
+  const exhibitionRow = exhibitionContextId ? rows.find(r => r.context_id === exhibitionContextId) : undefined
+  if (exhibitionRow) return exhibitionRow
+  if (ownContextId) return rows.find(r => r.context_id === ownContextId)
+  if (itemContexts && itemContexts.size === 1) {
+    const [only] = itemContexts
+    return rows.find(r => r.context_id === only)
   }
-  if (left.length !== right.length) return left.length - right.length
-  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  return undefined
+}
+
+/**
+ * The members ranked for `sort_key`: English country name, English partner
+ * name (English collation, case and accents aside), placement Display order
+ * (none last), internal name, id.
+ */
+export function rankItems(
+  items: { id: string; internal_name: string; country_id: string | null; partner_id: string | null }[],
+  countryNames: ReadonlyMap<string, string>,
+  partnerNames: ReadonlyMap<string, string>,
+  placementOrder: ReadonlyMap<string, number | null>
+): Map<string, number> {
+  const collator = new Intl.Collator('en', { sensitivity: 'base' })
+  const nameOf = (names: ReadonlyMap<string, string>, id: string | null): string => (id ? names.get(id) : undefined) ?? ''
+  const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+  const ranked = [...items].sort(
+    (a, b) =>
+      collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id)) ||
+      collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id)) ||
+      (placementOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (placementOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+      plain(a.internal_name, b.internal_name) ||
+      plain(a.id, b.id)
+  )
+  return new Map(ranked.map((item, rank) => [item.id, rank]))
+}
+
+/**
+ * Related items by name (the galleries' rule M3): English name in English
+ * collation, then id; an item with no English name after the named ones.
+ */
+export function byName(names: ReadonlyMap<string, string>) {
+  const collator = new Intl.Collator('en', { sensitivity: 'base' })
+  return (a: { id: string }, b: { id: string }): number => {
+    const x = names.get(a.id)
+    const y = names.get(b.id)
+    if (x === undefined || y === undefined) {
+      if (x !== y) return x === undefined ? 1 : -1
+    } else {
+      const d = collator.compare(x, y)
+      if (d !== 0) return d
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  }
 }
 
 /**
  * The item-level artist of a Sharing History record, which the sheets print
- * from `artist_names`. Taken from one translation, English when there is one,
- * as the importer takes an mwnf3 object's artist entity from one translation;
- * each language's own spelling stays on its translation as `artist`.
+ * from `artist_names`: the English one, as the importer takes an mwnf3
+ * object's artist entity from one translation. No other language's spelling
+ * stands in for a missing English one (pass 6); each language's own stays on
+ * its translation as `artist` and in `artist_names_by_language`.
  */
 export function sharingHistoryArtistNames(byCode: Map<string, string> | undefined): string[] {
-  if (!byCode || byCode.size === 0) return []
-  const code = byCode.has('en') ? 'en' : [...byCode.keys()].sort()[0]!
-  return [byCode.get(code)!]
+  const english = byCode?.get('en')
+  return english ? [english] : []
+}
+
+/**
+ * The artist line per language: a Sharing History record's own spelling in
+ * each language that has one; else the record's artist entities (names, not
+ * texts) in every language its text has. Empty when it has neither.
+ */
+export function artistNamesByLanguage(
+  entityNames: string[] | undefined,
+  sharingHistory: Map<string, string> | undefined,
+  languages: string[]
+): Record<string, string[]> {
+  const out: Record<string, string[]> = {}
+  if (sharingHistory && sharingHistory.size > 0) {
+    for (const code of [...sharingHistory.keys()].sort()) out[code] = [sharingHistory.get(code)!]
+    return out
+  }
+  if (!entityNames || entityNames.length === 0) return out
+  for (const code of [...languages].sort()) out[code] = [...entityNames]
+  return out
 }
 
 function groupBy<T, V>(rows: T[], key: (row: T) => string, value: (row: T) => V): Map<string, V[]> {
