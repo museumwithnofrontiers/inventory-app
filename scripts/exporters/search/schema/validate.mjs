@@ -27,8 +27,9 @@ const DOC_KEYS = [
 ]
 /**
  * Keys a document may hold besides DOC_KEYS. `backward_compatibility` (the
- * legacy key) is no longer written; `date_to` and `display_language` were
- * added so the search site filters and shows without choosing anything.
+ * legacy key) is for comparison only, absent from 1.1.0; `date_to` and
+ * `display_language` were added so the search site filters and shows without
+ * choosing anything.
  */
 const OPTIONAL_DOC_KEYS = ['backward_compatibility', 'date_to', 'display_language']
 const TEXT_LISTS = [
@@ -176,8 +177,8 @@ export function validatePackage(dir) {
     else {
       if (details.map((/** @type {any} */ l) => l?.code).join() !== codes.join()) errors.push('manifest.json: language_details and languages differ')
       for (const l of details) {
-        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '') {
-          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name}`)
+        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '' || ('locale' in l && (typeof l.locale !== 'string' || !/^[a-z]{3}$/.test(l.locale)))) {
+          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name, locale?}`)
         }
       }
     }

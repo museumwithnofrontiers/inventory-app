@@ -101,6 +101,7 @@ describe('PartnerExporter', () => {
         backward_compatibility: 'mwnf3:projects:GALLERIES',
         level: 'partner',
         exhibition: false,
+        tone: 'galleries',
       },
       featured: false,
       languages: ['en', 'fr'],

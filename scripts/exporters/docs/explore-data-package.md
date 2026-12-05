@@ -117,11 +117,12 @@ Every collection record carries its relations as the model holds them, by id
 | Where | `extra` key | What it is |
 |---|---|---|
 | the root | `explore_home` | the home banners and the featured partnerships ("Site records" in `explore-legacy-analysis.md`, local research file) |
-| the root | `explore_travel` | the travel layer: books, tours, accommodations and their categories, guided visits, useful websites. A Travel Book (`books[]`) that names its publication (`publication_id`) also carries `publication: { site, path, url }`, the publication's page on the Publications site (M14 D5, #2539; `shared/sites.mjs`). The tour teasers (`tours[]`) stay as legacy has them while travels.museumwnf.org serves the tours (D-T4) |
-| an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171) |
+| the root | `explore_travel` | the travel layer: books, tours, accommodations and their categories, guided visits, useful websites. A Travel Book (`books[]`) that names its publication (`publication_id`) also carries `publication: { site, path, url }`, the publication's page on the Publications site (M14 D5, #2539; `shared/sites.mjs`). The tour teasers (`tours[]`) stay as legacy has them while travels.museumwnf.org serves the tours (D-T4). Each picture also ships as an address (pass 3, B3): a book's `texts.<lang>.cover_url` (size `small`), a tour's and an accommodation's `image_url` (`hi_res`), on the legacy media host (`shared/legacy-media.mjs`). An accommodation also carries `category_names`, its category's name by language (pass 3, S12) |
+| an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171); `country_ids` is that list by country collection id, codes that ship no country left out (pass 3, A4). The list itself stays an instance-file setting until G3 gives it a model home |
 | a location's membership | `explore_monument_ids` | the Explore monument ids the member stands for |
 | a location's membership | `explore_geo` | each of those monuments' position, by id: `{ latitude, longitude, map_zoom }` (G12, #2161). The member's own `latitude`/`longitude` are its own database's, when it has any: a map reads this |
-| a location's membership | `explore_museums` | the museums those monuments are, by id: their partners' keys (`backward_compatibility`), in legacy's order (G19, #2177). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own |
+| a location's membership | `explore_museums` | the museums those monuments are, by id: their partners' keys (`backward_compatibility`), in legacy's order (G19, #2177). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own. Kept for comparison: read `explore_museum_ids` |
+| a location's membership | `explore_museum_ids` | the same museums by partner `id`, in the same order (pass 3, A2) |
 | an itinerary's membership | `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc` | the monument's texts in the itinerary; its place is the membership's `display_order` |
 | an itinerary's membership | `explore_monument_id`, `location_id` | the Explore monument the member (its Travels record) stands for, and the location legacy files it under in the itinerary (G17, #2171) |
 
@@ -136,8 +137,18 @@ location's first monument instead.
 The translations (`translations/collections.<lang>.json`) carry the title and
 description and their `extra`: a location's `how_to_reach`, `info`, `contact`,
 `prepared_by`; a Travels location's `author`, `about` and `prepared_by`; a
-theme's `country_texts`; an itinerary's `duration`, `local_team`, `author`,
+theme's `country_texts`, each naming its country by `countryCollectionId`
+too (pass 3, A3; `countryId` stays, legacy's code); an itinerary's `duration`, `local_team`, `author`,
 `introd_type`, `et_title`, `et_introduction` (G11, #2160).
+
+Each translation also carries `glossary_ids`: the glossary entries the
+model links its text to (`collection_translation_spelling`, pass 3, B4),
+in that text's language and context. The site marks those terms in an
+itinerary's and a sub-itinerary's description, as legacy did.
+
+A translation is shipped as the model holds it, its empty fields included:
+a reader that wants English for a field the language lacks merges the two
+field by field (viewer-core `trFields`, pass 3, B2).
 
 Only legacy's texts are shipped (G14, #2163): the root's title is its
 dictionary word, it has no description, and the three sections have no
@@ -161,6 +172,12 @@ monument, a linked object belongs to its own project.
 
 `related_items` lists the outgoing links whose target ships: after the scope
 above, that is every one.
+
+`source` names where the record comes from, as legacy's Explore did
+(pass 3): `explore` for a record of no project (Explore's own), `trails`
+for a record the Travels site shows, `sharingHistory` for one whose project's
+home site is Sharing History, else `virtualMuseum`. It is derived from the
+sites that show the item (`shared/sites.mjs`), not from its legacy key.
 
 `filters` lists the item's Explore filters (the tags of category `filter`,
 such as `Mudejar` or `Religious`), which also stay in `tags`: the by-country
@@ -192,6 +209,15 @@ come from the curated hierarchy of the items' projects, where it has them.
 A partner's translation also carries a museum's `also_known_as`,
 `how_to_reach` and `opening_hours` (legacy `museumnames`), which legacy
 shows when a monument is the museum.
+
+## Links to the new sites
+
+Every text and field of the package (all files but `manifest.json`) has its
+legacy site addresses rewritten to the new sites' pages (pass 3, B1): an
+address viewer-core's legacy address table knows (`legacyAddressRoute`, the
+same table the viewers rewrite links with at render time) becomes
+`<site origin>/#<route>`, the origins from `shared/sites.mjs`. Other
+addresses stay as they are; the `legacy_paths` keep legacy's.
 
 ## glossary.json, countries.json, languages.json
 

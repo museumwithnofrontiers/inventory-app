@@ -254,9 +254,11 @@ describe('PartnerExporter — shared partner shape', () => {
     const output = readOutput()
     expect(output.find(p => p.id === 'isl')?.own_project).toEqual({
       id: 'p-isl', name: 'Discover Islamic Art', backward_compatibility: 'mwnf3:projects:ISL', level: 'partner', exhibition: false,
+      // No home site in this context: the galleries' colour.
+      tone: 'galleries',
     })
     expect(output.find(p => p.id === 'sh')?.own_project).toMatchObject({ level: 'associated_partner', exhibition: false })
-    expect(output.find(p => p.id === 'exh')?.own_project).toMatchObject({ level: null, exhibition: true })
+    expect(output.find(p => p.id === 'exh')?.own_project).toMatchObject({ level: null, exhibition: true, tone: 'exh' })
     // No project: null, never an absent key
     expect(output.find(p => p.id === 'none')?.own_project).toBeNull()
   })

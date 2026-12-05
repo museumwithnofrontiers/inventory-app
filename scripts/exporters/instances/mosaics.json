@@ -4,6 +4,7 @@
   "name": "Mosaics",
   "collection_id": "37b58be3-f63e-515f-b0e6-1bdfa27095a4",
   "package_name": "@museumwnf/mosaics-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "37b58be3-f63e-515f-b0e6-1bdfa27095a4": {
       "extra": {

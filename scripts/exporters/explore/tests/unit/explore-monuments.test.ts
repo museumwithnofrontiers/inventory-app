@@ -48,6 +48,27 @@ describe('withExploreMonuments', () => {
     )
   })
 
+  it('ships the museums by partner id too, in the same order, only when asked (Explore pass 3)', () => {
+    const source = {
+      explore_collection_source: 'mwnf3_explore:location:508',
+      explore_monuments: [
+        row({
+          key: 'mwnf3_explore:monument:1275',
+          museums: [
+            { order: 2, key: 'mwnf3:museums:Mus01_A:ma', id: 'partner-a' },
+            { order: 1, key: 'mwnf3:museums:Mus01_B:ma', id: 'partner-b' },
+          ],
+        }),
+      ],
+    }
+    expect(withExploreMonuments(null, source, { partnerIds: true })).toMatchObject({
+      explore_museums: { '1275': ['mwnf3:museums:Mus01_B:ma', 'mwnf3:museums:Mus01_A:ma'] },
+      explore_museum_ids: { '1275': ['partner-b', 'partner-a'] },
+    })
+    // Another exporter's output is unchanged.
+    expect(withExploreMonuments(null, source)).not.toHaveProperty('explore_museum_ids')
+  })
+
   it("puts an itinerary's monument, location and references back", () => {
     const extra = withExploreMonuments('{"mn_order": 3}', {
       explore_collection_source: 'mwnf3_explore:itinerary:12',

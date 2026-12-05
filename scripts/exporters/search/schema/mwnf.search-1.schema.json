@@ -46,7 +46,7 @@
         "id": { "$ref": "#/$defs/uuid" },
         "type": { "enum": ["object", "monument", "detail"] },
         "parent_id": { "anyOf": [{ "$ref": "#/$defs/uuid" }, { "type": "null" }] },
-        "backward_compatibility": { "$ref": "#/$defs/nullableString", "description": "The legacy key. No longer written; accepted from older versions." },
+        "backward_compatibility": { "$ref": "#/$defs/nullableString", "description": "The item's legacy key (null for a record made in the panel), for comparison only; no logic may use it. Not written in 1.1.0, written again from 1.2.0." },
         "mwnf_reference": { "$ref": "#/$defs/nullableString" },
         "owner_reference": { "$ref": "#/$defs/nullableString" },
         "start_date": { "type": ["integer", "null"] },
@@ -120,14 +120,15 @@
         "languages": { "type": "array", "items": { "$ref": "#/$defs/language" } },
         "language_details": {
           "type": "array",
-          "description": "languages, each with its ISO 639-3 id and its name in itself.",
+          "description": "languages, each with its ISO 639-3 id, its name in itself and, from 1.2.0, its search locale.",
           "items": {
             "type": "object",
             "required": ["code", "id", "name"],
             "properties": {
               "code": { "$ref": "#/$defs/language" },
               "id": { "type": "string", "pattern": "^[a-z]{3}$" },
-              "name": { "type": "string", "minLength": 1 }
+              "name": { "type": "string", "minLength": 1 },
+              "locale": { "type": "string", "pattern": "^[a-z]{3}$", "description": "The individual language's ISO 639-3 code the search engine tokenizes by: the id, except for a macrolanguage (zho → cmn, fas → pes)." }
             }
           }
         },

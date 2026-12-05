@@ -22,7 +22,6 @@ const collection = (
   display_order: null,
   internal_name: id,
   extra: null,
-  english_extra: null,
   ...fields,
 })
 
@@ -36,11 +35,11 @@ const itinerary = (id: string, legacyType: string, fields: Partial<TreeCollectio
   })
 
 describe('isShown', () => {
-  it('shows every theme that is not a draft, whatever its legacy status', () => {
+  it('shows every theme that is not a draft', () => {
     // Drafts are left out before the tree is walked (resolveScope).
     expect(isShown(collection('t1', 'themes', 'theme'), null)).toBe(true)
     expect(
-      isShown(collection('t9', 'themes', 'theme', { english_extra: { legacy_status: 'h' } }), null)
+      isShown(collection('t9', 'themes', 'theme', { display_order: 9 }), null)
     ).toBe(true)
   })
 
@@ -73,7 +72,7 @@ describe('shippedTree', () => {
       collection('root', null, 'collection', { purpose: 'explore-root' }),
       collection('countries', 'root', 'collection', { display_order: 2 }),
       collection('themes', 'root', 'collection', { display_order: 1 }),
-      collection('t1', 'themes', 'theme', { english_extra: { legacy_status: 'e' } }),
+      collection('t1', 'themes', 'theme'),
       collection('t9', 'themes', 'theme'),
       collection('at', 'countries', 'collection'),
       collection('orphan', null, 'itinerary'),
@@ -131,7 +130,6 @@ describe('resolveScope', () => {
               display_order: null,
               internal_name: 'explore',
               extra: null,
-              english_extra: null,
             },
             {
               id: 'loc',
@@ -141,7 +139,6 @@ describe('resolveScope', () => {
               display_order: null,
               internal_name: 'loc',
               extra: null,
-              english_extra: null,
             },
           ]
         }
@@ -172,7 +169,6 @@ describe('resolveScope', () => {
         display_order: null,
         internal_name: 'explore',
         extra: null,
-        english_extra: null,
       },
       {
         id: 'loc',
@@ -182,7 +178,6 @@ describe('resolveScope', () => {
         display_order: null,
         internal_name: 'loc',
         extra: null,
-        english_extra: null,
       },
     ]
     const db = {
@@ -223,7 +218,6 @@ describe('resolveScope', () => {
               display_order: null,
               internal_name: 'explore',
               extra: null,
-              english_extra: null,
             },
           ]
         }

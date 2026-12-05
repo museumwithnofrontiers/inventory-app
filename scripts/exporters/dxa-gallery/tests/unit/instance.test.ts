@@ -49,6 +49,7 @@ describe('loadInstance', () => {
       name: 'Carpets',
       collectionId: '743fd119-f663-54ae-b92a-933fc1fdbfd8',
       packageName: '@museumwnf/carpets-data',
+      noticeProjectIds: [],
     })
   })
 

@@ -1,4 +1,5 @@
 import type { ExportResult } from '../core/types.js'
+import { projectTone } from '../core/project-homes.js'
 import { BaseExporter } from './base-exporter.js'
 
 interface HubTranslationRow {
@@ -30,6 +31,15 @@ export interface ProjectEntry {
   site_url: string | null
   related_database_url: string | null
   artistic_introduction_url: string | null
+  /**
+   * Slug of the site that is home to the project's records (a standalone
+   * site's `project_ids` in the instance files), or null for none: the
+   * dxa-gallery packages' field, which viewer-layout's `projectChips()` reads
+   * for the sheet's source chip (pass 3, A6).
+   */
+  home_site: string | null
+  /** The project's colour token (`core/project-homes.ts` `projectTone`), as the dxa-gallery packages ship it. */
+  tone: string | null
 }
 
 /**
@@ -166,6 +176,8 @@ export class ManifestExporter extends BaseExporter {
         site_url: p.site_url,
         related_database_url: p.related_database_url,
         artistic_introduction_url: p.artistic_introduction_url,
+        home_site: this.context.projectHomes.get(p.id) ?? null,
+        tone: projectTone(this.context.projectHomes.get(p.id) ?? null),
       }
     }
     return result

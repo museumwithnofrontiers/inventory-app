@@ -1,40 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setSiteConfiguration } from '../../../shared/site-configuration.mjs'
-import { Database, legacyProjectKey } from '../../src/core/database.js'
-
-/**
- * A gallery's members are borrowed from other databases, so the source project
- * shown on each item sheet is per-item data, resolved from the project's
- * backward_compatibility key. The two keyspaces differ in shape and case.
- */
-describe('legacyProjectKey', () => {
-  it('reads mwnf3 project codes', () => {
-    expect(legacyProjectKey('mwnf3:projects:DCA')).toBe('DCA')
-    expect(legacyProjectKey('mwnf3:projects:EPM')).toBe('EPM')
-    expect(legacyProjectKey('mwnf3:projects:ISL')).toBe('ISL')
-    // Carpets also borrows from three projects amulets never saw.
-    expect(legacyProjectKey('mwnf3:projects:BAR')).toBe('BAR')
-    expect(legacyProjectKey('mwnf3:projects:EXTHE')).toBe('EXTHE')
-    expect(legacyProjectKey('mwnf3:projects:GALLERIES')).toBe('GALLERIES')
-  })
-
-  it('reads Sharing History project keys, which are lowercase by convention', () => {
-    expect(legacyProjectKey('mwnf3_sharing_history:sh_projects:awe')).toBe('awe')
-  })
-
-  it('returns null when there is no project', () => {
-    expect(legacyProjectKey(null)).toBeNull()
-    expect(legacyProjectKey('')).toBeNull()
-  })
-})
+import { setSiteConfiguration, setSiteProjects } from '../../../shared/site-configuration.mjs'
+import { Database } from '../../src/core/database.js'
 
 describe('Database.resolveGallery', () => {
-  // The anchor comes from the row here, not from the instance files.
-  beforeEach(() => setSiteConfiguration(new Map()))
-  afterEach(() => setSiteConfiguration(null))
-
   const collectionId = '743fd119-f663-54ae-b92a-933fc1fdbfd8'
+  // The anchor comes from the row here, not from the instance files.
+  beforeEach(() => {
+    setSiteConfiguration(new Map())
+    setSiteProjects(new Map([[collectionId, 'project-dca-uuid']]))
+  })
+  afterEach(() => {
+    setSiteConfiguration(null)
+    setSiteProjects(null)
+  })
+
   const galleryRow = {
     id: collectionId,
     backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
@@ -53,7 +33,6 @@ describe('Database.resolveGallery', () => {
     const querySpy = vi
       .spyOn(db, 'query')
       .mockResolvedValueOnce([galleryRow])
-      .mockResolvedValueOnce([{ id: 'project-dca-uuid' }])
       .mockResolvedValueOnce([{ extra: { thg_gallery: { featured: 'A', status: 'A' } } }])
 
     await db.resolveGallery(collectionId)
@@ -70,8 +49,6 @@ describe('Database.resolveGallery', () => {
     const querySpy = vi
       .spyOn(db, 'query')
       .mockResolvedValueOnce([galleryRow])
-      // resolveProjectId
-      .mockResolvedValueOnce([{ id: 'project-dca-uuid' }])
       // loadGalleryChrome
       .mockResolvedValueOnce([{ extra: { thg_gallery: { featured: 'A', status: 'A' } } }])
 
@@ -84,35 +61,20 @@ describe('Database.resolveGallery', () => {
     expect(gallery.mwnf3ProjectId).toBe('DCA')
     expect(gallery.chrome.featured).toBe('A')
 
-    // The legacy code is turned into the inventory project UUID here, so the
-    // MWNF-384 partner branch compares ids rather than a hardcoded 'DCA'.
+    // The project UUID is the instance file's project_id: no lookup by the
+    // legacy code, so the gallery row and the chrome are the only queries.
     expect(gallery.projectId).toBe('project-dca-uuid')
-    expect(querySpy.mock.calls[1]?.[1]).toEqual(['mwnf3:projects:DCA'])
+    expect(querySpy).toHaveBeenCalledTimes(2)
   })
 
-  it('leaves projectId null when the gallery has no mwnf3 project', async () => {
+  it('leaves projectId null when the instance file names no project', async () => {
+    setSiteProjects(new Map())
     const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([{ ...galleryRow, extra: { thg_gallery: { slug: 'galleries' } } }])
-      .mockResolvedValueOnce([])
+    vi.spyOn(db, 'query').mockResolvedValueOnce([galleryRow]).mockResolvedValueOnce([])
 
     const gallery = await db.resolveGallery(collectionId)
 
-    // A gallery with no mwnf3_project_id at all — the lookup must be skipped
-    // entirely rather than searching for 'mwnf3:projects:null'.
-    expect(gallery.mwnf3ProjectId).toBeNull()
-    expect(gallery.projectId).toBeNull()
-  })
-
-  it('leaves projectId null when the project was never imported', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([galleryRow])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
-
-    const gallery = await db.resolveGallery(collectionId)
-
+    // The legacy code still ships, but no longer decides the project.
     expect(gallery.mwnf3ProjectId).toBe('DCA')
     expect(gallery.projectId).toBeNull()
   })
@@ -121,7 +83,6 @@ describe('Database.resolveGallery', () => {
     const db = new Database()
     vi.spyOn(db, 'query')
       .mockResolvedValueOnce([galleryRow])
-      .mockResolvedValueOnce([{ id: 'project-dca-uuid' }])
       .mockResolvedValueOnce([
         { extra: { something_else: true } },
         { extra: { thg_gallery: { banner_item: 'mwnf#obj#DCA;uk;Mus31;19' } } },
@@ -157,12 +118,12 @@ describe('Database.resolveGallery', () => {
 })
 
 describe('Database.resolveItemProjects', () => {
-  it('maps each member item to its own project key and context', async () => {
+  it('maps each member item to its own project name and context', async () => {
     const db = new Database()
     vi.spyOn(db, 'query').mockResolvedValue([
-      { id: 'p-dca', backward_compatibility: 'mwnf3:projects:DCA', context_id: 'ctx-dca' },
-      { id: 'p-epm', backward_compatibility: 'mwnf3:projects:EPM', context_id: 'ctx-epm' },
-      { id: 'p-awe', backward_compatibility: 'mwnf3_sharing_history:sh_projects:awe', context_id: 'ctx-awe' },
+      { id: 'p-dca', internal_name: 'Discover Carpet Art', context_id: 'ctx-dca' },
+      { id: 'p-epm', internal_name: 'Explore Islamic Art Collections', context_id: 'ctx-epm' },
+      { id: 'p-awe', internal_name: 'Sharing History', context_id: 'ctx-awe' },
     ])
 
     const { projectKeys, ownContextIds } = await db.resolveItemProjects([
@@ -174,9 +135,9 @@ describe('Database.resolveItemProjects', () => {
       { item_id: 'item-3', project_id: null },
     ])
 
-    expect(projectKeys.get('item-0')).toBe('DCA')
-    expect(projectKeys.get('item-1')).toBe('EPM')
-    expect(projectKeys.get('item-2')).toBe('awe')
+    expect(projectKeys.get('item-0')).toBe('Discover Carpet Art')
+    expect(projectKeys.get('item-1')).toBe('Explore Islamic Art Collections')
+    expect(projectKeys.get('item-2')).toBe('Sharing History')
     expect(projectKeys.has('item-3')).toBe(false)
     expect(ownContextIds.get('item-0')).toBe('ctx-dca')
     expect(ownContextIds.get('item-1')).toBe('ctx-epm')

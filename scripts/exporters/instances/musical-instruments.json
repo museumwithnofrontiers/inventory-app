@@ -4,6 +4,7 @@
   "name": "Musical Instruments",
   "collection_id": "c6c119d5-13c9-58c9-b0c4-fb412854b0f2",
   "package_name": "@museumwnf/musical-instruments-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "c6c119d5-13c9-58c9-b0c4-fb412854b0f2": {
       "extra": {

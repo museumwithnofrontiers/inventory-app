@@ -4,6 +4,7 @@
   "name": "Prints and Drawings",
   "collection_id": "c8d09b12-07f0-5cb6-830f-c358b43751be",
   "package_name": "@museumwnf/prints-drawings-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "c8d09b12-07f0-5cb6-830f-c358b43751be": {
       "extra": {

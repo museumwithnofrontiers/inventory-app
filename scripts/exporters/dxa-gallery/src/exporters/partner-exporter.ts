@@ -11,7 +11,8 @@ import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
 import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
-import { galleryProjectCode } from '../../../shared/site-configuration.mjs'
+import { siteProjectId } from '../../../shared/site-configuration.mjs'
+import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
 
 interface PartnerRow {
@@ -151,11 +152,13 @@ interface OwnProjectRow {
 // dxa-api lists a mwnf3 museum in every language it has a name row in, but a
 // Sharing History partner only in those whose row has a description: a page
 // with a name and nothing else is not offered. The rows themselves are kept.
-function partnerLanguages(
-  backwardCompatibility: string | null,
+// A Sharing History partner is one whose own project is a project the
+// Sharing History site is the home of (instances/sharinghistory.json's
+// `project_ids`), not one whose legacy key has Sharing History's prefix.
+export function partnerLanguages(
+  sharingHistory: boolean,
   byLang: Record<string, Record<string, string | null>>
 ): string[] {
-  const sharingHistory = backwardCompatibility?.startsWith('mwnf3_sharing_history:') ?? false
   return Object.entries(byLang)
     .filter(([, fields]) => !sharingHistory || !!fields['description']?.trim())
     .map(([code]) => code)
@@ -202,9 +205,9 @@ export class PartnerExporter extends BaseExporter {
 
     const partnerIds = partners.map(p => p.id)
     const partnerPh = this.placeholders(partnerIds.length)
-    // The projects an exhibition anchors (`thg_gallery.mwnf3_project_id`, site
-    // configuration in the instance files since M16 E4b), as legacy keys.
-    const exhibitionProjects = await this.exhibitionProjectKeys()
+    // The projects an exhibition site is the home of: the `project_id` its
+    // instance file names (developer configuration), by project id.
+    const exhibitionProjects = await this.exhibitionProjectIds()
     const inExhibitionProjects = (column: string) =>
       exhibitionProjects.length === 0 ? 'FALSE' : `${column} IN (${this.placeholders(exhibitionProjects.length)})`
     const langCodeMap = await this.buildLangCodeMap()
@@ -288,7 +291,7 @@ export class PartnerExporter extends BaseExporter {
                     AND c.context_id = proj.context_id
                   ORDER BY cp.level IS NULL, cp.level
                   LIMIT 1) AS level,
-                ${inExhibitionProjects('proj.backward_compatibility')} AS exhibition
+                ${inExhibitionProjects('proj.id')} AS exhibition
          FROM partners p
          JOIN projects proj ON proj.id = COALESCE(p.project_id, (
            SELECT pp.id
@@ -297,7 +300,7 @@ export class PartnerExporter extends BaseExporter {
              JOIN projects pp ON pp.context_id = c.context_id
             WHERE cp.partner_id = p.id
               AND cp.collection_type = 'project'
-            ORDER BY ${inExhibitionProjects('pp.backward_compatibility')},
+            ORDER BY ${inExhibitionProjects('pp.id')},
                      pp.id
             LIMIT 1))
          WHERE p.id IN (${partnerPh})
@@ -399,6 +402,10 @@ export class PartnerExporter extends BaseExporter {
       }
     }
 
+    const homes = homeSiteByProject(this.context.homeSites)
+    const sharingHistoryProjects = new Set(
+      [...this.context.homeSites.byProject].filter(([, slug]) => slug === 'sharinghistory').map(([id]) => id)
+    )
     const ownProjectMap = new Map<string, PartnerOwnProject>()
     for (const row of ownProjects) {
       ownProjectMap.set(row.partner_id, {
@@ -407,6 +414,7 @@ export class PartnerExporter extends BaseExporter {
         backward_compatibility: row.backward_compatibility,
         level: row.level,
         exhibition: Number(row.exhibition) === 1,
+        tone: Number(row.exhibition) === 1 ? 'exh' : projectTone(homes.get(row.own_project_id) ?? null),
       })
     }
 
@@ -444,7 +452,10 @@ export class PartnerExporter extends BaseExporter {
         // drew three of every partner of the gallery at random, whatever this flag.
         featured: extra?.portal_display?.toLowerCase() === 'y',
         // The languages the partner's page offers, as dxa-api lists them.
-        languages: partnerLanguages(partner.backward_compatibility, translationMap.get(partner.id) ?? {}),
+        languages: partnerLanguages(
+          sharingHistoryProjects.has(ownProjectMap.get(partner.id)?.id ?? ''),
+          translationMap.get(partner.id) ?? {}
+        ),
         contact_persons: contactPersons(extra),
         additional_urls: websites.get(partner.id) ?? extra?.urls ?? [],
         images: imageMap.get(partner.id) ?? [],
@@ -465,17 +476,17 @@ export class PartnerExporter extends BaseExporter {
     return { file: 'partners.json', count: output.length }
   }
 
-  /** The legacy keys of the projects an exhibition anchors. */
-  private async exhibitionProjectKeys(): Promise<string[]> {
+  /** The projects an exhibition site names in its instance file (`project_id`). */
+  private async exhibitionProjectIds(): Promise<string[]> {
     const exhibitions = await this.db.query<{ id: string }>(
       `SELECT id FROM collections WHERE type = 'exhibition' ORDER BY id`
     )
-    const keys = new Set<string>()
+    const ids = new Set<string>()
     for (const { id } of exhibitions) {
-      const code = galleryProjectCode(id)
-      if (code) keys.add(`mwnf3:projects:${code}`)
+      const projectId = siteProjectId(id)
+      if (projectId) ids.add(projectId)
     }
-    return [...keys]
+    return [...ids].sort()
   }
 }
 

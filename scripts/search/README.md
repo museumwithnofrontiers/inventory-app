@@ -14,8 +14,8 @@ search exporter (export batch) → data-packages → npm @museumwnf/search-data@
 |---|---|
 | `package.json`, `package-lock.json` | The **pin**: the exact `@museumwnf/search-data` version the server holds. |
 | `loader.mjs` | Loads the pinned package (or `--from-dir` a local export) into a new index, checks it, and swaps it in. `--rollback` swaps the previous version back. |
-| `settings.json` | The index settings; every `texts.*.` field is expanded to the package's languages, each with the Meilisearch locale of its ISO 639-3 id from the manifest's `language_details` (`locale_overrides` only where Meilisearch names a language otherwise). A change here alone loads the pinned version again on the next deploy: the live state records a fingerprint of these settings. |
-| `probes.json` | The searches every new index must pass before it goes live (Arabic, accents, typos, reference numbers). |
+| `settings.json` | The index settings; every `texts.*.` field is expanded to the package's languages, each with the `locale` the manifest's `language_details` gives it (the ISO 639-3 id for a 1.1.0 package); a locale Meilisearch doesn't know is left to its own detection. A change here alone loads the pinned version again on the next deploy: the live state records a fingerprint of these settings. |
+| `probes.json` | The searches every new index must pass before it goes live (Arabic, accents, typos, reference numbers). The reference probes (`from`) run on a record of the package being loaded, which the loader picks: its MWNF reference and holder's number are its own and the longest such pair. No release depends on one record staying as it is. |
 | `keys.mjs` | Creates the loader key and the search-only key from the master key. |
 | `edge/` | nginx: `http.conf.template`, `server.conf.template` (rendered with `envsubst`), and `local.conf` for Docker. |
 | `provision-search.sh` | Root, once per server: the pinned binary (`meilisearch.version`, `meilisearch.sha256`), systemd, keys, vhost and certificate. |

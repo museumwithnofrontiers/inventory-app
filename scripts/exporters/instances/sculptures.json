@@ -4,6 +4,7 @@
   "name": "Sculptures",
   "collection_id": "decbe529-2594-59e2-ba50-d15b9ea9381b",
   "package_name": "@museumwnf/sculptures-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "decbe529-2594-59e2-ba50-d15b9ea9381b": {
       "extra": {

@@ -81,6 +81,9 @@ So, to add an object to a gallery, place it in the gallery's collection (**Attac
 | The search facets (artist, dynasty, material, subject, type) | The gallery facet **tags** linked to the item. |
 | Partners | The partners holding the gallery's items, and the museums of the gallery's own project. |
 | Dynasties | The **Dynasties** linked to the gallery's items (**Origin** tab). |
+| The "Source" link on a sheet, and a related object's link outside the gallery | The site of the item's **Project**, when that project has one (Discover Islamic Art, Carpets, Glass, the online exhibitions…): the link opens the item there. No link for the galleries' common project. |
+| The default order of the results | Country name, then partner name (in English), then the item's **Display order**. |
+| The Exhibitions on the Map notice under a sheet | Items of the *Exhibitions on the Map* project, in every gallery but Wall Paintings (the instance file's notice projects). |
 | Featured and live date | Not in the panel: the gallery's instance file. Ask the team. |
 
 ## Things to know
@@ -98,6 +101,7 @@ In the gallery's instance file (`scripts/exporters/instances/<gallery>.json`), w
 - the gallery's address and slug, its legacy project and its legacy label groups;
 - the gallery's **featured** flag and **live date**;
 - the gallery's **image**, its **banner** image and the **banner object**, the home page object and image;
-- whether the gallery has a timeline and a country timeline.
+- whether the gallery has a timeline and a country timeline;
+- the gallery's own **project**, if it has one (Carpets, Glass), and the projects whose items get the notice under the sheet.
 
 In the website repository: the labels, the About and Credits pages, the layout. The development team changes them on request.

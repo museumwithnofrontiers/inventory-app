@@ -18,7 +18,6 @@ export interface MinisiteInstance {
   collectionId: string
   partnerIds: string[]
   packageName: string
-  legacyUrl: string | null
 }
 
 const KNOWN_FIELDS = new Set([
@@ -84,7 +83,6 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
   if (!Array.isArray(partnerIds) || partnerIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
     errors.push('"partner_ids" must be a list of partner UUIDs')
   }
-  const legacyUrl = typeof data['legacy_url'] === 'string' ? (data['legacy_url'] as string) : null
   if (errors.length > 0) throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
   return {
     kind: 'minisite',
@@ -95,6 +93,5 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
     collectionId,
     partnerIds: partnerIds as string[],
     packageName,
-    legacyUrl,
   }
 }

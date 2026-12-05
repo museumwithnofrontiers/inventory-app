@@ -29,6 +29,24 @@ export function loadSiteCollectionIds(
   return ids
 }
 
+/**
+ * The hub's `notice_project_ids` (its instance file, `<slug>.json`): the
+ * projects whose object sheets carry the Explore-partner notice, as a
+ * gallery's instance file names them (pass 3, V9). Empty when it names none.
+ */
+export function loadNoticeProjectIds(
+  slug: string,
+  dir: string = resolve(process.cwd(), '..', 'instances')
+): string[] {
+  const path = resolve(dir, `${slug}.json`)
+  const data = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
+  const ids = data['notice_project_ids'] ?? []
+  if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file ${path}: "notice_project_ids" must be an array of lowercase UUIDs.`)
+  }
+  return [...(ids as string[])].sort()
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
@@ -57,13 +75,21 @@ export interface ExhibitionSite {
   kind: 'exhibition' | 'minisite'
   /** A mini-site's project: the first its parent site lists; null for an online exhibition. */
   projectId: string | null
+  /** The exporter that builds the site (its instance file's `exporter`), which sets its routes. */
+  exporter: string | null
 }
 
 export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instances')): HomeSites {
   const byProject = new Map<string, string>()
   const bySiteCollection = new Map<string, string>()
   const firstProjectBySlug = new Map<string, string>()
-  const exhibitions: { collectionId: string; slug: string; kind: 'exhibition' | 'minisite'; parent: string | null }[] = []
+  const exhibitions: {
+    collectionId: string
+    slug: string
+    kind: 'exhibition' | 'minisite'
+    parent: string | null
+    exporter: string | null
+  }[] = []
   for (const file of readdirSync(dir).filter(name => name.endsWith('.json')).sort()) {
     const path = resolve(dir, file)
     let data: Record<string, unknown>
@@ -96,15 +122,23 @@ export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instan
     }
     if ((kind === 'exhibition' || kind === 'minisite') && typeof collectionId === 'string') {
       const parent = data['parent']
-      exhibitions.push({ collectionId, slug, kind, parent: typeof parent === 'string' ? parent : null })
+      const exporter = data['exporter']
+      exhibitions.push({
+        collectionId,
+        slug,
+        kind,
+        parent: typeof parent === 'string' ? parent : null,
+        exporter: typeof exporter === 'string' ? exporter : null,
+      })
     }
   }
   const exhibitionSites = new Map<string, ExhibitionSite>()
-  for (const { collectionId, slug, kind, parent } of exhibitions) {
+  for (const { collectionId, slug, kind, parent, exporter } of exhibitions) {
     exhibitionSites.set(collectionId, {
       slug,
       kind,
       projectId: kind === 'minisite' && parent ? (firstProjectBySlug.get(parent) ?? null) : null,
+      exporter,
     })
   }
   return { byProject, bySiteCollection, exhibitionSites }

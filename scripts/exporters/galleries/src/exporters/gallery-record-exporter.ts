@@ -1,4 +1,3 @@
-import { bannerRefToBackwardCompatibility } from '../core/banner-reference.js'
 import { parseJson } from '../core/database.js'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
@@ -7,8 +6,6 @@ import { itemShipped } from '../../../shared/drafts.mjs'
 
 /** The `thg_gallery` fields the importer copies onto every language row of the hub's collection. */
 interface HubChrome {
-  banner_item?: string
-  homepage_item?: string
   image?: string
   banner_image?: string
   homepage_image?: string
@@ -55,10 +52,7 @@ export class GalleryRecordExporter extends BaseExporter {
       parseJson<{ thg_gallery?: { slug?: string; host?: string } }>(withSiteCollectionExtra(collections[0]?.extra, this.hub.id))
         ?.thg_gallery ?? {}
 
-    const [bannerItemId, homepageItemId] = await Promise.all([
-      this.resolveItemReference(chrome.banner_item),
-      this.resolveItemReference(chrome.homepage_item),
-    ])
+    const bannerItemId = await this.resolveBannerItem(this.context.bannerItemId)
 
     const output = {
       id: this.hub.id,
@@ -71,7 +65,8 @@ export class GalleryRecordExporter extends BaseExporter {
       languages: Object.keys(names).sort(),
       names,
       banner_item_id: bannerItemId,
-      homepage_item_id: homepageItemId,
+      // The hub has no homepage object (legacy's thg_gallery 45 names none).
+      homepage_item_id: null,
       image_path: chrome.image ?? null,
       banner_image_path: chrome.banner_image ?? null,
       homepage_image_path: chrome.homepage_image ?? null,
@@ -88,24 +83,23 @@ export class GalleryRecordExporter extends BaseExporter {
     return { file: 'gallery.json', count: 1 }
   }
 
-  /** A `thg_gallery` item reference (`mwnf#obj#GALLERIES;sw;Mus01;42`), resolved to the item's id. */
-  private async resolveItemReference(reference: string | undefined): Promise<string | null> {
-    const backwardCompatibility = bannerRefToBackwardCompatibility(reference)
-    if (!backwardCompatibility) {
-      if (reference) this.logger.warning(`Unparseable gallery item reference, dropped: ${reference}`)
-      return null
-    }
+  /**
+   * The configured banner object (pass 3: by UUID, no longer by the legacy
+   * reference `thg_gallery.banner_item`), if it exists and ships.
+   */
+  private async resolveBannerItem(id: string | null): Promise<string | null> {
+    if (!id) return null
     const rows = await this.db.query<{ id: string; shipped: number | boolean | null }>(
-      `SELECT id, ${itemShipped('items')} AS shipped FROM items WHERE backward_compatibility = ?`,
-      [backwardCompatibility]
+      `SELECT id, ${itemShipped('items')} AS shipped FROM items WHERE id = ?`,
+      [id]
     )
-    // A draft item (or one under a draft) ships nowhere: no banner or homepage item (M17 B3).
+    // A draft item (or one under a draft) ships nowhere: no banner item (M17 B3).
     if (rows[0] && (rows[0].shipped === false || Number(rows[0].shipped) === 0)) {
-      this.logger.warning(`Gallery item reference is a draft, dropped: ${backwardCompatibility}`)
+      this.logger.warning(`Banner item is a draft, dropped: ${id}`)
       return null
     }
     if (!rows[0]) {
-      this.logger.warning(`Gallery item reference does not resolve: ${backwardCompatibility}`)
+      this.logger.warning(`Banner item not found: ${id}`)
       return null
     }
     return rows[0].id
