@@ -15,7 +15,7 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
   const sites = new Map([A, B].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: `https://x.test/islamicart/#/item/${id}` }]]))
   const input: BuildInput = {
     items: [A, B].map(id => ({
-      id, type: 'object', parent_id: null, mwnf_reference: null, owner_reference: null,
+      id, type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
       start_date: null, end_date: null, partner_id: null, country_id: null,
     })),
     translations: [{
@@ -88,6 +88,19 @@ describe('validatePackage', () => {
     })
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))
     expect(validatePackage(dir).errors).toEqual([])
+  })
+
+  it('accepts a 1.1.0 manifest whose languages have no locale, and refuses a malformed one', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir)
+    const path = join(dir, 'manifest.json')
+    const manifest = JSON.parse(readFileSync(path, 'utf-8'))
+    for (const l of manifest.language_details) delete l.locale
+    writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors).toEqual([])
+    manifest.language_details[0].locale = 'Swedish'
+    writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors.join()).toMatch(/is not \{code, id, name, locale\?\}/)
   })
 
   it('checks the repository copy is the exported folder layout', () => {
