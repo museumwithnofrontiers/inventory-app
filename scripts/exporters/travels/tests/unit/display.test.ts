@@ -97,7 +97,7 @@ function input(overrides: Partial<DisplayInput> = {}): DisplayInput {
     siteLanguages: ['en', 'fr'],
     texts: {
       en: {
-        'trail-tn': { title: 'Tunisia', extra: { subtitle: 'Sub', region_territory: 'North' } },
+        'trail-tn': { title: 'Tunisia', subtitle: 'Sub', extra: { subtitle: 'Old', region_territory: 'North' } },
         'it-1': { title: 'First' },
         'loc-b': { title: 'Kairouan' },
         'loc-a': { title: 'Tunis' },
@@ -114,7 +114,7 @@ function input(overrides: Partial<DisplayInput> = {}): DisplayInput {
     },
     projectNames: { [IAM]: { en: 'Islamic Art' }, [GPA]: { en: 'Great Patrons' } },
     projectSlugs: { [IAM]: 'Islamic Art in the Mediterranean' },
-    credits: new Map([['trail-tn', { en: { curators: ['A', 'B'], photographers: [] } }]]),
+    credits: new Map([['trail-tn', { en: { curators: ['A', 'B'], photographers: [], local_coordinators: ['C'] } }]]),
     settings: {
       hidden_project_ids: [GPA],
       theme_styles: { [IAM]: 'yellow' },
@@ -165,6 +165,7 @@ describe('the display stage', () => {
       { id: 'tun', name: 'Tunisie', trail_ids: ['trail-tn'] },
     ])
     expect(display.manifest.books_url).toBe('https://x/publications/')
+    expect(display.manifest.root_id).toBe(input().collections.find(c => !c.parent_id)!.id)
   })
 
   it("builds an itinerary's gallery, number, neighbours and location names", () => {
@@ -191,14 +192,15 @@ describe('the display stage', () => {
     expect(display.texts['fr']!['it-1']).toEqual({ location_names: ['Kairouan'] })
   })
 
-  it("gives a trail's texts their main locations, book link, subtitle, region and credits under named fields", () => {
+  it("gives a trail's texts their country, main locations, book link, region and credits under named fields", () => {
     const display = buildDisplay(input())
+    // The subtitle is the text's own column (input), never read from `extra`.
     expect(display.texts['en']!['trail-tn']).toEqual({
+      country_name: 'Tunisia',
       main_locations: ['Kairouan', 'Tunis'],
       book_url: 'https://x/publications/#/publication/p1/en',
-      subtitle: 'Sub',
       region: 'North',
-      credits: { curators: ['A', 'B'], photographers: [] },
+      credits: { curators: ['A', 'B'], photographers: [], local_coordinators: ['C'] },
     })
     expect(display.collections.get('trail-tn')).toMatchObject({
       languages: [

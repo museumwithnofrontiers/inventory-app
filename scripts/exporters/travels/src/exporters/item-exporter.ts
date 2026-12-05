@@ -1,11 +1,23 @@
 import type { ExportResult } from '../core/types.js'
-import { languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { BaseExporter } from './base-exporter.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { visitInformationSelect } from '../../../shared/visit-information.mjs'
 
-/** The item texts' `extra` keys whose value is keyed by language. */
-const LANGUAGE_KEYED_EXTRA = new Set(['structured_bibliography', 'disabled_structured_bibliography'])
+/** The visit information an item text ships, under the model's names. */
+const VISIT_FIELDS = ['how_to_reach', 'practical_information', 'contact', 'opening_hours'] as const
+
+/** The row's visit information (the selected JSON), its non-empty texts by field. */
+function visitFields(raw: unknown): Record<string, string> {
+  const visit = typeof raw === 'string' ? (JSON.parse(raw) as Record<string, unknown>) : raw
+  const fields: Record<string, string> = {}
+  if (!visit || typeof visit !== 'object') return fields
+  for (const field of VISIT_FIELDS) {
+    const value = (visit as Record<string, unknown>)[field]
+    if (typeof value === 'string' && value !== '') fields[field] = value
+  }
+  return fields
+}
 
 // Every person credited in one role on a translation row, in order, as legacy
 // prints them: joined with ", ", each in Arabic script on an Arabic row when
@@ -60,7 +72,9 @@ interface ItemTranslationRow {
   provenance: string | null
   obtention: string | null
   bibliography: string | null
-  extra: unknown
+  /** The author credit as written (`author_credit`). */
+  author_credit: string | null
+  visit_information_texts: unknown
   author_name: string | null
   copy_editor_name: string | null
   translator_name: string | null
@@ -161,7 +175,6 @@ export class ItemExporter extends BaseExporter {
     const itemIds = items.map(i => i.id)
     const itemPh = this.placeholders(itemIds.length)
     const langCodeMap = await this.buildLangCodeMap()
-    const languageKey = languageKeyer(langCodeMap)
 
     const contextIds = this.context.contextIds
     const contextPh = this.placeholders(contextIds.length)
@@ -193,7 +206,9 @@ export class ItemExporter extends BaseExporter {
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
-    const translations = restoreItemColumns(await this.db.query<ItemTranslationRow>(
+    // Named fields only (pass 3): the columns are read as they are, nothing
+    // goes back under legacy's `extra` keys and `extra` is not shipped.
+    const translations = await this.db.query<ItemTranslationRow>(
       // Row order is unspecified; sorted so two exports of one database are
       // byte-identical (also fixes which row `rows[0]` picks below when an
       // item's own context is not among its translation rows).
@@ -202,7 +217,8 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              it.provenance, it.obtention, it.bibliography, it.author_credit,
+              ${visitInformationSelect('it', 'item_id')},
               ${creditList('author', 'a1')} AS author_name,
               ${creditList('text_copy_editor', 'a2')} AS copy_editor_name,
               ${creditList('translator', 'a3')} AS translator_name,
@@ -217,7 +233,7 @@ export class ItemExporter extends BaseExporter {
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
       [...itemIds, ...contextIds]
-    ))
+    )
 
     // A Travels record is written in the Travels context, whatever its project
     // (IAM, GPA): that row is its own. An item with no Travels row keeps its
@@ -404,14 +420,9 @@ export class ItemExporter extends BaseExporter {
         (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
       const otherRow = rows.find(r => r !== ownRow)
 
-      // Fields without a dedicated column live in item_translations.extra
-      // JSON; the importers store an item-type-dependent set there. Spread
-      // every extra key into the translation output, letting dedicated
-      // columns win on collision.
-      const extra = ownRow.extra
-        ? (parseJson(ownRow.extra) as Record<string, unknown> | null)
-        : null
-
+      // Only named fields ship; item_translations.extra is not spread into
+      // the text (pass 3): the site reads no item text, and no Travels item's
+      // `extra` holds a key it would show.
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
       const fields: Record<string, unknown> = {
         name: ownRow.name,
@@ -437,14 +448,8 @@ export class ItemExporter extends BaseExporter {
         copy_editor: ownRow.copy_editor_name,
         translator: ownRow.translator_name,
         translation_copy_editor: ownRow.translation_copy_editor_name,
-      }
-      if (extra) {
-        for (const [k, v] of Object.entries(extra)) {
-          // The record's own credit columns, which only the galleries print.
-          if (k === 'credits_as_written') continue
-          // The bibliographies are keyed by language, written as the package writes it (#2394).
-          if (fields[k] == null) fields[k] = LANGUAGE_KEYED_EXTRA.has(k) ? rekeyIfMap(v, languageKey) : v
-        }
+        author_credit: ownRow.author_credit,
+        ...visitFields(ownRow.visit_information_texts),
       }
       translationMap.get(itemId)![code] = fields
     }
