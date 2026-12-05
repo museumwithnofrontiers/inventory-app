@@ -1,32 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildCollectionItemEntry, underKey } from '../../src/exporters/collection-exporter.js'
-
-/**
- * This package ships a placement's description as `detail_justification` and
- * a collection's introduction as `intro_text`, whatever the collection's
- * origin: a theme made in the panel carries them under the model's names.
- */
-describe('underKey', () => {
-  it('moves the text to the key the site reads, in MySQL key order', () => {
-    const extra = { item_name: { en: 'Bowl' }, contextual_descriptions: { en: 'Why here' } }
-    const moved = underKey(extra, 'contextual_descriptions', 'detail_justification') as Record<string, unknown>
-    expect(moved).toEqual({ item_name: { en: 'Bowl' }, detail_justification: { en: 'Why here' } })
-    expect(Object.keys(moved)).toEqual(['item_name', 'detail_justification'])
-  })
-
-  it('leaves extra as it came when the text is already under the key, or absent', () => {
-    const imported = { detail_justification: { en: 'Why here' } }
-    expect(underKey(imported, 'contextual_descriptions', 'detail_justification')).toBe(imported)
-    expect(underKey(null, 'introduction', 'intro_text')).toBeNull()
-    const both = { introduction: 'a', intro_text: 'b' }
-    expect(underKey(both, 'introduction', 'intro_text')).toBe(both)
-  })
-
-  it('reads extra delivered as a JSON string (defensive mysql2 path)', () => {
-    expect(underKey(JSON.stringify({ introduction: 'Hello' }), 'introduction', 'intro_text')).toEqual({ intro_text: 'Hello' })
-  })
-})
+import { buildCollectionItemEntry } from '../../src/exporters/collection-exporter.js'
 
 /**
  * An exhibition placement links the picture child item legacy showed; the
@@ -49,5 +23,52 @@ describe('buildCollectionItemEntry', () => {
       url
     )
     expect(entry).not.toHaveProperty('image_url')
+  })
+})
+
+/**
+ * Pass 6 (N1): a placement's caption comes from its texts under the model's
+ * names (placementTexts); the description ships as `justification` whatever
+ * the collection's origin, and no legacy key is read.
+ */
+describe('a placement caption from its texts', () => {
+  const url = (path: string) => `https://example.org/pub/${path}`
+
+  it('maps each text to its caption field, in caption order', () => {
+    const entry = buildCollectionItemEntry(
+      {
+        collection_id: 'page',
+        item_id: 'item',
+        display_order: 1,
+        extra: null,
+        picture_path: null,
+        texts: {
+          en: { description: 'Why here', title: 'Detail', item_name: 'Bowl', item_museum: 'Museum' },
+          fr: { item_name: 'Bol' },
+        },
+      },
+      url
+    )
+    expect(entry.caption).toEqual({
+      en: { name: 'Bowl', museum: 'Museum', detail_name: 'Detail', justification: 'Why here' },
+      fr: { name: 'Bol' },
+    })
+    expect(Object.keys(entry.caption!.en!)).toEqual(['name', 'museum', 'detail_name', 'justification'])
+  })
+
+  it('keeps a detail view caption from extra', () => {
+    const entry = buildCollectionItemEntry(
+      {
+        collection_id: 'page',
+        item_id: 'item',
+        display_order: 1,
+        picture_path: null,
+        texts: { en: { item_name: 'Bowl' } },
+        extra: { details: [{ picture_details: 'd.jpg', detail_name: { en: 'Close-up' } }] },
+      },
+      url
+    )
+    expect(entry.caption).toEqual({ en: { name: 'Bowl' } })
+    expect(entry.details?.[0]).toEqual({ image_url: 'https://example.org/pub/d.jpg', caption: { en: { detail_name: 'Close-up' } } })
   })
 })
