@@ -15,7 +15,7 @@
  * `items*` and `search_state` indexes; the master key is never used here.
  *
  * Steps (a failure at any step leaves the live index untouched):
- *   1. the package is checked against mwnf.search/1, shard SHA-256 included;
+ *   1. the package is checked against mwnf.search/2, shard SHA-256 included;
  *   2. `items_build` is created with settings.json, expanded to the package's languages,
  *      each with its search locale (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
@@ -56,10 +56,8 @@ export const MEILI_LOCALES = new Set([
 
 /**
  * Each language's Meilisearch locale, as the package gives it: the manifest's
- * `language_details` `locale` (from 1.2.0), else the ISO 639-3 `id` (1.1.0,
- * where only zho and fas differ, and no text is in either). A locale
- * Meilisearch doesn't know is left out: it detects that script itself. A
- * package without `language_details` (before 1.1.0) gets no locales.
+ * `language_details` `locale`. A locale Meilisearch doesn't know is left
+ * out: it detects that script itself.
  *
  * @param {any} manifest the package's manifest.json
  * @returns {Record<string, string>} two-letter code → locale
@@ -67,9 +65,8 @@ export const MEILI_LOCALES = new Set([
 export function localesOf(manifest) {
   /** @type {Record<string, string>} */
   const locales = {}
-  for (const { code, id, locale } of manifest.language_details ?? []) {
-    const value = typeof locale === 'string' ? locale : id
-    if (MEILI_LOCALES.has(value)) locales[code] = value
+  for (const { code, locale } of manifest.language_details ?? []) {
+    if (typeof locale === 'string' && MEILI_LOCALES.has(locale)) locales[code] = locale
   }
   return locales
 }
@@ -117,14 +114,37 @@ export function packageProbes(probes, documents) {
 }
 
 /**
+ * The synonyms of settings.json with the package's (synonyms.json, the
+ * glossary's spellings) added: each word's lists joined, without repeats.
+ *
+ * @param {Record<string, string[]>} [own] settings.json synonyms
+ * @param {Record<string, string[]>} [fromPackage] synonyms.json synonyms
+ * @returns {Record<string, string[]>}
+ */
+export function mergeSynonyms(own = {}, fromPackage = {}) {
+  /** @type {Record<string, string[]>} */
+  const out = {}
+  for (const source of [own, fromPackage]) {
+    for (const [word, list] of Object.entries(source)) {
+      const key = word.toLowerCase()
+      const merged = out[key] ?? []
+      for (const other of list) if (!merged.some(m => m.toLowerCase() === other.toLowerCase())) merged.push(other)
+      out[key] = merged
+    }
+  }
+  return out
+}
+
+/**
  * Meilisearch settings from settings.json: every `texts.*.` field expanded
- * to each language, in order.
+ * to each language, in order, and the package's synonyms added.
  *
  * @param {any} template settings.json
  * @param {string[]} languages the package's languages
  * @param {Record<string, string>} [locales] each language's locale (localesOf)
+ * @param {Record<string, string[]>} [synonyms] the package's synonyms.json synonyms
  */
-export function expandSettings(template, languages, locales = {}) {
+export function expandSettings(template, languages, locales = {}, synonyms = {}) {
   /** @param {string[]} fields */
   const PATTERN = 'texts.*.'
   const expand = fields =>
@@ -138,7 +158,7 @@ export function expandSettings(template, languages, locales = {}) {
     filterableAttributes: template.filterable,
     sortableAttributes: template.sortable,
     localizedAttributes,
-    synonyms: template.synonyms,
+    synonyms: mergeSynonyms(template.synonyms, synonyms),
     typoTolerance: { disableOnAttributes: template.exact },
     pagination: { maxTotalHits: template.maxTotalHits },
   }
@@ -269,7 +289,8 @@ export async function runProbes(meili, uid, probes, locales) {
       limit: probe.top ?? 5,
       matchingStrategy: 'all',
       attributesToRetrieve: ['id', `texts.${probe.lang}.name`],
-      filter: `languages = "${probe.lang}"`,
+      filter: [`languages = "${probe.lang}"`, ...(probe.filter ? [probe.filter] : [])],
+      ...(probe.in ? { attributesToSearchOn: probe.in.map((/** @type {string} */ f) => `texts.${probe.lang}.${f}`) } : {}),
       ...(locales[probe.lang] ? { locales: [locales[probe.lang]] } : {}),
     }
     const result = await meili.request('POST', `/indexes/${uid}/search`, body)
@@ -291,7 +312,7 @@ export async function runProbes(meili, uid, probes, locales) {
  */
 export async function load({ meili, dir, settings, probes, force = false, log = console.log }) {
   const { errors, documents } = validatePackage(dir)
-  if (errors.length > 0) throw new Error(`the package is not mwnf.search/1:\n  ${errors.slice(0, 20).join('\n  ')}`)
+  if (errors.length > 0) throw new Error(`the package is not mwnf.search/2:\n  ${errors.slice(0, 20).join('\n  ')}`)
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
   const version = versionOf(dir)
 
@@ -314,7 +335,8 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
   await meili.drop(BUILD)
   await meili.create(BUILD)
   const locales = localesOf(manifest)
-  await meili.wait(await meili.request('PATCH', `/indexes/${BUILD}/settings`, expandSettings(settings, manifest.languages, locales)))
+  const synonyms = existsSync(join(dir, 'synonyms.json')) ? JSON.parse(readFileSync(join(dir, 'synonyms.json'), 'utf-8')).synonyms : {}
+  await meili.wait(await meili.request('PATCH', `/indexes/${BUILD}/settings`, expandSettings(settings, manifest.languages, locales, synonyms)))
   for (const raw of shards) {
     await meili.wait(await meili.request('POST', `/indexes/${BUILD}/documents?primaryKey=id`, undefined, { raw }))
   }

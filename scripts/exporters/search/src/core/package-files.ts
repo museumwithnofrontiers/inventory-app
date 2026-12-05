@@ -4,11 +4,34 @@
  */
 
 import { createHash } from 'crypto'
-import { SLUG, type Site } from '../../../shared/sites.mjs'
+import { existsSync, readFileSync } from 'fs'
+import { join } from 'path'
+import { INSTANCES_DIR, SLUG, type Site } from '../../../shared/sites.mjs'
 import { ISO_LANGUAGE_CODES } from '../../../shared/iso-codes.mjs'
 import { SCHEMA, type SearchDocument } from './documents.js'
 
 export const PACKAGE_NAME = '@museumwnf/search-data'
+
+/**
+ * The sites the search covers: every instance file's site, less those the
+ * search's own instance file (`search.json`) lists in `excluded_sites`. The
+ * list is the search product's setting, as a site's settings are its own
+ * instance file's: today the user's test library, which is no MWNF product.
+ */
+export function searchedSites(sites: Site[], dir: string = INSTANCES_DIR): Site[] {
+  const file = join(dir, 'search.json')
+  const excluded: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf-8'))['excluded_sites'] : undefined
+  if (excluded === undefined) return sites
+  if (!Array.isArray(excluded) || !excluded.every(slug => typeof slug === 'string')) {
+    throw new Error(`${file}: "excluded_sites" must be a list of slugs.`)
+  }
+  for (const slug of excluded) {
+    if (!sites.some(site => site.slug === slug)) {
+      throw new Error(`${file}: "excluded_sites" names ${JSON.stringify(slug)}, which no instance file has.`)
+    }
+  }
+  return sites.filter(site => !excluded.includes(site.slug))
+}
 
 export interface SiteEntry {
   slug: string
