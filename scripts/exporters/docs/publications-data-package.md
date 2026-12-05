@@ -41,15 +41,17 @@ last step of the export, `SiteViewExporter`). Those fields are marked
 - a book's languages, the language it opens in and its versions per language;
 - a version's texts, its own first and the book's otherwise, under display
   names;
-- a tile per book and language;
+- a tile per book and language, and the page of a book in a language where it
+  has no version;
 - the categories with their books in order;
 - the search: the choices of its selects, and the values each book is matched
   on.
 
-No legacy key or legacy code is read to build the package, and none is
-shipped: no record carries `backward_compatibility`, and an edition's raw
-`texts` are replaced by its `display` (both removed in 1.0.9, once the website
-read only the ready-made fields).
+No legacy key or legacy code drives the package or the website. The records
+still carry `backward_compatibility`, their legacy key, only to compare the
+package with legacy: nothing reads it (dropped in 1.0.9, shipped again from
+1.0.10). An edition's raw `texts` are replaced by its `display` (1.0.9). The
+import's raw `extra` and `manifest.projectKeys` are not shipped (1.0.10).
 
 ## File layout
 
@@ -102,9 +104,10 @@ One record per work:
 | Field | |
 |---|---|
 | `id`, `internal_name` | |
+| `backward_compatibility` | its legacy key (`mwnf3:bookbase:<id>`), for comparison with legacy only: nothing reads it |
 | `category` | `exhibition-trail`, `virtual-museum`, `educational`, `gallery`, `other` |
 | `project_id`, `country_id`, `language` | `language` is the work's main language code |
-| `status`, `display_order`, `extra` | `extra`: the work's legacy columns kept there (`region`, `date`, `legacy_category`) |
+| `status`, `display_order` | |
 | `cover` | the cover rendition `{ url, alt_text, photographer, display_order, edition_id }`: the cover of a shown edition in the main language, else of another shown edition, else one with no edition; null when it has none |
 | `pages` | the sample pages, as renditions of the same shape |
 | `documents` | the work's PDFs that belong to no edition: `{ id, kind, url, language }`, `kind` `sample` or `credits` |
@@ -114,6 +117,7 @@ One record per work:
 | *display* `available_languages`, `default_language` | the languages it has a version in (those of its texts when it has no version), sorted; the one its page opens in: its main language where available, else the first |
 | *display* `edition_ids_by_language` | per available language, its versions newest year first, then in their order |
 | *display* `tiles` | per available language, `{ edition_id, cover, title, subtitle, author, formats }`: the first version's cover and texts, the book's texts where the version has none, the book's own cover only with no version in that language; `formats` the versions' bindings, once each |
+| *display* `book_views` | per available language where it has no version, `{ cover, display }`: its own cover's URL (or null) and its own texts, in the shape of an edition's `display`; what its page shows there. Empty where every language has a version |
 | *display* `search` | what the search matches: `titles` and `authors` (folded: lower case, no accents) of its texts in every language and of its versions' own texts, `isbns` (digits), `languages`, `formats`, `publishers`, `country`, `subjects` (tag ids) |
 
 Renditions are `/pub/{path}` URLs on the image base URL, burned like every
@@ -139,7 +143,8 @@ no version, in the shape of an edition's `display`.
 ## editions.json
 
 One record per shown version (one language × publisher × format × edition):
-`id`, `publication_id`, `language`, `format`
+`id`, `publication_id`, `backward_compatibility` (its legacy key, for
+comparison only), `language`, `format`
 (`print`, `print-on-demand`, `ebook`), `edition`, `publish_year`, `isbn`,
 `publisher` (text, D-P4), `page_count`, `image_count`, `plan_count`,
 `dimensions`, `binding`, `display_order`, `cover` (its cover rendition, or
@@ -175,6 +180,7 @@ The catalogue items and the trail entries, as references only:
 ```json
 {
   "id": "…",
+  "backward_compatibility": "mwnf3:objects:ISL:jo:Mus01:12",
   "type": "object",
   "names": { "en": "…", "fr": "…" },
   "picture": "https://inventory.metanull.eu/pub/….jpg",
@@ -199,7 +205,8 @@ does not exist".
 
 ## trails.json
 
-The trails the publications accompany: `{ id, titles, subtitles, site, path, url, entry_ids }`, its page on the Travels
+The trails the publications accompany: `{ id, backward_compatibility,
+titles, subtitles, site, path, url, entry_ids }`, its page on the Travels
 site and its entries (their ids in `references.json`).
 
 ## Links to other sites
