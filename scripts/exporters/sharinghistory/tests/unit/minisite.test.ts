@@ -24,7 +24,6 @@ const instance: MinisiteInstance = {
   collectionId: ROOT,
   partnerIds: [],
   packageName: '@museumwnf/sharinghistory-travelling-data',
-  legacyUrl: 'https://sharinghistory.museumwnf.org/exhibitions/AWE/exh_items.php?eId=11',
 }
 
 const collections = [

@@ -18,8 +18,6 @@ import { ThgGalleryTranslationImporter } from '../importers/phase-10/thg-gallery
 import { ThgGalleryLangImporter } from '../importers/phase-10/thg-gallery-lang-importer.js';
 import { ThgGalleryContentImporter } from '../importers/phase-10/thg-gallery-content-importer.js';
 import { Mwnf3ExhibitionTranslationImporter } from '../importers/phase-01/mwnf3-exhibition-translation-importer.js';
-import { ShExhibitionShowFlagImporter } from '../importers/phase-11/sh-exhibition-show-flag-importer.js';
-import { ShExhibitionImageImporter } from '../importers/phase-03/sh-exhibition-image-importer.js';
 import { ExploreItineraryImporter } from '../importers/phase-06/explore-itinerary-importer.js';
 import { ExploreHomeImporter } from '../importers/phase-06/explore-home-importer.js';
 import { ExploreTravelImporter } from '../importers/phase-06/explore-travel-importer.js';
@@ -61,8 +59,6 @@ export async function buildSiteConfiguration(
     new ThgGalleryLangImporter(context),
     new ThgGalleryContentImporter(context),
     new Mwnf3ExhibitionTranslationImporter(context),
-    new ShExhibitionShowFlagImporter(context),
-    new ShExhibitionImageImporter(context),
     new ExploreItineraryImporter(context),
     new ExploreHomeImporter(context),
     new ExploreTravelImporter(context),

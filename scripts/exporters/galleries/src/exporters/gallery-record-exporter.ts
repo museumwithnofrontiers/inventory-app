@@ -1,23 +1,15 @@
 import { parseJson } from '../core/database.js'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped } from '../../../shared/drafts.mjs'
-
-/** The `thg_gallery` fields the importer copies onto every language row of the hub's collection. */
-interface HubChrome {
-  image?: string
-  banner_image?: string
-  homepage_image?: string
-  live_date?: string
-}
 
 /**
  * `gallery.json` — the hub's own record in the shape of a gallery package's
  * (dxa-gallery's `GalleryExporter`): legacy's hub is DXA gallery 45, and the
- * gallery family's shell and pages read this file — its names, its banner
- * picture and the object the banner shows, whose sheet captions it
- * (#2425). The hub lists its galleries in `galleries.json`, so it names no
+ * gallery family's shell and pages read this file — its names and the object
+ * the banner shows, whose sheet captions it (#2425). The banner picture is the
+ * website's own file (pass 6, N4), so the package names none. The hub lists its galleries in `galleries.json`, so it names no
  * siblings here, and it has no timeline of its own.
  */
 export class GalleryRecordExporter extends BaseExporter {
@@ -32,21 +24,16 @@ export class GalleryRecordExporter extends BaseExporter {
     const [collections, translations] = await Promise.all([
       this.db.query<{ extra: unknown }>(`SELECT extra FROM collections WHERE id = ?`, [this.hub.id]),
       this.db
-        .query<{ collection_id: string; language_id: string; title: string | null; extra: unknown }>(
-          `SELECT collection_id, language_id, title, extra FROM collection_translations WHERE collection_id = ? ORDER BY language_id`,
+        .query<{ collection_id: string; language_id: string; title: string | null }>(
+          `SELECT collection_id, language_id, title FROM collection_translations WHERE collection_id = ? ORDER BY language_id`,
           [this.hub.id]
-        )
-        .then(restoreSiteTranslations),
+        ),
     ])
 
     const names: Record<string, string> = {}
-    let chrome: HubChrome = {}
     for (const row of translations) {
       const code = langCodeMap.get(row.language_id)
       if (code && row.title) names[code] = row.title
-      // The fields describe the gallery, not the language: the first row wins.
-      const parsed = parseJson<{ thg_gallery?: HubChrome }>(row.extra)
-      if (!chrome.banner_image && parsed?.thg_gallery) chrome = parsed.thg_gallery
     }
     const anchor =
       parseJson<{ thg_gallery?: { slug?: string; host?: string } }>(withSiteCollectionExtra(collections[0]?.extra, this.hub.id))
@@ -67,14 +54,9 @@ export class GalleryRecordExporter extends BaseExporter {
       banner_item_id: bannerItemId,
       // The hub has no homepage object (legacy's thg_gallery 45 names none).
       homepage_item_id: null,
-      image_path: chrome.image ?? null,
-      banner_image_path: chrome.banner_image ?? null,
-      homepage_image_path: chrome.homepage_image ?? null,
       has_timeline: false,
       has_country_timeline: false,
-      featured: false,
       hidden: false,
-      live_date: chrome.live_date ?? null,
       sibling_galleries: [],
     }
 

@@ -7,7 +7,8 @@ import { resolve } from 'path'
  * package is read from the database, narrowed to one collection subtree
  * (src/minisite/scope.ts): the instance names that collection and the
  * partners the mini-site credits itself (its curators) by their ids, as the
- * DXA instance files do, and the site that carried it on legacy.
+ * DXA instance files do. It holds no legacy setting: an old address is the
+ * parent site's own fixed redirect list.
  */
 export interface MinisiteInstance {
   kind: 'minisite'
@@ -18,11 +19,10 @@ export interface MinisiteInstance {
   collectionId: string
   partnerIds: string[]
   packageName: string
-  legacyUrl: string | null
 }
 
 const KNOWN_FIELDS = new Set([
-  'kind', 'slug', 'name', 'exporter', 'parent', 'collection_id', 'partner_ids', 'package_name', 'legacy_url',
+  'kind', 'slug', 'name', 'exporter', 'parent', 'collection_id', 'partner_ids', 'package_name',
   'collections',
 ])
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -84,7 +84,6 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
   if (!Array.isArray(partnerIds) || partnerIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
     errors.push('"partner_ids" must be a list of partner UUIDs')
   }
-  const legacyUrl = typeof data['legacy_url'] === 'string' ? (data['legacy_url'] as string) : null
   if (errors.length > 0) throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
   return {
     kind: 'minisite',
@@ -95,6 +94,5 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
     collectionId,
     partnerIds: partnerIds as string[],
     packageName,
-    legacyUrl,
   }
 }

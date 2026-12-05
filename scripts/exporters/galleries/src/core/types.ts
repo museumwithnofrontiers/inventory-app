@@ -66,18 +66,6 @@ export interface ExportResult {
   count: number
 }
 
-/**
- * The per-language `thg_gallery` fields the importer copies onto every
- * `collection_translations.extra.thg_gallery` row of a gallery. They describe
- * the gallery, not the language, so the first row read wins.
- */
-export interface GalleryChrome {
-  image?: string
-  /** Legacy 'A'/'H' flag — see `isFeatured` for the mapping. */
-  featured?: string
-  live_date?: string
-}
-
 /** The gallery anchor stored on `collections.extra.thg_gallery`. */
 export interface GalleryAnchor {
   slug?: string
@@ -138,8 +126,6 @@ export interface Partner {
   item_count: number
   /** The partner's own project, the partner project: the badge legacy drew under its name. */
   own_project: PartnerOwnProject | null
-  /** The partner's Featured flag (`partners.featured`). */
-  featured: boolean
   /** Languages the partner has a translation in (codes, sorted). */
   languages: string[]
   /** Contact persons in legacy order (person 1 first); `[]` for none. */
