@@ -1,24 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import { compareCatalogue, type CatalogueOrderKey } from '../../src/core/order.js'
-import { exportFilename, showsCountry } from '../../src/core/site-rules.js'
+import { exportFilename } from '../../src/core/site-rules.js'
 
 describe('site rules moved from the website (pass 1, site pillar)', () => {
-  const record = (type: string, country_id: string | null, partner_id: string | null, mwnf_reference: string | null) => ({
-    type,
-    country_id,
-    partner_id,
-    mwnf_reference,
-  })
-
-  it('names the country, except for the Palestinian museum’s objects and the listed Palestinian monuments', () => {
-    expect(showsCountry(record('object', 'pse', '325b7505-1527-5442-99ea-6a40f8c43d3f', null))).toBe(false)
-    expect(showsCountry(record('object', 'pse', 'another-partner', null))).toBe(true)
-    expect(showsCountry(record('monument', 'pse', null, 'PA 05'))).toBe(false)
-    expect(showsCountry(record('monument', 'pse', null, 'PA 12'))).toBe(true)
-    expect(showsCountry(record('object', 'jor', '325b7505-1527-5442-99ea-6a40f8c43d3f', null))).toBe(true)
-  })
-
   it('names the Word export by the record’s type and id', () => {
     expect(exportFilename({ type: 'object', id: 'abc' })).toBe('object_abc')
   })

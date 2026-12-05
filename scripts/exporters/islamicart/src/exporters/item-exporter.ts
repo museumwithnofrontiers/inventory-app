@@ -3,7 +3,7 @@ import { BaseExporter } from './base-exporter.js'
 import { travelBooksByCountry } from '../core/travel-books.js'
 import { pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { compareCatalogue, compareRelated, type RelatedOrderKey } from '../core/order.js'
-import { exportFilename, showsCountry } from '../core/site-rules.js'
+import { exportFilename } from '../core/site-rules.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 
 // The monument's address: its visit information's (M16 D1), else what the
@@ -193,8 +193,16 @@ interface ItemMediaRow {
 interface ItemThgGalleryRow {
   item_id: string
   collection_id: string
-  name: string | null
+  language_id: string | null
+  title: string | null
   internal_name: string
+}
+
+/** An item's THG gallery: its id, its English name (as before) and its name in every language it has. */
+interface ThgGalleryEntry {
+  id: string
+  name: string
+  names: Record<string, string>
 }
 
 export class ItemExporter extends BaseExporter {
@@ -401,13 +409,13 @@ export class ItemExporter extends BaseExporter {
       // exported here (separate site) — a lightweight lookup, not a full export.
       this.db.query<ItemThgGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
-        `SELECT ci.item_id, ci.collection_id, ct.title AS name, c.internal_name
+        `SELECT ci.item_id, ci.collection_id, ct.language_id, ct.title, c.internal_name
          FROM collection_item ci
          JOIN collections c ON c.id = ci.collection_id
-         LEFT JOIN collection_translations ct ON ct.collection_id = c.id AND ct.language_id = 'eng'
+         LEFT JOIN collection_translations ct ON ct.collection_id = c.id
          WHERE ci.item_id IN (${itemPh})
            AND c.parent_id IN (${this.placeholders(Math.max(galleryRoots.length, 1))})
-         ORDER BY ci.item_id, c.internal_name, c.id`,
+         ORDER BY ci.item_id, c.internal_name, c.id, ct.language_id, ct.context_id`,
         [...itemIds, ...(galleryRoots.length > 0 ? galleryRoots : [''])]
       ),
       // Audio/video media attached to items (links of type audio or video, M16 F3) — legacy
@@ -678,11 +686,23 @@ export class ItemExporter extends BaseExporter {
     // item_id -> thg_galleries[]
     // A draft gallery (or one under a draft) is on no site: not listed (M17 B3).
     const draftCollections = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
-    const thgGalleryMap = new Map<string, { name: string }[]>()
+    // One entry per gallery, with its name in each language it has
+    // (`names`, keyed by ISO 639-1 code): the site reads the visitor's
+    // language and falls back at runtime. `name` stays the English name, as
+    // packages before pass 6 shipped it.
+    const thgGalleryMap = new Map<string, ThgGalleryEntry[]>()
     for (const row of thgGalleryLinks) {
       if (draftCollections.has(row.collection_id)) continue
       if (!thgGalleryMap.has(row.item_id)) thgGalleryMap.set(row.item_id, [])
-      thgGalleryMap.get(row.item_id)!.push({ name: row.name ?? row.internal_name })
+      const list = thgGalleryMap.get(row.item_id)!
+      let entry = list.find(g => g.id === row.collection_id)
+      if (!entry) {
+        entry = { id: row.collection_id, name: row.internal_name, names: {} }
+        list.push(entry)
+      }
+      const code = row.language_id ? langCodeMap.get(row.language_id) : undefined
+      if (code && row.title && !(code in entry.names)) entry.names[code] = row.title
+      if (row.language_id === 'eng' && row.title && entry.name === row.internal_name) entry.name = row.title
     }
 
     // item_id -> media[] (audio/video)
@@ -804,7 +824,6 @@ export class ItemExporter extends BaseExporter {
       // Additive (pass 1, site pillar): what the website used to work out
       // from the legacy key or its own rules.
       sort_key: sortKeyById.get(item.id) ?? null,
-      show_country: showsCountry(item),
       export_filename: exportFilename(item),
     }))
 
