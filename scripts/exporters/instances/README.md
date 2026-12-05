@@ -137,7 +137,9 @@ specification doc. It is prose for humans, read by nothing at export time.
   mwnf3 exhibitions in the file of the site that ships them. Never edit this
   member by hand: the importer's `site-config` command writes it from legacy
   (see `scripts/importer/EXTRA.md`). `logos` is kept as reference data: no
-  exporter reads it yet.
+  exporter reads it. Sharing History's instance files no longer carry
+  `logos` or `new_status`: a mini-site's logos are its own files, and the
+  exhibition list is the site's own configuration (pass 6).
 
 ### Which sites show an item
 
@@ -206,8 +208,9 @@ Fields, all required unless marked:
   (an exhibition's curators, whose logos its home page shows), so the package
   holds their records.
 - `legacy_url` — optional: the site's address on legacy, written into
-  `manifest.site.legacy_url` by the `baroqueart` and `sharinghistory`
-  exporters. The `islamicart` exporter neither reads nor ships it, nor
+  `manifest.site.legacy_url` by the `baroqueart` exporter. The
+  `sharinghistory` exporter no longer reads it and its instance files no
+  longer carry it (pass 6). The `islamicart` exporter neither reads nor ships it, nor
   a `collections` block, and its instance files carry neither (pass 3 of
   its legacy-free export); `legacy-minisite.mjs` may still write them.
 
