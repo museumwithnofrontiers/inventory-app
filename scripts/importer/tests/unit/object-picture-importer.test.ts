@@ -399,4 +399,26 @@ describe('ObjectPictureImporter', () => {
       );
     });
   });
+
+  describe('the first image', () => {
+    const parentImages = () =>
+      writeItemImageMock.mock.calls
+        .map(([image]) => image)
+        .filter((image) => image.item_id === 'parent-item-uuid');
+
+    it("is the lowest-numbered picture of type '', even when legacy has no number 1", async () => {
+      const second = { ...rowWithCaption, image_number: 2, path: 'bar/de/mus13/2/2.jpg' };
+      const third = { ...rowWithCaption, image_number: 3, path: 'bar/de/mus13/2/3.jpg' };
+      queryMock.mockImplementation(async (sql: string) => {
+        if (sql.includes('FROM mwnf3.objects_pictures')) return [second, third];
+        if (sql.includes('FROM mwnf3.objects')) return [{ name: 'Museum Object Title' }];
+        return [];
+      });
+
+      await new ObjectPictureImporter(context).import();
+
+      expect(parentImages()).toHaveLength(1);
+      expect(parentImages()[0].path).toBe('bar/de/mus13/2/2.jpg');
+    });
+  });
 });
