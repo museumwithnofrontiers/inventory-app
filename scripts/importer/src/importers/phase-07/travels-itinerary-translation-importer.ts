@@ -70,10 +70,15 @@ const textOf = (raw: string | null | undefined): string | null => raw?.trim() ||
  * dropped accented letters) and its different line breaks.
  */
 function lettersOf(text: string): string {
-  return text
-    .replace(/<[^>]*>/g, '')
-    .replace(/[^A-Za-z0-9]/g, '')
-    .toLowerCase();
+  // Read only to compare two texts, never stored: the letters outside markup.
+  let letters = '';
+  let inTag = false;
+  for (const char of text) {
+    if (char === '<') inTag = true;
+    else if (char === '>') inTag = false;
+    else if (!inTag && /[A-Za-z0-9]/.test(char)) letters += char.toLowerCase();
+  }
+  return letters;
 }
 
 /**
