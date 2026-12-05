@@ -145,6 +145,7 @@ import {
   ThgGalleryTravelMonumentImporter,
   ThgGalleryExploreMonumentImporter,
   ThgGalleryPlacementOrderImporter,
+  ThgGalleryCoverItemImporter,
   ThgGalleryNativeProjectImporter,
   ProjectCleanupImporter,
   PartnerMonumentLinker,
@@ -1063,6 +1064,13 @@ const ALL_IMPORTERS: ImporterConfig[] = [
       'thg-gallery-travel-monument',
       'thg-gallery-explore-monument',
     ],
+  },
+  {
+    key: 'thg-gallery-cover-item',
+    name: 'THG Gallery Cover Items',
+    description: "Set each gallery's cover_item_id to its legacy banner item (pass 6)",
+    importerClass: ThgGalleryCoverItemImporter,
+    dependencies: ['thg-gallery', 'object', 'monument', 'sh-object', 'sh-monument'],
   },
   // Phase 11: Collection Media (needs THG theme collections)
   {

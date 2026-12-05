@@ -30,6 +30,7 @@ export { ThgGalleryShMonumentImporter } from './thg-gallery-sh-monument-importer
 export { ThgGalleryTravelMonumentImporter } from './thg-gallery-travel-monument-importer.js';
 export { ThgGalleryExploreMonumentImporter } from './thg-gallery-explore-monument-importer.js';
 export { ThgGalleryPlacementOrderImporter } from './thg-gallery-placement-order-importer.js';
+export { ThgGalleryCoverItemImporter } from './thg-gallery-cover-item-importer.js';
 
 // THG Tags
 export { ThgTagImporter } from './thg-tag-importer.js';
