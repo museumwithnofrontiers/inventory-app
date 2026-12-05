@@ -92,6 +92,7 @@ Travels
 
 | On the site | In the panel |
 |---|---|
+| An itinerary's page | Its **Introduction**, the short text legacy's page showed; without one, its **Description** (the full text). |
 | A trail's, an itinerary's, a location's texts | Their **Translations**: **Title**, **Subtitle**, **Introduction**, **Duration** (a trail's), and their **Contributors** (curated by, local coordinator, photo by, author, prepared by). |
 | The home page's introduction | The **Travels** root's **Introduction**, in the page's language. Without one, the site's built-in text. |
 | A trail's country, in the lists and the breadcrumbs | The trail's **Country**, named in the page's language. |

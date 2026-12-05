@@ -11,6 +11,7 @@
  * - 656 timeline_event_item pivots (from sh_hcr_images, item-linked)
  * - 16 standalone TimelineEventImages (from sh_hcr_images)
  * - Bibliography injected into Timeline.extra (from rel_sh_bibliography_hcr_country)
+ * - The 18 mwnf3 country timelines bound to the Discover Islamic Art collection (mwnf3:projects:ISL)
  * - 32 sh_hcr_image_texts → timeline_event_item.extra
  * - BAR-specific per-country timelines bound to the Baroque Art collection
  * - BAR timeline_event_item pivots (country + strict date containment rule)
@@ -164,6 +165,19 @@ export class TimelineImporter extends BaseImporter {
 
     this.logInfo(`Found ${hcrRows.length} mwnf3 HCR rows, ${hcrEvents.length} translations`);
 
+    // The 18 mwnf3 country timelines belong to the Discover Islamic Art root
+    // collection (user decision, 2026-12-05): legacy printed them only on DIA
+    // (hcr_gallery*.php). The root is created by phase-01 ProjectImporter.
+    const islCollectionBC = 'mwnf3:projects:ISL';
+    const islCollectionId = await this.getEntityUuidAsync(islCollectionBC, 'collection');
+    if (!islCollectionId && !this.isDryRun && !this.isSampleOnlyMode) {
+      this.logWarning(
+        `ISL collection not found (backward_compatibility: ${islCollectionBC}); ` +
+          'the mwnf3 country timelines are written without a collection. ' +
+          'Ensure phase-01 (project import) has run first.'
+      );
+    }
+
     // Group translations by hcr_id
     const eventsByHcrId = new Map<number, LegacyHcrEvent[]>();
     for (const evt of hcrEvents) {
@@ -232,7 +246,7 @@ export class TimelineImporter extends BaseImporter {
         const timelineId = await this.context.strategy.writeTimeline({
           internal_name: internalName,
           country_id: countryId,
-          collection_id: null, // mwnf3 timelines have no collection
+          collection_id: islCollectionId ?? null, // Discover Islamic Art root collection
           backward_compatibility: timelineBC,
         });
         this.registerEntity(timelineId, timelineBC, 'timeline');

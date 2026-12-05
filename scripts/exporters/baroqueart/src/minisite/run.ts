@@ -79,6 +79,8 @@ export async function runMinisite(ref: string, options: MinisiteOptions): Promis
       outputDir,
       ...(await db.resolveSiteScope(site.projectIds)),
       siteName: site.name,
+      siteLanguages: instance.languages,
+      shortDescriptionContextId: site.shortDescriptionContextId,
       baseUrl: options.baseUrl,
       logger,
       scope,

@@ -1145,6 +1145,11 @@ export interface IWriteStrategy {
   /** The ids of a collection's direct children of one type, by id. */
   findChildCollectionIds(parentId: string, type: string): Promise<string[]>;
 
+  /**
+   * Set a collection's `cover_item_id` (pass 6, D1: a gallery's banner item).
+   */
+  setCollectionCoverItem(collectionId: string, itemId: string): Promise<void>;
+
   /** Set one placement's display_order. */
   setCollectionItemDisplayOrder(
     collectionId: string,

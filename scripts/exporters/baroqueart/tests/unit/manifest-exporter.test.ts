@@ -14,6 +14,8 @@ import type { ExportContext } from '../../src/core/types.js'
 function contextWith(rows: Record<string, unknown[]>): ExportContext {
   const query = vi.fn(async (sql: string) => {
     if (sql.includes('FROM item_translations')) return rows.itemLanguages
+    // The site's interface languages' labels (languageLabels).
+    if (sql.includes('FROM languages l')) return rows.siteLanguages ?? []
     // buildLangCodeMap's own unconditional `id`
     // select — distinct from the top-level `languages` list query below.
     if (sql.startsWith('SELECT id FROM languages')) return rows.langCodeMap ?? []
@@ -33,14 +35,20 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
     contextIds: ['isl-context', 'epm-context'],
     rootCollectionId: 'root-collection',
     siteName: 'Discover Islamic Art',
+    siteLanguages: ['eng', 'fra'],
+    shortDescriptionContextId: null,
     baseUrl: 'https://example.org',
     logger: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() } as unknown as ExportContext['logger'],
   }
 }
 
 describe('ManifestExporter', () => {
-  it('offers the languages the items carry, with native labels, and names the primary project', async () => {
+  it('offers the instance file languages, lists the record languages, and names the primary project', async () => {
     const context = contextWith({
+      siteLanguages: [
+        { language_id: 'fra', code: 'fr', name: 'Français' },
+        { language_id: 'eng', code: 'en', name: 'English' },
+      ],
       languages: [
         { code: 'en' },
         { code: 'fr' },
@@ -67,7 +75,7 @@ describe('ManifestExporter', () => {
     await exporter.export()
 
     const manifest = written[0] as {
-      site: { key: string; languages: unknown[]; names: unknown }
+      site: { key: string; languages: unknown[]; record_languages: unknown[]; names: unknown }
       languages: string[]
       projectKeys: string[]
       rights: { rights_holder: string; terms_url: string; attribution: string }
@@ -76,7 +84,13 @@ describe('ManifestExporter', () => {
     // No legacy project codes in the package (pass 1).
     expect(manifest.projectKeys).toBeUndefined()
     expect(manifest.site.key).toBe('baroqueart')
+    // The interface languages are the instance file's, never worked out from the data (A13).
     expect(manifest.site.languages).toEqual([
+      { code: 'en', label: 'English' },
+      { code: 'fr', label: 'Français' },
+    ])
+    // The languages the records are written in, for the Database search's list.
+    expect(manifest.site.record_languages).toEqual([
       { code: 'ar', label: 'AR' },
       { code: 'en', label: 'English' },
       { code: 'fr', label: 'Français' },
