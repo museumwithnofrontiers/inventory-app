@@ -101,7 +101,6 @@ dynasties.json
 glossary.json
 timelines.json
 timeline_events.json
-legacy_paths.json
 translations/
   partners.<lang>.json
   countries.<lang>.json
@@ -142,10 +141,7 @@ Every gallery under the galleries root that legacy shows, as an array:
     "legacy_host": "https://amulets.museumwnf.org",
     "url": "https://museumwithnofrontiers.github.io/amulets/#/",
     "names": { "en": "Amulets and Talismans", "ar": "…" },
-    "languages": ["ar", "en", "es", "fr"],     // the gallery's UI languages
-    "image_path": "thematic_gallery/thg_galleries/4/1.jpg",
-    "featured": false,
-    "live_date": "2022-12-01T00:00:00.000Z"
+    "languages": ["ar", "en", "es", "fr"]      // the gallery's UI languages
   }
 ]
 ```
@@ -160,11 +156,15 @@ Every gallery under the galleries root that legacy shows, as an array:
   itself), `curiosities`, `unclear` and `doubts`.
 - Exhibitions sit under their own root and are not listed, as on legacy.
 
-**Fields:** they are exactly those of a gallery package's `sibling_galleries`
-(`GalleryExporter.exportSiblings`), with the same sources:
-- the anchor `collections.extra.thg_gallery`: `slug`, `host`;
-- the chrome `collection_translations.extra.thg_gallery`: `image`, `featured`, `live_date`;
+**Fields:**
+- the anchor from the gallery's instance file: `slug`, `host` (old fields, removed at cutover);
 - names from `collection_translations.title`.
+
+From 1.0.23 (pass 6) the package no longer ships `image_path`, `featured`
+or `live_date`. They were copies of legacy's `thg_gallery` chrome, which is
+the hub website's business, not the inventory's: the website keeps each
+gallery's tile picture under the gallery's UUID and draws its featured
+galleries at random.
 
 `languages` is the key set of `names`, the same derivation as a gallery
 package's `gallery.json`.
@@ -193,9 +193,8 @@ carries `details`, its details with their names per language
 (`[{ id, internal_name, display_order, names }]`, `[]` when none), in the
 dxa-gallery packages' shape; no viewer reads them yet.
 
-**Featured:** `featured` keeps its documented meaning (`featured = 'A'`),
-but the hub's featured block reproduces legacy's actual behaviour: 4
-galleries picked at random. The site picks them; the package ships the flag.
+**Featured:** the hub's featured block reproduces legacy's actual behaviour,
+galleries picked at random. The website picks them; the package ships no flag.
 
 ## partners.json
 
@@ -211,7 +210,6 @@ That's 8 on staging, exactly legacy's 8. The exporter takes the project's
 UUID from its own configuration, never from the website, and never a legacy
 key.
 
-`featured` is the partner's Featured flag (`partners.featured`), and
 `contact_persons` every contact person of the partner (`partner_contacts`,
 in its order), each with only the fields it has. The project's name in
 `manifest.projects` comes from the project's root collection: the
@@ -236,8 +234,8 @@ The fields the hub needs:
   partner has them, `address_line_1`, `address_line_2` and
   `postal_code`. `contact_persons` is every contact person, in the
   partner's order.
-- **`featured`:** kept for shape compatibility. The hub's carousel picks 3
-  of the 8 at random, as legacy does.
+- **No `featured`** (from 1.0.23, pass 6): the hub's carousel picks 3 of
+  the 8 at random, as legacy does, so the package ships no flag.
 
 **`item_count`** counts the hub's objects a partner holds (since 2026-11-06,
 #2425): every one of the 8 holds some, and the site gives each its "View
@@ -249,23 +247,13 @@ A count of 0 is also what makes viewer-core's partner record
 (`record/partners.js`) omit both the object count and the objects link. So
 legacy's "View objects" disappears without any hub-specific rule.
 
-## legacy_paths.json
+## Old addresses (no longer in the package)
 
-galleries.museumwnf.org's addresses for a partner and an object, resolved to
-the records of this package, so the website redirects them without knowing
-any legacy key:
-
-```jsonc
-{
-  "partners": { "be/Mus07": "<partner uuid>" },          // /partner/<db>/<country>/<museum>
-  "items": { "GALLERIES/sw/Mus01/14": "<item uuid>" }    // /database-item/<db>/<country>/<museum>/<number>
-}
-```
-
-The exporter cuts each address out of the record's imported key
-(`mwnf3:museums:<museum>:<country>`, `mwnf3:objects:<db>:<country>:<museum>:<number>`),
-for the partners and objects this package ships. A record made in the panel
-has no legacy address and is not listed. Staging: 8 partners, 199 objects.
+Up to 1.0.22 the package shipped `legacy_paths.json`, galleries.museumwnf.org's
+partner and object addresses cut from the records' imported keys. From 1.0.23
+(pass 6, E6b) the hub website keeps that list itself, frozen from 1.0.22, and
+the exporter no longer reads the keys for it (principle: old legacy addresses
+are redirected from a fixed list kept in the site).
 
 ## countries.json
 
@@ -308,7 +296,14 @@ logic reads it.
   is named by its UUID in `src/cli/export.ts`
   (`SHORT_DESCRIPTION_CONTEXT_ID`), no longer found by its legacy key.
 - **`countries.json`** and **`manifest.projects[].home_site`**: see above.
-- **The dxa-gallery packages' pass 3 fields** (from 1.0.22, inventory-app#2883's rules, `src/core/project-homes.ts`): `manifest.projects[].tone` and `partners.json` `own_project.tone` (the project's colour token: `galleries` for MWNF Galleries, which has no home site); on `items.json`, `sort_key` (the default order's rank from 0: English country name, English partner name, then the legacy key cut at export, the frozen-at-cutover exception), `notice` (the item's project is in the hub instance file's `notice_project_ids`; none today), `source_url` (the item's page on its project's home site; null for the hub's objects) and `related_items[].url` (an outside related item's page on its home site). `legacy_paths.json` keeps the hub's own shape.
+- **The dxa-gallery packages' pass 3 fields** (from 1.0.22, inventory-app#2883's rules, `src/core/project-homes.ts`): `manifest.projects[].tone` and `partners.json` `own_project.tone` (the project's colour token: `galleries` for MWNF Galleries, which has no home site); on `items.json`, `sort_key` (the default order's rank from 0: English country name, English partner name, then a tiebreak that 1.0.23 changes, see Pass 6), `notice` (the item's project is in the hub instance file's `notice_project_ids`; none today), `source_url` (the item's page on its project's home site; null for the hub's objects) and `related_items[].url` (an outside related item's page on its home site). `legacy_paths.json` keeps the hub's own shape.
+
+## Pass 6 (2026-12-05): the hub's own settings leave the package
+
+From 1.0.23:
+- `galleries.json` drops `image_path`, `featured` and `live_date`; `gallery.json` drops `image_path`, `banner_image_path`, `homepage_image_path`, `featured` and `live_date`; `partners.json` drops `featured`. The website keeps the pictures under the galleries' UUIDs and draws its featured galleries and partners at random.
+- `legacy_paths.json` is no longer exported: the website keeps a fixed list (see "Old addresses").
+- `items.json` `sort_key` breaks ties between two objects of the same country and partner by Display order, internal name and UUID, no longer by the legacy key.
 
 ## languages.json
 
@@ -321,6 +316,7 @@ As in every package: the languages any shipped translation uses.
   groups: `i18n_group_id` 58 and `i18n_common_group_id` 59, read from gallery
   45's anchor.
 - The random picks: 4 galleries and 3 partners.
+- Each gallery's tile picture (by the gallery's UUID), the hub's banner picture, and the fixed list of old addresses (pass 6).
 
 ## Verification (story H.2)
 

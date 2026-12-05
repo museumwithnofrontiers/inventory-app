@@ -20,7 +20,6 @@ describe('PartnerExporter', () => {
     longitude: null,
     map_zoom: null,
     monument_item_id: null,
-    featured: 0,
   })
 
   const routes = (overrides: Route[] = []): Route[] => [
@@ -103,7 +102,6 @@ describe('PartnerExporter', () => {
         exhibition: false,
         tone: 'galleries',
       },
-      featured: false,
       languages: ['en', 'fr'],
       contact_persons: [{ name: 'A' }],
       logos: [{ url: 'https://example.test/pub/logo.jpg', logo_type: 'primary', alt_text: null, display_order: 1 }],
@@ -132,7 +130,7 @@ describe('PartnerExporter', () => {
     expect(levels?.params[0]).toBe('galleries-project-uuid')
   })
 
-  it('ships the Featured flag and every contact person, in their order (pass 1)', async () => {
+  it('ships every contact person, in their order, and no Featured flag (pass 6: the hub draws at random)', async () => {
     const db = fakeDb(
       routes([
         [/FROM partners\s+WHERE id IN/, () => [{ ...partnerRow('caramulo', 'prt'), featured: 1 }, partnerRow('swiss', 'che')]],
@@ -149,8 +147,8 @@ describe('PartnerExporter', () => {
     await new PartnerExporter(context(db, out.dir)).export()
 
     const partners = out.read('partners.json') as Record<string, unknown>[]
-    expect(partners[0]).toMatchObject({ id: 'caramulo', featured: true, contact_persons: [] })
-    expect(partners[1]?.['featured']).toBe(false)
+    expect(partners[0]).toMatchObject({ id: 'caramulo', contact_persons: [] })
+    expect(partners[0]).not.toHaveProperty('featured')
     expect(partners[1]?.['contact_persons']).toEqual([
       { name: 'A', title: 'Director' },
       { name: 'B', email: 'b@example.test' },
