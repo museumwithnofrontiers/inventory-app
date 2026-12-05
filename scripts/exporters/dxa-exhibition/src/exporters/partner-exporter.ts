@@ -10,8 +10,9 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
-import { galleryProjectCode } from '../../../shared/site-configuration.mjs'
+import { dropPartnerContacts, partnerContacts, partnerContactsSelect } from '../../../shared/partner-columns.mjs'
+import { siteProjectId } from '../../../shared/site-configuration.mjs'
+import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
 
 interface PartnerRow {
@@ -24,6 +25,7 @@ interface PartnerRow {
   longitude: string | null
   map_zoom: number | null
   monument_item_id: string | null
+  featured: number | boolean | null
   item_count: number
 }
 
@@ -38,15 +40,14 @@ interface PartnerTranslationRow {
   contact_phone: string | null
   contact_fax: string | null
   contact_email_general: string | null
+  address_line_1: string | null
+  address_line_2: string | null
+  postal_code: string | null
   extra: unknown
 }
 
 interface PartnerExtraFields {
-  contact_person_1?: PartnerContactPerson
-  contact_person_2?: PartnerContactPerson
   urls?: PartnerUrl[]
-  /** Legacy `museums.portal_display` — 'y' drives the home page featured strip. */
-  portal_display?: string
   opening_hours?: string
   how_to_reach?: string
 }
@@ -125,13 +126,13 @@ interface OwnProjectRow {
  * schools belonging to some projects — a site whose native project owns
  * schools would otherwise list schools legacy never shows.
  *
- * The project is `exhibition.projectId`, resolved from the exhibition's own
- * `extra.thg_gallery.mwnf3_project_id` anchor, never a hardcoded project key.
- * When a site has no mwnf3 project, it is null, `project_id = NULL` is
+ * The project is `exhibition.projectId`, the `project_id` the exhibition's
+ * instance file names (shared/site-configuration.mjs `siteProjectId`), never
+ * a hardcoded project or a legacy code. When the file names none, it is null, `project_id = NULL` is
  * never true, and the branch contributes nothing.
  *
  * Two further legacy filters ride on the same query. The hardcoded `uk/Mus51` /
- * `us/Mus51` exclusion **is** reproduced here (see EXCLUDED_PARTNER_KEYS) —
+ * `us/Mus51` exclusion **is** reproduced here (see EXCLUDED_PARTNER_IDS) —
  * it is a no-op on a site that does not hold either row, and drops real
  * holders on one that does. The MWNF-371 not-live-project exclusion is not
  * reproduced and is a no-op once Mus51 is removed: with it gone, this list is
@@ -159,25 +160,36 @@ interface OwnProjectRow {
  * here — it is reproduced because it is what the sites show, even though it
  * is a no-op on a site that does not hold either row and only visibly changes
  * the count on one that does.
+ *
+ * Named by partner id, not by legacy key (pass 6): the two ids were looked up
+ * once on staging (2026-12-05), `SELECT id FROM partners WHERE
+ * backward_compatibility IN ('mwnf3:museums:Mus51:uk', 'mwnf3:museums:Mus51:us')`
+ * — the Victoria and Albert Museum (gbr) and the Cleveland Museum of Art (usa).
+ * The importer derives partner ids from the legacy row, so they hold on every
+ * import of the same legacy data.
  */
-const EXCLUDED_PARTNER_KEYS = ['mwnf3:museums:Mus51:uk', 'mwnf3:museums:Mus51:us']
+export const EXCLUDED_PARTNER_IDS = [
+  // Victoria and Albert Museum (legacy uk/Mus51)
+  '6515b7b4-bcb4-5653-a776-ebb7bb63c3cc',
+  // Cleveland Museum of Art (legacy us/Mus51)
+  'ebb386cd-acd2-5c63-af99-2adb2508017c',
+]
 
 // dxa-api lists a mwnf3 museum in every language it has a name row in, but a
 // Sharing History partner only in those whose row has a description: a page
 // with a name and nothing else is not offered. The rows themselves are kept.
-function partnerLanguages(
-  backwardCompatibility: string | null,
+// A Sharing History partner is one whose own project is a project the
+// Sharing History site is the home of (instances/sharinghistory.json's
+// `project_ids`), not one whose legacy key has Sharing History's prefix — as
+// the dxa-gallery exporter reads it (pass 3, I7).
+export function partnerLanguages(
+  sharingHistory: boolean,
   byLang: Record<string, Record<string, string | null>>
 ): string[] {
-  const sharingHistory = backwardCompatibility?.startsWith('mwnf3_sharing_history:') ?? false
   return Object.entries(byLang)
     .filter(([, fields]) => !sharingHistory || !!fields['description']?.trim())
     .map(([code]) => code)
     .sort()
-}
-
-function isMwnf3Museum(backwardCompatibility: string | null): boolean {
-  return backwardCompatibility?.toLowerCase().startsWith('mwnf3:museums:') ?? false
 }
 
 export class PartnerExporter extends BaseExporter {
@@ -199,19 +211,18 @@ export class PartnerExporter extends BaseExporter {
 
     const partners = await this.db.query<PartnerRow>(
       `SELECT p.id, p.type, p.internal_name, p.backward_compatibility,
-              p.country_id, p.latitude, p.longitude, p.map_zoom,
+              p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured,
               CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id,
               COUNT(i.id) AS item_count
        FROM partners p
        LEFT JOIN items i ON i.partner_id = p.id AND i.id IN (${itemPh})
        WHERE (i.id IS NOT NULL
               OR (p.type = 'museum' AND p.project_id = ?))
-         AND (p.backward_compatibility IS NULL
-              OR p.backward_compatibility NOT IN (${this.placeholders(EXCLUDED_PARTNER_KEYS.length)}))
+         AND p.id NOT IN (${this.placeholders(EXCLUDED_PARTNER_IDS.length)})
        GROUP BY p.id, p.type, p.internal_name, p.backward_compatibility,
-                p.country_id, p.latitude, p.longitude, p.map_zoom, p.monument_item_id
+                p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured, p.monument_item_id
        ORDER BY p.country_id, p.internal_name`,
-      [...this.memberItemIds, exhibitionProjectId, ...EXCLUDED_PARTNER_KEYS]
+      [...this.memberItemIds, exhibitionProjectId, ...EXCLUDED_PARTNER_IDS]
     )
 
     if (partners.length === 0) {
@@ -222,9 +233,9 @@ export class PartnerExporter extends BaseExporter {
 
     const partnerIds = partners.map(p => p.id)
     const partnerPh = this.placeholders(partnerIds.length)
-    // The projects an exhibition anchors (`thg_gallery.mwnf3_project_id`, site
-    // configuration in the instance files since M16 E4b), as legacy keys.
-    const exhibitionProjects = await this.exhibitionProjectKeys()
+    // The projects an exhibition site is the home of: the `project_id` its
+    // instance file names (developer configuration), by project id.
+    const exhibitionProjects = await this.exhibitionProjectIds()
     const inExhibitionProjects = (column: string) =>
       exhibitionProjects.length === 0 ? 'FALSE' : `${column} IN (${this.placeholders(exhibitionProjects.length)})`
     const langCodeMap = await this.buildLangCodeMap()
@@ -235,7 +246,8 @@ export class PartnerExporter extends BaseExporter {
         // byte-identical (also makes the "first row wins" extra-fields pick below deterministic).
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
-                ${partnerColumnsSelect('partner_translations')}
+                address_line_1, address_line_2, postal_code,
+                ${partnerContactsSelect('partner_translations')}
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -293,9 +305,8 @@ export class PartnerExporter extends BaseExporter {
       // Art institutions) the project whose collection lists it, an exhibition's
       // only when no other project lists it: a partner that lends to an
       // exhibition still belongs to its own project, as legacy's chip shows. Its tier is its level in that project's
-      // collection. `exhibition`: an exhibition's collection anchors the
-      // project (`extra.thg_gallery.mwnf3_project_id`), which is what legacy's
-      // projectSourceIsExhibition says.
+      // collection. `exhibition`: an exhibition site's instance file names the
+      // project (`project_id`), which is what legacy's projectSourceIsExhibition says.
       this.db.query<OwnProjectRow>(
         `SELECT p.id AS partner_id, proj.id AS own_project_id, proj.internal_name AS name,
                 proj.backward_compatibility,
@@ -307,7 +318,7 @@ export class PartnerExporter extends BaseExporter {
                     AND c.context_id = proj.context_id
                   ORDER BY cp.level IS NULL, cp.level
                   LIMIT 1) AS level,
-                ${inExhibitionProjects('proj.backward_compatibility')} AS exhibition
+                ${inExhibitionProjects('proj.id')} AS exhibition
          FROM partners p
          JOIN projects proj ON proj.id = COALESCE(p.project_id, (
            SELECT pp.id
@@ -316,7 +327,7 @@ export class PartnerExporter extends BaseExporter {
              JOIN projects pp ON pp.context_id = c.context_id
             WHERE cp.partner_id = p.id
               AND cp.collection_type = 'project'
-            ORDER BY ${inExhibitionProjects('pp.backward_compatibility')},
+            ORDER BY ${inExhibitionProjects('pp.id')},
                      pp.id
             LIMIT 1))
          WHERE p.id IN (${partnerPh})
@@ -324,8 +335,18 @@ export class PartnerExporter extends BaseExporter {
         [...exhibitionProjects, ...exhibitionProjects, ...partnerIds]
       ),
     ])
-    const translations = restorePartnerColumns(partnerTranslations)
+    // The partner's contacts, every one in display order (shared
+    // partnerContacts, pass 6: no legacy `contact_person_<n>` keys rebuilt).
+    const contactsMap = new Map<string, PartnerContactPerson[]>()
+    for (const row of partnerTranslations) {
+      if (!contactsMap.has(row.partner_id)) contactsMap.set(row.partner_id, partnerContacts(row as unknown as Record<string, unknown>))
+    }
+    const translations = dropPartnerContacts(partnerTranslations)
 
+    const homes = homeSiteByProject(this.context.homeSites)
+    const sharingHistoryProjects = new Set(
+      [...this.context.homeSites.byProject].filter(([, slug]) => slug === 'sharinghistory').map(([id]) => id)
+    )
     const ownProjectMap = new Map<string, PartnerOwnProject>()
     for (const row of ownProjects) {
       ownProjectMap.set(row.partner_id, {
@@ -334,6 +355,8 @@ export class PartnerExporter extends BaseExporter {
         backward_compatibility: row.backward_compatibility,
         level: row.level,
         exhibition: Number(row.exhibition) === 1,
+        // As the dxa-gallery packages (pass 3, V7): the badge's colour.
+        tone: Number(row.exhibition) === 1 ? 'exh' : projectTone(homes.get(row.own_project_id) ?? null),
       })
     }
 
@@ -358,6 +381,10 @@ export class PartnerExporter extends BaseExporter {
           phone: row.contact_phone,
           fax: row.contact_fax,
           email: row.contact_email_general,
+          // The structured address the panel edits (as the dxa-gallery packages).
+          address_line_1: row.address_line_1,
+          address_line_2: row.address_line_2,
+          postal_code: row.postal_code,
         }
         translationMap.set(row.partner_id, byLang)
       }
@@ -376,16 +403,9 @@ export class PartnerExporter extends BaseExporter {
         byLang.set(langCode, bucket)
       }
     }
-    // dxa-api names a mwnf3 museum `nvl(museumnames.name, museums.name)` in the
-    // language asked: without a name row in that language, the museum's own
-    // name (internal_name), and nothing else. Its `languages` stay the rows it
-    // has, as dxa-api's i18n does.
-    for (const partner of partners) {
-      if (!isMwnf3Museum(partner.backward_compatibility) || !partner.internal_name) continue
-      for (const bucket of byLang.values()) {
-        if (!(partner.id in bucket)) bucket[partner.id] = { name: partner.internal_name }
-      }
-    }
+    // A partner is in a language's file only where it has a translation in
+    // that language: its internal name is no display name (pass 6, no invented
+    // text), so no language file is filled from it.
     await this.writeTranslationFiles('partners', byLang)
 
     const imageMap = new Map<string, PartnerImage[]>()
@@ -468,10 +488,13 @@ export class PartnerExporter extends BaseExporter {
         item_count: itemCount,
         // Legacy `showOnPortal`. The home page shows a random subset of the
         // featured partners, so the package ships the flag and the viewer picks.
-        featured: extra?.portal_display?.toLowerCase() === 'y',
+        featured: partner.featured === true || Number(partner.featured) === 1,
         // The languages the partner's page offers, as dxa-api lists them.
-        languages: partnerLanguages(partner.backward_compatibility, translationMap.get(partner.id) ?? {}),
-        contact_persons: contactPersons(extra),
+        languages: partnerLanguages(
+          sharingHistoryProjects.has(ownProjectMap.get(partner.id)?.id ?? ''),
+          translationMap.get(partner.id) ?? {}
+        ),
+        contact_persons: contactsMap.get(partner.id) ?? [],
         additional_urls: websites.get(partner.id) ?? extra?.urls ?? [],
         images: imageMap.get(partner.id) ?? [],
         logos: logoMap.get(partner.id) ?? [],
@@ -491,17 +514,17 @@ export class PartnerExporter extends BaseExporter {
     return { file: 'partners.json', count: output.length }
   }
 
-  /** The legacy keys of the projects an exhibition anchors. */
-  private async exhibitionProjectKeys(): Promise<string[]> {
+  /** The projects an exhibition site names in its instance file (`project_id`). */
+  private async exhibitionProjectIds(): Promise<string[]> {
     const exhibitions = await this.db.query<{ id: string }>(
       `SELECT id FROM collections WHERE type = 'exhibition' ORDER BY id`
     )
-    const keys = new Set<string>()
+    const ids = new Set<string>()
     for (const { id } of exhibitions) {
-      const code = galleryProjectCode(id)
-      if (code) keys.add(`mwnf3:projects:${code}`)
+      const projectId = siteProjectId(id)
+      if (projectId) ids.add(projectId)
     }
-    return [...keys]
+    return [...ids].sort()
   }
 }
 
@@ -520,17 +543,6 @@ function parseJson<T>(raw: unknown): T | null {
   }
 }
 
-/**
- * The partner's contact persons in legacy order (person 1 first), leaving
- * out the ones it doesn't have - the way DXA's API builds `contactPerson`.
- * A list keeps that order visible once one of the two is missing, which two
- * nullable keys can't.
- */
-function contactPersons(extra: PartnerExtraFields | undefined): PartnerContactPerson[] {
-  return [extra?.contact_person_1, extra?.contact_person_2].filter(
-    (person): person is PartnerContactPerson => person != null
-  )
-}
 
 /**
  * A partner picture's copyright as legacy wrote it: the image row's column

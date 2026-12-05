@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setSiteConfiguration } from '../../../shared/site-configuration.mjs'
+import { setSiteConfiguration, setSiteProjects } from '../../../shared/site-configuration.mjs'
 
-afterEach(() => setSiteConfiguration(null))
+afterEach(() => {
+  setSiteConfiguration(null)
+  setSiteProjects(null)
+})
 
 import { ManifestExporter } from '../../src/exporters/manifest-exporter.js'
 import type { ExportContext } from '../../src/core/types.js'
@@ -17,13 +20,9 @@ function contextWith(rows: Record<string, unknown[]>, siteKey = 'water-in-islam'
   const query = vi.fn(async (sql: string) => {
     // collectProjectIds' member-item project lookup.
     if (sql.includes('FROM items')) return rows.memberProjects ?? []
-    // homeSitesByProject's lookup of each site collection's own project.
-    if (sql.includes('FROM collections c')) return rows.siteProjects ?? []
-    // The projects-section title lookup (buildProjectsSection) and the
-    // exhibition-name lookup (the top-level `rows` query) both touch
-    // collection_translations, but only the former JOINs it from `projects
-    // p` — check it first.
-    if (sql.includes('JOIN collection_translations')) return rows.projectTitles ?? []
+    // The projects' own names (pass 6: project_translations, never the
+    // collection sharing the project's legacy key).
+    if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
     if (sql.includes('FROM collection_translations')) return rows.translations
     if (sql.includes('FROM projects')) return rows.projects ?? []
     if (sql.includes('FROM languages')) return rows.languages
@@ -192,6 +191,7 @@ describe('ManifestExporter', () => {
         related_database_url: null,
         artistic_introduction_url: null,
         home_site: null,
+        tone: 'galleries',
       },
       'isl-uuid': {
         name: {},
@@ -200,6 +200,7 @@ describe('ManifestExporter', () => {
         related_database_url: null,
         artistic_introduction_url: null,
         home_site: null,
+        tone: 'galleries',
       },
     })
   })
@@ -222,8 +223,8 @@ describe('ManifestExporter', () => {
         artistic_introduction_url: null,
       })),
     })
-    // The site's project is its gallery's mwnf3 project, site configuration (M16 E4b).
-    setSiteConfiguration(new Map([['colours-collection', { extra: { thg_gallery: { mwnf3_project_id: 'EXHCOLOUR' } } }]]))
+    // The site's project is its instance file's project_id (pass 6), not its anchor's legacy code.
+    setSiteProjects(new Map([['colours-collection', 'exhcolour-uuid']]))
     context.homeSites = {
       byProject: new Map([['isl-uuid', 'islamicart']]),
       bySiteCollection: new Map([['colours-collection', 'the-use-of-colours-in-art']]),
@@ -238,10 +239,14 @@ describe('ManifestExporter', () => {
 
     await exporter.export()
 
-    const manifest = written[0] as { projects: Record<string, { home_site: string | null }> }
+    const manifest = written[0] as { projects: Record<string, { home_site: string | null; tone: string | null }> }
     expect(manifest.projects['isl-uuid']!.home_site).toBe('islamicart')
     expect(manifest.projects['exhcolour-uuid']!.home_site).toBe('the-use-of-colours-in-art')
     expect(manifest.projects['galleries-uuid']!.home_site).toBeNull()
+    // The project's colour, as the dxa-gallery packages ship it.
+    expect(manifest.projects['isl-uuid']!.tone).toBe('isl')
+    expect(manifest.projects['exhcolour-uuid']!.tone).toBe('exh')
+    expect(manifest.projects['galleries-uuid']!.tone).toBe('galleries')
   })
 
   // Epic #1727 phase 2 follow-up: manifest.exhibition carried only the legacy

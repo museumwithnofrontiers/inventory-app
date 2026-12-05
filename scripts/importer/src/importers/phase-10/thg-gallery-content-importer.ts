@@ -711,9 +711,9 @@ export class ThgGalleryContentImporter extends BaseImporter implements SiteConfi
           continue;
         }
 
-        await this.importRelatedContentBaseRows(collectionId, content, result);
-
         const translations = translationsByContentId.get(content.related_content_id) ?? [];
+
+        await this.importRelatedContentBaseRows(collectionId, content, translations, result);
         for (const i18n of translations) {
           await this.importRelatedContentTranslationRows(collectionId, content, i18n, result);
         }
@@ -1151,13 +1151,32 @@ export class ThgGalleryContentImporter extends BaseImporter implements SiteConfi
     }
   }
 
+  /**
+   * The base row's link and document, as language-less media. A base row whose
+   * entry also has a translation carrying the same kind of media is left out:
+   * legacy (dxa-api RelatedContent) showed the translation in the requested
+   * language and the base row only when there was none, and in legacy's data
+   * every such base row is the English translation's own text again (the 12
+   * of galleries 47 and 52: same link, same document, the same English text
+   * up to markup). Writing both would list the entry twice. A base row with no
+   * translation stays, language-less.
+   */
   private async importRelatedContentBaseRows(
     collectionId: string,
     content: LegacyExhibitionRelatedContent,
+    translations: LegacyExhibitionRelatedContentI18n[],
     result: ImportResult
   ): Promise<void> {
+    const translated = (field: 'link' | 'uploaded_document') =>
+      translations.some(
+        (translation) => trimToNull(translation.language_id) && trimToNull(translation[field])
+      );
+
     const link = trimToNull(content.link);
-    if (link) {
+    if (link && translated('link')) {
+      result.skipped++;
+      this.showSkipped();
+    } else if (link) {
       await this.writeRelatedContentMedia({
         collectionId,
         relatedContentId: content.related_content_id,
@@ -1176,7 +1195,10 @@ export class ThgGalleryContentImporter extends BaseImporter implements SiteConfi
     }
 
     const uploadedDocument = trimToNull(content.uploaded_document);
-    if (uploadedDocument) {
+    if (uploadedDocument && translated('uploaded_document')) {
+      result.skipped++;
+      this.showSkipped();
+    } else if (uploadedDocument) {
       await this.writeRelatedContentMedia({
         collectionId,
         relatedContentId: content.related_content_id,

@@ -20,6 +20,7 @@ describe('ItemExporter — related items outside the exhibition', () => {
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'water_in_islam',
     host: 'https://water-in-islam.museumwnf.org',
     mwnf3ProjectId: 'EXHWATER',
@@ -72,6 +73,13 @@ describe('ItemExporter — related items outside the exhibition', () => {
           return [
             { id: 'eng', backward_compatibility: 'en' },
             { id: 'fra', backward_compatibility: 'fr' },
+          ]
+        }
+        // The related items' English names, which order them (pass 6).
+        if (sql.includes("it.language_id = 'eng'")) {
+          return [
+            { item_id: 'item-b', name: 'Arch' },
+            { item_id: 'item-out', name: 'Column capital' },
           ]
         }
         if (sql.includes('AS own')) {
@@ -142,13 +150,15 @@ describe('ItemExporter — related items outside the exhibition', () => {
     expect(member).not.toHaveProperty('image')
   })
 
-  it('types each related item and orders them by their legacy key', async () => {
+  // Pass 6 (the galleries' rule M3): by English name, then id, an unnamed item
+  // last; never by the related item's legacy key.
+  it('types each related item and orders them by name', async () => {
     await new ItemExporter(context(stubDb())).export()
 
     expect(related().map(entry => [entry.id, entry.type])).toEqual([
       ['item-b', 'monument'],
-      ['item-out2', 'object'],
       ['item-out', 'object'],
+      ['item-out2', 'object'],
     ])
   })
 })

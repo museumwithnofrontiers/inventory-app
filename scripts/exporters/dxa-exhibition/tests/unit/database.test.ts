@@ -1,35 +1,13 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { Database, coverPictureItemId, legacyProjectKey } from '../../src/core/database.js'
-
-/**
- * An exhibition's members are almost all borrowed from other databases — 147 of
- * this one's 171 — so the source project shown on each item sheet is per-item
- * data, resolved from the project's backward_compatibility key. The two
- * keyspaces differ in shape and case.
- */
-describe('legacyProjectKey', () => {
-  it('reads mwnf3 project codes', () => {
-    expect(legacyProjectKey('mwnf3:projects:EXHCOLOUR')).toBe('EXHCOLOUR')
-    expect(legacyProjectKey('mwnf3:projects:EPM')).toBe('EPM')
-    expect(legacyProjectKey('mwnf3:projects:ISL')).toBe('ISL')
-    expect(legacyProjectKey('mwnf3:projects:BAR')).toBe('BAR')
-    expect(legacyProjectKey('mwnf3:projects:DCA')).toBe('DCA')
-    expect(legacyProjectKey('mwnf3:projects:GALLERIES')).toBe('GALLERIES')
-    expect(legacyProjectKey('mwnf3:projects:DGA')).toBe('DGA')
-  })
-
-  it('reads Sharing History project keys, which are lowercase by convention', () => {
-    expect(legacyProjectKey('mwnf3_sharing_history:sh_projects:awe')).toBe('awe')
-  })
-
-  it('returns null when there is no project', () => {
-    expect(legacyProjectKey(null)).toBeNull()
-    expect(legacyProjectKey('')).toBeNull()
-  })
-})
+import { setSiteProjects } from '../../../shared/site-configuration.mjs'
+import { Database } from '../../src/core/database.js'
 
 describe('Database.resolveExhibition', () => {
+  // The exhibition's own project is its instance file's `project_id` (pass 6).
+  beforeEach(() => setSiteProjects(new Map([['exhibition-uuid', 'project-exhcolour-uuid']])))
+  afterEach(() => setSiteProjects(null))
+
   const exhibitionRow = {
     id: 'exhibition-uuid',
     backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
@@ -65,12 +43,10 @@ describe('Database.resolveExhibition', () => {
     const querySpy = vi
       .spyOn(db, 'query')
       .mockResolvedValueOnce([exhibitionRow])
-      // loadExhibitionTranslationExtras — runs before the project lookup
+      // loadExhibitionTranslationExtras
       .mockResolvedValueOnce([
         { language_id: 'eng', extra: { thg_gallery: { featured: 'A', status: 'A' } } },
       ])
-      // resolveProjectId
-      .mockResolvedValueOnce([{ id: 'project-exhcolour-uuid' }])
 
     const exhibition = await db.resolveExhibition('exhibition-uuid')
 
@@ -81,10 +57,10 @@ describe('Database.resolveExhibition', () => {
     expect(exhibition.mwnf3ProjectId).toBe('EXHCOLOUR')
     expect(exhibition.chrome.featured).toBe('A')
 
-    // The legacy code is turned into the inventory project UUID here, so the
-    // MWNF-384 partner branch compares ids rather than a hardcoded code.
+    // The project is the instance file's project_id: no lookup by the legacy
+    // code, so the row and the translations are the only queries.
     expect(exhibition.projectId).toBe('project-exhcolour-uuid')
-    expect(querySpy.mock.calls[2]?.[1]).toEqual(['mwnf3:projects:EXHCOLOUR'])
+    expect(querySpy).toHaveBeenCalledTimes(2)
   })
 
   /**
@@ -121,7 +97,8 @@ describe('Database.resolveExhibition', () => {
     expect(exhibition.chrome.featured).toBe('A')
   })
 
-  it('leaves projectId null when the project was never imported', async () => {
+  it('leaves projectId null when the instance file names no project', async () => {
+    setSiteProjects(new Map())
     const db = new Database()
     vi.spyOn(db, 'query')
       .mockResolvedValueOnce([exhibitionRow])
@@ -186,39 +163,6 @@ describe('Database.resolveExhibition', () => {
   })
 })
 
-/**
- * Theme covers come from `extra.thg_theme.cover_picture`, which the importer
- * resolved to an item UUID at import time (gap E4). Six of this exhibition's
- * fifteen themes have no cover at all, so the absent case is the common one.
- */
-describe('coverPictureItemId', () => {
-  it('reads the resolved item id the importer stored', () => {
-    expect(
-      coverPictureItemId({
-        thg_theme: {
-          cover_picture: {
-            item_id: 'picture-uuid',
-            backward_compatibility: 'mwnf3:objects_pictures:DCA:tr:Mus31:10:1',
-          },
-        },
-      })
-    ).toBe('picture-uuid')
-  })
-
-  it('accepts the JSON-string form a driver may hand back', () => {
-    expect(coverPictureItemId('{"thg_theme":{"cover_picture":{"item_id":"picture-uuid"}}}')).toBe(
-      'picture-uuid'
-    )
-  })
-
-  it('returns null for a theme with no cover, and for unparseable extra', () => {
-    expect(coverPictureItemId(null)).toBeNull()
-    expect(coverPictureItemId({})).toBeNull()
-    expect(coverPictureItemId({ thg_theme: {} })).toBeNull()
-    expect(coverPictureItemId('not json')).toBeNull()
-  })
-})
-
 describe('Database.resolveThemes', () => {
   /**
    * The tree is two levels and both are `type = 'theme'`: a top-level theme's
@@ -243,7 +187,7 @@ describe('Database.resolveThemes', () => {
         backward_compatibility: 'mwnf3_thematic_gallery:theme:47:12',
         display_order: 1,
         parent_id: 'theme-11',
-        extra: { thg_theme: { cover_picture: { item_id: 'cover-uuid' } } },
+        cover_item_id: 'cover-uuid',
       },
     ])
 
@@ -292,20 +236,12 @@ describe('Database.resolveThemes', () => {
 })
 
 describe('Database.resolveItemProjects', () => {
-  it('maps each member item to its own project key and context', async () => {
+  it('maps each member item to its own project name and context, never a legacy code', async () => {
     const db = new Database()
-    vi.spyOn(db, 'query').mockResolvedValue([
-      {
-        id: 'p-exh',
-        backward_compatibility: 'mwnf3:projects:EXHCOLOUR',
-        context_id: 'ctx-exh',
-      },
-      { id: 'p-epm', backward_compatibility: 'mwnf3:projects:EPM', context_id: 'ctx-epm' },
-      {
-        id: 'p-awe',
-        backward_compatibility: 'mwnf3_sharing_history:sh_projects:awe',
-        context_id: 'ctx-awe',
-      },
+    const querySpy = vi.spyOn(db, 'query').mockResolvedValue([
+      { id: 'p-exh', internal_name: 'The Use of Colours in Art', context_id: 'ctx-exh' },
+      { id: 'p-epm', internal_name: 'Explore Islamic Art Collections', context_id: 'ctx-epm' },
+      { id: 'p-awe', internal_name: 'Sharing History', context_id: 'ctx-awe' },
     ])
 
     const { projectKeys, ownContextIds } = await db.resolveItemProjects([
@@ -317,9 +253,10 @@ describe('Database.resolveItemProjects', () => {
       { item_id: 'item-3', project_id: null },
     ])
 
-    expect(projectKeys.get('item-0')).toBe('EXHCOLOUR')
-    expect(projectKeys.get('item-1')).toBe('EPM')
-    expect(projectKeys.get('item-2')).toBe('awe')
+    expect(projectKeys.get('item-0')).toBe('The Use of Colours in Art')
+    expect(projectKeys.get('item-1')).toBe('Explore Islamic Art Collections')
+    expect(projectKeys.get('item-2')).toBe('Sharing History')
+    expect(querySpy.mock.calls[0]?.[0]).not.toContain('backward_compatibility')
     expect(projectKeys.has('item-3')).toBe(false)
     expect(ownContextIds.get('item-0')).toBe('ctx-exh')
     expect(ownContextIds.get('item-1')).toBe('ctx-epm')

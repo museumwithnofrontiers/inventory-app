@@ -1,5 +1,5 @@
 import mysql from 'mysql2/promise'
-import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import { restoreSiteTranslations, siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import type {
   Exhibition,
   ExhibitionAnchor,
@@ -14,6 +14,7 @@ interface CollectionRow {
   backward_compatibility: string
   type: string
   draft?: number | boolean | null
+  context_id?: string | null
   extra: unknown
 }
 
@@ -24,7 +25,7 @@ interface MemberRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
+  internal_name: string | null
   context_id: string | null
 }
 
@@ -36,7 +37,6 @@ interface ThemeRow {
   parent_id: string | null
   cover_item_id?: string | null
   draft?: number | boolean | null
-  extra: unknown
 }
 
 export class Database {
@@ -80,7 +80,7 @@ export class Database {
    */
   async resolveExhibition(collectionId: string): Promise<Exhibition> {
     const rows = await this.query<CollectionRow>(
-      `SELECT id, backward_compatibility, type, draft, extra
+      `SELECT id, backward_compatibility, type, draft, context_id, extra
        FROM collections
        WHERE id = ?`,
       [collectionId]
@@ -119,33 +119,17 @@ export class Database {
     return {
       id: row.id,
       backwardCompatibility: row.backward_compatibility,
+      contextId: row.context_id ?? null,
       slug: anchor.slug ?? null,
       host: anchor.host ?? null,
       mwnf3ProjectId,
-      projectId: await this.resolveProjectId(mwnf3ProjectId),
+      // The exhibition's own project: `project_id` in its instance file
+      // (developer configuration), not the anchor's legacy project code.
+      projectId: siteProjectId(row.id),
       anchor,
       chrome,
       i18n,
     }
-  }
-
-  /**
-   * Inventory UUID of an mwnf3 project, by its legacy code.
-   *
-   * The code comes from the exhibition's own anchor, never a hardcoded string:
-   * this turns it into the id `partners.project_id` and `items.project_id`
-   * actually store. Null (never an error) when the code is absent or the
-   * project was not imported — callers degrade to "that branch contributes
-   * nothing", which is the right answer.
-   */
-  private async resolveProjectId(mwnf3ProjectId: string | null): Promise<string | null> {
-    if (!mwnf3ProjectId) return null
-
-    const rows = await this.query<{ id: string }>(
-      `SELECT id FROM projects WHERE backward_compatibility = ?`,
-      [`mwnf3:projects:${mwnf3ProjectId}`]
-    )
-    return rows[0]?.id ?? null
   }
 
   /**
@@ -206,7 +190,7 @@ export class Database {
   async resolveThemes(collectionId: string): Promise<Theme[]> {
     const rows = await this.query<ThemeRow>(
       `SELECT c.id, c.internal_name, c.backward_compatibility, c.display_order,
-              c.parent_id, c.cover_item_id, c.extra, c.draft
+              c.parent_id, c.cover_item_id, c.draft
        FROM collections c
        WHERE c.type = 'theme'
          AND (c.parent_id = ?
@@ -229,7 +213,7 @@ export class Database {
         internalName: row.internal_name,
         displayOrder: row.display_order ?? 0,
         parentId: row.parent_id,
-        coverPictureItemId: row.cover_item_id ?? coverPictureItemId(row.extra),
+        coverPictureItemId: row.cover_item_id ?? null,
       }))
   }
 
@@ -258,7 +242,7 @@ export class Database {
   }
 
   /**
-   * Per-item project key and own-project context, for the member items.
+   * Per-item project name (for the run's log) and own-project context, for the member items.
    *
    * An exhibition mixes its own records with BORROWED ones in whatever
    * proportion its curator chose, and the proportion is not a property of the
@@ -279,7 +263,7 @@ export class Database {
 
     const placeholders = projectIds.map(() => '?').join(', ')
     const projects = await this.query<ProjectRow>(
-      `SELECT id, backward_compatibility, context_id
+      `SELECT id, internal_name, context_id
        FROM projects
        WHERE id IN (${placeholders})`,
       projectIds
@@ -288,8 +272,8 @@ export class Database {
     const keyByProject = new Map<string, string>()
     const contextByProject = new Map<string, string>()
     for (const project of projects) {
-      const key = legacyProjectKey(project.backward_compatibility)
-      if (key) keyByProject.set(project.id, key)
+      // Named in the run's log by the project's own name, not a legacy code.
+      if (project.internal_name) keyByProject.set(project.id, project.internal_name)
       if (project.context_id) contextByProject.set(project.id, project.context_id)
     }
 
@@ -303,31 +287,6 @@ export class Database {
 
     return { projectKeys, ownContextIds }
   }
-}
-
-/**
- * The legacy project code from a project's backward_compatibility key —
- * `mwnf3:projects:EPM` → `EPM`, `mwnf3_sharing_history:sh_projects:awe` → `awe`
- * (the SH keyspace is lowercase by importer convention). This is the code the
- * legacy item sheet prints as the "source database" and the one a future link
- * resolver will pair with the item's backward_compatibility.
- */
-export function legacyProjectKey(backwardCompatibility: string | null): string | null {
-  if (!backwardCompatibility) return null
-  const segments = backwardCompatibility.split(':')
-  const last = segments[segments.length - 1]
-  return last && last.length > 0 ? last : null
-}
-
-/**
- * `extra.thg_theme.cover_picture` (legacy `theme_cover_image`, gap E4), for a
- * theme M16 E3 left in `extra`; the others have `cover_item_id`. The
- * importer resolves the legacy composite key to an item UUID at import time and
- * stores both, so the exporter reads the id and never re-parses the key.
- */
-export function coverPictureItemId(raw: unknown): string | null {
-  const parsed = parseJson<{ thg_theme?: { cover_picture?: { item_id?: string } } }>(raw)
-  return parsed?.thg_theme?.cover_picture?.item_id ?? null
 }
 
 /**
