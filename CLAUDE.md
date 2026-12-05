@@ -137,6 +137,21 @@ Any model storing an attached image must:
 
 Never hardcode lists of image models — always use the registry.
 
+## Inventory Principles (Critical)
+
+Read docs/understanding/inventory-principles.md before you propose any model, panel, importer, exporter or site change, and apply it.
+- The Inventory is global and curatorial. A value, setting or rule that matters to one site or one site family goes in that site (its instance file or its own config, with Inventory ids if needed), never in a column, flag or model. Only a concern most sites share may reach the model, and existing structures come first: the collection tree, translation fields, tags, contributors, collection partners, item links, picture children.
+- Special products (the Galleries hub, the global Search) never drive a model or panel change.
+- Featured items or partners are a random pick in the site. A timeline belongs to a collection; the site config names which collections' timelines it shows.
+- Site structure is a tree of collections and child collections with ordered items, never a family-specific placement table or record type.
+- Every item carries its main picture directly, and every picture, the main one included, is also a child Item of type `picture`.
+- The importer puts legacy data where it best fits and never stores unrelated data in a field. `extra` is for rare data. Data that is not rare and has no home gets an assessment for a field or model for the whole Inventory.
+- The importer and exporters never invent data. A missing translation falls back at runtime, for the whole record.
+- Legacy interface labels are imported where they existed: viewer-i18n if global, the site's own translations otherwise, only in the languages the legacy site offered.
+- `backward_compatibility` stays in the data packages for comparison, but no exporter, viewer or site logic may read it. Old addresses are a frozen redirect list in each site.
+- "Keep legacy for now" is never a valid design option: the goal is sites that run on the Inventory alone.
+- `comics-library` and `pilot-stations-of-the-levant` are test instances; leave them out of legacy and readiness work. `comics-library` is always ignored, and its pictures never go online.
+
 ## Model: what goes in `extra` (ADR 006)
 
 See docs/adr/006-what-goes-in-extra.md.
