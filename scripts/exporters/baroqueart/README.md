@@ -104,8 +104,9 @@ Other scoping rules, all on inventory concepts:
   keys the site reads (`detail_justification` → `justification`,
   `intro_text`) whatever the record's legacy key;
 - an item's `short_description` is the text's Short description field, or
-  else the Explore Islamic Art Collections context's row, where the importer
-  filed Baroque Art's short texts.
+  else the row of the context the instance file names
+  (`short_description_context_id`), where the importer filed Baroque Art's
+  short texts until the re-import.
 
 ### Site fields
 
@@ -145,13 +146,16 @@ Two more ready parts:
 A mini-site's package (`--minisite`) gets its own ready fields from `MinisiteFieldsExporter` (`src/minisite/fields-exporter.ts`), the last step there:
 
 - `items[].export_filename` and `items[].show_country`, as above;
-- each collection text's `intro_text`, `intro_header` and `exhibition_credits` under their own names (read from the text's `extra`; no column holds `intro_header` or `exhibition_credits` yet), and `title_placeholder: true` for the importer's placeholder titles ("Theme 5", "Artintro Page 15");
+- each collection text's `intro_text`, `intro_header` and `exhibition_credits` under their own names, and `title_placeholder: true` for the importer's placeholder titles ("Theme 5", "Artintro Page 15"). The text's `extra` is not shipped: what is left in it is the instance file's legacy settings (`legacy_exhibition`), which no site reads;
 - `manifest.site.parent.url`, the parent site's address, and `manifest.site.curators`, `[{ partner_id, url }]`: the instance file's partners, each with its partner page on the parent site. Both come from `../instances/` through `../shared/sites.mjs`.
 
 Every record keeps its `backward_compatibility` for comparison; no site logic reads it. Collections, partners and countries ship it as `null`.
 
-Still legacy-coded, until pass 2 moves the data: that last fallback finds the
-Explore Islamic Art Collections context by its legacy code.
+No legacy key is read. `manifest.site.languages` are the languages the site
+offers its interface in, from the instance file's `languages` (legacy offered
+English only; Reformation English and Italian). The main site's
+`manifest.site.record_languages` lists the languages its records are written
+in, which the Database search offers, as legacy's search-language list did.
 
 ## Configure
 

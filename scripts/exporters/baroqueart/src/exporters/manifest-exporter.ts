@@ -40,8 +40,11 @@ export interface ProjectEntry {
  *
  * `languages` lists every language in the database, as it always has. `site`
  * is what the website's `dataset.config.js` needs at boot: the languages the
- * exported items actually carry a translation in, in switcher order, each
- * with its native label, and the name of the primary project per language.
+ * site offers its interface in (its instance file's `languages`), in switcher
+ * order, each with its native label; the languages its records are written
+ * in (`record_languages`, which the Database search offers, as legacy's
+ * search-language list did); and the name of the primary project per
+ * language.
  */
 export class ManifestExporter extends BaseExporter {
   getName(): string {
@@ -70,7 +73,8 @@ export class ManifestExporter extends BaseExporter {
         ? await this.minisite(this.context.scope)
         : {
             key: 'baroqueart',
-            languages: await this.siteLanguages(),
+            languages: await this.languageLabels(this.context.siteLanguages),
+            record_languages: await this.recordLanguages(),
             names: await this.siteNames(),
           },
       languages: langRows.map(r => r.code),
@@ -88,13 +92,34 @@ export class ManifestExporter extends BaseExporter {
   }
 
   /**
+   * The languages `ids` (ISO 639-3) with their labels, as the switcher shows
+   * them: the code and the language's own name for itself, the code in
+   * capitals where the table has none; alphabetical by code. An id the
+   * database doesn't have is dropped.
+   */
+  private async languageLabels(ids: string[]): Promise<{ code: string; label: string }[]> {
+    if (ids.length === 0) return []
+    const rows = await this.db.query<LanguageNameRow & { code: string }>(
+      `SELECT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name
+       FROM languages l
+       LEFT JOIN language_translations lt
+         ON lt.language_id = l.id AND lt.display_language_id = l.id
+       WHERE l.id IN (${this.placeholders(ids.length)}) AND ${isoLanguageSql('l.id')} IS NOT NULL`,
+      ids
+    )
+    return rows
+      .map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() }))
+      .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+  }
+
+  /**
    * The languages at least one exported item is translated in, as the
    * switcher shows them: the code and the language's own name for itself
    * (`language_translations` where the display language is the language), the
    * code in capitals where the table has none. Alphabetical by code, which is
    * the order these websites have always used.
    */
-  private async siteLanguages(): Promise<{ code: string; label: string }[]> {
+  private async recordLanguages(): Promise<{ code: string; label: string }[]> {
     const ph = this.placeholders(this.projectIds.length)
     const rows = await this.db.query<LanguageNameRow & { code: string }>(
       `SELECT DISTINCT l.id AS language_id, ${isoLanguageSql('l.id')} AS code, lt.name
@@ -113,9 +138,9 @@ export class ManifestExporter extends BaseExporter {
   }
 
   /**
-   * A mini-site's `site`: its key, the languages its collection has a title in
-   * (legacy's exhibition switcher offered exactly those), its name per
-   * language, the collection it is, its legacy address, and the site that
+   * A mini-site's `site`: its key, the languages it offers its interface in
+   * (its instance file's `languages`), its name per language (its collection's
+   * titles), the collection it is, its legacy address, and the site that
    * carried it on legacy, named.
    */
   private async minisite(scope: ExportScope): Promise<{
@@ -138,7 +163,7 @@ export class ManifestExporter extends BaseExporter {
     const titled = rows.filter(row => row.title?.trim())
     return {
       key: scope.key,
-      languages: titled.map(row => ({ code: row.code, label: row.name || row.code.toUpperCase() })),
+      languages: await this.languageLabels(this.context.siteLanguages),
       names: Object.fromEntries(titled.map(row => [row.code, row.title as string])),
       root_collection_id: scope.rootCollectionId,
       parent: { key: scope.parentKey, names: await this.siteNames() },
@@ -178,7 +203,9 @@ export class ManifestExporter extends BaseExporter {
    * `projects` (nullable, populated at import time — epic #1727 phase 1,
    * #1753/#1756).
    */
-  protected async buildProjectsSection(projectIds: string[]): Promise<Record<string, ProjectEntry>> {
+  protected async buildProjectsSection(
+    projectIds: string[]
+  ): Promise<Record<string, ProjectEntry>> {
     if (projectIds.length === 0) return {}
     const ph = this.placeholders(projectIds.length)
     const langCodeMap = await this.buildLangCodeMap()

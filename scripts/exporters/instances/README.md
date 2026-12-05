@@ -110,6 +110,16 @@ specification doc. It is prose for humans, read by nothing at export time.
   `islamicart` exporter reads in place of legacy keys (see
   [`../islamicart/README.md`](../islamicart/README.md)). The other readers of
   a standalone file ignore them.
+- `languages`, `short_description_context_id` — `baroqueart.json` and its
+  mini-site files: `languages` (every Baroque file, required) lists the
+  languages the site offers its interface in, as ISO 639-3 ids, from legacy's
+  own list (`Extras::getglobalLanguages` and each exhibition's `$LNGLIST`:
+  English, plus Italian on Reformation). `short_description_context_id`
+  (`baroqueart.json` only, optional) names the context whose item texts give
+  a record its short description where its own text has none, until the
+  re-import moves every `description2` to the own text's
+  `short_description`. The `baroqueart` exporter reads both in place of a
+  legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
 - `item_scope` — `kind: "standalone"` only, optional, never with
   `project_ids`: the items of a site that is a collection tree (Explore,
   Travels), for the shared rule below. `root_purpose` is the purpose of the

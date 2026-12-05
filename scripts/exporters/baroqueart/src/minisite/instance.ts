@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { resolve } from 'path'
+import { parseLanguages } from '../core/site-instance.js'
 
 /**
  * A mini-site instance: one of the sites a standalone virtual museum carried
@@ -18,10 +19,21 @@ export interface MinisiteInstance {
   collectionId: string
   partnerIds: string[]
   packageName: string
+  /** The languages the mini-site offers its interface in (ISO 639-3 ids), a setting of the site (legacy's `$LNGLIST`). */
+  languages: string[]
 }
 
 const KNOWN_FIELDS = new Set([
-  'kind', 'slug', 'name', 'exporter', 'parent', 'collection_id', 'partner_ids', 'package_name', 'legacy_url',
+  'kind',
+  'slug',
+  'name',
+  'exporter',
+  'parent',
+  'collection_id',
+  'partner_ids',
+  'package_name',
+  'legacy_url',
+  'languages',
   'collections',
 ])
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -37,7 +49,10 @@ function resolveInstancePath(ref: string): string {
 }
 
 /** Every mini-site the site `parent` carried on legacy, from scripts/exporters/instances/. */
-export function loadMinisiteInstances(parent: string, dir = resolve(process.cwd(), '..', 'instances')): MinisiteInstance[] {
+export function loadMinisiteInstances(
+  parent: string,
+  dir = resolve(process.cwd(), '..', 'instances')
+): MinisiteInstance[] {
   if (!existsSync(dir)) return []
   return readdirSync(dir)
     .filter(file => file.endsWith('.json'))
@@ -60,8 +75,10 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
     throw new Error(`Invalid JSON in instance file ${path}: ${message}`, { cause: err })
   }
   const errors: string[] = []
-  for (const key of Object.keys(data)) if (!KNOWN_FIELDS.has(key)) errors.push(`unknown field "${key}"`)
-  if (data['kind'] !== 'minisite') errors.push(`"kind" must be "minisite" (got ${JSON.stringify(data['kind'])})`)
+  for (const key of Object.keys(data))
+    if (!KNOWN_FIELDS.has(key)) errors.push(`unknown field "${key}"`)
+  if (data['kind'] !== 'minisite')
+    errors.push(`"kind" must be "minisite" (got ${JSON.stringify(data['kind'])})`)
   const str = (key: string): string => {
     const value = data[key]
     if (typeof value !== 'string' || value.trim() === '') {
@@ -76,14 +93,23 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
   const parent = str('parent')
   const collectionId = str('collection_id')
   const packageName = str('package_name')
-  if (slug && !SLUG_PATTERN.test(slug)) errors.push(`"slug" ${JSON.stringify(slug)} is not kebab-case`)
-  if (collectionId && !UUID_PATTERN.test(collectionId)) errors.push(`"collection_id" ${JSON.stringify(collectionId)} is not a UUID`)
-  if (packageName && !PACKAGE_NAME_PATTERN.test(packageName)) errors.push(`"package_name" ${JSON.stringify(packageName)} must be @museumwnf/<name>-data`)
+  if (slug && !SLUG_PATTERN.test(slug))
+    errors.push(`"slug" ${JSON.stringify(slug)} is not kebab-case`)
+  if (collectionId && !UUID_PATTERN.test(collectionId))
+    errors.push(`"collection_id" ${JSON.stringify(collectionId)} is not a UUID`)
+  if (packageName && !PACKAGE_NAME_PATTERN.test(packageName))
+    errors.push(`"package_name" ${JSON.stringify(packageName)} must be @museumwnf/<name>-data`)
   const partnerIds = data['partner_ids'] ?? []
-  if (!Array.isArray(partnerIds) || partnerIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+  if (
+    !Array.isArray(partnerIds) ||
+    partnerIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))
+  ) {
     errors.push('"partner_ids" must be a list of partner UUIDs')
   }
-  if (errors.length > 0) throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
+  const languages = parseLanguages(data['languages'])
+  if (typeof languages === 'string') errors.push(languages)
+  if (errors.length > 0)
+    throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
   return {
     kind: 'minisite',
     slug,
@@ -93,5 +119,6 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
     collectionId,
     partnerIds: partnerIds as string[],
     packageName,
+    languages: languages as string[],
   }
 }

@@ -7,6 +7,7 @@
   "collection_id": "504a47df-11ce-5a98-8680-243fd198e8df",
   "partner_ids": [],
   "package_name": "@museumwnf/baroqueart-enlightenment-data",
+  "languages": ["eng"],
   "legacy_url": "https://baroqueart.museumwnf.org/exhibitions/BAR/enlightenment/",
   "collections": {
     "504a47df-11ce-5a98-8680-243fd198e8df": {

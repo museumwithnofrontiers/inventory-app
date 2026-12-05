@@ -47,6 +47,7 @@ import {
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
 import { loadSiteInstance } from '../core/site-instance.js'
+import { readinessReport } from '../core/readiness.js'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
@@ -64,11 +65,7 @@ program
   .allowExcessArguments(false)
   .option('--force', 'Overwrite output directory if it already exists', false)
   .option('--output-dir <path>', 'Base output directory (relative to cwd or absolute)', 'output')
-  .option(
-    '--base-url <url>',
-    'Base URL for media files',
-    process.env['BASE_URL'] ?? './images'
-  )
+  .option('--base-url <url>', 'Base URL for media files', process.env['BASE_URL'] ?? './images')
   .option(
     '--publish',
     'Stage the package, with a new version, into the data-packages checkout for its release workflow to publish',
@@ -149,7 +146,8 @@ program
         logger,
         author: process.env['PACKAGE_AUTHOR'],
         license: process.env['PACKAGE_LICENSE'],
-        registry: options.npmRegistry || process.env['NPM_REGISTRY'] || 'https://registry.npmjs.org',
+        registry:
+          options.npmRegistry || process.env['NPM_REGISTRY'] || 'https://registry.npmjs.org',
       })
 
       // Preflight for --publish: refuse a relative image base URL or a
@@ -176,8 +174,12 @@ program
         // The site's projects (instance file), their contexts and the
         // collection that represents the primary project — inventory ids only.
         logger.info(`Resolving the site scope for: ${site.projectIds.join(', ')}`)
-        const { projectIds, contextIds, rootCollectionId } = await db.resolveSiteScope(site.projectIds)
-        console.log(chalk.green(`  ✓ ${projectIds.length} project(s), root collection ${rootCollectionId}`))
+        const { projectIds, contextIds, rootCollectionId } = await db.resolveSiteScope(
+          site.projectIds
+        )
+        console.log(
+          chalk.green(`  ✓ ${projectIds.length} project(s), root collection ${rootCollectionId}`)
+        )
         console.log('')
 
         const context: ExportContext = {
@@ -187,6 +189,8 @@ program
           contextIds,
           rootCollectionId,
           siteName: site.name,
+          siteLanguages: site.languages,
+          shortDescriptionContextId: site.shortDescriptionContextId,
           baseUrl: options.baseUrl,
           logger,
         }
@@ -227,6 +231,15 @@ program
           results.push({ name: 'DraftGuard', file: '', count: 0, error: message })
         }
 
+        // M6: what the package leaves out because the data doesn't place it.
+        const readiness = await readinessReport((sql, params) => db.query(sql, params), projectIds)
+        console.log('')
+        console.log(chalk.bold('Readiness'))
+        for (const line of readiness) {
+          const text = `  ${line.count} ${line.label}`
+          console.log(line.count > 0 ? chalk.yellow(`${text} (left out)`) : chalk.green(text))
+        }
+
         const hasErrors = results.some(r => r.error !== null)
 
         // With --publish, stage the package into data-packages
@@ -239,17 +252,25 @@ program
           try {
             const staged = publishManager.stage(options.packageVersion)
             if (staged.changed) {
-              console.log(chalk.green(`  ✓ Staged: ${PACKAGE_NAME}@${staged.version} in ${staged.packageDir}`))
-              console.log(chalk.gray('    Commit it on a branch of data-packages and open a pull request:'))
+              console.log(
+                chalk.green(`  ✓ Staged: ${PACKAGE_NAME}@${staged.version} in ${staged.packageDir}`)
+              )
+              console.log(
+                chalk.gray('    Commit it on a branch of data-packages and open a pull request:')
+              )
               console.log(chalk.gray('    merging it publishes the version.'))
             } else {
-              console.log(chalk.green(`  ✓ Unchanged: ${PACKAGE_NAME}@${staged.version} — nothing to publish`))
+              console.log(
+                chalk.green(`  ✓ Unchanged: ${PACKAGE_NAME}@${staged.version} — nothing to publish`)
+              )
             }
             console.log('')
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err)
-            console.error(chalk.red(`
-Staging failed: ${message}`))
+            console.error(
+              chalk.red(`
+Staging failed: ${message}`)
+            )
             process.exit(1)
           }
         }
