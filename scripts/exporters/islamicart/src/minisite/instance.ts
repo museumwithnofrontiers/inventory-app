@@ -7,7 +7,9 @@ import { resolve } from 'path'
  * package is read from the database, narrowed to one collection subtree
  * (src/minisite/scope.ts): the instance names that collection and the
  * partners the mini-site credits itself (its curators) by their ids, as the
- * DXA instance files do, and the site that carried it on legacy.
+ * DXA instance files do, and the site that carried it on legacy. The shared
+ * instance format's `legacy_url` and `collections` are accepted and not read:
+ * this exporter ships neither (pass 1 and pass 3 of its legacy-free export).
  */
 export interface MinisiteInstance {
   kind: 'minisite'
@@ -18,7 +20,6 @@ export interface MinisiteInstance {
   collectionId: string
   partnerIds: string[]
   packageName: string
-  legacyUrl: string | null
 }
 
 const KNOWN_FIELDS = new Set([
@@ -84,7 +85,6 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
   if (!Array.isArray(partnerIds) || partnerIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
     errors.push('"partner_ids" must be a list of partner UUIDs')
   }
-  const legacyUrl = typeof data['legacy_url'] === 'string' ? (data['legacy_url'] as string) : null
   if (errors.length > 0) throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
   return {
     kind: 'minisite',
@@ -95,6 +95,5 @@ export function loadMinisiteInstance(ref: string): MinisiteInstance {
     collectionId,
     partnerIds: partnerIds as string[],
     packageName,
-    legacyUrl,
   }
 }
