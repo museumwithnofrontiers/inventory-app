@@ -21,7 +21,9 @@ This page explains the main Inventory concepts: what each record represents, wha
 - **One record, many uses.** An object is one Item. It can appear in a project collection, an exhibition, a gallery theme, an itinerary and a related-content link without being copied.
 - **Text lives in translations.** A record keeps shared facts (type, owner, dates, coordinates, relations). Its readable text lives in translation records, one per language and, for the main entities, per context.
 - **Content, not presentation.** The Inventory holds content and its structure. How a website shows it is decided by that website's exporter and viewer, and a site's own settings live in its instance file under `scripts/exporters/instances/`.
-- **Legacy identity is kept.** An imported record keeps its legacy key in `backward_compatibility`.
+- **Legacy identity is kept.** An imported record keeps its legacy key in `backward_compatibility`, for comparison with legacy; no exporter or website logic reads it.
+
+[Inventory Principles]({{ '/understanding/inventory-principles' | relative_url }}) explains what belongs in the Inventory, and what the importer, the exporters and the websites are each for.
 
 ## Item
 
