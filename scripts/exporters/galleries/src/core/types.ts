@@ -53,6 +53,10 @@ export interface ExportContext {
    * project's: legacy `objects.description2`), by UUID; null for none.
    */
   shortDescriptionContextId: string | null
+  /** Project UUID → the slug of its home site (`core/project-homes.ts` `homeSiteByProject`). */
+  projectHomes: ReadonlyMap<string, string>
+  /** The projects whose sheets carry the Explore-partner notice (hub instance file `notice_project_ids`). */
+  noticeProjectIds: readonly string[]
   baseUrl: string
   logger: Logger
 }
@@ -156,4 +160,6 @@ export interface PartnerOwnProject {
   level: string | null
   /** Whether the project is an online exhibition's: never, for the hub's partners. */
   exhibition: boolean
+  /** The project's colour token (`core/project-homes.ts` `projectTone`), as the dxa-gallery packages ship it. */
+  tone: string | null
 }
