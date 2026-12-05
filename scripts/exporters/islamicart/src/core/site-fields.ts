@@ -17,6 +17,11 @@
  * - item texts' `patrons_line` (V27): a monument's patrons, else its
  *   original owner, as the sheet printed them.
  *
+ * - `items[].holder_partner_id` (V20): the partner an object's holder text
+ *   links to, or null for an associated partner (legacy's
+ *   `associated_museums`), which gets no link; null on a monument. The same
+ *   field baroqueart ships.
+ *
  * The mini-site addresses (V33) are `shared/minisite-links.mjs`.
  */
 
@@ -36,6 +41,7 @@ export interface EventRecord {
 export interface ItemRecord {
   id: string
   type: string
+  partner_id?: string | null
   dynasty_ids?: string[]
   [key: string]: unknown
 }
@@ -113,4 +119,14 @@ export function dynastyLine(
 export function patronsLine(text: { patrons?: unknown; initial_owner?: unknown }): string | null {
   const value = text.patrons ?? text.initial_owner
   return typeof value === 'string' ? value : null
+}
+
+/** The partner an object's holder text links to: its partner, unless that is an associated partner. */
+export function holderPartnerId(
+  item: ItemRecord,
+  partners: ReadonlyMap<string, { id: string; level?: string | null }>
+): string | null {
+  if (item.type !== 'object') return null
+  const partner = item.partner_id ? partners.get(item.partner_id) : undefined
+  return partner && partner.level !== 'associated_partner' ? partner.id : null
 }

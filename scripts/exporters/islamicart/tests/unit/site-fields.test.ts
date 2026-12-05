@@ -4,6 +4,7 @@ import {
   dynastyLine,
   dynastyRanks,
   eventRanks,
+  holderPartnerId,
   isFurtherAssociated,
   patronsLine,
   removeEndingPoint,
@@ -72,6 +73,19 @@ describe('site fields (pass 3)', () => {
     expect(patronsLine({ patrons: 'Caliph', initial_owner: 'Owner' })).toBe('Caliph')
     expect(patronsLine({ initial_owner: 'Owner' })).toBe('Owner')
     expect(patronsLine({})).toBeNull()
+  })
+})
+
+describe('holder partner', () => {
+  it("links an object's holder to its partner, not an associated one, never a monument's", () => {
+    const partners = new Map([
+      ['p', { id: 'p', level: 'partner' }],
+      ['a', { id: 'a', level: 'associated_partner' }],
+    ])
+    expect(holderPartnerId({ id: '1', type: 'object', partner_id: 'p' }, partners)).toBe('p')
+    expect(holderPartnerId({ id: '2', type: 'object', partner_id: 'a' }, partners)).toBeNull()
+    expect(holderPartnerId({ id: '3', type: 'monument', partner_id: 'p' }, partners)).toBeNull()
+    expect(holderPartnerId({ id: '4', type: 'object', partner_id: null }, partners)).toBeNull()
   })
 })
 

@@ -9,6 +9,7 @@ import {
   dynastyLine,
   dynastyRanks,
   eventRanks,
+  holderPartnerId,
   isFurtherAssociated,
   patronsLine,
   type DynastyRecord,
@@ -62,7 +63,8 @@ export class SiteFieldsExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     const items = this.read<ItemRecord[]>('items.json')
     const collections = this.read<Parameters<typeof exhibitionLinks>[0][number][]>('collections.json')
-    const partners = this.read<{ id: string }[]>('partners.json')
+    const partners = this.read<{ id: string; level?: string | null }[]>('partners.json')
+    const partnerMap = new Map(partners.map(p => [p.id, p]))
     const dynasties = this.read<DynastyRecord[]>('dynasties.json')
     const events = this.read<EventRecord[]>('timeline_events.json')
 
@@ -82,7 +84,11 @@ export class SiteFieldsExporter extends BaseExporter {
 
     await this.writeJson(
       'items.json',
-      items.map(item => ({ ...item, on_display_in: onDisplayIn.get(item.id) ?? [] }))
+      items.map(item => ({
+        ...item,
+        holder_partner_id: holderPartnerId(item, partnerMap),
+        on_display_in: onDisplayIn.get(item.id) ?? [],
+      }))
     )
     await this.writeJson(
       'collections.json',
