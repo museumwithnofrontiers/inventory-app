@@ -144,6 +144,7 @@ import {
   ThgGalleryShMonumentImporter,
   ThgGalleryTravelMonumentImporter,
   ThgGalleryExploreMonumentImporter,
+  ThgGalleryPlacementOrderImporter,
   ThgGalleryNativeProjectImporter,
   ProjectCleanupImporter,
   PartnerMonumentLinker,
@@ -1048,6 +1049,21 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     importerClass: ThgGalleryExploreMonumentImporter,
     dependencies: ['thg-gallery', 'explore-monument'],
   },
+  {
+    key: 'thg-gallery-placement-order',
+    name: 'THG Gallery Placement Order',
+    description: "Set each gallery placement's display_order to legacy's record order (pass 6)",
+    importerClass: ThgGalleryPlacementOrderImporter,
+    dependencies: [
+      'thg-gallery-native-project',
+      'thg-gallery-mwnf3-object',
+      'thg-gallery-mwnf3-monument',
+      'thg-gallery-sh-object',
+      'thg-gallery-sh-monument',
+      'thg-gallery-travel-monument',
+      'thg-gallery-explore-monument',
+    ],
+  },
   // Phase 11: Collection Media (needs THG theme collections)
   {
     key: 'collection-media',
@@ -1454,7 +1470,7 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     key: 'project-shell-cleanup',
     name: 'Project Shell Cleanup',
     description:
-      "Remove the root collection and context of every deleted project when nothing refers to them any more, after every other step (M16 J1, #2708)",
+      'Remove the root collection and context of every deleted project when nothing refers to them any more, after every other step (M16 J1, #2708)',
     importerClass: ProjectShellCleanupImporter,
     // Must follow project-cleanup and every step that could still write to a
     // project's collection or context.
@@ -2298,7 +2314,9 @@ program
     try {
       await legacyDb.connect();
       const built = await buildSiteConfiguration(legacyDb, logger);
-      console.log(chalk.green(`✓ Built the site configuration of ${built.records.size} collection(s)`));
+      console.log(
+        chalk.green(`✓ Built the site configuration of ${built.records.size} collection(s)`)
+      );
 
       if (options.check) {
         const newDb = await createNewDbConnection();
@@ -2320,7 +2338,11 @@ program
         }
       } else {
         const changed = writeSiteConfiguration(built, resolve(process.cwd(), options.instances));
-        console.log(chalk.green(`✓ ${changed.length} instance file(s) changed: ${changed.join(', ') || 'none'}`));
+        console.log(
+          chalk.green(
+            `✓ ${changed.length} instance file(s) changed: ${changed.join(', ') || 'none'}`
+          )
+        );
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
