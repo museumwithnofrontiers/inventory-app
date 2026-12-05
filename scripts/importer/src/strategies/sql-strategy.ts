@@ -25,7 +25,7 @@ import type {
 import type { CatalogueRow, LinkData, PartnerUrlRow, ShopLinkRow } from '../utils/links.js';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { ImageTextData, ImageTextRow } from '../utils/image-texts.js';
-import type { IWriteStrategy, ProjectShellCleanup } from '../core/strategy.js';
+import type { ExploreMonumentStructureRow, IWriteStrategy, ProjectShellCleanup } from '../core/strategy.js';
 import type {
   EntityType,
   LanguageData,
@@ -2996,6 +2996,62 @@ export class SqlWriteStrategy implements IWriteStrategy {
       `UPDATE partner_translations SET also_known_as = COALESCE(?, also_known_as), extra = ?, updated_at = ? WHERE id = ?`,
       [alsoKnownAs, extra, this.now, id]
     );
+  }
+
+  async findExploreMonumentStructureRows(): Promise<ExploreMonumentStructureRow[]> {
+    // Rows sorted so the first museum of an item is legacy's first (ISL, BAR,
+    // DGA, kept as display_order by CollectionItemExploreMonumentsImporter).
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT ci.item_id, m.id AS row_id, m.latitude, m.longitude, m.map_zoom, mp.partner_id
+       FROM collection_item_explore_monuments m
+       JOIN collection_item ci ON ci.id = m.collection_item_id
+       LEFT JOIN collection_item_explore_monument_partner mp ON mp.collection_item_explore_monument_id = m.id
+       ORDER BY ci.collection_id, ci.item_id, m.position, mp.display_order`
+    );
+    const byRow = new Map<string, ExploreMonumentStructureRow>();
+    for (const row of rows) {
+      const key = String(row['row_id']);
+      const existing = byRow.get(key) ?? {
+        item_id: String(row['item_id']),
+        latitude: row['latitude'] === null ? null : Number(row['latitude']),
+        longitude: row['longitude'] === null ? null : Number(row['longitude']),
+        map_zoom: row['map_zoom'] === null ? null : Number(row['map_zoom']),
+        partner_ids: [],
+      };
+      if (row['partner_id']) existing.partner_ids.push(String(row['partner_id']));
+      byRow.set(key, existing);
+    }
+    return [...byRow.values()];
+  }
+
+  async setItemPositionIfUnset(
+    itemId: string,
+    latitude: number,
+    longitude: number,
+    mapZoom: number | null
+  ): Promise<number> {
+    const [result] = await this.db.execute<ResultSetHeader>(
+      `UPDATE items SET latitude = ?, longitude = ?, map_zoom = ?, updated_at = ?
+       WHERE id = ? AND latitude IS NULL AND longitude IS NULL`,
+      [latitude, longitude, mapZoom, this.now, itemId]
+    );
+    return result.affectedRows;
+  }
+
+  async setItemPartnerIdIfUnset(itemId: string, partnerId: string): Promise<number> {
+    const [result] = await this.db.execute<ResultSetHeader>(
+      `UPDATE items SET partner_id = ?, updated_at = ? WHERE id = ? AND partner_id IS NULL`,
+      [partnerId, this.now, itemId]
+    );
+    return result.affectedRows;
+  }
+
+  async setPartnerMonumentItemIdIfUnset(partnerId: string, itemId: string): Promise<number> {
+    const [result] = await this.db.execute<ResultSetHeader>(
+      `UPDATE partners SET monument_item_id = ?, updated_at = ? WHERE id = ? AND monument_item_id IS NULL`,
+      [itemId, this.now, partnerId]
+    );
+    return result.affectedRows;
   }
 
   async replaceCollectionItemExploreMonuments(

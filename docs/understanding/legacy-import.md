@@ -61,7 +61,7 @@ The importers run in dependency order, grouped in phases. Later phases need reco
 | 7 | `mwnf3_travels` | Travels Collections, monuments, translations and images. |
 | 8 | `mwnf3`, `mwnf3_sharing_history` | Item media as Links, and Item Documents. |
 | 10 | `mwnf3_thematic_gallery` | Galleries and exhibitions as Collections, themes, placements of Items from every other source, placement texts, related Items, Tags and timelines. |
-| 11 | Inventory | Post-import steps: partner-to-monument links, collection purposes, placement columns and translations, Explore monuments, Visit Information, Links, partner columns, image texts and picture credits, collection credits as Contributors, and cleanup of projects with neither Items nor Publications and of the records only they used. |
+| 11 | Inventory | Post-import steps: partner-to-monument links, collection purposes, placement columns and translations, Explore monuments (and their positions, museums and museum buildings on Items and Partners), Visit Information, Links, partner columns, image texts and picture credits, collection credits as Contributors, and cleanup of projects with neither Items nor Publications and of the records only they used. |
 | 12 | `mwnf3` | Publications from the books: editions, images, documents, and their Collections, Items and Tags. |
 
 Most phase 11 steps read nothing from legacy. They move data that earlier importers wrote into `extra` to its own column or model, once every importer that writes it has run.
