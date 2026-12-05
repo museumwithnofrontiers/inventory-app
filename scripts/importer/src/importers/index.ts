@@ -81,6 +81,7 @@ export {
   ThgGalleryShMonumentImporter,
   ThgGalleryTravelMonumentImporter,
   ThgGalleryExploreMonumentImporter,
+  ThgGalleryPlacementOrderImporter,
   // THG Tags
   ThgTagImporter,
   // THG Gallery Lang (base translations)
