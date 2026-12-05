@@ -867,8 +867,10 @@ describe('TimelineImporter BAR timeline import (Step 5)', () => {
     tracker.setMetadata('default_language_id', 'eng');
     tracker.set('en', 'eng', 'language');
     tracker.set('mwnf3:projects:BAR', 'bar-collection-uuid', 'collection');
+    tracker.set('mwnf3:projects:ISL', 'isl-collection-uuid', 'collection');
 
     const writeTimelineCalls: unknown[] = [];
+    const timelineCollections = new Map<string, unknown>();
 
     const legacyDb: ILegacyDatabase = {
       query: vi.fn(async (sql: string) => {
@@ -890,10 +892,13 @@ describe('TimelineImporter BAR timeline import (Step 5)', () => {
     };
 
     const strategy = {
-      writeTimeline: vi.fn(async (data: { backward_compatibility: string }) => {
-        writeTimelineCalls.push(data.backward_compatibility);
-        return 'some-timeline-uuid';
-      }),
+      writeTimeline: vi.fn(
+        async (data: { backward_compatibility: string; collection_id: string | null }) => {
+          writeTimelineCalls.push(data.backward_compatibility);
+          timelineCollections.set(data.backward_compatibility, data.collection_id);
+          return 'some-timeline-uuid';
+        }
+      ),
       writeTimelineEvent: vi.fn().mockResolvedValue('some-event-uuid'),
       writeTimelineEventTranslation: vi.fn().mockResolvedValue(undefined),
       writeTimelineEventItem: vi.fn().mockResolvedValue(undefined),
@@ -922,5 +927,8 @@ describe('TimelineImporter BAR timeline import (Step 5)', () => {
     // Both the generic mwnf3 timeline and the BAR timeline should be created separately
     expect(writeTimelineCalls).toContain('mwnf3:hcr:country:pt');
     expect(writeTimelineCalls).toContain('mwnf3:hcr:bar:country:pt');
+    // The mwnf3 country timeline belongs to the Discover Islamic Art root collection
+    expect(timelineCollections.get('mwnf3:hcr:country:pt')).toBe('isl-collection-uuid');
+    expect(timelineCollections.get('mwnf3:hcr:bar:country:pt')).toBe('bar-collection-uuid');
   });
 });
