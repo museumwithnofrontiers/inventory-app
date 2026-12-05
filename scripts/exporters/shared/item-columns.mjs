@@ -345,3 +345,42 @@ export function restoreItemColumns(rows) {
   }
   return rows
 }
+
+/**
+ * A picture's image fields, for a SELECT list, without the translation's
+ * legacy key or the other text columns: what `pictureCredits` reads. For an
+ * exporter that ships a picture's photographer and credit as fields of their
+ * own rather than inside a legacy-shaped `extra`.
+ *
+ * @param {string} alias the item_translations alias in the query
+ * @returns {string}
+ */
+export function pictureCreditsSelect(alias) {
+  return [...pictureSelect(alias), `${alias}.image_rights`].join(', ')
+}
+
+/**
+ * A picture text's photographer and credit, as `restoreItemColumns` puts them
+ * in its `extra`: the image's own (or its text in the row's language), else
+ * the one the row still holds in `extra` (a text the importer left there),
+ * the row's own rights line first for the credit. Read from a row selected
+ * with `pictureCreditsSelect`; the row is not changed.
+ *
+ * @param {Record<string, unknown>} row
+ * @returns {{ photographer: string | null, copyright: string | null }}
+ */
+export function pictureCredits(row) {
+  const texts = pictureTexts(row)
+  const parsed = typeof row.extra === 'string' ? JSON.parse(row.extra) : row.extra
+  const extra = isObject(parsed) ? parsed : {}
+  /** @param {unknown} value @returns {string | null} */
+  const asText = value => (typeof value === 'string' ? value : null)
+  const photographer = 'photographer' in texts ? texts.photographer : asText(extra.photographer)
+  const copyright =
+    typeof row.image_rights === 'string'
+      ? row.image_rights
+      : 'copyright' in texts
+        ? texts.copyright
+        : asText(extra.copyright)
+  return { photographer: photographer ?? null, copyright: copyright ?? null }
+}

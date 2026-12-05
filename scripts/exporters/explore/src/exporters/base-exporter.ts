@@ -59,7 +59,10 @@ export abstract class BaseExporter {
   protected async writeJson(filename: string, data: unknown): Promise<void> {
     const filePath = resolve(this.context.outputDir, filename)
     mkdirSync(dirname(filePath), { recursive: true })
-    const json = JSON.stringify(data)
+    // Pass 3 (B1): links already on the new sites, so the site rewrites none.
+    // The manifest's project addresses are data, kept as they are.
+    const rewrite = filename === 'manifest.json' ? undefined : this.context.newSiteLinks
+    const json = JSON.stringify(rewrite ? rewrite(data) : data)
     await writeFile(filePath, json, 'utf-8')
     await pipeline(
       Readable.from([Buffer.from(json, 'utf-8')]),
