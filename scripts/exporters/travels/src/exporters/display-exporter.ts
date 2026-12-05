@@ -2,6 +2,8 @@ import { existsSync, readFileSync } from 'fs'
 import { resolve } from 'path'
 import {
   buildDisplay,
+  CREDIT_FIELDS,
+  type Credits,
   lines,
   NO_SETTINGS,
   type Collection,
@@ -138,17 +140,14 @@ export class DisplayExporter extends BaseExporter {
   }
 
   /**
-   * Each collection's curators and photographers per language: every visible
-   * Contributor of the category, in display order, one person a line; a
-   * language's text from the site's context first, else any other context.
+   * Each collection's credits per language: every visible Contributor of each
+   * collection credit category (`CREDIT_FIELDS`), in display order, one
+   * person a line; a language's text from the site's context first, else any
+   * other context.
    */
-  private async loadCredits(
-    collectionIds: string[]
-  ): Promise<Map<string, Record<string, { curators: string[]; photographers: string[] }>>> {
-    const result = new Map<
-      string,
-      Record<string, { curators: string[]; photographers: string[] }>
-    >()
+  private async loadCredits(collectionIds: string[]): Promise<Map<string, Record<string, Credits>>> {
+    const result = new Map<string, Record<string, Credits>>()
+    const categories = Object.keys(CREDIT_FIELDS)
     if (collectionIds.length === 0) return result
     const langCodeMap = await this.buildLangCodeMap()
     const siteContext = this.scope.travelsContextId
@@ -161,10 +160,10 @@ export class DisplayExporter extends BaseExporter {
            FROM contributors c
            JOIN contributor_translations t ON t.contributor_id = c.id
            WHERE c.collection_id IN (${this.placeholders(ids.length)})
-             AND c.category IN ('curated_by', 'photo_by')
+             AND c.category IN (${this.placeholders(categories.length)})
              AND c.visible = 1
            ORDER BY c.collection_id, c.display_order, c.id, t.language_id, t.context_id`,
-          ids
+          [...ids, ...categories]
         ))
       )
     }
@@ -181,10 +180,9 @@ export class DisplayExporter extends BaseExporter {
       const lang = langCodeMap.get(row.language_id)
       if (!lang) continue
       const byLang = result.get(row.collection_id) ?? {}
-      const credits = (byLang[lang] ??= { curators: [], photographers: [] })
-      const people = lines(row.name ?? row.description)
-      if (row.category === 'curated_by') credits.curators.push(...people)
-      else credits.photographers.push(...people)
+      const credits = (byLang[lang] ??= { curators: [], photographers: [] } as Credits)
+      const field = CREDIT_FIELDS[row.category]!
+      ;(credits[field] ??= []).push(...lines(row.name ?? row.description))
       result.set(row.collection_id, byLang)
     }
     return result

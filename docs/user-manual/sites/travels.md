@@ -41,6 +41,13 @@ To add a language, select **Create** in **Translations**, choose the **Language*
 
 Open the location, **Visit information** tab. Select **Edit** on the row of your language, or **New visit information** to add one (choose the **Language** and the **Context**). Correct **How to reach**, **Opening hours** or the contact lines, then save.
 
+### Change the home page's introduction
+
+1. **Inventory → Browse collection tree** → **Travels** (the root itself).
+2. **Translations** tab, **Edit translation** on the language's row, write the **Introduction**, then **Save changes**.
+
+In a language where the root has no Introduction, the home page shows the site's own built-in text.
+
 ### Change an itinerary's number of days
 
 Open the itinerary, **Edit**, change **Days**, then **Save changes**.
@@ -86,10 +93,12 @@ Travels
 | On the site | In the panel |
 |---|---|
 | A trail's, an itinerary's, a location's texts | Their **Translations**: **Title**, **Subtitle**, **Introduction**, **Duration** (a trail's), and their **Contributors** (curated by, local coordinator, photo by, author, prepared by). |
+| The home page's introduction | The **Travels** root's **Introduction**, in the page's language. Without one, the site's built-in text. |
+| A trail's country, in the lists and the breadcrumbs | The trail's **Country**, named in the page's language. |
 | An itinerary's number of days | The itinerary's **Days** field. |
 | The order of the trails, of a trail's itineraries and of an itinerary's locations | Their **Display order**. |
 | An itinerary's number (I, II, III…) | Its place among its trail's itineraries, by **Display order**. |
-| A trail's curators and photographers | The trail's **Contributors** *curated by* and *photo by* that have **Visible** on, one person a line. |
+| A trail's curators and photographers | The trail's **Contributors** *curated by* and *photo by* that have **Visible** on, one person a line. The other categories (author, prepared by, local coordinator…) go in the package too, for each text. |
 | A trail's theme, and the theme's name | The project of the trail's first monument, and that project's name in its **Translations**. |
 | A monument's text | The monument's translation in the **Travels** context, whatever its project. Without one, its translation in its own project's context. |
 | The order of a location's monuments | The location's placements, in display order. |
