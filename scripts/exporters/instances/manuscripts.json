@@ -4,6 +4,7 @@
   "name": "Manuscripts",
   "collection_id": "c8032017-c33f-55e1-a151-e29f5fc4d134",
   "package_name": "@museumwnf/manuscripts-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "c8032017-c33f-55e1-a151-e29f5fc4d134": {
       "extra": {

@@ -17,9 +17,10 @@
  * Steps (a failure at any step leaves the live index untouched):
  *   1. the package is checked against mwnf.search/1, shard SHA-256 included;
  *   2. `items_build` is created with settings.json, expanded to the package's languages,
- *      each with the locale of its ISO 639-3 id (the manifest's language_details);
+ *      each with its search locale (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
- *   4. the count is checked against the manifest and probes.json is run;
+ *   4. the count is checked against the manifest and probes.json is run, its
+ *      reference probes on a record the package itself holds;
  *   5. `items_build` is swapped with `items`, and what was live becomes `items_previous`.
  *
  * Integrity and provenance of the npm tarball are checked before this runs,
@@ -54,23 +55,65 @@ export const MEILI_LOCALES = new Set([
 ])
 
 /**
- * Each language's Meilisearch locale, from the manifest's `language_details`
- * (ISO 639-3 ids): the id itself, or settings.json's `locale_overrides` where
- * Meilisearch names the language otherwise (zho is cmn, fas is pes). A
+ * Each language's Meilisearch locale, as the package gives it: the manifest's
+ * `language_details` `locale` (from 1.2.0), else the ISO 639-3 `id` (1.1.0,
+ * where only zho and fas differ, and no text is in either). A locale
+ * Meilisearch doesn't know is left out: it detects that script itself. A
  * package without `language_details` (before 1.1.0) gets no locales.
  *
  * @param {any} manifest the package's manifest.json
- * @param {Record<string, string>} [overrides] ISO 639-3 id → Meilisearch locale
  * @returns {Record<string, string>} two-letter code → locale
  */
-export function localesOf(manifest, overrides = {}) {
+export function localesOf(manifest) {
   /** @type {Record<string, string>} */
   const locales = {}
-  for (const { code, id } of manifest.language_details ?? []) {
-    const locale = overrides[id] ?? id
-    if (MEILI_LOCALES.has(locale)) locales[code] = locale
+  for (const { code, id, locale } of manifest.language_details ?? []) {
+    const value = typeof locale === 'string' ? locale : id
+    if (MEILI_LOCALES.has(value)) locales[code] = value
   }
   return locales
+}
+
+/** The fields a probe can take its words from (probes.json `from`). */
+const PROBE_FIELDS = ['mwnf_reference', 'owner_reference', 'id']
+
+/**
+ * probes.json with each `from` probe made concrete on a record of the package
+ * being loaded, so no release depends on one record staying as it is: the
+ * record whose MWNF reference and holder's number are held by no other record
+ * and are the longest such pair (ties: the first id), searched in English, else
+ * in its first language with a name. The probe expects that record in the
+ * first results.
+ *
+ * @param {any[]} probes probes.json `probes`
+ * @param {any[]} documents the package's documents
+ * @returns {any[]} the probes, every one with `lang` and `q`
+ */
+export function packageProbes(probes, documents) {
+  if (!probes.some(p => p.from !== undefined)) return probes
+  /** @type {Map<string, number>} */
+  const seen = new Map()
+  const count = (/** @type {string} */ key) => seen.set(key, (seen.get(key) ?? 0) + 1)
+  for (const d of documents) {
+    if (typeof d.mwnf_reference === 'string') count(`m:${d.mwnf_reference}`)
+    if (typeof d.owner_reference === 'string') count(`o:${d.owner_reference}`)
+  }
+  const usable = (/** @type {unknown} */ v) => typeof v === 'string' && /\d/.test(v) && v.trim().length >= 4
+  const langOf = (/** @type {any} */ d) => (d.texts?.en?.name ? 'en' : (d.languages ?? []).find((/** @type {string} */ l) => d.texts?.[l]?.name))
+  let sample = null
+  let best = -1
+  for (const d of documents) {
+    if (!usable(d.mwnf_reference) || !usable(d.owner_reference) || !langOf(d)) continue
+    if (seen.get(`m:${d.mwnf_reference}`) !== 1 || seen.get(`o:${d.owner_reference}`) !== 1) continue
+    const score = Math.min(d.mwnf_reference.length, d.owner_reference.length)
+    if (score > best || (score === best && d.id < sample.id)) { sample = d; best = score }
+  }
+  return probes.map(p => {
+    if (p.from === undefined) return p
+    if (!PROBE_FIELDS.includes(p.from)) throw new Error(`probe "${p.why}": from must be one of ${PROBE_FIELDS.join(', ')}`)
+    if (!sample) throw new Error(`probe "${p.why}": the package has no record with a reference number and a holder's number of its own`)
+    return { why: p.why, lang: langOf(sample), q: sample[p.from], id: sample.id, ...(p.top ? { top: p.top } : {}) }
+  })
 }
 
 /**
@@ -266,13 +309,13 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
 
   const why = sameVersion && !sameSettings ? ' again, with changed settings' : ''
   log(`loading ${version}${why}: ${documents} documents in ${manifest.languages.length} languages`)
+  const shards = manifest.shards.filter((/** @type {any} */ s) => s.documents > 0).map((/** @type {any} */ s) => readFileSync(join(dir, s.file), 'utf-8'))
+  const checks = packageProbes(probes, shards.flatMap(raw => raw.split('\n').filter(Boolean).map(line => JSON.parse(line))))
   await meili.drop(BUILD)
   await meili.create(BUILD)
-  const locales = localesOf(manifest, settings.locale_overrides)
+  const locales = localesOf(manifest)
   await meili.wait(await meili.request('PATCH', `/indexes/${BUILD}/settings`, expandSettings(settings, manifest.languages, locales)))
-  for (const shard of manifest.shards) {
-    if (shard.documents === 0) continue
-    const raw = readFileSync(join(dir, shard.file), 'utf-8')
+  for (const raw of shards) {
     await meili.wait(await meili.request('POST', `/indexes/${BUILD}/documents?primaryKey=id`, undefined, { raw }))
   }
 
@@ -281,7 +324,7 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
     await meili.drop(BUILD)
     throw new Error(`${BUILD} holds ${stats.numberOfDocuments} documents, the manifest says ${documents}`)
   }
-  const failures = await runProbes(meili, BUILD, probes, locales)
+  const failures = await runProbes(meili, BUILD, checks, locales)
   if (failures.length > 0) {
     await meili.drop(BUILD)
     throw new Error(`probes failed, the live index is unchanged:\n  ${failures.join('\n  ')}`)

@@ -49,7 +49,7 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
   const q = <T>(sql: string, params?: (string | number | null)[]) => query(sql, params) as Promise<T[]>
 
   const items = await q<ItemRow>(
-    `SELECT id, type, parent_id, mwnf_reference, owner_reference,
+    `SELECT id, type, parent_id, backward_compatibility, mwnf_reference, owner_reference,
             start_date, end_date, partner_id, country_id
      FROM items WHERE type IN (${marks(SEARCHED_TYPES)}) AND ${itemShipped('items')} ORDER BY id`,
     SEARCHED_TYPES

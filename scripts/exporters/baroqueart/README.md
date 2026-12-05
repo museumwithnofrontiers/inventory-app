@@ -121,8 +121,34 @@ wrote, never from a legacy key (`src/core/site-fields.ts`):
 | `url`               | `collections[]` | Under the exhibitions root: an exhibition's mini-site home, a theme's first page, a page. Null elsewhere. The addresses come from the mini-site instance files (`../instances/baroqueart-*.json`).                           |
 | `item_ids`          | `partners[]`    | A museum's objects, an institution's monuments, in `sort_rank` order.                                                                                                                                                        |
 | `profile_languages` | `partners[]`    | The partner's languages whose text has a description.                                                                                                                                                                        |
+| `lists_about`       | `partners[]`    | Whether the Partners lists give the partner an About tab: false for a "Further Associated" entry.                                                                                                                            |
+| `export_filename`   | `items[]`       | The base name of the record's Word file, `<type>_<id>`; the site adds `_<language>.doc`.                                                                                                                                     |
+| `show_country`      | `items[]`       | Whether the record's place is printed with its country: false for legacy's Jerusalem rule (`../shared/no-country.mjs`). True for every Baroque Art record today.                                                             |
+| `has_timeline`      | `items[]`       | Whether the record's country has timeline events, so the sheet offers the timeline window.                                                                                                                                  |
+| `facet_province`    | `items[]`       | The Province facet's value: the record's English province (legacy listed the English one in every language).                                                                                                               |
+| `citation_writers`  | `items[]`       | The citation's writers, as the English text names them (legacy's citation always did).                                                                                                                                     |
 
-No legacy key ships on collections, partners or countries: `backward_compatibility` stays in the shared shape as `null`. Items still carry theirs, which the site reads for its "As Word" file name and its home highlights until pass 2 (site findings S2, S3).
+Each language's item texts (`translations/items.<lang>.json`) gain ready lines, each only when it has a value:
+
+| Field           | What it is                                                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `place_line`    | The location and the province without their ending period or line breaks, then the country's name in that language (else English), when `show_country` is true. |
+| `artist_line`   | The artist, then the life data in brackets after a no-break space, as the sheet printed it: `Name (1660, Chemnitz-1736, Augsburg)`.                               |
+| `patrons_shown` | A monument's patrons, else its first owner.                                                                                                                        |
+| `catalogue_url` | The record's catalogue entry, without its ending period.                                                                                                           |
+
+Two more ready parts:
+
+- `partner_lists.json`: the Partners pages' lists, `{ museum | institution: { <lang>: [{ label, main: [{ id, label }], associated: [{ id, label }] }] } }`. Partners of level `partner` with an English name, grouped by English country name and, when the page language's text (else the English one) has a region, by region; each "name, city" in English, in legacy's folded order; under each group its members' associated partners, the "Further Associated" entries by name alone, last.
+- `manifest.site.period` (`{ start: 1500, end: 1800, step: 25 }`, the Permanent Collection's date steps and the Timeline's open period) and `manifest.site.timeline` (`{ countries, countries_with_objects, years: { <country>: [first, last] } }`, from the events' `year_from`).
+
+A mini-site's package (`--minisite`) gets its own ready fields from `MinisiteFieldsExporter` (`src/minisite/fields-exporter.ts`), the last step there:
+
+- `items[].export_filename` and `items[].show_country`, as above;
+- each collection text's `intro_text`, `intro_header` and `exhibition_credits` under their own names (read from the text's `extra`; no column holds `intro_header` or `exhibition_credits` yet), and `title_placeholder: true` for the importer's placeholder titles ("Theme 5", "Artintro Page 15");
+- `manifest.site.parent.url`, the parent site's address, and `manifest.site.curators`, `[{ partner_id, url }]`: the instance file's partners, each with its partner page on the parent site. Both come from `../instances/` through `../shared/sites.mjs`.
+
+Every record keeps its `backward_compatibility` for comparison; no site logic reads it. Collections, partners and countries ship it as `null`.
 
 Still legacy-coded, until pass 2 moves the data: that last fallback finds the
 Explore Islamic Art Collections context by its legacy code.

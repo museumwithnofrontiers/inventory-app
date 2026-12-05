@@ -4,6 +4,7 @@
   "name": "Arms and Armoury",
   "collection_id": "8e300d79-4817-50a1-b165-8b85dbc28a20",
   "package_name": "@museumwnf/arms-armoury-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "8e300d79-4817-50a1-b165-8b85dbc28a20": {
       "extra": {

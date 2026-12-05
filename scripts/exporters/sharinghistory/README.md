@@ -154,6 +154,56 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   (`purpose = 'galleries-root'`) and the exhibitions with a site of their own
   (instance files of kind `exhibition`).
 
+### Pass 3: columns, not legacy keys
+
+- **Item texts** ship every column under its own name (`materials`,
+  `dynasty`, `history`, `keywords`, `artist`, `artist_birth_date`,
+  `artist_birth_place`, `artist_death_date`, `artist_death_place`,
+  `artist_period_of_activity`, `workshop`, `scribe`, `patrons`,
+  `architects`, `notice`, `external_sources`, and the pass-1 ones). No column
+  goes back under a legacy key in `extra` first, and only the keys no column
+  holds are read from `extra` (`structured_bibliography`,
+  `country_id_present_days`, `responsible_institution_org`, and `name2`,
+  the "Also known as" shipped as `alternate_name`). `copyright` is the
+  text's `image_rights` column, and `monument_contact` the item's visit
+  information (shared `withVisitInformation`), as before. The names
+  viewer-core's shared sheet still reads (`artist_birthdate`,
+  `artist_birthplace`, `artist_deathdate`, `artist_deathplace`,
+  `period_activity`, `scriber`, `second_name`) ship beside them, from the
+  same columns. `second_name` is the `alternate_name` column (a Sharing
+  History text's second name, B7).
+- **Collection texts** ship `subtitle`, `introduction`, `duration`,
+  `cover_caption` and their credits (`curated_by`, `source_text_author`,
+  `exhibition_credits`…) under their own names, beside `extra`.
+- **Not read any more:** a collection image's `extra.link`, a partner
+  picture's credits in `extra`. `manifest.projectKeys` names the site
+  (`sharinghistory`), not the legacy project key.
+- `backward_compatibility` still ships on items, partners and collections,
+  for comparison; nothing reads it.
+
+### Ready-made fields (pass 3)
+
+What the sites used to work out from raw records, worked out once by the
+exporter (`src/exporters/package-finisher.ts`, which runs last and reads the
+files the other exporters wrote). All additive.
+
+| File | Field | Meaning |
+|---|---|---|
+| items.json | `sort_key` | 1..n: by country id, then `mwnf_reference` in natural order (digits as numbers), then id |
+| items.json | `bibliography` | `{ <language code>: string[] }`, the structured bibliography every text of the item carries |
+| items.json | `on_display_in` | `[{ exhibition_id, theme_id, at }]`: the exhibitions, themes and chapters that place the item with a confirmed relation (curator_status not 'N'), a chapter as its theme, a National Context page as the exhibition's `'introduction'`; `at` is `'introduction'` or `{ theme, page }` on the mini-site, numbered over the siblings titled in English (page 0 = overview) |
+| translations/items.&lt;lang&gt;.json | `tile_dates`, `location_line`, `place_line`, `holder_line`, `caption_place` | display lines, each part without line breaks or a final full stop: dates + dynasty; location + region + country; location + country; an object's holder; the mini-site caption's place (object: holder, location, present-day country, country; monument: location, present-day country, country) |
+| collections.json | `level`, `children` | the published exhibition tree under the exhibitions root: `exhibition`, `theme` or `chapter`, and each node's children in order (no unpublished exhibition, no National Context page) |
+| translations/collections.&lt;lang&gt;.json | `title` of a National Context page | the country's name in that language |
+| translations/{countries,partners,collections}.&lt;lang&gt;.json | `sort_key` | the rank of the name (title) in that language, accents and case folded as MySQL's utf8_general_ci; English, then the internal name, standing in for a missing one |
+| countries.json | `has_timeline` | the country has timeline events |
+| timelines.json | `kind`, `gallery_collection_id` | `political` (no published exhibition) or `thematic`; the exhibition whose placements the timeline gallery lists |
+| timelines.json | `extra.bibliography` | keyed by language code (was by language id) |
+| timeline_events.json | `sort_key`, `pictures` | by start year, then date; `[{ url, item_id }]`, the event's own pictures then its items' first pictures |
+| translations/timeline_events.&lt;lang&gt;.json | `date_label`, `picture_captions` | "from - to" (one date when they match); a caption per picture: the item relation's justification, else the picture's caption, else the item's name |
+| partners.json | `listed`, `items_kind` | in the partner list: a name in English and a country; what "View objects/monuments" opens (objects when it holds searchable ones, else monuments, else null) |
+| mini-site collections.json | `slots` | `[{ position, variants }]`: the page's picture slots by position, one per main view (variant 1), `variants` being indexes into the collection's `items`, main view first; only placements with a picture the curator approved |
+
 ## Configure
 
 ```bash

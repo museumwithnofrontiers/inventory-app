@@ -4,6 +4,7 @@
   "name": "Archaeological Objects",
   "collection_id": "f38a24de-240c-5463-b14d-e1a5f826b32d",
   "package_name": "@museumwnf/archaeology-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "f38a24de-240c-5463-b14d-e1a5f826b32d": {
       "extra": {

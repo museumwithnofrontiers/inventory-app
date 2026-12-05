@@ -4,6 +4,8 @@
   "name": "Glass",
   "collection_id": "44587d84-d4bb-5db4-8fd3-bdaf8bbcb30a",
   "package_name": "@museumwnf/glass-data",
+  "project_id": "ad963031-4a8c-5d06-b797-b7cfc772e3c0",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "44587d84-d4bb-5db4-8fd3-bdaf8bbcb30a": {
       "extra": {

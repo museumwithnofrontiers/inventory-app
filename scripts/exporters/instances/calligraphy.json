@@ -4,6 +4,7 @@
   "name": "Calligraphy",
   "collection_id": "9642e7a5-e60a-5bb5-a1cb-2adcd44334b5",
   "package_name": "@museumwnf/calligraphy-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "9642e7a5-e60a-5bb5-a1cb-2adcd44334b5": {
       "extra": {

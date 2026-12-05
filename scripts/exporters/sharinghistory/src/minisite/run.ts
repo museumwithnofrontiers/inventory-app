@@ -10,6 +10,7 @@ import {
   CollectionExporter,
   CountryExporter,
   GlossaryExporter,
+  PackageFinisher,
   ItemExporter,
   LanguageExporter,
   ManifestExporter,
@@ -91,6 +92,7 @@ export async function runMinisite(ref: string, options: MinisiteOptions, project
       new ItemExporter(context),
       new CollectionExporter(context),
       new GlossaryExporter(context),
+      new PackageFinisher(context),
     ]
     for (const exporter of exporters) {
       const result = await exporter.export()

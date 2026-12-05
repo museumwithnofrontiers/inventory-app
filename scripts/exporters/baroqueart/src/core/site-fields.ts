@@ -191,3 +191,221 @@ export function profileLanguages(
     return typeof description === 'string' && description !== ''
   })
 }
+
+// ── Pass 3: the ready fields the site and its mini-sites still worked out ──
+//
+// - `items[].export_filename` (S2): the base name of the record's Word file,
+//   its type and id; the site adds `_<language>.doc`.
+// - `items[].show_country` (S28): whether the record's place is printed with
+//   its country (`shared/no-country.mjs`).
+// - `items[].has_timeline` (S25): whether the record's country has timeline
+//   events, so the sheet offers the timeline window.
+// - `items[].facet_province` (S11, S22): the Province facet's value, the
+//   record's English province.
+// - `items[].citation_writers` (S11): the citation's writers, as the English
+//   text names them.
+// - item texts' `place_line` (S15), `patrons_shown` (S14), `catalogue_url`
+//   (S14) and `artist_line` (S17).
+// - `partner_lists.json` (S8) and `partners[].lists_about` (S8).
+// - `manifest.site.period` and `manifest.site.timeline` (S22, S25).
+
+/** A text without its ending period, as viewer-core's `removeEndingPoint` cuts it (`7.` keeps a lone period after "C"). */
+export function removeEndingPoint(text: unknown): string {
+  if (typeof text !== 'string') return ''
+  const body = text.trimEnd()
+  let start = body.length
+  while (start > 0 && body[start - 1] === '.') start--
+  if (start === body.length) return text
+  if (start === 0 || body[start - 1] === 'C') return body.length - start > 1 ? body.slice(0, start + 1) : text
+  return body.slice(0, start)
+}
+
+/** The base name of the record's Word export: its type and id. */
+export function exportFilename(item: { type: string; id: string }): string {
+  return `${item.type}_${item.id}`
+}
+
+/** One language's text of an item, as the translation files carry it. */
+export type ItemText = Record<string, unknown>
+
+const lifePart = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+
+/**
+ * The artist line legacy's sheet printed: the artist, then the life data in
+ * brackets after a no-break space, `Name (1660, Chemnitz-1736, Augsburg)`;
+ * '' with no artist.
+ */
+export function artistLine(text: ItemText): string {
+  const name = lifePart(text.artist)
+  const born = lifePart(text.artist_birthdate)
+  const bornAt = lifePart(text.artist_birthplace)
+  const died = lifePart(text.artist_deathdate)
+  const diedAt = lifePart(text.artist_deathplace)
+  if (!name) return ''
+  if (!(born || bornAt || died || diedAt)) return name
+  return `${name}\u00a0(${born}${bornAt ? `, ${bornAt}` : ''}${died ? `-${died}` : ''}${diedAt ? `, ${diedAt}` : ''})`
+}
+
+/**
+ * The place line: the location and the province without their ending period
+ * or line breaks, then the country's name in that language when the record
+ * shows its country.
+ */
+export function placeLine(text: ItemText, countryName: string, showCountry: boolean): string {
+  const plain = (value: unknown): string => removeEndingPoint(String(value ?? '').replace(/[\r\n]/g, ''))
+  return [plain(text.location), plain(text.province), showCountry ? countryName : '']
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** A monument's patrons, else its first owner, as the sheet printed them. */
+export function patronsShown(text: ItemText): string | null {
+  const value = text.patrons ?? text.initial_owner
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** The catalogue link's address: the record's catalogue entry, without its ending period. */
+export function catalogueUrl(text: ItemText): string | null {
+  return removeEndingPoint(String(text.catalogue_holding_link ?? '')) || null
+}
+
+/** The fields added to one language's text of an item. */
+export function itemTextFields(
+  text: ItemText,
+  countryName: string,
+  showCountry: boolean
+): Record<string, string> {
+  const fields: Record<string, string> = {}
+  const place = placeLine(text, countryName, showCountry)
+  if (place) fields.place_line = place
+  const patrons = patronsShown(text)
+  if (patrons) fields.patrons_shown = patrons
+  const catalogue = catalogueUrl(text)
+  if (catalogue) fields.catalogue_url = catalogue
+  const artist = artistLine(text)
+  if (artist) fields.artist_line = artist
+  return fields
+}
+
+// ── The partner lists (S8) ──────────────────────────────────────────────────
+
+/** Legacy's ORDER BY, as MySQL's utf8_general_ci compares: case and accents folded. */
+const folded = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const legacyCompare = (a: string, b: string): number => {
+  const x = folded(a)
+  const y = folded(b)
+  return x < y ? -1 : x > y ? 1 : 0
+}
+
+export interface PartnerText {
+  name?: string
+  city?: string
+  region?: string
+  [key: string]: unknown
+}
+
+export interface PartnerListEntry {
+  id: string
+  label: string
+}
+
+export interface PartnerListGroup {
+  label: string
+  main: PartnerListEntry[]
+  associated: PartnerListEntry[]
+}
+
+/** A "Further Associated" entry: listed by name alone, last, and with no About tab. */
+const FURTHER_ASSOCIATED = /^further associated /i
+
+/** Whether the partner lists give the partner an About tab (not a "Further Associated" entry). */
+export function listsAbout(english: PartnerText | undefined): boolean {
+  return !FURTHER_ASSOCIATED.test(english?.name ?? '')
+}
+
+/**
+ * The partner lists, as legacy's pm_partner_list.php read them: the
+ * partners of one type and level `partner` with an English name, grouped by
+ * country (English name) and, when the page language's text has one, region;
+ * each "name, city" in English; under each group the associated partners of
+ * its members, the "Further Associated" entries by name alone, last.
+ */
+export function partnerLists(
+  partners: readonly (PartnerRecord & { country_id?: string | null; parent_id?: string | null })[],
+  type: string,
+  english: ReadonlyMap<string, PartnerText>,
+  local: ReadonlyMap<string, PartnerText>,
+  countryName: (id: string | null | undefined) => string
+): PartnerListGroup[] {
+  const nameOf = (id: string): string => english.get(id)?.name ?? ''
+  const named = (id: string): boolean => Boolean(english.get(id)?.name)
+  const label = (id: string, withCity = true): string => {
+    const city = english.get(id)?.city
+    return withCity && city ? `${nameOf(id)}, ${city}` : nameOf(id)
+  }
+  const byLabel = (a: { id: string }, b: { id: string }): number => legacyCompare(label(a.id), label(b.id))
+  const members = partners
+    .filter(p => p.type === type && p.level === 'partner' && named(p.id))
+    .sort((a, b) => legacyCompare(countryName(a.country_id), countryName(b.country_id)) || byLabel(a, b))
+  const groups = new Map<string, { label: string; main: typeof members }>()
+  for (const partner of members) {
+    // The page language's text, else the English one, as the site's `tr` read it.
+    const region = (local.get(partner.id) ?? english.get(partner.id))?.region
+    const heading = region ? `${countryName(partner.country_id)} / ${region}` : countryName(partner.country_id)
+    if (!groups.has(heading)) groups.set(heading, { label: heading, main: [] })
+    groups.get(heading)!.main.push(partner)
+  }
+  const entry = (id: string, withCity: boolean): PartnerListEntry => ({ id, label: label(id, withCity) })
+  return [...groups.values()].map(group => {
+    const main = [...group.main].sort(byLabel)
+    const associated = main.flatMap(parent => {
+      const own = partners.filter(p => p.parent_id === parent.id && named(p.id))
+      const further = (p: { id: string }): boolean => !listsAbout(english.get(p.id))
+      return [
+        ...own.filter(p => !further(p)).sort(byLabel).map(p => entry(p.id, true)),
+        ...own
+          .filter(further)
+          .sort((a, b) => legacyCompare(nameOf(a.id), nameOf(b.id)))
+          .map(p => entry(p.id, false)),
+      ]
+    })
+    return { label: group.label, main: main.map(p => entry(p.id, true)), associated }
+  })
+}
+
+// ── The timeline (S25) ──────────────────────────────────────────────────────
+
+export interface TimelineEventRecord {
+  country_id?: string | null
+  year_from?: number | string | null
+}
+
+export interface TimelineFacts {
+  /** The countries with events. */
+  countries: string[]
+  /** Of those, the countries with objects. */
+  countries_with_objects: string[]
+  /** Each country's first and last event year (`year_from`). */
+  years: Record<string, [number, number]>
+}
+
+/** What the timeline pages list: the countries with events, those with objects, and each one's event years. */
+export function timelineFacts(
+  events: readonly TimelineEventRecord[],
+  items: readonly ItemRecord[]
+): TimelineFacts {
+  const years: Record<string, [number, number]> = {}
+  for (const event of events) {
+    if (!event.country_id) continue
+    const year = Number(event.year_from) || 0
+    const range = years[event.country_id]
+    years[event.country_id] = range ? [Math.min(range[0], year), Math.max(range[1], year)] : [year, year]
+  }
+  const countries = Object.keys(years).sort()
+  const withObjects = new Set(items.filter(i => i.type === 'object').map(i => i.country_id))
+  return {
+    countries,
+    countries_with_objects: countries.filter(id => withObjects.has(id)),
+    years: Object.fromEntries(countries.map(id => [id, years[id]!])),
+  }
+}

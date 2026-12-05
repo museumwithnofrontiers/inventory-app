@@ -38,6 +38,7 @@ describe('sharinghistory exporter run list', () => {
         'ItemExporter',
         'LanguageExporter',
         'ManifestExporter',
+        'PackageFinisher',
         'PartnerExporter',
         'TimelineExporter',
       ].sort()

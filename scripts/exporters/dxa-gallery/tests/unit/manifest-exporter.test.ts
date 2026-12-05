@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setSiteConfiguration } from '../../../shared/site-configuration.mjs'
+import { setSiteConfiguration, setSiteProjects } from '../../../shared/site-configuration.mjs'
 
-afterEach(() => setSiteConfiguration(null))
+afterEach(() => {
+  setSiteConfiguration(null)
+  setSiteProjects(null)
+})
 
 import { ManifestExporter } from '../../src/exporters/manifest-exporter.js'
 import type { ExportContext } from '../../src/core/types.js'
@@ -16,13 +19,8 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
   const query = vi.fn(async (sql: string) => {
     // collectProjectIds' member-item project lookup.
     if (sql.includes('FROM items')) return rows.memberProjects ?? []
-    // homeSitesByProject's lookup of each site collection's own project.
-    if (sql.includes('FROM collections c')) return rows.siteProjects ?? []
-    // The projects-section title lookup (buildProjectsSection) and the
-    // gallery-name lookup (siteLanguages/names) both touch
-    // collection_translations, but only the former JOINs it from `projects
-    // p` — check it first.
-    if (sql.includes('JOIN collection_translations')) return rows.projectTitles ?? []
+    // The projects-section names (buildProjectsSection): project_translations.
+    if (sql.includes('FROM project_translations')) return rows.projectTitles ?? []
     if (sql.includes('FROM collection_translations')) return rows.translations
     if (sql.includes('FROM projects')) return rows.projects ?? []
     if (sql.includes('FROM languages')) return rows.languages
@@ -192,6 +190,7 @@ describe('ManifestExporter', () => {
         related_database_url: null,
         artistic_introduction_url: null,
         home_site: null,
+        tone: 'galleries',
       },
       'isl-uuid': {
         name: {},
@@ -199,6 +198,7 @@ describe('ManifestExporter', () => {
         related_database_url: null,
         artistic_introduction_url: null,
         home_site: null,
+        tone: 'galleries',
       },
     })
   })
@@ -220,8 +220,8 @@ describe('ManifestExporter', () => {
         artistic_introduction_url: null,
       })),
     })
-    // The site's project is its gallery's mwnf3 project, site configuration (M16 E4b).
-    setSiteConfiguration(new Map([['carpets-collection', { extra: { thg_gallery: { mwnf3_project_id: 'DCA' } } }]]))
+    // The site's project is the project_id of its instance file.
+    setSiteProjects(new Map([['carpets-collection', 'dca-uuid']]))
     context.homeSites = {
       byProject: new Map([['isl-uuid', 'islamicart']]),
       bySiteCollection: new Map([['carpets-collection', 'carpets']]),
@@ -241,6 +241,10 @@ describe('ManifestExporter', () => {
     expect(manifest.projects['isl-uuid']!.home_site).toBe('islamicart')
     expect(manifest.projects['dca-uuid']!.home_site).toBe('carpets')
     expect(manifest.projects['galleries-uuid']!.home_site).toBeNull()
+    // Pass 3, V8: each project's colour, from its home site.
+    expect((manifest.projects['isl-uuid'] as { tone?: string }).tone).toBe('isl')
+    expect((manifest.projects['dca-uuid'] as { tone?: string }).tone).toBe('dca')
+    expect((manifest.projects['galleries-uuid'] as { tone?: string }).tone).toBe('galleries')
   })
 
   // Epic #1727 phase 2 follow-up: manifest.gallery carried only the legacy

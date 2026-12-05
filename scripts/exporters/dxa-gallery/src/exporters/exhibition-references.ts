@@ -42,6 +42,14 @@ export interface ExhibitionReference {
    * sorted after the exhibition's title.
    */
   legacy_order: number[]
+  /**
+   * The line's rank in the item's list of references (pass 3, I5/V12): the
+   * lists in legacy's order (virtual, Sharing History, online exhibitions),
+   * and inside a list the inventory's Display order — the exhibition's, then
+   * its theme's, sub-theme's and placement's. 1 is first, as in the galleries hub package. Replaces
+   * `legacy_order`, which still ships beside it.
+   */
+  order: number
 }
 
 interface Titled {
@@ -93,11 +101,19 @@ interface TitleRow {
 
 interface RootRow {
   id: string
+  type: string
+  display_order: number | null
   backward_compatibility: string | null
 }
 
-const VIRTUAL_ROOT = 'mwnf3:exhibitions:'
-const SHARING_HISTORY_ROOT = 'mwnf3_sharing_history:sh_exhibitions:'
+/** The mini-sites of this parent site are Sharing History's exhibitions (instances/<slug>.json `parent`). */
+const SHARING_HISTORY_SITE = 'sharinghistory'
+
+/** A virtual exhibition page's place: its theme's Display order, then its own, then its id. */
+function pageRank(row: { theme_order: number | null; page_order: number | null; page_id: string }): string {
+  const pad = (n: number | null) => String(n ?? Number.MAX_SAFE_INTEGER).padStart(16, '0')
+  return `${pad(row.theme_order)} ${pad(row.page_order)} ${row.page_id}`
+}
 
 /** The numeric id a legacy key ends with (`mwnf3:exhibition_pages:264` → 264). */
 function lastId(bc: string | null | undefined): number {
@@ -126,14 +142,18 @@ export async function buildExhibitionReferences(
 
   const siteRootIds = [...sites.keys()].sort()
   const roots = await db.query<RootRow>(
-    `SELECT id, backward_compatibility FROM collections WHERE id IN (${placeholders(siteRootIds.length)}) ORDER BY id`,
+    `SELECT id, type, display_order, backward_compatibility FROM collections WHERE id IN (${placeholders(siteRootIds.length)}) ORDER BY id`,
     siteRootIds
   )
-  const virtualRoots = roots
-    .filter(r => sites.get(r.id)?.kind === 'minisite' && r.backward_compatibility?.startsWith(VIRTUAL_ROOT))
-    .map(r => r.id)
-  const sharingHistoryRoots = roots
-    .filter(r => sites.get(r.id)?.kind === 'minisite' && r.backward_compatibility?.startsWith(SHARING_HISTORY_ROOT))
+  // A mini-site that is an exhibition: Sharing History's when its parent site
+  // is Sharing History, else a virtual exhibition (Islamic Art's, Baroque
+  // Art's). Read from the instance files and the collection's type, not the
+  // root's legacy key; a mini-site that is no exhibition (an artistic
+  // introduction) lists nothing.
+  const minisiteExhibitions = roots.filter(r => sites.get(r.id)?.kind === 'minisite' && r.type === 'exhibition')
+  const virtualRoots = minisiteExhibitions.filter(r => sites.get(r.id)?.parent !== SHARING_HISTORY_SITE).map(r => r.id)
+  const sharingHistoryRoots = minisiteExhibitions
+    .filter(r => sites.get(r.id)?.parent === SHARING_HISTORY_SITE)
     .map(r => r.id)
   const exhibitionRoots = roots.filter(r => sites.get(r.id)?.kind === 'exhibition').map(r => r.id)
 
@@ -154,7 +174,7 @@ export async function buildExhibitionReferences(
            WHERE th.parent_id IN (${placeholders(virtualRoots.length)})
              AND (ci.item_id IN (${memberPh}) OR (i.type = 'picture' AND i.parent_id IN (${memberPh})))
              AND ${itemShipped('i')}
-           ORDER BY item_id, root_id, pg.backward_compatibility`,
+           ORDER BY item_id, root_id, th.display_order, pg.display_order, pg.id`,
           [...memberItemIds, ...virtualRoots, ...memberItemIds, ...memberItemIds]
         ),
     sharingHistoryRoots.length === 0
@@ -186,7 +206,7 @@ export async function buildExhibitionReferences(
            WHERE c.type IN ('theme', 'subtheme')
              AND (c.parent_id IN (${placeholders(sharingHistoryRoots.length)})
                   OR p.parent_id IN (${placeholders(sharingHistoryRoots.length)}))
-           ORDER BY c.parent_id, c.display_order, c.backward_compatibility`,
+           ORDER BY c.parent_id, c.display_order, c.id`,
           [...sharingHistoryRoots, ...sharingHistoryRoots]
         ),
     exhibitionRoots.length === 0
@@ -253,7 +273,9 @@ export async function buildExhibitionReferences(
     return id && projectNames.has(id) ? { id, name: projectNames.get(id)! } : null
   }
 
-  const push = (itemId: string, entry: ExhibitionReference) => {
+  const sortKeys = new Map<ExhibitionReference, number[]>()
+  const push = (itemId: string, { sortKey, ...entry }: ExhibitionReference & { sortKey: number[] }) => {
+    sortKeys.set(entry, sortKey)
     const bucket = result.get(itemId)
     if (bucket) bucket.push(entry)
     else result.set(itemId, [entry])
@@ -264,9 +286,10 @@ export async function buildExhibitionReferences(
   for (const row of virtualRows) {
     const key = `${row.item_id} ${row.root_id}`
     const seen = firstPage.get(key)
-    if (!seen || lastId(row.page_bc) < lastId(seen.page_bc)) firstPage.set(key, row)
+    if (!seen || pageRank(row) < pageRank(seen)) firstPage.set(key, row)
   }
   const rootBc = new Map(roots.map(r => [r.id, r.backward_compatibility]))
+  const rootOrder = new Map(roots.map(r => [r.id, r.display_order ?? Number.MAX_SAFE_INTEGER]))
   for (const row of firstPage.values()) {
     if (row.theme_order === null || row.page_order === null) continue
     push(row.item_id, {
@@ -278,6 +301,8 @@ export async function buildExhibitionReferences(
       theme: titled(row.theme_id),
       subtheme: null,
       legacy_order: [lastId(rootBc.get(row.root_id))],
+      order: 0,
+      sortKey: [rootOrder.get(row.root_id)!, row.theme_order, row.page_order],
     })
   }
 
@@ -313,13 +338,16 @@ export async function buildExhibitionReferences(
       theme: titled(theme.id),
       subtheme: isSubtheme ? titled(placed.id) : null,
       legacy_order: [lastId(theme.backward_compatibility), isSubtheme ? 1 : 0, isSubtheme ? lastId(placed.backward_compatibility) : 0],
+      order: 0,
+      sortKey: [rootOrder.get(rootId)!, position.get(theme.id)!, isSubtheme ? position.get(placed.id)! : 0],
     })
   }
 
   // Online exhibitions: every sub-theme placing a picture of the item,
   // outside the About theme (legacy's theme 0).
   for (const row of exhibitionRows) {
-    if (lastId(row.theme_bc) === 0 || row.theme_order === null || row.subtheme_order === null) continue
+    // The About theme is an exhibition's first theme (its address' theme 0).
+    if (row.theme_order === null || row.theme_order === 1 || row.subtheme_order === null) continue
     push(row.item_id, {
       list: 'exhibition',
       site: sites.get(row.root_id)!.slug,
@@ -329,6 +357,8 @@ export async function buildExhibitionReferences(
       theme: titled(row.theme_id),
       subtheme: titled(row.subtheme_id),
       legacy_order: [themeItemId(row.extra)],
+      order: 0,
+      sortKey: [rootOrder.get(row.root_id)!, row.theme_order, row.subtheme_order, row.picture_order ?? 0],
     })
   }
 
@@ -336,11 +366,16 @@ export async function buildExhibitionReferences(
   for (const entries of result.values()) {
     entries.sort((a, b) => {
       if (a.list !== b.list) return listRank[a.list] - listRank[b.list]
-      for (let i = 0; i < Math.max(a.legacy_order.length, b.legacy_order.length); i++) {
-        const d = (a.legacy_order[i] ?? 0) - (b.legacy_order[i] ?? 0)
+      const left = sortKeys.get(a) ?? []
+      const right = sortKeys.get(b) ?? []
+      for (let i = 0; i < Math.max(left.length, right.length); i++) {
+        const d = (left[i] ?? 0) - (right[i] ?? 0)
         if (d !== 0) return d
       }
       return a.path.localeCompare(b.path)
+    })
+    entries.forEach((entry, index) => {
+      entry.order = index + 1
     })
   }
   return result
