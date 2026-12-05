@@ -84,6 +84,8 @@ Legacy two-letter language and country codes are mapped to ISO 639-3 and ISO 316
 
 The importer converts legacy HTML to Markdown and refuses a result that still holds an HTML tag. It never merges two legacy fields into one: each legacy column keeps a field of its own, and a site composes the line its legacy page composed. The few accepted exceptions are listed in `scripts/importer/MERGE.md`.
 
+Each legacy column goes to the field that means the same thing, which is not always the field of the same name. A Travels itinerary's full text is its `description2` (legacy Explore read it as the "long" introduction) and the shorter `description` is the text legacy's itinerary page showed: the importer stores the full text as the Description and the shorter one as the Introduction. A text legacy kept twice is stored once: an introduction that repeats the full text, up to markup, spacing and damaged characters, is not stored (12 of the 14 GPA itinerary texts, 2 IAM ones).
+
 ### Residual data goes to `extra`
 
 A legacy field with no Inventory field is kept in the record's `extra`, under its own name, so nothing is lost. `scripts/importer/EXTRA.md` registers every key. `extra` is a holding area, not the place for regular content.
