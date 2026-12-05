@@ -48,8 +48,8 @@ The level comes from the partner's visible participation in the *MWNF Galleries*
 | On the site | In the panel |
 |---|---|
 | A gallery's name, in each language | The gallery collection's **Translations**: **Title**. |
-| A gallery's featured flag and live date | Not in the panel: the gallery's instance file. Ask the team. |
-| The home page's featured partners | Three museums at random among those whose **Featured** box is ticked on the partner; while none is ticked, among all of them. |
+| The featured galleries and partners | Picked at random by the site on each visit: four galleries and three museums. Nothing in the panel changes them. |
+| A gallery's picture on the hub | The website's own file, kept under the gallery. Ask the team for a new one. |
 | A partner's level | The partner's visible participation in the *MWNF Galleries* project: *Partner* shows as "Partner", anything else as "Affiliate". |
 | A partner's texts, logos, pictures | The partner's **Translations**, **Logos** and **Images** ([Partners]({{ '/user-manual/master/partners' | relative_url }})). |
 | A museum's objects | The *MWNF Galleries* project's items that the museum holds (their **Partner**). |
@@ -58,8 +58,8 @@ The level comes from the partner's visible participation in the *MWNF Galleries*
 
 - **The order** of the gallery list is alphabetical, by English title; a gallery without an English title comes last.
 - **Hiding a gallery** from the hub: a gallery is listed when it has its own site (an instance file) and is not a draft. **Draft** on a gallery also stops that gallery's own site, so ask the team instead.
-- **Featured** on a gallery is shipped, but the hub's home page shows galleries picked at random. Its partners come from the museums marked **Featured** (see above).
+- **Featured** galleries and partners are drawn at random by the site; the partner's **Featured** box has no effect on the hub.
 
 ## Settings outside the panel
 
-`scripts/exporters/instances/galleries.json` holds the hub's own banner image and the images and other settings of the galleries without a site of their own. The object the banner shows and captions is set in the exporter's code. The hub has no home page object. The grid icons and the "Other Virtual Museums" pictures belong to the website repository. The development team changes them on request.
+The object the banner shows and captions is set in the exporter's code. The hub has no home page object. The website repository holds the banner picture, each gallery's tile picture and grid icon, the "Other Virtual Museums" pictures, and the fixed list of the old galleries.museumwnf.org addresses it redirects. The development team changes them on request.
