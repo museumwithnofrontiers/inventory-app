@@ -92,7 +92,9 @@ A legacy field with no Inventory field is kept in the record's `extra`, under it
 
 ### Pictures become Items
 
-For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The first picture is also attached directly to the parent Item. A picture's photographer and credit line are on its image.
+For each object, monument and detail picture, the importer creates a child Item of type `picture` with its Item Image; its captions become the picture's translations. The parent Item's own image, its main picture, is the picture legacy showed first: the record's lowest-numbered picture of type `''`, which is not always number 1 (legacy listed the pictures with `ORDER BY image_number`). A plan is never the main picture. A picture's photographer and credit line are on its image.
+
+Gaps in the source: 161 objects and monuments have no picture in legacy and get no main picture: 128 Travels monuments, 28 Explore monuments, 2 `mwnf3` objects and 2 Sharing History objects (staging, 2026-12-05). Legacy showed them without a picture. A main picture for them is editorial work in the panel. The Explore picture importer still takes number 1 as the main picture; no Explore record with pictures lacks it.
 
 ### Images: records first, files second
 

@@ -206,10 +206,11 @@ export class TravelsMonumentPictureImporter extends BaseImporter {
       return true;
     }
 
-    // Tracker-based isFirstImage
+    // The first image is the monument's lowest-numbered picture: the one
+    // legacy showed first (`ORDER BY image_number`; every row is of type ''),
+    // which is not always number 1. It is the first group the parent meets.
     const firstImageKey = `first_image_attached:${parentItemId}`;
-    const firstImageAlreadyAttached = !!this.context.tracker.getMetadata(firstImageKey);
-    const isFirstImage = group.image_number === 1 && !firstImageAlreadyAttached;
+    const isFirstImage = !this.context.tracker.getMetadata(firstImageKey);
     if (isFirstImage) {
       this.context.tracker.setMetadata(firstImageKey, '1');
     }

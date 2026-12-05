@@ -303,7 +303,7 @@ Item, Glossary and several translation models delete their dependent rows in one
 | Object rows | Item of type `object`, with Item Translations. |
 | Monument rows | Item of type `monument`, with Item Translations. |
 | Monument details | Item of type `detail`, child of the monument Item. |
-| Object, monument and detail pictures | Child Items of type `picture` with their Item Images; the first picture also on the parent. |
+| Object, monument and detail pictures | Child Items of type `picture` with their Item Images; the picture legacy showed first (the lowest-numbered) also on the parent. |
 | Museums, institutions, schools | Partners. |
 | Projects | Project, Context and root Collection. |
 | Exhibitions, galleries, themes, subthemes | Collections in a tree, with placements. |
