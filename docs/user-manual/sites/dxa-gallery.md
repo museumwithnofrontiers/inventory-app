@@ -61,7 +61,7 @@ The sheet shows the related object with that justification.
 A gallery site is built from **one collection of type Gallery**, under **Galleries** in the collection tree.
 
 - **Its items** are the objects and monuments **placed** in that collection, or in any collection under it that is not a draft ([Placements]({{ '/user-manual/master/collections' | relative_url }}#placements-the-items-of-a-collection)). A picture or detail placed there brings its object. Their pictures come with them, and a monument brings its details.
-- **Their order** is the placements' **Display order** for the items that have one, then the others in their usual order.
+- **Their order** is the placements' **Display order** for the items that have one, then the others in their usual order. The import numbers every placement of a gallery in legacy's order, so after an import every item has one.
 - Many members belong to other projects: Amulets owns none of its objects, it borrows them from Islamic Art, Sharing History and others. A borrowed object keeps its own texts: the sheet prints its translation in the gallery's own context if it has one, else in the context of **its own project**. When the object has no text in either context in a language, the sheet takes its text of another context in that language.
 
 So, to add an object to a gallery, place it in the gallery's collection (**Attach** on the collection's **Items** tab). To take it out, **Detach** it there.

@@ -39,7 +39,7 @@ Keys the file doesn't list are not checked, unless `--strict` is given: then a k
 
 [`extra-census.json`](extra-census.json) is the expectation for every reimport and for production, used with `--strict`:
 
-- **Every key still in `extra` is listed, at its count.** That is 42 keys over 15 tables. Each comes from legacy data, so a count that rises means a legacy edit or an importer change.
+- **Every key still in `extra` is listed, at its count.** That is 41 keys over 14 tables. Each comes from legacy data, so a count that rises means a legacy edit or an importer change.
 - **Every key that moved to a column or a model is listed at 0.**
 - **A key the file doesn't list fails the check**, including one typed into the panel's `extra` editor. A new key, or a higher ceiling, is a decision under [ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }}), and the file changes in its own pull request.
 
@@ -53,7 +53,6 @@ The keys with a ceiling above 0 are kept on purpose. Examples:
 - `bibliography` on collection and timeline texts, and `further_readings` on collections: lists of entries per language. Joining the entries into one text would merge legacy fields.
 - `further_readings` on Explore monument texts: PDFs that are missing on the legacy file share, so there is no file to make an Item Document from. They are listed in [`m16-f3-further-readings-missing-on-legacy.csv`](m16-f3-further-readings-missing-on-legacy.csv).
 - `structured_bibliography` on item texts: the items' bibliography as a list of entries.
-- `membership` on gallery placements.
 
 `scripts/importer/EXTRA.md` registers every key the importer writes and where each moved key went.
 
