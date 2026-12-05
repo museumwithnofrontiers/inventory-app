@@ -1,4 +1,4 @@
-import type { ExportResult } from '../core/types.js'
+import type { ExportContext, ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 
 interface TimelineRow {
@@ -6,6 +6,7 @@ interface TimelineRow {
   internal_name: string
   backward_compatibility: string | null
   country_id: string | null
+  collection_id: string | null
 }
 
 interface TimelineEventRow {
@@ -117,6 +118,39 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
+type TimelineCollections = ExportContext['timelineCollections']
+
+/**
+ * Which timelines the hub ships (pass 6, M5). When the hub's instance file
+ * names its `timeline_collections`, the timelines attached to those
+ * collections, read from the model alone. Until it does, the pre-pass-6
+ * selection by key pattern above, kept only for that interim: it goes once
+ * the instance file names the collections (after the re-import that links the
+ * collection-less chronologies, D6).
+ */
+export function hubTimelineScope(collections: TimelineCollections): { where: string; params: string[] } {
+  if (collections) {
+    if (collections.length === 0) return { where: '1 = 0', params: [] }
+    return {
+      where: `collection_id IN (${collections.map(() => '?').join(', ')})`,
+      params: collections.map(c => c.collection_id),
+    }
+  }
+  return {
+    where: `(${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')})`,
+    params: [...GLOBAL_TIMELINE_LIKE_PATTERNS],
+  }
+}
+
+/** A shipped timeline's `source`: its collection's, as the instance file names it; else the interim reading. */
+export function hubTimelineSource(
+  collections: TimelineCollections,
+  timeline: { collection_id: string | null; backward_compatibility: string | null }
+): 'mwnf3' | 'sharing_history' | null {
+  if (collections) return collections.find(c => c.collection_id === timeline.collection_id)?.source ?? null
+  return timelineSource(timeline.backward_compatibility)
+}
+
 export class TimelineExporter extends BaseExporter {
   getName(): string {
     return 'Timelines'
@@ -125,13 +159,15 @@ export class TimelineExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting timelines.json / timeline_events.json...')
 
+    const scope = hubTimelineScope(this.context.timelineCollections)
     const timelines = await this.db.query<TimelineRow>(
-      `SELECT id, internal_name, backward_compatibility, country_id
+      `SELECT id, internal_name, backward_compatibility, country_id, collection_id
        FROM timelines
-       WHERE ${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')}
-       ORDER BY country_id, backward_compatibility`,
-      [...GLOBAL_TIMELINE_LIKE_PATTERNS]
+       WHERE ${scope.where}
+       ORDER BY country_id, backward_compatibility, id`,
+      scope.params
     )
+    const sourceOf = (timeline: TimelineRow) => hubTimelineSource(this.context.timelineCollections, timeline)
 
     if (timelines.length === 0) {
       await this.writeJson('timelines.json', [])
@@ -158,7 +194,7 @@ export class TimelineExporter extends BaseExporter {
       backward_compatibility: timeline.backward_compatibility,
       internal_name: timeline.internal_name,
       country_id: timeline.country_id,
-      source: timelineSource(timeline.backward_compatibility),
+      source: sourceOf(timeline),
     }))
 
     const countryCount = new Set(timelines.map(t => t.country_id).filter(Boolean)).size
@@ -210,7 +246,7 @@ export class TimelineExporter extends BaseExporter {
     // dxa-api returns no date text for a Sharing History event (its SQL selects
     // `null eventDate`), so the galleries print its years only. The text stays
     // in the inventory; this site leaves it out, as legacy did.
-    const sourceOfTimeline = new Map(timelines.map(t => [t.id, timelineSource(t.backward_compatibility)]))
+    const sourceOfTimeline = new Map(timelines.map(t => [t.id, sourceOf(t)]))
     const sharingHistoryEvents = new Set(
       events.filter(e => sourceOfTimeline.get(e.timeline_id) === 'sharing_history').map(e => e.id)
     )
