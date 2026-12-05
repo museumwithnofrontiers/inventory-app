@@ -12,8 +12,11 @@
  * - `collections.draft`: a draft collection and every collection under it
  *   (by `parent_id`, any depth) ship nowhere. Sharing History keeps shipping
  *   a draft exhibition with `published: false` (its legacy behaviour).
+ * - `publications.status`: a publication In preparation ships nowhere, and no
+ *   link to it ships either. It is the publication's own readiness fact, as
+ *   `draft` is an item's.
  *
- * `itemShipped`, `itemIdShipped` and `textShipped` are SQL conditions for the
+ * `itemShipped`, `itemIdShipped`, `textShipped` and `publicationShipped` are SQL conditions for the
  * queries that pick what ships; `loadDraftCollectionIds` and `loadDraftItemIds` give the drafts
  * to leave out of what a query can't filter. `assertNoDraftItems` is the
  * guard: an export fails if a draft item's id appears in any file it wrote.
@@ -34,6 +37,18 @@ const isDraft = value => value === true || Number(value) === 1
 
 /** @param {string} alias */
 const subAlias = alias => alias.replace(/[^A-Za-z0-9_]/g, '_')
+
+/**
+ * The SQL condition that the publication row `alias` ships: its status is
+ * Published. A publication In preparation is not ready for any site, so no
+ * package ships it or links to it.
+ *
+ * @param {string} alias the publications alias (or table name) in the query
+ * @returns {string}
+ */
+export function publicationShipped(alias) {
+  return `${alias}.status = 'published'`
+}
 
 /**
  * The SQL condition that the item row `alias` ships: it is not a draft and

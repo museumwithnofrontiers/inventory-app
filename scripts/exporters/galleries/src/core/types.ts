@@ -57,6 +57,11 @@ export interface ExportContext {
   projectHomes: ReadonlyMap<string, string>
   /** The projects whose sheets carry the Explore-partner notice (hub instance file `notice_project_ids`). */
   noticeProjectIds: readonly string[]
+  /**
+   * The collections whose timelines the hub shows (instance file
+   * `timeline_collections`, M5); null while it names none.
+   */
+  timelineCollections: readonly { collection_id: string; source: 'mwnf3' | 'sharing_history' }[] | null
   baseUrl: string
   logger: Logger
 }

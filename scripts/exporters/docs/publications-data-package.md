@@ -82,9 +82,10 @@ Translations keep the layout of every package, `translations/<entity>.<lang>.jso
   site's name from its instance file (`{ "en": "MWNF Books" }`); `site.origin`:
   the site's address, from its instance file (see *Links to other sites*).
 - *display* `site.categories`: the site's lists in menu order,
-  `{ slug, category, publication_ids }`: `new` (no book yet: the model has no
-  flag for it), `virtual-museum-books`, `travel-books`, `educational-books`,
-  `other-books`; `category` is the `publications.json` value the list holds, and
+  `{ slug, category, publication_ids }`: `virtual-museum-books`,
+  `travel-books`, `educational-books`, `other-books`. Legacy's "NEW" list is
+  not in the package: which books are new is the site's own rule, from the
+  editions' `publish_year` (decision U2, 2026-12-05); `category` is the `publications.json` value the list holds, and
   `publication_ids` its books by their country's English name (none first),
   then in display order.
 - *display* `site.search_options`: the choices of the search's selects,
@@ -92,7 +93,8 @@ Translations keep the layout of every package, `translations/<entity>.<lang>.jso
   English label, and `type` as `{ value, key }` (`key` names the website's own
   text for the format).
 - *display* `site.language_names`: each language a book or version is in,
-  by its own name (its code in capitals where the database has none).
+  by its own name; a language the database has no own name for is left out
+  (the site shows its code).
 - `projects`: the publications' projects, each with its `home_site` and its
   `name` per language, from the project's root collection (the collection
   with no parent in the project's context).
@@ -107,14 +109,14 @@ One record per work:
 | `backward_compatibility` | its legacy key (`mwnf3:bookbase:<id>`), for comparison with legacy only: nothing reads it |
 | `category` | `exhibition-trail`, `virtual-museum`, `educational`, `gallery`, `other` |
 | `project_id`, `country_id`, `language` | `language` is the work's main language code |
-| `status`, `display_order` | |
+| `status`, `display_order` | `status` is always `published`: a publication *In preparation* ships nowhere, nor do its trails and catalogue items through it, and no other package links to it (`shared/drafts.mjs` `publicationShipped`) |
 | `cover` | the cover rendition `{ url, alt_text, photographer, display_order, edition_id }`: the cover of a shown edition in the main language, else of another shown edition, else one with no edition; null when it has none |
 | `pages` | the sample pages, as renditions of the same shape |
 | `documents` | the work's PDFs that belong to no edition: `{ id, kind, url, language }`, `kind` `sample` or `credits` |
 | `edition_ids`, `tag_ids`, `trail_ids`, `catalogue_item_ids` | the ids of its records in `editions.json`, `tags.json`, `trails.json` and `references.json`, in order |
 | `languages` | the codes it has a translation in |
 | *display* `category_slug` | the address of its list in `site.categories`, or null |
-| *display* `available_languages`, `default_language` | the languages it has a version in (those of its texts when it has no version), sorted; the one its page opens in: its main language where available, else the first |
+| *display* `available_languages`, `default_language` | the languages it has a version in (those of its texts when it has no version), sorted; the one its page opens in: its main language where available, else the first, else its main language; null for a book with no language at all (the site opens it in its own default) |
 | *display* `edition_ids_by_language` | per available language, its versions newest year first, then in their order |
 | *display* `tiles` | per available language, `{ edition_id, cover, title, subtitle, author, formats }`: the first version's cover and texts, the book's texts where the version has none, the book's own cover only with no version in that language; `formats` the versions' bindings, once each |
 | *display* `book_views` | per available language where it has no version, `{ cover, display }`: its own cover's URL (or null) and its own texts, in the shape of an edition's `display`; what its page shows there. Empty where every language has a version |
@@ -135,8 +137,10 @@ three credit lines as printed, `author_credit`, `photography_credit`,
 default context for a work without a project (D-P7).
 
 *display*: every publication also carries `country` and `project`, its
-country's and project's names in that language (English where there is
-none), so a book with no text in a language still has an entry there; and a
+country's and project's names in that language where the database has them
+(no name is filled from another language: the site falls back to the English
+entry's name at runtime), so a book with no text in a language can still
+have an entry there; and a
 book with texts there carries `display`, the texts its page prints when it has
 no version, in the shape of an edition's `display`.
 

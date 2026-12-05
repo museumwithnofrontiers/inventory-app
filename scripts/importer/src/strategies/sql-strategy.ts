@@ -3169,6 +3169,50 @@ export class SqlWriteStrategy implements IWriteStrategy {
     );
   }
 
+  async findCollectionItemKeys(
+    collectionId: string
+  ): Promise<Array<{ item_id: string; backward_compatibility: string | null }>> {
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT ci.item_id, i.backward_compatibility
+       FROM collection_item ci
+       JOIN items i ON i.id = ci.item_id
+       WHERE ci.collection_id = ? AND i.type IN ('object', 'monument')
+       ORDER BY ci.item_id`,
+      [collectionId]
+    );
+    return rows.map((row) => ({
+      item_id: String(row['item_id']),
+      backward_compatibility: (row['backward_compatibility'] as string | null) ?? null,
+    }));
+  }
+
+  async findChildCollectionIds(parentId: string, type: string): Promise<string[]> {
+    const [rows] = await this.db.execute<RowDataPacket[]>(
+      `SELECT id FROM collections WHERE parent_id = ? AND type = ? ORDER BY id`,
+      [parentId, type]
+    );
+    return rows.map((row) => String(row['id']));
+  }
+
+  async setCollectionCoverItem(collectionId: string, itemId: string): Promise<void> {
+    await this.db.execute(`UPDATE collections SET cover_item_id = ?, updated_at = ? WHERE id = ?`, [
+      itemId,
+      this.now,
+      collectionId,
+    ]);
+  }
+
+  async setCollectionItemDisplayOrder(
+    collectionId: string,
+    itemId: string,
+    displayOrder: number
+  ): Promise<void> {
+    await this.db.execute(
+      `UPDATE collection_item SET display_order = ?, updated_at = ? WHERE collection_id = ? AND item_id = ?`,
+      [displayOrder, this.now, collectionId, itemId]
+    );
+  }
+
   async collectionItemPivotExists(collectionId: string, itemId: string): Promise<boolean> {
     const [rows] = await this.db.execute<RowDataPacket[]>(
       `SELECT 1 FROM collection_item WHERE collection_id = ? AND item_id = ? LIMIT 1`,

@@ -112,7 +112,7 @@ A Collection holds:
 - `purpose`: the structural role of a marker collection (below);
 - `draft`: the collection is not ready for any site (see [Drafts](#drafts));
 - `country_id`, `latitude`, `longitude`, `map_zoom`;
-- `cover_item_id`: the picture shown as the collection's cover;
+- `cover_item_id`: the item the collection's cover shows: a theme's cover picture, or the object or monument a gallery's or exhibition's banner shows;
 - `days`: an itinerary's number of days;
 - `extra` and `backward_compatibility`.
 

@@ -9,7 +9,7 @@
  * Types are in `links.d.mts`.
  */
 
-import { loadDraftCollectionIds } from './drafts.mjs'
+import { loadDraftCollectionIds, publicationShipped } from './drafts.mjs'
 import { PUBLICATION_PATH, TRAIL_PATH, loadSites, siteLink, siteOf } from './sites.mjs'
 import { isoLanguageSql } from './iso-codes.mjs'
 
@@ -43,8 +43,9 @@ function titlesById(rows) {
 
 /**
  * Links to publications on the Publications site, in the order of `ids`; an
- * id the database does not know is left out. A title is the publication's
- * own project's text when it has one, else the first context's.
+ * id the database does not know is left out, and so is a publication In
+ * preparation (`publicationShipped`): it is on no site. A title is the
+ * publication's own project's text when it has one, else the first context's.
  *
  * @param {import('./sites.d.mts').Query} query
  * @param {string[]} ids
@@ -56,7 +57,10 @@ export async function publicationLinks(query, ids, sites = loadSites()) {
   if (unique.length === 0) return []
   const site = siteOf('publications', sites)
   const rows = /** @type {{ id: string, backward_compatibility: string | null }[]} */ (
-    await query(`SELECT id, backward_compatibility FROM publications WHERE id IN (${marks(unique)}) ORDER BY id`, unique)
+    await query(
+      `SELECT id, backward_compatibility FROM publications WHERE id IN (${marks(unique)}) AND ${publicationShipped('publications')} ORDER BY id`,
+      unique
+    )
   )
   const titleRows = /** @type {{ id: string, language: string, title: string | null }[]} */ (
     await query(
