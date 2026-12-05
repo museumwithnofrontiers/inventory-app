@@ -4,6 +4,8 @@
   "name": "Discover Baroque Art",
   "exporter": "baroqueart",
   "package_name": "@museumwnf/baroqueart-data",
+  "languages": ["eng"],
+  "short_description_context_id": "bba8dd42-7f53-5c86-84af-381717b9508b",
   "project_ids": [
     "76eaf6c2-8025-53bc-9e39-106803a3917e"
   ],

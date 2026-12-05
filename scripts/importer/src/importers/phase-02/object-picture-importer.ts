@@ -219,8 +219,15 @@ export class ObjectPictureImporter extends BaseImporter {
       group.translations.map((t) => ({ lang: t.lang, copyright: t.copyright }))
     );
 
-    // Determine if this is the first image
-    const isFirstImage = group.type === '' && group.image_number === 1;
+    // The first image is the record's lowest-numbered picture of type '': the
+    // one legacy showed first (`... AND type='' ORDER BY image_number`), which
+    // is not always number 1. The query orders type '' first, then by number,
+    // so it is the first such group the parent meets.
+    const firstImageKey = `first_image_attached:${parentItemId}`;
+    const isFirstImage = group.type === '' && !this.context.tracker.getMetadata(firstImageKey);
+    if (isFirstImage) {
+      this.context.tracker.setMetadata(firstImageKey, '1');
+    }
 
     // Calculate display_order for this parent item (increment sequence per parent)
     const parentDisplayOrders = this.context.tracker.getMetadata(`display_order:${parentItemId}`);

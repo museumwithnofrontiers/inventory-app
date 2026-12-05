@@ -1,7 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { isoLanguageSql } from '../../../shared/iso-codes.mjs'
-import { legacyPaths, type LegacyPaths } from '../core/legacy-paths.js'
 
 interface LanguageNameRow {
   language_id: string
@@ -15,7 +14,6 @@ interface ProjectNameRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
   site_url: string | null
   related_database_url: string | null
   artistic_introduction_url: string | null
@@ -81,9 +79,6 @@ export class ManifestExporter extends BaseExporter {
       // Every project the shipped items belong to: Explore's monuments are
       // other databases' records, and a sheet names the project it comes from.
       projects: await this.buildProjectsSection(this.projectIds),
-      // Pass 1 (S14): legacy's address ids, per kind, to the collections that
-      // ship, so the site resolves an old address without a legacy key.
-      legacy_paths: await this.buildLegacyPaths(),
     }
 
     await this.writeJson('manifest.json', manifest)
@@ -119,23 +114,6 @@ export class ManifestExporter extends BaseExporter {
       .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
   }
 
-  /**
-   * `manifest.legacy_paths`: per legacy kind (`thematiccycle`, `country`,
-   * `region`, `location`, `itinerary`), each shipped collection's legacy id
-   * to its id (core/legacy-paths.ts). Frozen at cutover: a collection made in
-   * the panel has no legacy address, and needs none.
-   */
-  private async buildLegacyPaths(): Promise<LegacyPaths> {
-    const ids = this.scope.collectionIds
-    if (ids.length === 0) return legacyPaths([])
-    const rows = await this.db.query<{ id: string; backward_compatibility: string | null }>(
-      `SELECT id, backward_compatibility FROM collections
-       WHERE id IN (${this.placeholders(ids.length)}) ORDER BY id`,
-      ids
-    )
-    return legacyPaths(rows)
-  }
-
   /** The site's name per language: the Explore root's title. */
   private async siteNames(): Promise<Record<string, string>> {
     const rows = await this.db.query<ProjectNameRow>(
@@ -157,9 +135,8 @@ export class ManifestExporter extends BaseExporter {
 
   /**
    * `manifest.projects` — one entry per referenced project UUID, keyed by
-   * that UUID (epic #1727 phase 2). `name` comes from the sibling Collection's
-   * translations, joined by matching `backward_compatibility` — `Project`
-   * itself carries no translations. The three URL columns come straight off
+   * that UUID (epic #1727 phase 2). `name` is the project's own translation
+   * (`project_translations`). The three URL columns come straight off
    * `projects` (nullable, populated at import time — epic #1727 phase 1,
    * #1753/#1756).
    */
@@ -174,7 +151,7 @@ export class ManifestExporter extends BaseExporter {
       this.db.query<ProjectRow>(
         // Row order is unspecified; sorted so `manifest.projects`' key order
         // is byte-identical across two exports of one database.
-        `SELECT id, backward_compatibility, site_url, related_database_url, artistic_introduction_url
+        `SELECT id, site_url, related_database_url, artistic_introduction_url
          FROM projects
          WHERE id IN (${ph})
          ORDER BY id`,
