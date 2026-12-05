@@ -10,6 +10,17 @@ import {
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
 import type { IWriteStrategy } from '../../src/core/strategy.js';
+import { collectionUuid } from '../../src/site-config/collect.js';
+
+/** A scope's legacy ids as the collection ids the builders write (pass 6, G4/G5). */
+const KIND: Record<string, string> = { themes: 'thematiccycle', countries: 'country', territories: 'region', locations: 'location', itineraries: 'itinerary' };
+const scopeIds = (scope: Record<string, (number | string)[]>) =>
+  Object.fromEntries(
+    Object.entries(scope).map(([level, ids]) => [
+      level,
+      level === 'monuments' ? ids : ids.map((id) => collectionUuid(`mwnf3_explore:${KIND[level]}:${id}`)),
+    ])
+  );
 
 describe('textFields', () => {
   it('keeps the fields legacy fills, under their new names', () => {
@@ -342,7 +353,7 @@ describe('ExploreTravelImporter', () => {
     expect(travel.books).toEqual([
       {
         id: 10,
-        scope: { themes: [1], countries: ['jo'], locations: [10, 16] },
+        scope: scopeIds({ themes: [1], countries: ['jo'], locations: [10, 16] }),
         // The Spanish row has no link, so legacy shows it no cover.
         texts: {
           eng: {
@@ -372,7 +383,7 @@ describe('ExploreTravelImporter', () => {
         order: 2,
         category: 'BED',
         image: null,
-        scope: { countries: ['it'], locations: [409] },
+        scope: scopeIds({ countries: ['it'], locations: [409] }),
         texts: {
           eng: {
             name: 'Il Melograno',
@@ -389,14 +400,14 @@ describe('ExploreTravelImporter', () => {
     ]);
     expect(travel.guided_visits[0]).toMatchObject({
       id: 1,
-      scope: { locations: [409] },
+      scope: scopeIds({ locations: [409] }),
       texts: { eng: { name: 'Guided Visit Ariccia', email: 'info@palazzochigiariccia.it' } },
     });
     expect(travel.useful_websites).toEqual([
       {
         id: 7,
         order: 7,
-        scope: { countries: ['jo'], locations: [10, 16] },
+        scope: scopeIds({ countries: ['jo'], locations: [10, 16] }),
         texts: {
           eng: { title: 'Visit Jordan', link: 'http://www.visitjordan.com' },
           spa: { title: 'Visit Jordan', link: 'http://www.visitjordan.com' },

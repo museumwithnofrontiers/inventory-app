@@ -146,7 +146,7 @@ describe('ManifestExporter', () => {
   })
 
   // Pass 1 (S14): the old addresses resolve through the manifest, by id.
-  it('ships the legacy address ids of the shipped collections, per kind', async () => {
+  it("ships no legacy address lookup: the old addresses are the site's own list (pass 6, E1)", async () => {
     const { exporter, written } = exporterWith({
       legacyKeys: [
         { id: 'root', backward_compatibility: 'mwnf3_explore:root' },
@@ -159,12 +159,6 @@ describe('ManifestExporter', () => {
     // The Exhibition Trails' project names went with pass 1: a record names its
     // project by `project_id`, in `projects`.
     expect(written[0]).not.toHaveProperty('trail_projects')
-    expect((written[0] as { legacy_paths: unknown }).legacy_paths).toEqual({
-      thematiccycle: { '1': 'theme-1' },
-      country: {},
-      region: {},
-      location: {},
-      itinerary: {},
-    })
+    expect(written[0]).not.toHaveProperty('legacy_paths')
   })
 })

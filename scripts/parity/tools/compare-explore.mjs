@@ -50,10 +50,11 @@ const texts = (entity, key, names, descs) => {
   for (const [lang, v] of Object.entries(names)) R.field(entity, 'name', compare(v, tr(c, lang).title), `${key}|${lang}`);
   for (const [lang, v] of Object.entries(descs)) R.field(entity, 'description', compare(v, tr(c, lang).description), `${key}|${lang}`);
 };
-// A country's name is the country reference's (countries.json, by legacy code), which the site
-// prints (explore.js `nameOf`); its collection's title is never shown.
-const countryEntity = new Map(P.read('countries.json').filter((c) => c.code).map((c) => [c.code, c]));
-const countryCode = new Map(P.read('countries.json').filter((c) => c.code).map((c) => [c.id, c.code]));
+// A country's name is the country reference's (countries.json, matched to legacy by its legacy key,
+// `backward_compatibility`), which the site prints (explore.js `nameOf`); its collection's title is
+// never shown.
+const countryEntity = new Map(P.read('countries.json').filter((c) => c.backward_compatibility).map((c) => [c.backward_compatibility, c]));
+const countryCode = new Map(P.read('countries.json').filter((c) => c.backward_compatibility).map((c) => [c.id, c.backward_compatibility]));
 for (const c of countries) {
   const key = `mwnf3_explore:country:${c.countryId}`;
   const col = C.get(key);
@@ -68,7 +69,7 @@ themeDetails.forEach((t) => {
   texts('theme', key, byLang(t.themeName), byLang(t.themeDescription));
   const c = C.get(key);
   // The package names a theme's countries by ISO-3 id (`countries`); legacy by
-  // its own code, which countries.json keeps as `code`.
+  // its own code, which countries.json keeps as `backward_compatibility`.
   const pk = new Set((c?.countries ?? []).map((id) => countryCode.get(id)).filter(Boolean).map(String));
   const lk = (t.countries ?? []).map((x) => x.countryId);
   R.field('theme', 'countries', lk.length === pk.size && lk.every((x) => pk.has(x)) ? { verdict: 'same' } : { verdict: 'different', legacy: lk.join(' '), pkg: [...pk].join(' ') }, key);

@@ -28,30 +28,24 @@ describe('legacyPaths', () => {
 })
 
 describe('withScopeIds', () => {
-  const paths = legacyPaths([
-    { id: 'theme-1', backward_compatibility: 'mwnf3_explore:thematiccycle:1' },
-    { id: 'tr', backward_compatibility: 'mwnf3_explore:country:tr' },
-    { id: 'cz', backward_compatibility: 'mwnf3_explore:country:cz' },
-    { id: 'region-8', backward_compatibility: 'mwnf3_explore:region:8' },
-    { id: 'loc-280', backward_compatibility: 'mwnf3_explore:location:280' },
-    { id: 'it-97', backward_compatibility: 'mwnf3_explore:itinerary:97' },
-  ])
+  // The instance file names the pages by collection id (pass 6, G4/G5).
+  const shipped = new Set(['theme-1', 'tr', 'cz', 'region-8', 'loc-280', 'it-97'])
 
-  it('resolves every site record scope to ids in place of the legacy lists; monuments stay', () => {
+  it('ships every site record scope as scope_ids, collections that ship nowhere left out; monuments stay', () => {
     const extra = {
       explore_home: {
         featured_partnerships: [
-          { id: 8, scope: { themes: [1], countries: ['tr', 'xx'], territories: [8], itineraries: [97, 97] } },
+          { id: 8, scope: { themes: ['theme-1'], countries: ['tr', 'xx'], territories: ['region-8'], itineraries: ['it-97', 'it-97'] } },
         ],
-        banners: [{ id: 1, country: 'cz', location: 280, monument: 433 }],
+        banners: [{ id: 1, country: 'cz', location: 'loc-280', monument: 433 }],
       },
       explore_travel: {
-        books: [{ id: 1, scope: { locations: [280], monuments: [1114] } }],
+        books: [{ id: 1, scope: { locations: ['loc-280'], monuments: [1114] } }],
         accommodation_categories: [{ code: 'H', order: 1 }],
       },
       days: 3,
     }
-    expect(withScopeIds(extra, paths)).toEqual({
+    expect(withScopeIds(extra, shipped)).toEqual({
       explore_home: {
         featured_partnerships: [
           {
@@ -73,7 +67,7 @@ describe('withScopeIds', () => {
 
   it('leaves an extra without site records as it is', () => {
     const extra = { historical_background: ['k'] }
-    expect(withScopeIds(extra, paths)).toBe(extra)
-    expect(withScopeIds(null, paths)).toBeNull()
+    expect(withScopeIds(extra, shipped)).toBe(extra)
+    expect(withScopeIds(null, shipped)).toBeNull()
   })
 })

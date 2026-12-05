@@ -5,19 +5,26 @@
  * book, a useful website…) with one comma-separated list of ids per level:
  * `cycle`, `country`, `regionId`, `locationId`, `monumentId`, `itineraryId`.
  * The live API shows a record on a page when the page's id is in the list for
- * the page's level. The scope keeps those lists, as legacy ids: each names the
- * Explore collection `mwnf3_explore:{thematiccycle|country|region|location|
- * itinerary}:{id}`, and a monument id is the one location memberships keep in
- * `explore_monument_ids`, because a resolved monument has no Explore key.
+ * the page's level. The scope keeps those lists by model id: each legacy id
+ * names the Explore collection `mwnf3_explore:{thematiccycle|country|region|
+ * location|itinerary}:{id}`, written as that collection's id (deterministic,
+ * see collectionUuid), so the exporter resolves nothing (pass 6, G4/G5). A
+ * monument id stays legacy, the one location memberships keep in
+ * `explore_monument_ids`, until the Explore monuments are items of their own
+ * (D1). An id naming no collection still gets its id; the exporter keeps only
+ * the collections it ships, as it did with the legacy ids.
  */
 
+import { collectionUuid } from '../../site-config/collect.js';
+
+/** Collection ids per level; `monuments` legacy Explore monument ids. */
 export interface ExploreScope {
-  themes?: number[];
+  themes?: string[];
   countries?: string[];
-  territories?: number[];
-  locations?: number[];
+  territories?: string[];
+  locations?: string[];
   monuments?: number[];
-  itineraries?: number[];
+  itineraries?: string[];
 }
 
 /** One level's list, as legacy stores it. */
@@ -50,9 +57,14 @@ const unique = <T extends number | string>(values: T[]): T[] =>
     typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b))
   );
 
+/** The Explore collection a legacy id names, by its id. */
+export const exploreCollectionId = (kind: string, id: number | string): string =>
+  collectionUuid(`mwnf3_explore:${kind}:${id}`);
+
 /**
  * A record's scope from its legacy lists. A record legacy stores over several
- * rows is scoped by all of them. A level with no id is left out.
+ * rows is scoped by all of them. A level with no id is left out. Each list
+ * keeps legacy's id order.
  */
 export function exploreScope(rows: ExploreScopeColumns[]): ExploreScope {
   const scope: ExploreScope = {};
@@ -62,11 +74,11 @@ export function exploreScope(rows: ExploreScopeColumns[]): ExploreScope {
   const locations = unique(rows.flatMap((row) => ids(row.locations)));
   const monuments = unique(rows.flatMap((row) => ids(row.monuments)));
   const itineraries = unique(rows.flatMap((row) => ids(row.itineraries)));
-  if (themes.length > 0) scope.themes = themes;
-  if (countries.length > 0) scope.countries = countries;
-  if (territories.length > 0) scope.territories = territories;
-  if (locations.length > 0) scope.locations = locations;
+  if (themes.length > 0) scope.themes = themes.map((id) => exploreCollectionId('thematiccycle', id));
+  if (countries.length > 0) scope.countries = countries.map((code) => exploreCollectionId('country', code));
+  if (territories.length > 0) scope.territories = territories.map((id) => exploreCollectionId('region', id));
+  if (locations.length > 0) scope.locations = locations.map((id) => exploreCollectionId('location', id));
   if (monuments.length > 0) scope.monuments = monuments;
-  if (itineraries.length > 0) scope.itineraries = itineraries;
+  if (itineraries.length > 0) scope.itineraries = itineraries.map((id) => exploreCollectionId('itinerary', id));
   return scope;
 }

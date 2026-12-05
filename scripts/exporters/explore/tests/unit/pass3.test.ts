@@ -118,11 +118,12 @@ describe('countries by collection id (A3, A4)', () => {
     expect(withCountryTextIds({ contacts: 1 }, paths)).toEqual({ contacts: 1 })
   })
 
-  it("ships a thematic itinerary's own countries by collection id, in order, once each", () => {
+  it("ships a thematic itinerary's own ISO-3 countries by country collection, in order, once each", () => {
+    const countryCollections = new Map([['prt', 'col-pt'], ['esp', 'col-es']])
     expect(
-      withItineraryCountryIds({ explore_itinerary: { type: '4', countries: ['pt', 'es', 'zz', 'pt'] } }, paths)
-    ).toEqual({ explore_itinerary: { type: '4', countries: ['pt', 'es', 'zz', 'pt'], country_ids: ['pt', 'es'] } })
-    expect(withItineraryCountryIds({ explore_itinerary: { type: '1' } }, paths)).toEqual({ explore_itinerary: { type: '1' } })
+      withItineraryCountryIds({ explore_itinerary: { type: '4', countries: ['prt', 'esp', 'zzz', 'prt'] } }, countryCollections)
+    ).toEqual({ explore_itinerary: { type: '4', countries: ['prt', 'esp', 'zzz', 'prt'], country_ids: ['col-pt', 'col-es'] } })
+    expect(withItineraryCountryIds({ explore_itinerary: { type: '1' } }, countryCollections)).toEqual({ explore_itinerary: { type: '1' } })
   })
 })
 

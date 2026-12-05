@@ -1,20 +1,20 @@
 /**
- * Legacy ids, resolved once in the exporter (pass 1, S1, S8, S14, S19).
+ * The site records' collections, and the one legacy lookup left.
  *
- * Explore's legacy addresses (`/themes/t-1/c-es/tr-8/l-337`) and the site
- * records in the instance file (`scope: { themes: [1], countries: ['tr'] }`,
- * a banner's `country` and `location`) name collections by legacy id. The
- * package ships those ids resolved to the shipped collections' ids, so the
- * site never rebuilds a legacy key:
+ * The instance file names the site records' pages by model id (pass 6,
+ * G3–G5): a scope's lists and a banner's `country` and `location` by
+ * collection id, an itinerary's countries by ISO-3 country id. The package
+ * ships them as `scope_ids` and `targets` (collections that ship nowhere
+ * left out) and an itinerary's `country_ids`, by country collection.
  *
- * - `manifest.legacy_paths`: per legacy kind, legacy id → collection id, a
- *   lookup frozen at cutover for the old addresses;
- * - `scope_ids` in place of each site record's legacy scope lists, and
- *   `targets` in place of a banner's legacy `country` and `location`.
+ * An Explore monument has no item of its own yet (D1, G2), so a monument id
+ * stays legacy: `scope.monuments` is the one list left in `scope`, and a
+ * banner keeps its `monument`.
  *
- * An Explore monument has no collection or record of its own yet (pass 2,
- * G2), so a monument id stays legacy: `scope.monuments` is the one list left
- * in `scope`, and a banner keeps its `monument`.
+ * `legacyPaths` (legacy id → collection id, from the collections' legacy
+ * keys) is left only for the theme texts' `country_texts`, keyed by legacy
+ * country code until they are child collections (D5, after the re-import).
+ * The old addresses are the site's own fixed list (E1).
  */
 
 /** The legacy kinds an address or a scope names, as the collections' legacy keys spell them. */
@@ -47,14 +47,8 @@ export function legacyPaths(rows: { id: string; backward_compatibility: string |
   ) as LegacyPaths
 }
 
-/** A site record's scope lists, each with the legacy kind its ids are. */
-const SCOPE_KINDS: Record<string, LegacyKind> = {
-  themes: 'thematiccycle',
-  countries: 'country',
-  territories: 'region',
-  locations: 'location',
-  itineraries: 'itinerary',
-}
+/** A site record's scope lists of collection ids. */
+const SCOPE_LISTS = ['themes', 'countries', 'territories', 'locations', 'itineraries'] as const
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -62,22 +56,25 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const resolve = (paths: LegacyPaths, kind: LegacyKind, id: unknown): string | null =>
   id === null || id === undefined ? null : (paths[kind][String(id)] ?? null)
 
+const shippedId = (shipped: ReadonlySet<string>, id: unknown): string | null =>
+  typeof id === 'string' && shipped.has(id) ? id : null
+
 /**
- * A site record with its scope resolved: `scope_ids`, each list by
- * collection id, ids that ship nowhere left out; `scope` keeps only
+ * A site record as it ships: `scope_ids`, each list of the scope's
+ * collection ids, ids that ship nowhere left out; `scope` keeps only
  * `monuments`, legacy, which has no counterpart. A banner's `country` and
- * `location` become `targets`, by collection id.
+ * `location` become `targets`.
  */
-function withIds(record: unknown, paths: LegacyPaths): unknown {
+function withIds(record: unknown, shipped: ReadonlySet<string>): unknown {
   if (!isObject(record)) return record
   let out: Record<string, unknown> = record
   if (isObject(record['scope'])) {
     const scope = record['scope']
     const ids: Record<string, string[]> = {}
-    for (const [list, kind] of Object.entries(SCOPE_KINDS)) {
+    for (const list of SCOPE_LISTS) {
       const values = scope[list]
       if (!Array.isArray(values)) continue
-      ids[list] = [...new Set(values.map(value => resolve(paths, kind, value)).filter((id): id is string => !!id))]
+      ids[list] = [...new Set(values.map(value => shippedId(shipped, value)).filter((id): id is string => !!id))]
     }
     const { scope: _legacy, ...rest } = out
     out = {
@@ -91,8 +88,8 @@ function withIds(record: unknown, paths: LegacyPaths): unknown {
     out = {
       ...rest,
       targets: {
-        country: resolve(paths, 'country', record['country']),
-        location: resolve(paths, 'location', record['location']),
+        country: shippedId(shipped, record['country']),
+        location: shippedId(shipped, record['location']),
       },
     }
   }
@@ -100,11 +97,11 @@ function withIds(record: unknown, paths: LegacyPaths): unknown {
 }
 
 /**
- * The root's `extra` with every site record's legacy ids resolved: the
+ * The root's `extra` with every site record's pages as they ship: the
  * featured partnerships and banners (`explore_home`), and every list of the
  * travel layer (`explore_travel`). Anything else comes back as it was.
  */
-export function withScopeIds(extra: unknown, paths: LegacyPaths): unknown {
+export function withScopeIds(extra: unknown, shipped: ReadonlySet<string>): unknown {
   if (!isObject(extra)) return extra
   let out: Record<string, unknown> = extra
   for (const section of ['explore_home', 'explore_travel']) {
@@ -115,7 +112,7 @@ export function withScopeIds(extra: unknown, paths: LegacyPaths): unknown {
       [section]: Object.fromEntries(
         Object.entries(value).map(([key, list]) => [
           key,
-          Array.isArray(list) ? list.map(record => withIds(record, paths)) : list,
+          Array.isArray(list) ? list.map(record => withIds(record, shipped)) : list,
         ])
       ),
     }
@@ -141,18 +138,18 @@ export function withCountryTextIds(extra: unknown, paths: LegacyPaths): unknown 
 }
 
 /**
- * An itinerary's `extra` with its instance-file countries (legacy codes,
- * `explore_itinerary.countries`) also by country collection id,
- * `explore_itinerary.country_ids` (pass 3, A4), in their order, countries
- * that ship nowhere left out. Moving them into `collection_country` is a
- * data move for later.
+ * An itinerary's `extra` with its instance-file countries (ISO-3 country
+ * ids, `explore_itinerary.countries`) also by Explore country collection,
+ * `explore_itinerary.country_ids` (pass 3, A4; pass 6, G3), in their order,
+ * countries with no shipped country collection left out. `countryCollections`
+ * is ISO-3 id → the shipped collection that carries that `country_id`.
  */
-export function withItineraryCountryIds(extra: unknown, paths: LegacyPaths): unknown {
+export function withItineraryCountryIds(extra: unknown, countryCollections: ReadonlyMap<string, string>): unknown {
   if (!isObject(extra) || !isObject(extra['explore_itinerary'])) return extra
   const itinerary = extra['explore_itinerary']
   if (!Array.isArray(itinerary['countries'])) return extra
   const ids = (itinerary['countries'] as unknown[])
-    .map(code => resolve(paths, 'country', code))
+    .map(country => (typeof country === 'string' ? (countryCollections.get(country) ?? null) : null))
     .filter((id): id is string => !!id)
   return { ...extra, explore_itinerary: { ...itinerary, country_ids: [...new Set(ids)] } }
 }

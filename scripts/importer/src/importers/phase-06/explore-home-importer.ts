@@ -27,7 +27,7 @@ import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
 import { EXPLORE_ROOT_KEY } from './explore-root-collections-importer.js';
 import type { SiteConfigBuilder, SiteConfigEntry } from '../../site-config/types.js';
-import { exploreScope, type ExploreScope } from './explore-scope.js';
+import { exploreCollectionId, exploreScope, type ExploreScope } from './explore-scope.js';
 
 interface LegacyBanner {
   bannerId: number;
@@ -62,8 +62,11 @@ interface LegacyPartnershipText {
 export interface ExploreBanner {
   id: number;
   name: string | null;
+  /** The Explore country collection, by id (pass 6, G4). */
   country: string | null;
-  location: number | null;
+  /** The Explore location collection, by id (pass 6, G4). */
+  location: string | null;
+  /** Legacy's Explore monument id, until the monuments are items (D1). */
   monument: number | null;
   /** Legacy's `img_url_type`: the banner opens a monument's page, or a page outside Explore. */
   link: 'monument' | 'outside';
@@ -87,8 +90,8 @@ export function exploreBanner(legacy: LegacyBanner): ExploreBanner {
   return {
     id: legacy.bannerId,
     name: orNull(legacy.name),
-    country: orNull(legacy.country)?.toLowerCase() ?? null,
-    location: legacy.locationId ?? null,
+    country: orNull(legacy.country) ? exploreCollectionId('country', orNull(legacy.country)!.toLowerCase()) : null,
+    location: legacy.locationId != null ? exploreCollectionId('location', legacy.locationId) : null,
     monument: legacy.monumentId ?? null,
     link: legacy.img_url_type === 'O' ? 'outside' : 'monument',
     url: orNull(legacy.img_url),

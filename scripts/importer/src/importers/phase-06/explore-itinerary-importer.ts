@@ -35,6 +35,7 @@
 import { BaseImporter } from '../../core/base-importer.js';
 import type { SiteConfigBuilder, SiteConfigEntry } from '../../site-config/types.js';
 import type { ImportResult } from '../../core/types.js';
+import { mapCountryCode } from '../../utils/code-mappings.js';
 
 /**
  * Parse legacy geoCoordinates format (e.g., "25,10" or "40.178873,-8.063965")
@@ -90,7 +91,8 @@ interface LegacyItinerary {
  * - `location_home_link`: 'Y' where legacy shows the route on its location's home.
  * - `countries`: the itinerary's own `country` list, the country legacy's API
  *   names a thematic itinerary by (a sub-itinerary names its countries in
- *   `explore_itineraries_rel_country` instead).
+ *   `explore_itineraries_rel_country` instead), as ISO-3 country ids
+ *   (pass 6, G3).
  */
 export function itineraryExtra(
   legacy: Pick<LegacyItinerary, 'type' | 'itinorder' | 'location_home_link' | 'country'>
@@ -107,7 +109,8 @@ export function itineraryExtra(
     countries: (legacy.country ?? '')
       .split(',')
       .map((code) => code.trim())
-      .filter(Boolean),
+      .filter(Boolean)
+      .map((code) => mapCountryCode(code.toLowerCase())),
   };
 }
 
