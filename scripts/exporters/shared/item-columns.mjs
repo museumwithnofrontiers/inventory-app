@@ -384,3 +384,62 @@ export function pictureCredits(row) {
         : asText(extra.copyright)
   return { photographer: photographer ?? null, copyright: copyright ?? null }
 }
+
+/**
+ * The model's text columns as named fields (pass 6, Travels; shared): what a
+ * package ships instead of the legacy `extra` keys `restoreItemColumns` puts
+ * back. No legacy key is read and nothing goes into `extra`. `alternate_name`
+ * is left out: it is the row's own column, which exporters select as it is
+ * (Sharing History's "Also known as" stays in its `extra`, as the model keeps
+ * it). A picture's photographer and credit come
+ * from `pictureCreditsSelect` / `pictureCredits`; visit information from
+ * `visitInformationSelect` / `visitInformationFields`.
+ */
+export const ITEM_COLUMN_FIELDS = Object.freeze([...COLUMNS, 'image_rights'])
+
+/**
+ * The columns `itemColumnFields` reads, for a SELECT list: `it.materials, …, it.image_rights`,
+ * then the item's catalogue link in the row's language.
+ *
+ * @param {string} alias the item_translations alias in the query
+ * @returns {string}
+ */
+export function itemColumnFieldsSelect(alias) {
+  return [...ITEM_COLUMN_FIELDS.map(column => `${alias}.${column}`), catalogueSelect(alias)].join(', ')
+}
+
+/**
+ * The row's text columns as named fields, each one that holds a text, and
+ * `catalogue_link` (the item's catalogue link in the row's language). Empty
+ * ones are left out; the row and its `extra` are not changed.
+ *
+ * @param {Record<string, unknown>} row a row selected with `itemColumnFieldsSelect`
+ * @returns {Record<string, string>}
+ */
+export function itemColumnFields(row) {
+  /** @type {Record<string, string>} */
+  const fields = {}
+  for (const column of ITEM_COLUMN_FIELDS) {
+    const value = textOf(row[column])
+    if (value !== null) fields[column] = value
+  }
+  const catalogue = textOf(row[CATALOGUE])
+  if (catalogue !== null) fields.catalogue_link = catalogue
+  return fields
+}
+
+/**
+ * Removes what `itemColumnFieldsSelect` selected from each row, so an exporter
+ * that spreads the row keeps only its own columns. In place; returns the rows.
+ *
+ * @template T
+ * @param {T[]} rows
+ * @returns {T[]}
+ */
+export function dropItemColumnFields(rows) {
+  for (const row of rows) {
+    const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (row))
+    for (const column of [...ITEM_COLUMN_FIELDS, CATALOGUE]) delete record[column]
+  }
+  return rows
+}

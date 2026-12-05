@@ -110,6 +110,7 @@ Travels
 ## Things to know
 
 - **Draft hides.** A trail, an itinerary or a location with **Draft** on is hidden, with everything under it. To hide one, open it, **Edit**, **Publishing**, turn **Draft** on, **Save changes**.
+- **A missing language shows English.** Where a trail, an itinerary or a location has no text in the page's language, the site shows its whole English text; a picture with no caption in that language shows its English caption, else its alt text. Nothing is mixed within one text.
 - **Partners are not filtered.** Every partner on the trail's **Partners** tab is listed, whatever its **Visible** switch. To take a partner off a trail, **Detach** it there.
 - Travels locations can also appear on Explore, as the historical background of an Explore location ([Explore]({{ '/user-manual/sites/explore' | relative_url }})).
 
