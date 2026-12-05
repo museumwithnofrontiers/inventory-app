@@ -85,8 +85,7 @@ describe('partners', () => {
 })
 
 describe('project tone', () => {
-  it("colours Explore's records in Explore's tone (exhibitions only), as the galleries' for the rest", () => {
-    expect(projectTone('explore')).toBe('explore')
+  it("colours a project by its home site, as the galleries' exporter does", () => {
     expect(projectTone('islamicart')).toBe('isl')
     expect(projectTone('water-in-islam')).toBe('exh')
     expect(projectTone(null)).toBe('galleries')

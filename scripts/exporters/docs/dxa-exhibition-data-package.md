@@ -307,7 +307,7 @@ old fields keep shipping. New and changed fields, by file:
 | `exhibition.json` | `site`, `url` | The instance's site slug and its home address (shared `sites.mjs`) |
 | `exhibition.json` | `sibling_sites[].site`, `.url` | Each sibling's site slug and home address. Siblings: the galleries under the galleries root, then the exhibitions under the exhibitions root sharing its context, each by Display order then id |
 | `exhibition.json` | `hidden_partner_ids` | Read in the collection's order, each once, checked against `partners` |
-| `manifest.json` | `projects.<id>.tone` | The project's tone (`exh` for an exhibition's, else its home site's: `isl`, `awe`, `explore`, …); names now from `project_translations` |
+| `manifest.json` | `projects.<id>.tone` | The project's tone (`exh` for an exhibition's, else its home site's: `isl`, `awe`, …; null when the site has no tone); names now from `project_translations` |
 | `items.json` | `sort_key` | The exhibition's default order as a rank from 0: by English country name, English partner name, the item's placement Display order in the exhibition, internal name, id |
 | `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none) |
 | `items.json` | `source_url` | The item's page on its project's home site; null when this site is that home or the project has none |

@@ -76,9 +76,6 @@ const TONE_BY_SITE: Readonly<Record<string, string>> = {
   sharinghistory: 'awe',
   carpets: 'dca',
   glass: 'dga',
-  // dxa-exhibition only (pass 6): Explore's records wear Explore's colour, which
-  // the exhibition viewer reads instead of the record's legacy key prefix.
-  explore: 'explore',
 }
 
 export function projectTone(homeSite: string | null | undefined): string | null {
