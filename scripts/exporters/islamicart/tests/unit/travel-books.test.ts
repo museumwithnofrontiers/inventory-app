@@ -9,13 +9,22 @@ import type { Site } from '../../../shared/sites.mjs'
  * item's country, kept once, here (D-P10).
  */
 describe('the Travel Book of a country', () => {
-  it("takes each country's first book in legacy's order", () => {
+  it("takes each country's only book, reading no legacy key", () => {
     const byCountry = firstBookByCountry([
-      { id: 'later', country_id: 'jor', backward_compatibility: 'mwnf3:bookbase:20' },
-      { id: 'first', country_id: 'jor', backward_compatibility: 'mwnf3:bookbase:3' },
-      { id: 'egypt', country_id: 'egy', backward_compatibility: 'mwnf3:bookbase:7' },
+      { id: 'jordan', country_id: 'jor' },
+      { id: 'egypt', country_id: 'egy' },
     ])
-    expect(Object.fromEntries(byCountry)).toEqual({ jor: 'first', egy: 'egypt' })
+    expect(Object.fromEntries(byCountry)).toEqual({ jor: 'jordan', egy: 'egypt' })
+  })
+
+  it('should a country have two, takes the first by display order, then id', () => {
+    const byCountry = firstBookByCountry([
+      { id: 'a-later', country_id: 'jor', display_order: 2 },
+      { id: 'z-first', country_id: 'jor', display_order: 1 },
+      { id: 'b', country_id: 'egy', display_order: null },
+      { id: 'a', country_id: 'egy', display_order: null },
+    ])
+    expect(Object.fromEntries(byCountry)).toEqual({ jor: 'z-first', egy: 'a' })
   })
 
   it("links it to the publication's page on the Publications site", async () => {
@@ -28,7 +37,7 @@ describe('the Travel Book of a country', () => {
         asked.push(params)
         if (sql.includes('FROM publication_translations')) return [{ id: 'p7', language: 'en', title: 'Egypt' }] as T[]
         if (sql.includes('FROM publications p')) {
-          return [{ id: 'p7', country_id: 'egy', backward_compatibility: 'mwnf3:bookbase:7' }] as T[]
+          return [{ id: 'p7', country_id: 'egy', display_order: 0 }] as T[]
         }
         if (sql.includes('FROM publications WHERE')) return [{ id: 'p7', backward_compatibility: 'mwnf3:bookbase:7' }] as T[]
         return []
