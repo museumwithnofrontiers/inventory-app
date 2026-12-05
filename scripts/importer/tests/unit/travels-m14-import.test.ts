@@ -4,7 +4,7 @@ import {
   TravelsTrailTranslationImporter,
   trailTextExtra,
 } from '../../src/importers/phase-07/travels-trail-translation-importer.js';
-import { itineraryTextExtra } from '../../src/importers/phase-07/travels-itinerary-translation-importer.js';
+import { itineraryTexts, repeatsFullText } from '../../src/importers/phase-07/travels-itinerary-translation-importer.js';
 import {
   TravelsItineraryImporter,
   itineraryDays,
@@ -82,15 +82,52 @@ describe('Travels texts keep one field per legacy column', () => {
     ).toBeNull();
   });
 
-  it("keeps the itinerary's second description, author, introduction and preparer apart", () => {
+  it("stores the itinerary's full text as its description and the text legacy showed as its introduction (N4)", () => {
     expect(
-      itineraryTextExtra({
-        description2: 'More',
+      itineraryTexts({
+        description: 'Short',
+        description2: 'The full text of the itinerary.',
         author: 'An Author',
         introduction: null,
         prepared_by: 'Someone',
       })
-    ).toEqual({ description_2: 'More', author: 'An Author', prepared_by: 'Someone' });
+    ).toEqual({
+      description: 'The full text of the itinerary.',
+      extra: { introduction: 'Short', author: 'An Author', prepared_by: 'Someone' },
+    });
+  });
+
+  it('keeps the description as it is when there is no full text', () => {
+    expect(itineraryTexts({ description: 'Only', description2: ' ', author: null, introduction: null, prepared_by: null })).toEqual({
+      description: 'Only',
+      extra: null,
+    });
+  });
+
+  it('stores no introduction that repeats the full text (Q8), and keeps a real one', () => {
+    const full = '<p>The town’s <i>“Beach”</i>.</p><br/>\nLeón grew.';
+    expect(itineraryTexts({ description: null, description2: full, author: null, introduction: 'The townâs <i>âBeachâ</i>.</br>Len grew.', prepared_by: null })).toEqual({
+      description: full,
+      extra: null,
+    });
+    expect(itineraryTexts({ description: full, description2: full, author: null, introduction: null, prepared_by: null }).extra).toBeNull();
+    expect(itineraryTexts({ description: null, description2: full, author: null, introduction: 'The island.', prepared_by: null }).extra).toEqual({
+      introduction: 'The island.',
+    });
+  });
+
+  it('reads a copy that lost a letter as the same text, a shorter one as another', () => {
+    const text = 'The area along the frontier of the Douro and Beira regions, commonly known as Raia, faced Leon across the river for centuries and more.'
+    expect(repeatsFullText(text, text.slice(1))).toBe(true);
+    expect(repeatsFullText(text.slice(0, 60), text)).toBe(false);
+  });
+
+  it('merges nothing when a text has two introductions: the old mapping, reported', () => {
+    expect(itineraryTexts({ description: 'Short', description2: 'The full text.', author: null, introduction: 'Own intro', prepared_by: null })).toEqual({
+      description: 'Short',
+      extra: { description_2: 'The full text.', introduction: 'Own intro' },
+      conflict: 'two introductions (description and introduction): old mapping kept',
+    });
   });
 
   it('reads the itinerary days once, from the first language row that has them', () => {

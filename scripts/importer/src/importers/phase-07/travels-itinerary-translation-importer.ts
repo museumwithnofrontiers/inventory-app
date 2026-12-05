@@ -10,11 +10,24 @@
  * New schema:
  * - collection_translations (collection_id, language_id, context_id, title, description, extra, ...)
  *
- * Mapping:
- * - description → description (that column only; the itinerary's days are
- *   stored once, on the collection's extra.days, by TravelsItineraryImporter)
- * - description2, author, introduction, prepared_by → extra (description_2,
- *   author, introduction, prepared_by), each only when set
+ * Mapping (pass 6, N4; Doc Q7 and Q8): legacy kept an itinerary's full text in
+ * `description2` and showed only `description`, a shorter text, on the
+ * itinerary page (233 of 421 texts have both or the full one only).
+ * - The full text is the description: `description2` where it is set, else
+ *   `description`. The itinerary's days are stored once, on the collection's
+ *   extra.days, by TravelsItineraryImporter.
+ * - The introduction: when `description2` is set, `description` (the text
+ *   legacy showed); else legacy's own `introduction` column (the GPA texts).
+ *   It goes to `extra.introduction`, which phase 11 moves to the
+ *   `introduction` column. An introduction that repeats the full text (the
+ *   same letters and digits once markup, spacing and damaged characters are
+ *   set aside: 2 IAM texts, 12 of the 14 GPA texts) is no introduction and is
+ *   not stored (Q8).
+ * - A text with both a shorter `description` and its own `introduction`
+ *   would have two introductions: nothing is merged, the text keeps the old
+ *   mapping (`description` → description, `description2` → extra.description_2,
+ *   `introduction` → extra.introduction) and is reported. Legacy has none.
+ * - author, prepared_by → extra (author, prepared_by), each only when set.
  *
  * Dependencies:
  * - TravelsContextImporter
@@ -42,25 +55,84 @@ interface LegacyItineraryTranslation {
   prepared_by: string | null;
 }
 
-/** The itinerary's text besides its title and description: each legacy column under its own key. */
-export function itineraryTextExtra(
-  legacy: Pick<
-    LegacyItineraryTranslation,
-    'description2' | 'author' | 'introduction' | 'prepared_by'
-  >
-): Record<string, string> | null {
-  const fields = {
-    description_2: legacy.description2,
-    author: legacy.author,
-    introduction: legacy.introduction,
-    prepared_by: legacy.prepared_by,
-  };
+type ItineraryTextColumns = Pick<
+  LegacyItineraryTranslation,
+  'description' | 'description2' | 'author' | 'introduction' | 'prepared_by'
+>;
+
+/** A text as stored: trimmed, null when empty. */
+const textOf = (raw: string | null | undefined): string | null => raw?.trim() || null;
+
+/**
+ * The letters and digits of a text, lower-cased, once its markup, spacing,
+ * punctuation and any character outside ASCII are set aside: what is left of
+ * legacy's copies of one text after its encoding damage (`â` for `’`,
+ * dropped accented letters) and its different line breaks.
+ */
+function lettersOf(text: string): string {
+  return text
+    .replace(/<[^>]*>/g, '')
+    .replace(/[^A-Za-z0-9]/g, '')
+    .toLowerCase();
+}
+
+/**
+ * Whether `introduction` repeats `full` (Q8): their letters and digits are the
+ * same, or one holds the other's and differs by at most 2 % of its length (one
+ * copy lost a letter, as GPA itinerary VIII's `description2` lost the "T" of
+ * "The").
+ */
+export function repeatsFullText(introduction: string, full: string): boolean {
+  const a = lettersOf(introduction);
+  const b = lettersOf(full);
+  if (a === b) return true;
+  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+  return shorter.length > 0 && shorter.length >= longer.length * 0.98 && longer.includes(shorter);
+}
+
+export interface ItineraryTexts {
+  description: string | null;
+  extra: Record<string, string> | null;
+  /** Set when the text has two introductions and kept the old mapping. */
+  conflict?: string;
+}
+
+/**
+ * The itinerary text's description and `extra` (see the mapping above): the
+ * full text as the description, the text legacy showed (or its own
+ * introduction) as the introduction unless it repeats the full text, the
+ * credits as written.
+ */
+export function itineraryTexts(legacy: ItineraryTextColumns): ItineraryTexts {
+  const shown = textOf(legacy.description);
+  const full = textOf(legacy.description2);
+  const ownIntroduction = textOf(legacy.introduction);
   const extra: Record<string, string> = {};
-  for (const [key, raw] of Object.entries(fields)) {
-    const value = raw?.trim();
-    if (value) extra[key] = value;
+  const finish = (description: string | null, conflict?: string): ItineraryTexts => {
+    const author = textOf(legacy.author);
+    const preparedBy = textOf(legacy.prepared_by);
+    if (author) extra.author = author;
+    if (preparedBy) extra.prepared_by = preparedBy;
+    return {
+      description,
+      extra: Object.keys(extra).length > 0 ? extra : null,
+      ...(conflict ? { conflict } : {}),
+    };
+  };
+
+  if (full && shown && ownIntroduction && !repeatsFullText(shown, full) && !repeatsFullText(ownIntroduction, full)) {
+    extra.description_2 = full;
+    extra.introduction = ownIntroduction;
+    return finish(shown, 'two introductions (description and introduction): old mapping kept');
   }
-  return Object.keys(extra).length > 0 ? extra : null;
+  const description = full ?? shown;
+  const introduction = full ? (shown ?? ownIntroduction) : ownIntroduction;
+  if (introduction && description && !repeatsFullText(introduction, description)) {
+    extra.introduction = introduction;
+  } else if (introduction && !description) {
+    extra.introduction = introduction;
+  }
+  return finish(description);
 }
 
 export class TravelsItineraryTranslationImporter extends BaseImporter {
@@ -138,7 +210,10 @@ export class TravelsItineraryTranslationImporter extends BaseImporter {
             continue;
           }
 
-          const extra = itineraryTextExtra(legacy);
+          const texts = itineraryTexts(legacy);
+          if (texts.conflict) {
+            this.logWarning(`Itinerary text ${translationBackwardCompat}: ${texts.conflict}`);
+          }
 
           // Collect sample
           this.collectSample(
@@ -165,8 +240,8 @@ export class TravelsItineraryTranslationImporter extends BaseImporter {
             context_id: this.travelsContextId,
             backward_compatibility: translationBackwardCompat,
             title: legacy.title || '',
-            description: legacy.description?.trim() || null,
-            extra: extra ? JSON.stringify(extra) : null,
+            description: texts.description,
+            extra: texts.extra ? JSON.stringify(texts.extra) : null,
           });
 
           result.imported++;

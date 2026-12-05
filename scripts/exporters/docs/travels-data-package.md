@@ -95,12 +95,15 @@ placement's texts per language under the model's names, where it has some. The d
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
 | an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions, alt_text }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), `captions` only in the languages the picture has one in (from 1.0.11 no other language's caption stands in), `alt_text` the image's language-less text where it has one; the first one's address |
 
+An itinerary's `description` is its full text and its `introduction` the
+shorter text legacy's itinerary page showed, once the importer's pass 6
+mapping is imported (legacy `description2` and `description`; before, the
+full text was `extra.description_2`).
 A text's columns ship under their own names: `subtitle`, `introduction`,
 `duration` and `cover_caption` (each when it holds a text). From 1.0.10
 (pass 3) nothing goes back into `extra` under legacy's keys: the columns, the
 credits (Contributors) and the relations are no longer restored there, so
-`extra` is the model's own: an itinerary's `description_2`, a location's
-`about` (columns only if the site is to show them). A collection's own
+`extra` is the model's own: a location's `about` (columns only if the site is to show them). A collection's own
 `extra` ships as stored; its `days` is the column. The display stage adds to
 each text, under named fields: `region` (from `region_territory`, until the
 region has a column of its own) and `credits` (every visible Contributor of
