@@ -102,6 +102,7 @@ Travels
 | A trail's curators and photographers | The trail's **Contributors** *curated by* and *photo by* that have **Visible** on, one person a line. The other categories (author, prepared by, local coordinator…) go in the package too, for each text. |
 | A trail's theme, and the theme's name | The project of the trail's first monument, and that project's name in its **Translations**. |
 | A monument's text | The monument's translation in the **Travels** context, whatever its project. Without one, its translation in its own project's context. |
+| A monument text's credits (text by, copy editing, translation) | The text's **Contributors** fields as printed: **Author, as printed**, **Text copy editor, as printed**, **Translator, as printed**, **Translation copy editor, as printed**. The linked authors are not shown. |
 | The order of a location's monuments | The location's placements, in display order. |
 | How to reach a location | The location's **Visit information** tab. |
 | A trail entry's text | The placement's **Description** on the trail ([The placement's texts]({{ '/user-manual/master/collections' | relative_url }}#the-placements-texts)). |

@@ -19,18 +19,12 @@ function visitFields(raw: unknown): Record<string, string> {
   return fields
 }
 
-// Every person credited in one role on a translation row, in order, as legacy
-// prints them: joined with ", ", each in Arabic script on an Arabic row when
-// the author has that spelling. Falls back to the role's FK column for a
-// database imported before item_translation_author existed.
-function creditList(role: string, fallback: string): string {
-  return `COALESCE((SELECT GROUP_CONCAT(
-              IF(it.language_id = 'ara' AND a.originalname <> '', a.originalname, a.name)
-              ORDER BY ita.display_order, a.name SEPARATOR ', ')
-            FROM item_translation_author ita
-            JOIN authors a ON a.id = ita.author_id
-            WHERE ita.item_translation_id = it.id AND ita.role = '${role}'), ${fallback}.name)`
-}
+// A text's credits ship as written (pass 6 credits rule, decided 2026-12-05):
+// the four credit columns, exactly as the text holds them. No Author record is
+// read and nothing falls back from one to the other: where legacy showed these
+// texts (Explore's monument page) it printed the as-written line.
+const CREDIT_FIELDS = ['author_credit', 'copy_editor_credit', 'translator_credit', 'translation_copy_editor_credit'] as const
+
 interface ItemRow {
   id: string
   type: string
@@ -72,13 +66,12 @@ interface ItemTranslationRow {
   provenance: string | null
   obtention: string | null
   bibliography: string | null
-  /** The author credit as written (`author_credit`). */
+  /** The credits as written. */
   author_credit: string | null
+  copy_editor_credit: string | null
+  translator_credit: string | null
+  translation_copy_editor_credit: string | null
   visit_information_texts: unknown
-  author_name: string | null
-  copy_editor_name: string | null
-  translator_name: string | null
-  translation_copy_editor_name: string | null
 }
 
 interface PictureItemRow {
@@ -218,17 +211,10 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.author_credit,
-              ${visitInformationSelect('it', 'item_id')},
-              ${creditList('author', 'a1')} AS author_name,
-              ${creditList('text_copy_editor', 'a2')} AS copy_editor_name,
-              ${creditList('translator', 'a3')} AS translator_name,
-              ${creditList('translation_copy_editor', 'a4')} AS translation_copy_editor_name
+              it.provenance, it.obtention, it.bibliography,
+              ${CREDIT_FIELDS.map((f) => `it.${f}`).join(', ')},
+              ${visitInformationSelect('it', 'item_id')}
        FROM item_translations it
-       LEFT JOIN authors a1 ON a1.id = it.author_id
-       LEFT JOIN authors a2 ON a2.id = it.text_copy_editor_id
-       LEFT JOIN authors a3 ON a3.id = it.translator_id
-       LEFT JOIN authors a4 ON a4.id = it.translation_copy_editor_id
        WHERE it.item_id IN (${itemPh})
          AND it.context_id IN (${contextPh})
          AND ${textShipped('it')}
@@ -445,11 +431,10 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        author: ownRow.author_name,
-        copy_editor: ownRow.copy_editor_name,
-        translator: ownRow.translator_name,
-        translation_copy_editor: ownRow.translation_copy_editor_name,
         author_credit: ownRow.author_credit,
+        copy_editor_credit: ownRow.copy_editor_credit,
+        translator_credit: ownRow.translator_credit,
+        translation_copy_editor_credit: ownRow.translation_copy_editor_credit,
         ...visitFields(ownRow.visit_information_texts),
       }
       translationMap.get(itemId)![code] = fields

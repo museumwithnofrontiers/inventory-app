@@ -170,10 +170,9 @@ describe('the Travels exporters', () => {
       obtention: null,
       bibliography: null,
       extra: null,
-      author_name: null,
-      copy_editor_name: null,
-      translator_name: null,
-      translation_copy_editor_name: null,
+      copy_editor_credit: null,
+      translator_credit: null,
+      translation_copy_editor_credit: null,
     })
     const db = fakeDb(sql => {
       if (sql.includes('FROM languages')) return [{ id: 'eng', backward_compatibility: 'en' }]
@@ -190,6 +189,29 @@ describe('the Travels exporters', () => {
     await new ItemExporter(contextWith(db, outputDir, scope)).export()
     expect(read('translations/items.en.json').monument).toEqual({ name: 'Travels row' })
     expect(read('items.json')[0]).not.toHaveProperty('filters')
+  })
+  it("ships a text's credits as written, with no Author record", async () => {
+    const asked: string[] = []
+    const db = fakeDb(sql => {
+      asked.push(sql)
+      if (sql.includes('FROM languages')) return [{ id: 'eng', backward_compatibility: 'en' }]
+      if (sql.includes('ORDER BY type, display_order, internal_name')) {
+        return [{ id: 'monument', type: 'monument', internal_name: 'm', project_id: null, latitude: null, longitude: null }]
+      }
+      if (sql.includes('FROM item_translations it')) {
+        return [{ item_id: 'monument', language_id: 'eng', context_id: 'travels-context', name: 'M',
+          author_credit: 'Ana Ruiz.', copy_editor_credit: null, translator_credit: 'Ben Cole.', translation_copy_editor_credit: '' }]
+      }
+      return undefined
+    })
+    const scope = scopeWith({ itemIds: ['monument'], contextIds: ['travels-context'] })
+    await new ItemExporter(contextWith(db, outputDir, scope)).export()
+    const text = read('translations/items.en.json').monument
+    expect(text).toMatchObject({ author_credit: 'Ana Ruiz.', translator_credit: 'Ben Cole.' })
+    for (const key of ['author', 'copy_editor', 'translator', 'translation_copy_editor', 'copy_editor_credit']) {
+      expect(text).not.toHaveProperty(key)
+    }
+    expect(asked.join(' ')).not.toMatch(/authors|item_translation_author/)
   })
 
   it("names the site's address and its name in the manifest", async () => {
