@@ -155,7 +155,7 @@ describe('ItemExporter — credits and Sharing History fields as the galleries p
     expect(readText('ar', 'item-a').credit_names).toEqual({ author: [{ name: 'نجد سويدان' }] })
   })
 
-  it("falls back to the row's own credit column, as written, where the credit table has nobody", async () => {
+  it('prints no credit where the credit table has nobody: legacy printed the Author records only (pass 6, N6)', async () => {
     const db = stubDb({
       items: [itemRow('item-b', 'mwnf3:objects:isl:de:mus01:26')],
       translations: [
@@ -165,8 +165,8 @@ describe('ItemExporter — credits and Sharing History fields as the galleries p
     await new ItemExporter(context(db, ['item-b'])).export()
 
     const ar = readText('ar', 'item-b')
-    expect(ar.author).toBe('أنيت هاغِِدورن.')
-    expect(ar.credit_names).toEqual({ author: [{ name: 'أنيت هاغِِدورن.' }] })
+    expect(ar.author ?? null).toBeNull()
+    expect(ar.credit_names ?? null).toBeNull()
     expect(ar.credits_as_written).toBeUndefined()
   })
 
