@@ -50,8 +50,8 @@ interface Manifest {
  * - editions.json: each version's `display` texts and its `sample_url` and
  *   `credits_url`, in place of the version's raw `texts`;
  * - translations/publications.<lang>.json: every book's `country` and
- *   `project` names in that language (English where it has none), and the
- *   `display` texts of a book that has texts there;
+ *   `project` names in that language where they exist (none is filled from
+ *   another language), and the `display` texts of a book that has texts there;
  * - manifest.json: `site.categories` with their books in order,
  *   `site.search_options` and `site.language_names`.
  *
@@ -93,15 +93,17 @@ export class SiteViewExporter extends BaseExporter {
       this.translationCodes('countries').map(code => [code, this.readJson(`translations/countries.${code}.json`)])
     )
     const bookText = (id: string, code: string): BookText => bookTexts.get(code)?.[id] ?? {}
+    // Names as they exist in the language asked for, '' where there is none:
+    // no name is filled from another language (the site falls back at runtime).
     const countryName = (id: string | null, code: string): string =>
-      !id ? '' : (countryNames.get(code)?.[id]?.name ?? countryNames.get('en')?.[id]?.name ?? '')
+      !id ? '' : (countryNames.get(code)?.[id]?.name ?? '')
     const projectName = (id: string | null, code: string): string => {
       const names = id ? manifest.projects?.[id]?.name : undefined
-      return names?.[code] ?? names?.['en'] ?? ''
+      return names?.[code] ?? ''
     }
     const languageName = (code: string, inLanguage: string = code): string => {
       const entry = languages.find(row => row.code === code)
-      return entry?.names?.[inLanguage] ?? entry?.names?.[code] ?? code.toUpperCase()
+      return entry?.names?.[inLanguage] ?? ''
     }
 
     // publications.json
@@ -176,7 +178,10 @@ export class SiteViewExporter extends BaseExporter {
         language: code => languageName(code, 'en'),
         country: id => countryName(id, 'en'),
       }),
-      language_names: Object.fromEntries(usedLanguages.map(code => [code, languageName(code)])),
+      // A language's own name where the inventory has it; none is invented.
+      language_names: Object.fromEntries(
+        usedLanguages.map(code => [code, languageName(code)] as const).filter(([, name]) => name !== '')
+      ),
     }
     await this.writeJson('manifest.json', manifest)
 

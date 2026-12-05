@@ -71,7 +71,8 @@ On the **Links** tab: **Collections** for the trails it accompanies, **Items** f
 |---|---|
 | Title, subtitle, description, introduction | The publication's **Translations**, in its project's context. Without one in a language, a translation of another context in that language. |
 | The author, photography and coordination credits | The translation's **Author credit**, **Photography credit**, **Coordination credit**, as printed. |
-| Category, status, country, main language | The publication's **Core information**. **Status** (*Published*, *In preparation*) is shown; it doesn't hide the book. |
+| Category, country, main language | The publication's **Core information**. |
+| Whether the book is shown at all | The publication's **Status**: a book *In preparation* is shown nowhere, neither on the Books site nor as a book link on the Travels and Discover Islamic Art sites. Set it to *Published* when the book is ready. |
 | An edition's format, edition number, year, ISBN, publisher, pages, images, plans, dimensions, binding | The publication's **Editions**, the visible ones only. |
 | The covers and sample pages | The publication's **Images**, of kind *Cover* or *Page*. A cover is the **Cover of edition** of one edition. The book's main cover is the cover of a visible edition in its main language; without one, the cover of the first visible edition, then a cover with no edition. |
 | The sample and credits PDFs | The publication's **Documents**. |
@@ -91,7 +92,9 @@ Publication documents are public: the site links to them at a stable address, `/
 
 ## Things to know
 
-- Publications have no **Draft** switch: every publication is shown. Withdraw an edition with its **Visible** switch.
+- A publication's **Status** is its readiness: *In preparation* keeps the whole book off every site. Withdraw a single edition with its **Visible** switch.
+- **New books** is the site's own list: the books whose newest visible edition is from the most recent year any book has an edition in. Nothing in the panel marks a book as new; give the edition its **Year**.
+- A country or project with no name in a book's language is named in English on that book's page (the site's fallback): add the name in that language to name it there.
 - The editions' shop links are not shown on the site.
 - In a language where a book has no visible edition, its page shows the book's own texts in that language and its main cover.
 - The region some imported books carry (Tyrol, Sicily) is not shown on the site, and is not in the site's data.
