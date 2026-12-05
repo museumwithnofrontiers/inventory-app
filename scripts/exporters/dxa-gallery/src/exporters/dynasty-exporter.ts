@@ -57,8 +57,9 @@ export class DynastyExporter extends BaseExporter {
        JOIN item_dynasty idyn ON idyn.dynasty_id = d.id
        WHERE idyn.item_id IN (${itemPh})
        -- Dynasties that start the same year: the one that ends first, then by
-       -- legacy key, so two exports of one database list them alike.
-       ORDER BY d.from_ad, d.to_ad, d.backward_compatibility, d.id`,
+       -- id, so two exports of one database list them alike (pass 3, I10: no
+       -- legacy key; the galleries hub's order).
+       ORDER BY d.from_ad, d.to_ad, d.id`,
       this.memberItemIds
     )
 
@@ -97,14 +98,12 @@ export class DynastyExporter extends BaseExporter {
          WHERE idyn.dynasty_id IN (${dynastyPh})
            AND idyn.item_id IN (${itemPh})
            AND ${itemShipped('pic')}
-         -- Legacy's order of a dynasty's items (Discover Islamic Art, pclist_all.php: start_date * 1, project,
-         -- country, partner, number), then each item's first picture; the ids only break what is left.
+         -- A dynasty's items by start date, country, partner, then the item's
+         -- own order and name, then each item's first picture; the ids only break
+         -- what is left (pass 3, I10: the galleries hub's order, no legacy key).
          ORDER BY idyn.dynasty_id,
            COALESCE(parent.start_date, 0),
-           SUBSTRING_INDEX(SUBSTRING_INDEX(parent.backward_compatibility, ':', 3), ':', -1),
-           SUBSTRING_INDEX(SUBSTRING_INDEX(parent.backward_compatibility, ':', 4), ':', -1),
-           SUBSTRING_INDEX(SUBSTRING_INDEX(parent.backward_compatibility, ':', 5), ':', -1),
-           CAST(SUBSTRING_INDEX(SUBSTRING_INDEX(parent.backward_compatibility, ':', 6), ':', -1) AS UNSIGNED),
+           parent.country_id, parent.partner_id, parent.display_order, parent.internal_name,
            parent.id, pic.display_order, pic.id, ii.display_order, ii.id`,
         [...dynastyIds, ...this.memberItemIds]
       ),

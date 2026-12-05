@@ -4,6 +4,7 @@
   "name": "Funerary Objects",
   "collection_id": "05deed77-faa1-5204-91d5-d10a4868760c",
   "package_name": "@museumwnf/funerary-objects-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "05deed77-faa1-5204-91d5-d10a4868760c": {
       "extra": {

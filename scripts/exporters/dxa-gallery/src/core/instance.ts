@@ -18,9 +18,25 @@ export interface Instance {
   name: string
   collectionId: string
   packageName: string
+  /**
+   * The projects whose records' sheets carry legacy's Explore-partner notice
+   * (`notice_project_ids`, project UUIDs; pass 3, V9). Empty when the file
+   * names none.
+   */
+  noticeProjectIds: string[]
 }
 
-const KNOWN_FIELDS = new Set(['kind', 'slug', 'name', 'collection_id', 'package_name', 'collections'])
+const KNOWN_FIELDS = new Set([
+  'kind',
+  'slug',
+  'name',
+  'collection_id',
+  'package_name',
+  // The site's own project (shared/site-configuration.mjs `siteProjectId`).
+  'project_id',
+  'notice_project_ids',
+  'collections',
+])
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -101,6 +117,8 @@ export interface ExhibitionSite {
   kind: 'exhibition' | 'minisite'
   /** A mini-site's project: the first its parent site lists; null for an online exhibition. */
   projectId: string | null
+  /** A mini-site's parent site slug (`parent` in its instance file); null for an online exhibition. */
+  parent?: string | null
 }
 
 export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instances')): HomeSites {
@@ -149,6 +167,7 @@ export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instan
       slug,
       kind,
       projectId: kind === 'minisite' && parent ? (firstProjectBySlug.get(parent) ?? null) : null,
+      parent: kind === 'minisite' ? parent : null,
     })
   }
   return { byProject, bySiteCollection, exhibitionSites }
@@ -225,5 +244,15 @@ export function loadInstance(ref: string): Instance {
     )
   }
 
-  return { kind, slug, name, collectionId, packageName }
+  const projectId = record['project_id']
+  if (projectId !== undefined && (typeof projectId !== 'string' || !UUID_PATTERN.test(projectId))) {
+    throw new Error(`Instance file ${path}: "project_id" must be a lowercase UUID, got ${JSON.stringify(projectId)}.`)
+  }
+
+  const noticeProjectIds = record['notice_project_ids'] ?? []
+  if (!Array.isArray(noticeProjectIds) || noticeProjectIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file ${path}: "notice_project_ids" must be an array of lowercase UUIDs.`)
+  }
+
+  return { kind, slug, name, collectionId, packageName, noticeProjectIds: [...(noticeProjectIds as string[])].sort() }
 }

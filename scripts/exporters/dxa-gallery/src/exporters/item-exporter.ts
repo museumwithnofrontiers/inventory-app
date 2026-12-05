@@ -4,7 +4,7 @@ import { buildExhibitionReferences } from './exhibition-references.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
-import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
+import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
 
 // A Sharing History record shown in a gallery or exhibition: the fields the
 // galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
@@ -545,8 +545,18 @@ export class ItemExporter extends BaseExporter {
       else mediaMap.set(row.item_id, [entry])
     }
 
+    // Each project's home site (V13): legacy's sheet linked an item and an
+    // outside related item to the record in its home database.
+    const homes = homeSiteByProject(this.context.homeSites)
+    const homeItemUrl = (projectId: string | null, itemId: string): string | null => {
+      const home = projectId ? homes.get(projectId) : undefined
+      return home && home !== this.context.siteKey ? siteItemUrl(home, itemId) : null
+    }
     const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
     await this.describeOutsideRelated(relatedMap, langCodeMap)
+    for (const entries of relatedMap.values()) {
+      for (const entry of entries) entry.url = entry.in_package ? null : homeItemUrl(entry.project_id, entry.id)
+    }
     // A draft gallery or exhibition (or one under a draft) is on no site: not listed (M17 B3).
     const draftCollections = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
     const galleryMap = this.buildGalleryMap(galleryLinks.filter(row => !draftCollections.has(row.collection_id)))
@@ -567,6 +577,8 @@ export class ItemExporter extends BaseExporter {
     }
 
     const detailMap = await this.buildDetailMap(langCodeMap)
+    const sortKeys = await this.buildSortKeys(items)
+    const noticeProjects = new Set(this.context.noticeProjectIds ?? [])
 
     const output = items.map(item => ({
       id: item.id,
@@ -596,12 +608,60 @@ export class ItemExporter extends BaseExporter {
       // A monument's details (collection-site's R2): never shown by the
       // gallery viewer yet, shipped so a page can (inventory-app pass 1).
       details: detailMap.get(item.id) ?? [],
+      // Pass 3 (V3): the gallery's default order as a rank from 0, the
+      // viewer's tiebreak after the country and partner names.
+      sort_key: sortKeys.get(item.id) ?? 0,
+      // Pass 3 (V9): legacy's notice under the sheet, for the instance's
+      // notice projects (`notice_project_ids`).
+      notice: item.project_id !== null && noticeProjects.has(item.project_id),
+      // Pass 3 (V13): the item's page on its project's home site; null when
+      // this site is that home or the project has none.
+      source_url: homeItemUrl(item.project_id, item.id),
     }))
 
     await this.writeJson('items.json', output)
     this.logger.success(`items.json (${output.length} items, ${byLang.size} languages)`)
 
     return { file: 'items.json', count: output.length }
+  }
+
+  /**
+   * The gallery's default order (V3), as a rank from 0: legacy's dxa-api
+   * listed a collection by country name, then partner name (English), and
+   * broke ties by the record's legacy key. The rank keeps the names and
+   * replaces the key by the record's own Display order, internal name and
+   * id, so the viewer orders without reading `backward_compatibility`.
+   */
+  private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
+    const present = (ids: (string | null)[]): string[] =>
+      [...new Set(ids.filter((id): id is string => id !== null))].sort()
+    const englishNames = async (table: string, column: string, ids: string[]): Promise<Map<string, string>> => {
+      const names = new Map<string, string>()
+      if (ids.length === 0) return names
+      const rows = await this.db.query<{ id: string; name: string | null }>(
+        `SELECT ${column} AS id, name FROM ${table}
+         WHERE language_id = 'eng' AND ${column} IN (${this.placeholders(ids.length)})
+         ORDER BY ${column}, name`,
+        ids
+      )
+      for (const row of rows) if (row.name && !names.has(row.id)) names.set(row.id, row.name)
+      return names
+    }
+    const [countryNames, partnerNames] = await Promise.all([
+      englishNames('country_translations', 'country_id', present(items.map(item => item.country_id))),
+      englishNames('partner_translations', 'partner_id', present(items.map(item => item.partner_id))),
+    ])
+    const collator = new Intl.Collator('en', { sensitivity: 'base' })
+    const nameOf = (names: Map<string, string>, id: string | null): string => (id ? names.get(id) : undefined) ?? ''
+    const plain = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+    const ranked = [...items].sort((a, b) =>
+      collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id))
+      || collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id))
+      || (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
+      || plain(a.internal_name, b.internal_name)
+      || plain(a.id, b.id)
+    )
+    return new Map(ranked.map((item, rank) => [item.id, rank]))
   }
 
   private async resolveEpmContextId(): Promise<string | null> {
@@ -913,6 +973,8 @@ interface RelatedEntry {
   names?: Record<string, string>
   country_id?: string | null
   image?: string | null
+  /** Pass 3 (V13): an outside item's page on its home site; null when in the package. */
+  url?: string | null
 }
 
 /**

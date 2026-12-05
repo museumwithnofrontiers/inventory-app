@@ -38,6 +38,7 @@ glossary.json
 dynasties.json             ← only if member items reference dynasties
 timelines.json             ← the 18 global country timelines
 timeline_events.json
+legacy_paths.json          ← legacy partner/item addresses, resolved (pass 3)
 translations/
   items.<lang>.json
   partners.<lang>.json
@@ -77,15 +78,14 @@ it happens to hold no member itself, keyed by that UUID:
 ```jsonc
 "projects": {
   "<project uuid>": {
-    "name": { "en": "Discover Carpet Art", "ar": "…" },  // from the sibling
-                                                          // Collection's translations,
-                                                          // joined by matching
-                                                          // backward_compatibility —
-                                                          // Project itself has none
+    "name": { "en": "Discover Carpet Art", "ar": "…" },  // the project's own
+                                                          // translations
+                                                          // (project_translations)
     "site_url": "https://carpets.museumwnf.org" | null,
     "related_database_url": "https://…" | null,
     "artistic_introduction_url": "https://…" | null,
-    "home_site": "islamicart" | null
+    "home_site": "islamicart" | null,
+    "tone": "isl" | null
   }
 }
 ```
@@ -101,6 +101,13 @@ pointed at the record in its home database ("Source"); a website points at
 the record on that site, a sibling of its own origin. A project with no site
 of its own (the galleries' common project) has `null` (inventory-app#2423).
 `partners.json` gets the parallel `project_uuids` field described below.
+
+`tone` (pass 3, V8) is the colour token a website gives the project's chip
+and badge, from its home site: `galleries` for a project with none, `isl`,
+`dba`, `awe`, `dca` or `dga` for Discover Islamic Art, Discover Baroque Art,
+Sharing History, Carpets and Glass, `exh` for any other exhibition or
+mini-site, else null. A website keeps its own colours per token; no legacy
+project code is read.
 
 ## gallery.json (new)
 
@@ -221,6 +228,17 @@ gallery deltas:
   decision Q3 the package does NOT construct the legacy
   `remote-object`/`remote-monument` URL — a future resolver turns that pair
   into a link, and the viewer omits the link until then.
+- **`sort_key`** (pass 3, V3): the member's rank from 0 in the gallery's
+  default order, legacy's: English country name, then English partner name
+  (case aside), then the member's Display order, internal name and id. The
+  website sorts by the names in the visitor's language first and breaks ties
+  by `sort_key`, where it used to compare legacy keys.
+- **`notice`** (pass 3, V9): true when the member's project is one of the
+  instance file's `notice_project_ids` (Exhibitions on the Map for every
+  gallery but Wall Paintings): legacy printed a notice under those sheets.
+- **`source_url`** (pass 3, V13): the member's page on its project's home
+  site (`manifest.projects[…].home_site`), legacy's "Source" link; null when
+  this site is that home or the project has no site.
 - Every member carries **`details[]`**: its details (items of type `detail`
   under it that ship), each `{id, internal_name, display_order, names}` with
   `names` by language code (the detail's own project's context first), in
@@ -237,7 +255,8 @@ gallery deltas:
   picture's `/pub` address, or null). Every entry carries the target's
   `type` (`object` or `monument`): legacy's Related Objects showed only the
   object targets, and Discover Islamic Art's sheet drew the monuments apart
-  under "Related monuments". Entries come in the target's legacy-key order
+  under "Related monuments". A target outside the gallery also carries `url` (pass 3, V13): its page
+  on its project's home site, or null; null for a member. Entries come in the target's legacy-key order
   (project, country, partner, number, numbers as numbers), the order legacy
   listed them in.
 - **`gallery_references`** replaces the legacy `galleries` array of
@@ -259,7 +278,7 @@ gallery deltas:
 - **`exhibition_references`**: the exhibition pages that show the item, as
   legacy's "On display in → Exhibition(s)" listed them (dxa-api's
   `exhibitions`, `sharingHistoryExhibitions` and `x_all_exhibitions`), each
-  `{list, site, path, project, exhibition, theme, subtheme, legacy_order}`:
+  `{list, site, path, project, exhibition, theme, subtheme, legacy_order, order}`:
   `list` says which legacy list (`virtual`: a Discover Islamic Art or Baroque
   Art mini-site, once per exhibition, on the first page placing the item;
   `sharing_history`: a Sharing History mini-site, every theme and subtheme
@@ -268,7 +287,14 @@ gallery deltas:
   `site` and `path` are the page on our site (a sibling of the gallery's
   address); `project` is a mini-site's project `{id, name}`; `exhibition`,
   `theme` and `subtheme` are `{id, titles}` with a title per language;
-  `legacy_order` is legacy's order inside its list. Only exhibitions with a
+  `legacy_order` is legacy's order inside its list; `order` (pass 3, V12)
+  is the line's place among the item's references, from 1: by list
+  (virtual, sharing_history, exhibition), then the exhibition's Display
+  order, then its theme's, sub-theme's and placement's — the galleries hub
+  package's field, no legacy key read. The lists come from the instance
+  files (a mini-site whose root is an exhibition; Sharing History's are
+  those whose parent site is `sharinghistory`), the About theme is an
+  exhibition's first theme by Display order. Only exhibitions with a
   site of their own (an instance file of kind `exhibition` or `minisite`) are
   listed (inventory-app#2423).
 - **`artist_names`** comes from the artist entities. A Sharing History record
@@ -420,10 +446,10 @@ Three things about that branch are not optional:
 - **`p.type = 'museum'`.** Legacy selects the branch from `mwnf3.museums` alone,
   while `partners.project_id` is also set on the ten ISL schools — a gallery
   whose native project were ISL would otherwise list schools legacy never shows.
-- **The project comes from the data.** Resolve the gallery's own
-  `extra.thg_gallery.mwnf3_project_id` to a `projects.id`
-  (`backward_compatibility = 'mwnf3:projects:<code>'`); never hardcode the code.
-  Null when the gallery has no mwnf3 project (43, 45) — `project_id = NULL` is
+- **The project comes from the instance file.** The gallery's own project is
+  its instance file's `project_id` (pass 3, I1); never hardcoded, never read
+  from a legacy key. Null when the file names none (every gallery but
+  carpets and glass) — `project_id = NULL` is
   never true, so the branch simply contributes nothing.
 
 The branch is empty on amulets (no `mwnf3.museums` row has
@@ -486,6 +512,26 @@ interpret. `timeline_event_item` links are filtered to member items — an event
 may name items from any project, but the site can only open the ones it ships.
 The timeline-gallery page joins events to member items by country + year range
 client-side.
+
+## legacy_paths.json (pass 3)
+
+The gallery sites' legacy addresses, resolved (V6), so that no website logic
+reads `backward_compatibility`:
+
+```jsonc
+{
+  "partners": { "<country>/<legacy id>": "<partner id>" },   // /partner/:country/:id
+  "items": { "<dbUid path, lower case>": "<item id>" }       // /item/<db>/<…>
+}
+```
+
+A partner key `mwnf3:museums:Mus21:ua` is `ua/Mus21`; a Sharing History one
+`mwnf3_sharing_history:sh_partners:at_01_d` is `at/at_01_d`. An item's path
+is its key's segments joined by `/`, lower case. Keys sorted; only the
+partners and items this package ships (the exporter runs after them and reads
+what they wrote). This is the frozen-at-cutover exception the explore and
+galleries hub exporters also make: the legacy knowledge stays in the
+exporter. The records still ship `backward_compatibility` for comparison.
 
 ## countries.json / dynasties.json
 

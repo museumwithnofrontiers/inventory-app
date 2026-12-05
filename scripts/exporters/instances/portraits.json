@@ -4,6 +4,7 @@
   "name": "Portraits",
   "collection_id": "cccc9580-27c1-5e98-bb29-1bc60602153f",
   "package_name": "@museumwnf/portraits-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "cccc9580-27c1-5e98-bb29-1bc60602153f": {
       "extra": {

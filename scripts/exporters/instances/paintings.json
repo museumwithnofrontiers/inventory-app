@@ -4,6 +4,7 @@
   "name": "Paintings",
   "collection_id": "1fc8e6d4-c8c9-55d3-9f11-5d456fadc8df",
   "package_name": "@museumwnf/paintings-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "1fc8e6d4-c8c9-55d3-9f11-5d456fadc8df": {
       "extra": {

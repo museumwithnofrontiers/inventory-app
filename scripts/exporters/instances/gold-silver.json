@@ -4,6 +4,7 @@
   "name": "Gold and Silver",
   "collection_id": "811a0bf9-c44b-5000-bc70-749a8f69ab02",
   "package_name": "@museumwnf/gold-silver-data",
+  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "811a0bf9-c44b-5000-bc70-749a8f69ab02": {
       "extra": {

@@ -85,6 +85,8 @@ export interface ExportContext {
   siteCollectionIds: ReadonlySet<string>
   /** Each project's home site, from the instance files (see `loadHomeSites`). */
   homeSites: HomeSites
+  /** The projects whose sheets carry the Explore-partner notice (instance `notice_project_ids`). */
+  noticeProjectIds?: readonly string[]
   baseUrl: string
   logger: Logger
 }
@@ -135,6 +137,11 @@ export interface PartnerOwnProject {
   level: string | null
   /** Whether the project is an online exhibition's. */
   exhibition: boolean
+  /**
+   * The badge's colour token (pass 3, V7): the exhibitions' (`exh`) for an
+   * exhibition's project, else the project's own (site-urls.ts `projectTone`).
+   */
+  tone: string | null
 }
 
 /**

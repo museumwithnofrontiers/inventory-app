@@ -1,5 +1,5 @@
 import mysql from 'mysql2/promise'
-import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import { restoreSiteTranslations, siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import type { Gallery, GalleryAnchor, GalleryChrome } from './types.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
@@ -21,7 +21,7 @@ interface MemberRow {
 
 interface ProjectRow {
   id: string
-  backward_compatibility: string | null
+  internal_name: string | null
   context_id: string | null
 }
 
@@ -105,30 +105,12 @@ export class Database {
       slug: anchor.slug ?? null,
       host: anchor.host ?? null,
       mwnf3ProjectId,
-      projectId: await this.resolveProjectId(mwnf3ProjectId),
+      // The gallery's own project: `project_id` in its instance file
+      // (developer configuration), not the anchor's legacy project code.
+      projectId: siteProjectId(row.id),
       anchor,
       chrome: await this.loadGalleryChrome(row.id),
     }
-  }
-
-  /**
-   * Inventory UUID of an mwnf3 project, by its legacy code.
-   *
-   * The inverse of `legacyProjectKey`, and the reason the gallery's project is
-   * never a hardcoded string anywhere downstream: the code comes from the
-   * gallery's own anchor, and this turns it into the id `partners.project_id`
-   * and `items.project_id` actually store. Null (never an error) when the code
-   * is absent or the project was not imported — the callers all degrade to
-   * "that branch contributes nothing", which is the right answer.
-   */
-  private async resolveProjectId(mwnf3ProjectId: string | null): Promise<string | null> {
-    if (!mwnf3ProjectId) return null
-
-    const rows = await this.query<{ id: string }>(
-      `SELECT id FROM projects WHERE backward_compatibility = ?`,
-      [`mwnf3:projects:${mwnf3ProjectId}`]
-    )
-    return rows[0]?.id ?? null
   }
 
   /**
@@ -217,7 +199,7 @@ export class Database {
 
     const placeholders = projectIds.map(() => '?').join(', ')
     const projects = await this.query<ProjectRow>(
-      `SELECT id, backward_compatibility, context_id
+      `SELECT id, internal_name, context_id
        FROM projects
        WHERE id IN (${placeholders})`,
       projectIds
@@ -226,8 +208,8 @@ export class Database {
     const keyByProject = new Map<string, string>()
     const contextByProject = new Map<string, string>()
     for (const project of projects) {
-      const key = legacyProjectKey(project.backward_compatibility)
-      if (key) keyByProject.set(project.id, key)
+      // Named in the run's log by the project's own name, not a legacy code.
+      if (project.internal_name) keyByProject.set(project.id, project.internal_name)
       if (project.context_id) contextByProject.set(project.id, project.context_id)
     }
 
@@ -241,20 +223,6 @@ export class Database {
 
     return { projectKeys, ownContextIds }
   }
-}
-
-/**
- * The legacy project code from a project's backward_compatibility key —
- * `mwnf3:projects:EPM` → `EPM`, `mwnf3_sharing_history:sh_projects:awe` → `awe`
- * (the SH keyspace is lowercase by importer convention). This is the code the
- * legacy item sheet prints as the "source database" and the one a future link
- * resolver will pair with the item's backward_compatibility.
- */
-export function legacyProjectKey(backwardCompatibility: string | null): string | null {
-  if (!backwardCompatibility) return null
-  const segments = backwardCompatibility.split(':')
-  const last = segments[segments.length - 1]
-  return last && last.length > 0 ? last : null
 }
 
 /**
