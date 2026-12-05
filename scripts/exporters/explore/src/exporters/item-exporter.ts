@@ -12,18 +12,13 @@ const LANGUAGE_KEYED_EXTRA = new Set([
   "disabled_structured_bibliography",
 ]);
 
-// Every person credited in one role on a translation row, in order, as legacy
-// prints them: joined with ", ", each in Arabic script on an Arabic row when
-// the author has that spelling. Falls back to the role's FK column for a
-// database imported before item_translation_author existed.
-function creditList(role: string, fallback: string): string {
-  return `COALESCE((SELECT GROUP_CONCAT(
-              IF(it.language_id = 'ara' AND a.originalname <> '', a.originalname, a.name)
-              ORDER BY ita.display_order, a.name SEPARATOR ', ')
-            FROM item_translation_author ita
-            JOIN authors a ON a.id = ita.author_id
-            WHERE ita.item_translation_id = it.id AND ita.role = '${role}'), ${fallback}.name)`;
-}
+// The credits are the text's own lines as written (author_credit and its three
+// siblings): the live Explore front end (explore-client, fed by explore-api)
+// prints preparedBy, copyEditedBy, translationBy and translationCopyEditedBy
+// as written, for borrowed monuments too, and never an author list. No
+// Author link is a fallback (pass 6, N6). The linked Authors' CVs are kept
+// apart (`credit_cvs`): explore-client shows a borrowed Sharing History
+// monument's authors' CVs on hover over the credit.
 interface ItemRow {
   id: string;
   type: string;
@@ -64,10 +59,17 @@ interface ItemTranslationRow {
   obtention: string | null;
   bibliography: string | null;
   extra: unknown;
-  author_name: string | null;
-  copy_editor_name: string | null;
-  translator_name: string | null;
-  translation_copy_editor_name: string | null;
+  translation_id: string;
+  own_author_credit: string | null;
+  own_copy_editor_credit: string | null;
+  own_translator_credit: string | null;
+  own_translation_copy_editor_credit: string | null;
+}
+
+interface CreditCvRow {
+  item_translation_id: string;
+  name: string;
+  curriculum: string;
 }
 
 interface PictureItemRow {
@@ -215,21 +217,41 @@ export class ItemExporter extends BaseExporter {
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
               it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
-              ${creditList("author", "a1")} AS author_name,
-              ${creditList("text_copy_editor", "a2")} AS copy_editor_name,
-              ${creditList("translator", "a3")} AS translator_name,
-              ${creditList("translation_copy_editor", "a4")} AS translation_copy_editor_name
+              it.id AS translation_id,
+              it.author_credit AS own_author_credit,
+              it.copy_editor_credit AS own_copy_editor_credit,
+              it.translator_credit AS own_translator_credit,
+              it.translation_copy_editor_credit AS own_translation_copy_editor_credit
        FROM item_translations it
-       LEFT JOIN authors a1 ON a1.id = it.author_id
-       LEFT JOIN authors a2 ON a2.id = it.text_copy_editor_id
-       LEFT JOIN authors a3 ON a3.id = it.translator_id
-       LEFT JOIN authors a4 ON a4.id = it.translation_copy_editor_id
        WHERE it.item_id IN (${itemPh})
          AND it.context_id IN (${contextPh})
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
       [...itemIds, ...contextIds],
     ));
+
+    // The linked Authors' CVs, per text, in the text's language: a name and
+    // its curriculum, in credit order, each author once (first context).
+    const creditCvs = new Map<string, { name: string; curriculum: string }[]>();
+    const translationIds = translations.map((t) => t.translation_id);
+    if (translationIds.length > 0) {
+      const cvRows = await this.db.query<CreditCvRow>(
+        `SELECT ita.item_translation_id, a.name, at.curriculum
+         FROM item_translation_author ita
+         JOIN item_translations itx ON itx.id = ita.item_translation_id
+         JOIN authors a ON a.id = ita.author_id
+         JOIN author_translations at ON at.author_id = a.id AND at.language_id = itx.language_id
+         WHERE ita.item_translation_id IN (${this.placeholders(translationIds.length)})
+           AND NULLIF(TRIM(at.curriculum), '') IS NOT NULL
+         ORDER BY ita.item_translation_id, ita.display_order, a.name, at.context_id`,
+        translationIds,
+      );
+      for (const row of cvRows) {
+        const list = creditCvs.get(row.item_translation_id) ?? [];
+        if (!list.some((cv) => cv.name === row.name)) list.push({ name: row.name, curriculum: row.curriculum });
+        creditCvs.set(row.item_translation_id, list);
+      }
+    }
 
     // An item with no project is a Travels record or a monument native to
     // Explore: its own context is the one it is translated in besides
@@ -493,10 +515,11 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        author: ownRow.author_name,
-        copy_editor: ownRow.copy_editor_name,
-        translator: ownRow.translator_name,
-        translation_copy_editor: ownRow.translation_copy_editor_name,
+        author: ownRow.own_author_credit,
+        copy_editor: ownRow.own_copy_editor_credit,
+        translator: ownRow.own_translator_credit,
+        translation_copy_editor: ownRow.own_translation_copy_editor_credit,
+        credit_cvs: creditCvs.get(ownRow.translation_id) ?? null,
       };
       if (extra) {
         for (const [k, v] of Object.entries(extra)) {
