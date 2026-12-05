@@ -7,19 +7,27 @@ import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../share
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { legacyPaths, withScopeIds } from '../core/legacy-paths.js'
+import { legacyMediaUrl } from '../../../shared/legacy-media.mjs'
+import {
+  type LegacyPaths,
+  legacyPaths,
+  withCountryTextIds,
+  withItineraryCountryIds,
+  withScopeIds,
+} from '../core/legacy-paths.js'
 import { loadModelRelations } from '../core/model-relations.js'
 
 /**
  * A collection text's `extra` with the language of each theme's country text
- * (`country_texts[].langId`) as the package writes it (#2394). Exported for
- * unit tests.
+ * (`country_texts[].langId`) as the package writes it (#2394), and, given the
+ * legacy paths, each one's country collection (`countryCollectionId`, pass 3).
+ * Exported for unit tests.
  */
-export function collectionTextExtra(extra: unknown, languageKey: LanguageKey): unknown {
+export function collectionTextExtra(extra: unknown, languageKey: LanguageKey, paths?: LegacyPaths): unknown {
   if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return extra
   const texts = (extra as Record<string, unknown>).country_texts
   if (!Array.isArray(texts)) return extra
-  return {
+  const keyed = {
     ...(extra as Record<string, unknown>),
     country_texts: texts.map(entry =>
       entry && typeof entry === 'object' && typeof (entry as { langId?: unknown }).langId === 'string'
@@ -27,6 +35,7 @@ export function collectionTextExtra(extra: unknown, languageKey: LanguageKey): u
         : entry
     ),
   }
+  return paths ? withCountryTextIds(keyed, paths) : keyed
 }
 
 /**
@@ -58,6 +67,65 @@ export function withPublicationLinks(extra: unknown, publications: Site | null):
   }
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+
+/**
+ * The root's `extra` with the travel layer ready to show (pass 3):
+ * - B3: each picture still on the legacy media server also as an address,
+ *   so the site needs no media host: a Travel Book's cover per language
+ *   (`texts.<language>.cover_url`, the small size the book lists show), a
+ *   tour's and an accommodation's picture (`image_url`, full size);
+ * - S12: each accommodation's category named in every language it has
+ *   (`category_names`, from `accommodation_categories`).
+ * The paths and the category code stay. Exported for unit tests.
+ */
+export function withTravelDisplay(extra: unknown): unknown {
+  if (!isRecord(extra) || !isRecord(extra['explore_travel'])) return extra
+  const travel = extra['explore_travel']
+  const list = (key: string): unknown[] | null => (Array.isArray(travel[key]) ? (travel[key] as unknown[]) : null)
+  const categories = new Map(
+    (list('accommodation_categories') ?? [])
+      .filter(isRecord)
+      .map(category => [String(category['code']), category['names'] ?? null] as const)
+  )
+  const withImage = (record: unknown): unknown =>
+    isRecord(record) && legacyMediaUrl(record['image']) !== null
+      ? { ...record, image_url: legacyMediaUrl(record['image']) }
+      : record
+  const out: Record<string, unknown> = { ...travel }
+  const books = list('books')
+  if (books) {
+    out['books'] = books.map(book =>
+      isRecord(book) && isRecord(book['texts'])
+        ? {
+            ...book,
+            texts: Object.fromEntries(
+              Object.entries(book['texts']).map(([language, texts]) => [
+                language,
+                isRecord(texts) && legacyMediaUrl(texts['cover']) !== null
+                  ? { ...texts, cover_url: legacyMediaUrl(texts['cover'], 'small') }
+                  : texts,
+              ])
+            ),
+          }
+        : book
+    )
+  }
+  const tours = list('tours')
+  if (tours) out['tours'] = tours.map(withImage)
+  const accommodations = list('accommodations')
+  if (accommodations) {
+    out['accommodations'] = accommodations.map(record => {
+      const shown = withImage(record)
+      if (!isRecord(shown) || shown['category'] == null) return shown
+      const names = categories.get(String(shown['category']))
+      return names ? { ...shown, category_names: names } : shown
+    })
+  }
+  return { ...extra, explore_travel: out }
+}
+
 interface CollectionRow {
   id: string
   type: string
@@ -82,6 +150,13 @@ interface CollectionTranslationRow {
   quote: string | null
   url: string | null
   extra: unknown
+}
+
+interface CollectionGlossaryRow {
+  collection_id: string
+  language_id: string
+  context_id: string
+  glossary_id: string
 }
 
 interface CollectionImageRow {
@@ -129,7 +204,7 @@ export class CollectionExporter extends BaseExporter {
     const languageKey = languageKeyer(langCodeMap)
     const publications = this.context.sites?.find(s => s.slug === 'publications') ?? null
 
-    const [collections, translations, images, itemLinks] = await Promise.all([
+    const [collections, translations, images, itemLinks, glossaryLinks] = await Promise.all([
       this.db.query<CollectionRow>(
         `SELECT id, type, purpose, internal_name, backward_compatibility, parent_id,
                 display_order, country_id, latitude, longitude, map_zoom, extra
@@ -164,8 +239,30 @@ export class CollectionExporter extends BaseExporter {
                AND ci.item_id IN (${itemPh})
              ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, ci.item_id`,
             [...collectionIds, ...this.scope.itemIds]
-          ).then(restoreExploreMonuments),
+          ).then(rows => restoreExploreMonuments(rows, { partnerIds: true })),
+      // The glossary terms each text links, per language and context (pass 3,
+      // B4): the model's links (`collection_translation_spelling`), so the site
+      // need not scan the whole glossary for spellings.
+      this.db.query<CollectionGlossaryRow>(
+        `SELECT DISTINCT ct.collection_id, ct.language_id, ct.context_id, gs.glossary_id
+         FROM collection_translation_spelling cts
+         JOIN collection_translations ct ON ct.id = cts.collection_translation_id
+         JOIN glossary_spellings gs ON gs.id = cts.spelling_id
+         WHERE ct.collection_id IN (${colPh})
+         ORDER BY ct.collection_id, ct.language_id, ct.context_id, gs.glossary_id`,
+        collectionIds
+      ),
     ])
+    const glossaryIds = new Map<string, string[]>()
+    for (const link of glossaryLinks) {
+      const key = creditKey(link.collection_id, link.language_id, link.context_id)
+      if (!glossaryIds.has(key)) glossaryIds.set(key, [])
+      glossaryIds.get(key)!.push(link.glossary_id)
+    }
+    const byId = new Map(collections.map(c => [c.id, c]))
+    // The site records' legacy ids resolved to collection ids (`scope_ids`, a
+    // banner's `targets`, a country text's and an itinerary's countries).
+    const paths = legacyPaths(collectionIds.map(id => byId.get(id)).filter((c): c is CollectionRow => c !== undefined))
 
     // The collection credits are Contributors now (M16 I5); each translation's
     // `extra` gets them back under their keys, as the packages ship them.
@@ -186,12 +283,14 @@ export class CollectionExporter extends BaseExporter {
       if (!byLang.has(code)) byLang.set(code, {})
       const entries = byLang.get(code)!
       if (entries[t.collection_id] !== undefined) continue
+      const glossary = glossaryIds.get(creditKey(t.collection_id, t.language_id, t.context_id))
       entries[t.collection_id] = this.stripNulls({
         title: t.title,
         description: t.description,
         quote: t.quote,
         url: t.url,
-        extra: collectionTextExtra(extra, languageKey),
+        extra: collectionTextExtra(extra, languageKey, paths),
+        ...(glossary ? { glossary_ids: glossary } : {}),
       })
     }
     await this.writeTranslationFiles('collections', byLang)
@@ -226,10 +325,6 @@ export class CollectionExporter extends BaseExporter {
     // lists in `extra` (which go once the site reads these).
     const model = await loadModelRelations(this.db, collectionIds)
     const shipped = new Set(collectionIds)
-    const byId = new Map(collections.map(c => [c.id, c]))
-    // Pass 1: the site records' legacy ids resolved to collection ids
-    // (`scope_ids`, a banner's `targets`), beside the legacy ones.
-    const paths = legacyPaths(collectionIds.map(id => byId.get(id)).filter((c): c is CollectionRow => c !== undefined))
     const output = collectionIds
       .map(id => byId.get(id))
       .filter((c): c is CollectionRow => c !== undefined)
@@ -245,10 +340,10 @@ export class CollectionExporter extends BaseExporter {
         latitude: c.latitude !== null ? parseFloat(c.latitude) : null,
         longitude: c.longitude !== null ? parseFloat(c.longitude) : null,
         map_zoom: c.map_zoom,
-        extra: withScopeIds(
-          withPublicationLinks(
-            withSiteCollectionExtra(parseJson(c.extra), c.id),
-            publications
+        extra: withItineraryCountryIds(
+          withScopeIds(
+            withTravelDisplay(withPublicationLinks(withSiteCollectionExtra(parseJson(c.extra), c.id), publications)),
+            paths
           ),
           paths
         ),

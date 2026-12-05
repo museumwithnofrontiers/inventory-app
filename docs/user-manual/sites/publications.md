@@ -93,8 +93,11 @@ Publication documents are public: the site links to them at a stable address, `/
 
 - Publications have no **Draft** switch: every publication is shown. Withdraw an edition with its **Visible** switch.
 - The editions' shop links are not shown on the site.
+- In a language where a book has no visible edition, its page shows the book's own texts in that language and its main cover.
+- The region some imported books carry (Tyrol, Sicily) is not shown on the site, and is not in the site's data.
+- Old links to books.museumwnf.org (a book, a category, a search) will open the matching page once that address points to the new site.
 - A publication linked to a Travels trail also appears on the Travels site, and an *Islamic Art in the Mediterranean* book can appear as the travel book of Islamic Art item sheets ([Discover Islamic Art]({{ '/user-manual/sites/islamicart' | relative_url }})).
 
 ## Settings outside the panel
 
-None in the instance file. The labels, menus and pages are in the website repository. The development team changes them on request.
+None in the instance file. The labels, menus and pages are in the website repository. The header and footer links go to the MWNF portal (www.museumwnf.org); their addresses are shared by every site. The development team changes them on request.
