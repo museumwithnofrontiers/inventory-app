@@ -24,7 +24,6 @@ const instance: MinisiteInstance = {
   collectionId: ROOT,
   partnerIds: [CURATOR],
   packageName: '@museumwnf/parent-exhibition-data',
-  legacyUrl: 'https://example.org/exhibitions/one/',
 }
 
 const collections = [

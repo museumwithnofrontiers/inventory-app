@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { travelBooksByCountry } from '../core/travel-books.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import { pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { compareCatalogue, compareRelated, type RelatedOrderKey } from '../core/order.js'
 import { exportFilename, showsCountry } from '../core/site-rules.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
@@ -147,7 +147,9 @@ interface PictureTranslationRow {
   picture_id: string
   language_id: string
   caption: string | null // description field on picture item translations
-  extra: unknown // JSON: { photographer, copyright }
+  extra: unknown // JSON: { photographer, copyright } where the importer left them
+  photographer?: string | null
+  copyright?: string | null
 }
 
 interface ItemDynastyRow {
@@ -329,15 +331,15 @@ export class ItemExporter extends BaseExporter {
     let pictureTranslations: PictureTranslationRow[] = []
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-      pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
+      pictureTranslations = (await this.db.query<PictureTranslationRow & Record<string, unknown>>(
         // Row order is unspecified; sorted so the `captions` key order below is
         // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,
         pictureIds
-      ))
+      )).map(row => ({ ...row, ...pictureCredits(row) }))
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
@@ -603,11 +605,10 @@ export class ItemExporter extends BaseExporter {
       if (!picTransMap.has(t.picture_id)) picTransMap.set(t.picture_id, {})
       const code = langCodeMap.get(t.language_id)
       if (!code) continue
-      const extra = parseJson(t.extra) as Record<string, string> | null
       picTransMap.get(t.picture_id)![code] = {
         caption: t.caption,
-        photographer: extra?.photographer ?? null,
-        copyright: extra?.copyright ?? null,
+        photographer: t.photographer ?? null,
+        copyright: t.copyright ?? null,
       }
     }
 
