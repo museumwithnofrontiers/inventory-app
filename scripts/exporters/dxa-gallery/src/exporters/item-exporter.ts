@@ -630,8 +630,9 @@ export class ItemExporter extends BaseExporter {
    * listed a collection by country name, then partner name (English), and
    * broke ties by MySQL's own order, the record's legacy key (numbers as
    * numbers). The rank is cut here, at export, so the viewer orders without
-   * reading `backward_compatibility`: the frozen-at-cutover exception
-   * `legacy_paths.json` also makes. A record with no legacy key (one created
+   * reading `backward_compatibility`. After the re-import it ranks by the
+   * placements' Display order, which the importer sets in legacy's order
+   * (pass 6, ORD), and stops reading the key. A record with no legacy key (one created
    * in the inventory) comes after the keyed ones, by Display order, internal
    * name and id. Without the key, half of today's same-country,
    * same-partner ties would change order: no Display order separates them.

@@ -38,7 +38,6 @@ glossary.json
 dynasties.json             ← only if member items reference dynasties
 timelines.json             ← the 18 global country timelines
 timeline_events.json
-legacy_paths.json          ← legacy partner/item addresses, resolved (pass 3)
 translations/
   items.<lang>.json
   partners.<lang>.json
@@ -231,7 +230,8 @@ gallery deltas:
 - **`sort_key`** (pass 3, V3): the member's rank from 0 in the gallery's
   default order, legacy's: English country name, then English partner name
   (case aside), then legacy's own tiebreak, the record's legacy key (numbers
-  as numbers), cut at export like `legacy_paths.json`; a record with no key
+  as numbers), cut at export (after the re-import: the placements' Display
+  order, pass 6 ORD); a record with no key
   comes after, by Display order, internal name and id. The website sorts by
   the names in the visitor's language first and breaks ties by `sort_key`,
   where it used to compare legacy keys itself.
@@ -515,25 +515,14 @@ may name items from any project, but the site can only open the ones it ships.
 The timeline-gallery page joins events to member items by country + year range
 client-side.
 
-## legacy_paths.json (pass 3)
+## Old addresses (pass 6)
 
-The gallery sites' legacy addresses, resolved (V6), so that no website logic
-reads `backward_compatibility`:
-
-```jsonc
-{
-  "partners": { "<country>/<legacy id>": "<partner id>" },   // /partner/:country/:id
-  "items": { "<dbUid path, lower case>": "<item id>" }       // /item/<db>/<…>
-}
-```
-
-A partner key `mwnf3:museums:Mus21:ua` is `ua/Mus21`; a Sharing History one
-`mwnf3_sharing_history:sh_partners:at_01_d` is `at/at_01_d`. An item's path
-is its key's segments joined by `/`, lower case. Keys sorted; only the
-partners and items this package ships (the exporter runs after them and reads
-what they wrote). This is the frozen-at-cutover exception the explore and
-galleries hub exporters also make: the legacy knowledge stays in the
-exporter. The records still ship `backward_compatibility` for comparison.
+The package ships no `legacy_paths.json` since pass 6 (LP). Each gallery
+site keeps its own fixed list of its legacy item and partner addresses
+(`src/legacyPaths.js`, written once from the last package that had the file,
+read by viewer-layout's `galleryConfig({ legacyPaths })` ≥ 3.89.0), as the
+Inventory Principles ask. The records still ship `backward_compatibility` for
+comparison; no site logic reads it.
 
 ## countries.json / dynasties.json
 
