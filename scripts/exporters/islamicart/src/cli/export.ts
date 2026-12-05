@@ -49,6 +49,7 @@ import {
   ItemExporter,
   CollectionExporter,
   GlossaryExporter,
+  SiteFieldsExporter,
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
 
@@ -207,6 +208,8 @@ program
           new ItemExporter(context),
           new CollectionExporter(context),
           new GlossaryExporter(context),
+          // Last: it reads what the others wrote and adds the site fields.
+          new SiteFieldsExporter(context),
         ]
 
         const results = []
