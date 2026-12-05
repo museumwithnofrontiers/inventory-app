@@ -6,7 +6,7 @@
 import { resolveItemSites, type Query, type Site } from '../../../shared/sites.mjs'
 import { resolveItemPages } from '../../../shared/pages.mjs'
 import { itemShipped, textShipped } from '../../../shared/drafts.mjs'
-import type { BuildInput, ItemRow, NameRow, TagRow, TranslationRow } from './documents.js'
+import type { BuildInput, DynastyLinkRow, ItemRow, NameRow, SpellingRow, TagRow, TranslationRow } from './documents.js'
 import { ISO_LANGUAGE_CODES } from '../../../shared/iso-codes.mjs'
 
 /**
@@ -50,7 +50,7 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
 
   const items = await q<ItemRow>(
     `SELECT id, type, parent_id, backward_compatibility, mwnf_reference, owner_reference,
-            start_date, end_date, partner_id, country_id
+            start_date, end_date, partner_id, country_id, project_id
      FROM items WHERE type IN (${marks(SEARCHED_TYPES)}) AND ${itemShipped('items')} ORDER BY id`,
     SEARCHED_TYPES
   )
@@ -58,6 +58,7 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
 
   const translations: TranslationRow[] = []
   const tags: TagRow[] = []
+  const dynastyLinks: DynastyLinkRow[] = []
   const pictures = new Map<string, string>()
   for (const part of chunks(ids)) {
     translations.push(
@@ -75,13 +76,19 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
     )
     tags.push(
       ...(await q<TagRow>(
-        `SELECT itg.item_id, t.description AS label, ${languageCodeSql('l.id')} AS language
+        `SELECT itg.item_id, t.id AS tag_id, t.category, t.description AS label, ${languageCodeSql('l.id')} AS language
          FROM item_tag itg
          JOIN tags t ON t.id = itg.tag_id
          LEFT JOIN languages l ON l.id = t.language_id
          WHERE itg.item_id IN (${marks(part)}) AND t.category IN (${marks(TAG_CATEGORIES)})
          ORDER BY itg.item_id, t.category, t.description, t.id`,
         [...part, ...TAG_CATEGORIES]
+      ))
+    )
+    dynastyLinks.push(
+      ...(await q<DynastyLinkRow>(
+        `SELECT item_id, dynasty_id FROM item_dynasty WHERE item_id IN (${marks(part)}) ORDER BY item_id, dynasty_id`,
+        part
       ))
     )
     // The same first picture as an item reference (shared/references.mjs).
@@ -123,11 +130,25 @@ export async function readInput(query: Query, sites: Site[], baseUrl: string): P
      ORDER BY ct.country_id, ${languageCodeSql('l.id')}, ct.id`
   )
 
+  const dynasties = await q<NameRow>(
+    `SELECT dt.dynasty_id AS id, ${languageCodeSql('l.id')} AS language, dt.name
+     FROM dynasty_translations dt JOIN languages l ON l.id = dt.language_id
+     WHERE ${languageCodeSql('l.id')} IS NOT NULL
+     ORDER BY dt.dynasty_id, ${languageCodeSql('l.id')}, dt.id`
+  )
+
   // Which sites show each item, then which page of each opens it: Explore opens
   // a monument on its main record, Travels on its itinerary's gallery.
   const shown = await resolveItemSites(query, ids, sites)
   const parents = new Map(items.map(i => [i.id, i.parent_id]))
   const siteLinks = await resolveItemPages(query, shown, sites, parents)
   const siteNames = new Map(sites.map(site => [site.slug, site.name ?? site.slug]))
-  return { items, translations, tags, partners, countries, pictures, sites: siteLinks, siteNames, baseUrl }
+  return { items, translations, tags, partners, countries, dynasties, dynastyLinks, pictures, sites: siteLinks, siteNames, baseUrl }
+}
+
+/** Every spelling of every glossary term, for the synonyms (filters.ts). */
+export async function readSpellings(query: Query): Promise<SpellingRow[]> {
+  return (await query(
+    `SELECT glossary_id, spelling FROM glossary_spellings ORDER BY glossary_id, language_id, spelling, id`
+  )) as SpellingRow[]
 }

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, packageProbes, rollback, settingsFingerprint } from '../loader.mjs'
+import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, mergeSynonyms, packageProbes, rollback, runProbes, settingsFingerprint } from '../loader.mjs'
 import { LOADER_KEY, SEARCH_KEY } from '../keys.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -75,9 +75,9 @@ function writePackage(version, names) {
   mkdirSync(join(dir, 'documents'))
   const docs = names.map((name, i) => ({
     id: ID(i + 1), type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
-    start_date: null, end_date: null, partner_id: null, country_id: null, picture: null,
+    start_date: null, end_date: null, partner_id: null, country_id: null, project_id: null, dynasty_ids: [], tag_ids: [], picture: null,
     sites: [{ site: 'islamicart', path: `/item/${ID(i + 1)}` }], languages: ['en'], tags: [],
-    texts: { en: { name, names: [], short_description: [], description: [], type: [], holder: [], dates: [], place: [], dynasty: [], artist: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
+    texts: { en: { name, names: [], short_description: [], description: [], type: [], holder: [], dates: [], location: [], production_place: [], provenance: [], dynasty: [], artist: [], patron: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
   }))
   const shards = []
   for (const hex of '0123456789abcdef') {
@@ -86,8 +86,11 @@ function writePackage(version, names) {
     writeFileSync(join(dir, `documents/${hex}.ndjson`), content)
     shards.push({ file: `documents/${hex}.ndjson`, documents: lines.length, sha256: createHash('sha256').update(content).digest('hex') })
   }
-  writeFileSync(join(dir, 'sites.json'), JSON.stringify({ schema: 'mwnf.search/1', sites: [{ slug: 'islamicart', name: 'Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }] }))
-  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ schema: 'mwnf.search/1', name: '@museumwnf/search-data', languages: ['en'], counts: { documents: docs.length, excluded_no_site: 0, by_type: {}, by_language: {}, sites: 1 }, shards }))
+  writeFileSync(join(dir, 'sites.json'), JSON.stringify({ schema: 'mwnf.search/2', sites: [{ slug: 'islamicart', name: 'Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }] }))
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ schema: 'mwnf.search/2', name: '@museumwnf/search-data', languages: ['en'], language_details: [{ code: 'en', id: 'eng', name: 'English', locale: 'eng' }], counts: { documents: docs.length, excluded_no_site: 0, by_type: {}, by_language: {}, sites: 1 }, shards }))
+  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { abbasiler: ['Abbasid'] } }))
+  mkdirSync(join(dir, 'filters'))
+  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@museumwnf/search-data', version }))
   return dir
 }
@@ -130,6 +133,37 @@ test('a change of settings alone loads the live version again, with the new sett
 test('the dates are filterable, for the search site\'s From/To years', () => {
   assert.ok(SETTINGS.filterable.includes('start_date'))
   assert.ok(SETTINGS.filterable.includes('end_date'))
+})
+
+test('the filters of the search component are filterable, and the database-search fields searchable', () => {
+  for (const field of ['id', 'project_id', 'partner_id', 'country_id', 'dynasty_ids', 'tag_ids', 'sites.site']) assert.ok(SETTINGS.filterable.includes(field), field)
+  for (const field of ['location', 'provenance', 'production_place', 'patron', 'artist', 'dynasty', 'materials', 'keywords']) {
+    assert.ok(SETTINGS.searchable.includes(`texts.*.${field}`), field)
+  }
+  assert.equal(SETTINGS.searchable.includes('texts.*.place'), false)
+  assert.equal(SETTINGS.displayed.includes('display_language'), false)
+})
+
+test("the package's glossary spellings are added to the synonyms, without repeats", async () => {
+  assert.deepEqual(mergeSynonyms({ lustre: ['luster'] }, { Lustre: ['Luster', 'lustreware'], abbasid: ['Abbasiler'] }), {
+    lustre: ['luster', 'lustreware'],
+    abbasid: ['Abbasiler'],
+  })
+  const s = expandSettings(SETTINGS, ['en'], {}, { abbasiler: ['Abbasid'] })
+  assert.deepEqual(s.synonyms.abbasiler, ['Abbasid'])
+  assert.deepEqual(s.synonyms.luster, ['lustre'])
+  const { meili, indexes } = fakeMeili()
+  await load({ meili, dir: writePackage('2.0.0', ['Bowl']), settings: SETTINGS, probes: probe('Bowl'), log: quiet })
+  assert.deepEqual(indexes.get(LIVE).settings?.synonyms?.abbasiler, ['Abbasid'])
+})
+
+test('a probe can search some fields only, under a filter, as the search component does', async () => {
+  const bodies = []
+  const meili = { request: async (method, path, body) => { bodies.push(body); return { hits: [{ id: 'x', texts: { en: { name: 'Cairo' } } }] } } }
+  const failures = await runProbes(meili, 'items_build', [{ why: 'field', lang: 'en', q: 'Cairo', in: ['location'], filter: 'sites.site = "islamicart"' }], {})
+  assert.deepEqual(failures, [])
+  assert.deepEqual(bodies[0].attributesToSearchOn, ['texts.en.location'])
+  assert.deepEqual(bodies[0].filter, ['languages = "en"', 'sites.site = "islamicart"'])
 })
 
 test('a failing probe leaves the live index as it was', async () => {
@@ -187,7 +221,7 @@ test('settings expand every texts.* field to each language, with its locale', ()
   assert.equal(s.pagination.maxTotalHits, 1000)
 })
 
-test('each language gets the locale the package gives it, else its ISO 639-3 id', () => {
+test('each language gets the locale the package gives it', () => {
   const manifest = {
     language_details: [
       { code: 'ar', id: 'ara', name: 'العربية', locale: 'ara' },
@@ -199,10 +233,9 @@ test('each language gets the locale the package gives it, else its ISO 639-3 id'
   }
   // Maltese has no Meilisearch locale: it is left to detection.
   assert.deepEqual(localesOf(manifest), { ar: 'ara', fa: 'pes', sv: 'swe', zh: 'cmn' })
-  // A 1.1.0 manifest has no locale: the id, which Meilisearch knows except for zho and fas.
-  const older = { language_details: manifest.language_details.map(({ locale, ...l }) => l) }
-  assert.deepEqual(localesOf(older), { ar: 'ara', sv: 'swe' })
-  assert.deepEqual(localesOf({ languages: ['en'] }), {})
+  // A language without a locale gets none: the loader reads no older package shape.
+  const without = { language_details: manifest.language_details.map(({ locale, ...l }) => l) }
+  assert.deepEqual(localesOf(without), {})
   assert.equal('locale_overrides' in SETTINGS, false)
 })
 

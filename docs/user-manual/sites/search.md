@@ -38,7 +38,7 @@ A result shows the item's texts. Correct them in the item's translation:
 
 ## What it contains
 
-- **Every object, monument and detail that some site shows.** An item no site shows is left out. A detail without a page of its own opens its monument's page.
+- **Every object, monument and detail that some site shows.** An item no site shows is left out, and so is the Comics Library, a test that is no MWNF product. A detail without a page of its own opens its monument's page.
 - A search result opens the item's page on the site that shows it.
 
 So there is nothing to place for the search: an item is searchable when it is on a site.
@@ -49,12 +49,21 @@ Per language:
 
 - the name the item's own site gives it, and its other names: its names in every context, the **Alternate name**, the **Name in the original language**;
 - the descriptions of every context and the **Short description**;
-- the type, holder and owner, dates (and the artist's period of activity), location (and place of production, provenance and region), dynasty, artist (and workshop, patrons, architects, scribe), history, keywords and materials lines;
+- the type, holder and owner, dates (and the artist's period of activity), dynasty, history, keywords and materials lines;
+- the lines a visitor can search one by one, as on the legacy Database search: **Location** (with the region), **Provenance**, **Place of production**, **Artist** (with the workshop, architects and scribe) and **Patrons**;
 - the **tags** of the categories keyword, material, type, artist, dynasty, subject and theme;
 - the partner's and the country's names;
 - the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the package carries it for comparison only.
 
 The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
+
+## Filters
+
+A visitor can narrow a search by the item's **Country**, **Partner**, **Dynasty** (the Dynasty records linked to the item, not the dynasty line), its **tags** of any category, and a range of years. The names shown are those of the records in the panel, in the visitor's language when they have one. A tag is offered in the language it was written in.
+
+## Spellings from the glossary
+
+Every spelling of a glossary term finds the term's other spellings, in every language: searching "Abbasiler" also finds "Abbasid". To add a spelling, add it to the glossary term's **Spellings**; it reaches the search with the next release.
 
 ## Things to know
 
@@ -63,4 +72,4 @@ The item's first picture is shown in the result, not searched: its first picture
 
 ## Settings outside the panel
 
-The instance file (`search.json`) has no settings. The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.
+The instance file (`search.json`) lists in `excluded_sites` the sites the search leaves out (today the Comics Library). The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.

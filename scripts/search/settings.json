@@ -1,5 +1,5 @@
 {
-  "$comment": "Meilisearch settings of the items index (ADR 005, M15 B2). The loader expands every 'texts.*.' field to each language of the package's manifest, in this order. Reference numbers match exactly: no typo tolerance on them. The dates are filterable for the search site's From/To years. A change here loads the pinned version again (the loader's settings fingerprint).",
+  "$comment": "Meilisearch settings of the items index (ADR 005, M15 B2). The loader expands every 'texts.*.' field to each language of the package's manifest, in this order, and adds the package's synonyms.json (the glossary's spellings) to the synonyms below. Reference numbers match exactly: no typo tolerance on them. The filterable fields are the search site's and the search component's filters: year range, sites, projects, partner, country, dynasty, tags, and id (a search of several rows joined by AND/OR). A change here loads the pinned version again (the loader's settings fingerprint).",
   "searchable": [
     "texts.*.name",
     "texts.*.names",
@@ -12,9 +12,12 @@
     "texts.*.materials",
     "texts.*.dynasty",
     "texts.*.artist",
+    "texts.*.patron",
     "texts.*.type",
     "texts.*.short_description",
-    "texts.*.place",
+    "texts.*.location",
+    "texts.*.provenance",
+    "texts.*.production_place",
     "texts.*.holder",
     "texts.*.partner",
     "texts.*.country",
@@ -32,20 +35,46 @@
     "start_date",
     "end_date",
     "date_to",
-    "display_language",
     "texts.*.name",
     "texts.*.partner",
     "texts.*.dates",
     "texts.*.country"
   ],
-  "filterable": ["type", "languages", "sites.site", "start_date", "end_date", "date_to"],
-  "sortable": ["start_date"],
-  "exact": ["mwnf_reference", "owner_reference", "id"],
+  "filterable": [
+    "type",
+    "languages",
+    "sites.site",
+    "start_date",
+    "end_date",
+    "date_to",
+    "id",
+    "project_id",
+    "partner_id",
+    "country_id",
+    "dynasty_ids",
+    "tag_ids"
+  ],
+  "sortable": [
+    "start_date"
+  ],
+  "exact": [
+    "mwnf_reference",
+    "owner_reference",
+    "id"
+  ],
   "synonyms": {
-    "lustre": ["luster"],
-    "luster": ["lustre"],
-    "colour": ["color"],
-    "color": ["colour"]
+    "lustre": [
+      "luster"
+    ],
+    "luster": [
+      "lustre"
+    ],
+    "colour": [
+      "color"
+    ],
+    "color": [
+      "colour"
+    ]
   },
   "maxTotalHits": 1000
 }

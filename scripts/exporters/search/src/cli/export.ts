@@ -3,7 +3,7 @@
  * Search payload exporter — @museumwnf/search-data (M15, ADR 005).
  *
  * Reads the inventory database read-only and writes the payload the global
- * search loads: one document per item a site shows (`mwnf.search/1`), the
+ * search loads: one document per item a site shows (`mwnf.search/2`), the
  * slug whitelist `sites.json` and `manifest.json`. Items no site shows are
  * left out.
  *
@@ -22,8 +22,9 @@ import { Database } from '../core/database.js'
 import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl, prettyJson } from '../core/publish-manager.js'
 import { buildDocuments, shardDocuments } from '../core/documents.js'
-import { readInput } from '../core/reader.js'
-import { PACKAGE_NAME, manifestFile, sitesFile } from '../core/package-files.js'
+import { readInput, readSpellings } from '../core/reader.js'
+import { PACKAGE_NAME, manifestFile, searchedSites, sitesFile } from '../core/package-files.js'
+import { entitiesFile, synonymsFile, tagFiles } from '../core/filters.js'
 import { loadSites } from '../../../shared/sites.mjs'
 import { assertNoDraftItems } from '../../../shared/drafts.mjs'
 
@@ -96,8 +97,9 @@ program
       try {
         await db.connect()
         logger.info('Database connected')
-        const sites = loadSites()
-        const input = await readInput((sql, params) => db.query(sql, params), sites, baseUrl)
+        const sites = searchedSites(loadSites())
+        const query = (sql: string, params?: (string | number | null)[]) => db.query(sql, params)
+        const input = await readInput(query, sites, baseUrl)
         const { documents, excludedNoSite } = buildDocuments(input)
         const shards = shardDocuments(documents)
         for (const [file, content] of shards) writeFileSync(resolve(outputDir, file), content, 'utf-8')
@@ -105,10 +107,31 @@ program
         writeFileSync(resolve(outputDir, 'sites.json'), prettyJson(sitesJson), 'utf-8')
         const manifest = manifestFile(documents, shards, excludedNoSite, sitesJson.sites.length)
         writeFileSync(resolve(outputDir, 'manifest.json'), prettyJson(manifest), 'utf-8')
+        const synonyms = synonymsFile(await readSpellings(query))
+        writeFileSync(resolve(outputDir, 'synonyms.json'), prettyJson(synonyms), 'utf-8')
+        mkdirSync(resolve(outputDir, 'filters'), { recursive: true })
+        const entities = entitiesFile(documents, {
+          partners: input.partners,
+          countries: input.countries,
+          dynasties: input.dynasties ?? [],
+        })
+        // Compact: the search component downloads them as a visitor types.
+        writeFileSync(resolve(outputDir, 'filters/entities.json'), `${JSON.stringify(entities)}\n`, 'utf-8')
+        const tags = tagFiles(documents, input.tags)
+        for (const [key, file] of tags) {
+          writeFileSync(resolve(outputDir, `filters/tags-${key}.json`), `${JSON.stringify(file)}\n`, 'utf-8')
+        }
 
         console.log(chalk.green(`  ✓ ${documents.length} documents, ${excludedNoSite} items on no site left out`))
         console.log(chalk.green(`  ✓ languages: ${manifest.languages.join(', ')}`))
         console.log(chalk.green(`  ✓ ${sitesJson.sites.length} sites in sites.json`))
+        console.log(chalk.green(`  ✓ ${Object.keys(synonyms.synonyms).length} glossary spellings as synonyms`))
+        console.log(
+          chalk.green(
+            `  ✓ filters: ${entities.countries.length} countries, ${entities.partners.length} partners, ` +
+              `${entities.dynasties.length} dynasties, ${tags.size} tag lists`
+          )
+        )
 
         // M17 B3: the export fails if a draft item's id appears in any file it wrote.
         await assertNoDraftItems((sql, params) => db.query(sql, params), outputDir)

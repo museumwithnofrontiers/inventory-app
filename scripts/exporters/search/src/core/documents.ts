@@ -1,5 +1,5 @@
 /**
- * The search documents of `mwnf.search/1` (ADR 005): one per item a site
+ * The search documents of `mwnf.search/2` (ADR 005): one per item a site
  * shows, with its reference numbers, the sites that show it and its texts in
  * every language it has.
  *
@@ -11,7 +11,7 @@ import { namesByItem } from '../../../shared/references.mjs'
 import type { SiteLink } from '../../../shared/sites.mjs'
 
 /** The schema every file of the package declares. */
-export const SCHEMA = 'mwnf.search/1'
+export const SCHEMA = 'mwnf.search/2'
 
 export interface ItemRow {
   id: string
@@ -25,6 +25,7 @@ export interface ItemRow {
   end_date: number | null
   partner_id: string | null
   country_id: string | null
+  project_id: string | null
 }
 
 export interface TranslationRow {
@@ -59,6 +60,8 @@ export interface TranslationRow {
 
 export interface TagRow {
   item_id: string
+  tag_id: string
+  category: string
   label: string
   /** The tag's language, or null for a tag of every language (type, artist, dynasty…). */
   language: string | null
@@ -68,6 +71,18 @@ export interface NameRow {
   id: string
   language: string
   name: string | null
+}
+
+/** An item's link to a Dynasty record. */
+export interface DynastyLinkRow {
+  item_id: string
+  dynasty_id: string
+}
+
+/** One spelling of a glossary term. */
+export interface SpellingRow {
+  glossary_id: string
+  spelling: string
 }
 
 /** The texts of one language. Every list holds distinct values, in database order. */
@@ -81,9 +96,17 @@ export interface Texts {
   type: string[]
   holder: string[]
   dates: string[]
-  place: string[]
+  /** Where the item is: its location and region (legacy's Location field). */
+  location: string[]
+  /** Where it was made. */
+  production_place: string[]
+  /** Where it comes from (legacy's Provenance field). */
+  provenance: string[]
   dynasty: string[]
+  /** Its artists, workshop, architects and scribe (legacy's Artist field). */
   artist: string[]
+  /** Its patrons (legacy's Patron field). */
+  patron: string[]
   history: string[]
   keywords: string[]
   materials: string[]
@@ -117,6 +140,12 @@ export interface SearchDocument {
   date_to: number | null
   partner_id: string | null
   country_id: string | null
+  /** The item's project, so a site can narrow a search to some of its projects. */
+  project_id: string | null
+  /** The Dynasty records the item is linked to, sorted. */
+  dynasty_ids: string[]
+  /** The ids of the item's tags (every category and language), sorted. */
+  tag_ids: string[]
   /** The item's first picture, a `/pub` rendition; null when it has none. */
   picture: string | null
   /** The sites that show the item, its home site first: slug, route, the site's name and the page's address. */
@@ -126,12 +155,6 @@ export interface SearchDocument {
   /** The item's tags that belong to no language. */
   tags: string[]
   texts: Record<string, Texts>
-  /**
-   * For every language of the package, the language of `texts` a result shows
-   * when the site is displayed in it: that language, else English, else the
-   * first with a name. The site shows that language's texts as they are.
-   */
-  display_language: Record<string, string>
 }
 
 /**
@@ -146,10 +169,13 @@ const COLUMN_FIELDS: [keyof TranslationRow, keyof Texts][] = [
   ['dynasty', 'dynasty'],
   ['artist', 'artist'],
   ['workshop', 'artist'],
-  ['patrons', 'artist'],
   ['architects', 'artist'],
   ['scribe', 'artist'],
-  ['region', 'place'],
+  ['patrons', 'patron'],
+  ['location', 'location'],
+  ['region', 'location'],
+  ['place_of_production', 'production_place'],
+  ['provenance', 'provenance'],
   ['history', 'history'],
   ['artist_period_of_activity', 'dates'],
   ['keywords', 'keywords'],
@@ -180,9 +206,12 @@ function emptyTexts(name: string): Texts {
     type: [],
     holder: [],
     dates: [],
-    place: [],
+    location: [],
+    production_place: [],
+    provenance: [],
     dynasty: [],
     artist: [],
+    patron: [],
     history: [],
     keywords: [],
     materials: [],
@@ -213,6 +242,9 @@ export interface BuildInput {
   tags: TagRow[]
   partners: NameRow[]
   countries: NameRow[]
+  /** Dynasty names, by dynasty id and language. */
+  dynasties?: NameRow[]
+  dynastyLinks?: DynastyLinkRow[]
   /** Item id → `/pub` rendition path of its first picture. */
   pictures: Map<string, string>
   /** Item id → the sites that show it. */
@@ -220,17 +252,6 @@ export interface BuildInput {
   /** Site slug → the site's name, from its instance file. */
   siteNames?: Map<string, string>
   baseUrl: string
-}
-
-/**
- * The language of `texts` a result shows in `language`: that one, else
- * English, else the first that has a name (the platform's rule, ADR 005);
- * with no name at all, its first language.
- */
-export function displayLanguage(texts: Record<string, Texts>, languages: string[], language: string): string {
-  if (texts[language]?.name) return language
-  if (texts['en']?.name) return 'en'
-  return languages.find(l => texts[l]?.name) ?? languages[0] ?? language
 }
 
 export interface BuildResult {
@@ -259,7 +280,6 @@ export function buildDocuments(input: BuildInput): BuildResult {
     push(t.type, stringsOf(row.type))
     push(t.holder, [...stringsOf(row.holder), ...stringsOf(row.owner)])
     push(t.dates, stringsOf(row.dates))
-    push(t.place, [...stringsOf(row.location), ...stringsOf(row.place_of_production), ...stringsOf(row.provenance)])
     for (const [column, field] of COLUMN_FIELDS) {
       push(t[field] as string[], stringsOf(row[column]))
     }
@@ -267,7 +287,11 @@ export function buildDocuments(input: BuildInput): BuildResult {
   }
 
   const commonTags = new Map<string, string[]>()
+  const tagIds = new Map<string, Set<string>>()
   for (const tag of input.tags) {
+    const ids = tagIds.get(tag.item_id) ?? new Set<string>()
+    ids.add(tag.tag_id)
+    tagIds.set(tag.item_id, ids)
     const label = tag.label.trim()
     if (label === '') continue
     if (tag.language === null) {
@@ -279,6 +303,14 @@ export function buildDocuments(input: BuildInput): BuildResult {
     const t = texts.get(tag.item_id)?.get(tag.language)
     if (t) push(t.tags, [label])
   }
+
+  const dynastyIds = new Map<string, Set<string>>()
+  for (const link of input.dynastyLinks ?? []) {
+    const ids = dynastyIds.get(link.item_id) ?? new Set<string>()
+    ids.add(link.dynasty_id)
+    dynastyIds.set(link.item_id, ids)
+  }
+  const sortedIds = (ids: Set<string> | undefined) => [...(ids ?? [])].sort()
 
   let excludedNoSite = 0
   const documents: SearchDocument[] = []
@@ -315,19 +347,15 @@ export function buildDocuments(input: BuildInput): BuildResult {
       date_to: item.end_date ?? item.start_date,
       partner_id: item.partner_id,
       country_id: item.country_id,
+      project_id: item.project_id,
+      dynasty_ids: sortedIds(dynastyIds.get(item.id)),
+      tag_ids: sortedIds(tagIds.get(item.id)),
       picture: picture ? `${input.baseUrl}/pub/${picture}` : null,
       sites: links.map(link => ({ site: link.site, path: link.path, name: input.siteNames?.get(link.site) ?? link.site, url: link.url })),
       languages,
       tags: commonTags.get(item.id) ?? [],
       texts: docTexts,
-      display_language: {},
     })
-  }
-  // Every result can be shown in every language of the package, so the site
-  // never chooses between texts.
-  const packageLanguages = [...new Set(documents.flatMap(doc => doc.languages))].sort()
-  for (const doc of documents) {
-    for (const lang of packageLanguages) doc.display_language[lang] = displayLanguage(doc.texts, doc.languages, lang)
   }
   return { documents, excludedNoSite }
 }

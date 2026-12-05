@@ -110,7 +110,7 @@ describe('manifestFile', () => {
       { type: 'monument', languages: ['en'] },
     ] as never
     const m = manifestFile(docs, shards, 3, 90)
-    expect(m.schema).toBe('mwnf.search/1')
+    expect(m.schema).toBe('mwnf.search/2')
     expect(m.counts).toEqual({
       documents: 2,
       excluded_no_site: 3,

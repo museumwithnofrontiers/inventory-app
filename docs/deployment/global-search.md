@@ -13,7 +13,7 @@ One search over every item the websites show, in every language, served by the s
 
 | Piece | Where | What it does |
 |---|---|---|
-| Search exporter | `scripts/exporters/search/` | Runs in the export batch (`exporter all`), reads the database read-only and writes `@museumwnf/search-data` (schema `mwnf.search/1`): the documents, and `sites.json`, the list of sites. |
+| Search exporter | `scripts/exporters/search/` | Runs in the export batch (`exporter all`), reads the database read-only and writes `@museumwnf/search-data` (schema `mwnf.search/2`): the documents, `sites.json` (the list of sites), `synonyms.json` (the glossary's spellings) and `filters/` (the filter labels). The search covers every site but those `instances/search.json` excludes. |
 | Package | data-packages, npmjs | Released like every data package: a reviewed data-packages pull request, then `release.yml` publishes it with provenance. Its CI checks the schema and refuses a drop of more than 5% of the documents without the label `search-shrink-ok`. |
 | Pin and loader | `scripts/search/` | The pinned version (`package.json` and its lockfile), the index settings, the probes and the loader. |
 | Deploy | `.github/workflows/deploy-search-ovh.yml` | Runs on a push to `main` that changes `scripts/search/`. It checks the pinned package's integrity and provenance (`npm ci`, `npm audit signatures`), uploads it and loads it. |

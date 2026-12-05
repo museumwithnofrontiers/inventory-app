@@ -1,5 +1,5 @@
 {
-  "$comment": "Run by the loader against every new index before the swap (M15 E1). A probe passes when one of the first `top` (5) results has `name` in its title in that language, or is the item `id`. A probe with `from` (mwnf_reference, owner_reference or id) searches that field of a record the loaded package holds, chosen by the loader (packageProbes), and expects that record: no release depends on one record. The others are the 2026-11-13 spike's words. A failing probe keeps the live index as it is.",
+  "$comment": "Run by the loader against every new index before the swap (M15 E1). A probe passes when one of the first `top` (5) results has `name` in its title in that language, or is the item `id`; a probe with neither passes on any result. `in` limits it to some texts fields, as the search component's field rows do, and `filter` adds a Meilisearch filter, as its site scope and filters do (search pass 6). A probe with `from` (mwnf_reference, owner_reference or id) searches that field of a record the loaded package holds, chosen by the loader (packageProbes), and expects that record: no release depends on one record. The others are the 2026-11-13 spike's words and pass 6's. A failing probe keeps the live index as it is.",
   "probes": [
     { "why": "Arabic: the definite article", "lang": "ar", "q": "المحراب", "name": "محراب" },
     { "why": "Arabic: alef without hamza", "lang": "ar", "q": "اسطرلاب", "name": "سطرلاب" },
@@ -17,6 +17,14 @@
     { "why": "German", "lang": "de", "q": "Moschee", "name": "Moschee" },
     { "why": "Italian", "lang": "it", "q": "moschea", "name": "Moschea" },
     { "why": "Portuguese", "lang": "pt", "q": "mesquita", "name": "Mesquita" },
+    { "why": "Field: location", "lang": "en", "q": "Cairo", "in": ["location"] },
+    { "why": "Field: location, in Arabic", "lang": "ar", "q": "القاهرة", "in": ["location"] },
+    { "why": "Field: provenance", "lang": "en", "q": "Damascus", "in": ["provenance"], "name": "Damascus" },
+    { "why": "Field: patron", "lang": "en", "q": "Sultan", "in": ["patron"] },
+    { "why": "Field: artist, an architect", "lang": "en", "q": "Sinan", "in": ["artist"] },
+    { "why": "Scoped to one site", "lang": "fr", "q": "mosquee", "filter": "sites.site = \"islamicart\"", "name": "Mosquée" },
+    { "why": "Filtered by country and dynasty", "lang": "en", "q": "bowl", "filter": "country_id = \"egy\" AND dynasty_ids IS NOT EMPTY" },
+    { "why": "Glossary: a spelling in another language", "lang": "en", "q": "Abbasiler", "name": "Abbasid" },
     { "why": "MWNF reference number", "from": "mwnf_reference" },
     { "why": "Holder's inventory number", "from": "owner_reference" },
     { "why": "Inventory UUID", "from": "id" }

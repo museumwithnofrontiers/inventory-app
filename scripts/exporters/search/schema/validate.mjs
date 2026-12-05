@@ -1,8 +1,8 @@
 // @ts-check
 /* global process, console */
 /**
- * Checks a @museumwnf/search-data folder against mwnf.search/1
- * (mwnf.search-1.schema.json, ADR 005), with no dependency, so that the
+ * Checks a @museumwnf/search-data folder against mwnf.search/2
+ * (mwnf.search-2.schema.json, ADR 005), with no dependency, so that the
  * exporter's tests, the loader (scripts/search) and data-packages' CI can
  * all run it. data-packages keeps a copy in scripts/search-data.mjs: change
  * both together.
@@ -11,11 +11,11 @@
  */
 
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const SCHEMA = 'mwnf.search/1'
+export const SCHEMA = 'mwnf.search/2'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const LANG = /^[a-z]{2}$/
@@ -23,18 +23,18 @@ const ORIGIN = /^https:\/\/[^/?#@]+(\/[^/?#]+)*$/
 const TYPES = ['object', 'monument', 'detail']
 const DOC_KEYS = [
   'id', 'type', 'parent_id', 'mwnf_reference', 'owner_reference', 'start_date',
-  'end_date', 'partner_id', 'country_id', 'picture', 'sites', 'languages', 'tags', 'texts',
+  'end_date', 'partner_id', 'country_id', 'project_id', 'dynasty_ids', 'tag_ids', 'picture', 'sites', 'languages',
+  'tags', 'texts',
 ]
 /**
  * Keys a document may hold besides DOC_KEYS. `backward_compatibility` (the
- * legacy key) is for comparison only, absent from 1.1.0; `date_to` and
- * `display_language` were added so the search site filters and shows without
- * choosing anything.
+ * legacy key) is for comparison only; `date_to` is the last year the dates
+ * cover, for the search site's year range.
  */
-const OPTIONAL_DOC_KEYS = ['backward_compatibility', 'date_to', 'display_language']
+const OPTIONAL_DOC_KEYS = ['backward_compatibility', 'date_to']
 const TEXT_LISTS = [
-  'names', 'short_description', 'description', 'type', 'holder', 'dates', 'place', 'dynasty', 'artist',
-  'history', 'keywords', 'materials', 'tags', 'partner',
+  'names', 'short_description', 'description', 'type', 'holder', 'dates', 'location', 'production_place',
+  'provenance', 'dynasty', 'artist', 'patron', 'history', 'keywords', 'materials', 'tags', 'partner',
 ]
 const SHARDS = '0123456789abcdef'.split('').map(h => `documents/${h}.ndjson`)
 
@@ -61,18 +61,14 @@ export function documentErrors(doc, slugs, origins = new Map()) {
   for (const key of DOC_KEYS) if (!keys.includes(key)) errors.push(`missing "${key}"`)
   for (const key of keys) if (!DOC_KEYS.includes(key) && !OPTIONAL_DOC_KEYS.includes(key)) errors.push(`unknown "${key}"`)
   if ('date_to' in d && d['date_to'] !== null && !Number.isInteger(d['date_to'])) errors.push('"date_to" is not an integer or null')
-  if ('display_language' in d) {
-    if (!isObject(d['display_language'])) errors.push('"display_language" is not an object')
-    else {
-      for (const [lang, value] of Object.entries(/** @type {Record<string, unknown>} */ (d['display_language']))) {
-        if (!LANG.test(lang)) errors.push(`display_language: ${JSON.stringify(lang)} is not a language code`)
-        if (typeof value !== 'string' || !LANG.test(value)) errors.push(`display_language.${lang} is not a language code`)
-      }
-    }
-  }
   if (typeof d['id'] !== 'string' || !UUID.test(d['id'])) errors.push('"id" is not a UUID')
   if (!TYPES.includes(/** @type {string} */ (d['type']))) errors.push(`"type" ${JSON.stringify(d['type'])} is not searched`)
-  for (const key of ['parent_id', 'partner_id']) {
+  for (const key of ['dynasty_ids', 'tag_ids']) {
+    const list = d[key]
+    if (!Array.isArray(list) || !list.every(id => typeof id === 'string' && UUID.test(id))) errors.push(`"${key}" is not a list of UUIDs`)
+    else if (list.some((id, i) => i > 0 && id <= list[i - 1])) errors.push(`"${key}" is not sorted or repeats an id`)
+  }
+  for (const key of ['parent_id', 'partner_id', 'project_id']) {
     if (d[key] !== null && (typeof d[key] !== 'string' || !UUID.test(/** @type {string} */ (d[key])))) errors.push(`"${key}" is not a UUID or null`)
   }
   for (const key of ['mwnf_reference', 'owner_reference', 'country_id']) {
@@ -170,6 +166,7 @@ export function validatePackage(dir) {
     }
   }
   if (manifest && manifest.schema !== SCHEMA) errors.push(`manifest.json: schema ${JSON.stringify(manifest.schema)} is not ${SCHEMA}`)
+  if (manifest && !('language_details' in manifest)) errors.push('manifest.json: no language_details')
   if (manifest && 'language_details' in manifest) {
     const details = manifest.language_details
     const codes = Array.isArray(manifest.languages) ? manifest.languages : []
@@ -177,8 +174,8 @@ export function validatePackage(dir) {
     else {
       if (details.map((/** @type {any} */ l) => l?.code).join() !== codes.join()) errors.push('manifest.json: language_details and languages differ')
       for (const l of details) {
-        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '' || ('locale' in l && (typeof l.locale !== 'string' || !/^[a-z]{3}$/.test(l.locale)))) {
-          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name, locale?}`)
+        if (!isObject(l) || typeof l.code !== 'string' || !LANG.test(l.code) || typeof l.id !== 'string' || !/^[a-z]{3}$/.test(l.id) || typeof l.name !== 'string' || l.name === '' || typeof l.locale !== 'string' || !/^[a-z]{3}$/.test(l.locale)) {
+          errors.push(`manifest.json: language_details entry ${JSON.stringify(l)} is not {code, id, name, locale}`)
         }
       }
     }
@@ -207,6 +204,41 @@ export function validatePackage(dir) {
       previous = id
       ids.push(id)
     })
+  }
+  const synonyms = readJson('synonyms.json')
+  if (synonyms) {
+    if (synonyms.schema !== SCHEMA) errors.push(`synonyms.json: schema ${JSON.stringify(synonyms.schema)} is not ${SCHEMA}`)
+    if (!isObject(synonyms.synonyms)) errors.push('synonyms.json: synonyms is not an object')
+    else for (const [word, list] of Object.entries(synonyms.synonyms)) {
+      if (word === '' || word !== word.toLowerCase() || !isStrings(list) || list.length === 0) errors.push(`synonyms.json: ${JSON.stringify(word)} is not a lowercase spelling with a list of spellings`)
+    }
+  }
+  const entities = readJson('filters/entities.json')
+  if (entities) {
+    if (entities.schema !== SCHEMA) errors.push(`filters/entities.json: schema ${JSON.stringify(entities.schema)} is not ${SCHEMA}`)
+    for (const kind of ['countries', 'partners', 'dynasties']) {
+      const list = entities[kind]
+      if (!Array.isArray(list)) { errors.push(`filters/entities.json: ${kind} is not a list`); continue }
+      for (const e of list) {
+        const labels = isObject(e?.labels) ? Object.entries(e.labels) : []
+        if (typeof e?.id !== 'string' || e.id === '' || !Number.isInteger(e.count) || e.count < 1 || labels.length === 0 || !labels.every(([l, v]) => LANG.test(l) && typeof v === 'string' && v !== '')) {
+          errors.push(`filters/entities.json: a ${kind} entry is not {id, count, labels}`)
+        }
+      }
+    }
+  }
+  const filterFiles = existsSync(join(dir, 'filters')) ? readdirSync(join(dir, 'filters')).filter(f => f.startsWith('tags-')) : []
+  const languages = Array.isArray(manifest?.languages) ? manifest.languages : []
+  for (const name of filterFiles) {
+    const file = `filters/${name}`
+    const match = /^tags-([a-z]{2})-([a-z-]+).json$/.exec(name)
+    if (!match || !languages.includes(match[1])) { errors.push(`${file}: not tags-<a package language>-<category>.json`); continue }
+    const tags = readJson(file)
+    if (!tags) continue
+    if (tags.schema !== SCHEMA || tags.language !== match[1] || tags.category !== match[2] || !Array.isArray(tags.tags)) { errors.push(`${file}: not {schema, language, category, tags}`); continue }
+    if (!tags.tags.every((/** @type {any} */ t) => typeof t?.id === 'string' && UUID.test(t.id) && typeof t.label === 'string' && t.label !== '' && Number.isInteger(t.count) && t.count > 0)) {
+      errors.push(`${file}: tags is not a list of {id, label, count}`)
+    }
   }
   if (manifest?.counts && manifest.counts.documents !== ids.length) {
     errors.push(`manifest.json: counts.documents is ${manifest.counts.documents}, the shards hold ${ids.length}`)

@@ -10,33 +10,40 @@ docker compose run --rm exporter search --force
 docker compose run --rm exporter search --force --publish --base-url https://inventory.metanull.eu
 ```
 
-## What it writes (`mwnf.search/1`)
+## What it writes (`mwnf.search/2`, from search-data 2.0.0)
+
+The search covers every instance file's site except those `instances/search.json` lists in `excluded_sites`: the search product's own setting (today the comics library, the user's test, which is no MWNF product).
 
 - `documents/<0-f>.ndjson`: one document per item that a site shows, sorted by id and split by the id's first character. A detail with no page of its own opens on its monument's page. Items that no site shows are left out, and the manifest counts them.
   - **Reference numbers:** `id`, `mwnf_reference`, `owner_reference`.
-  - **`backward_compatibility`:** the item's legacy key (null for a record made in the panel), **for comparison only; no logic may use it**. The index neither searches, filters nor returns it, and the search site never reads it. 1.1.0 left it out; 1.2.0 ships it again.
+  - **`backward_compatibility`:** the item's legacy key (null for a record made in the panel), **for comparison only; no logic may use it**. The index neither searches, filters nor returns it, and the search site never reads it. 
   - **Dates:** `start_date`, `end_date`, and `date_to`, the last year they cover (the end, else the start).
   - **Sites:** `sites` as `{site, path, name, url}`, the home site first, by the shared rule in `../shared/sites.mjs`. `name` is the instance file's name; `url` is the page's address (origin, `/#`, path).
+  - **Filter ids:** `partner_id`, `country_id` (the inventory's three-letter country id), `project_id`, `dynasty_ids` (the item's Dynasty records) and `tag_ids` (its tags, every category and language), lists sorted. The search component filters on them; `id` is filterable too, for a search of several rows joined by AND/OR.
   - **The first picture**, as a `/pub` rendition: the first picture item's image, else the item's own first image.
   - **Tags of no language**, in `tags`.
   - **`texts` per language:**
     - the name the item's own site gives it, and every other name;
     - descriptions and short descriptions;
-    - type, holder, dates, place, dynasty, artist, history;
+    - type, holder, dates, dynasty, history;
+    - legacy's database-search fields, each its own list: `location` (location and region), `provenance`, `production_place`, `artist` (artist, workshop, architects, scribe) and `patron` (patrons). A field row of the search component searches one of them;
     - keywords, materials and that language's tags;
     - partner and country names.
 
     The descriptive fields come from the translation's own columns, never from `extra`. Every language of the model that has an ISO 639-1 code is exported, not a fixed list.
-  - **`display_language`:** for every language of the package, the language of texts a result shows when the site is in it: that one, else English, else the first with a name.
+  - No display language is chosen: a site shows a result in its language, else falls back to the whole record in another, at runtime (2.0.0 dropped `display_language`).
 
   Bibliography, credits and copyright are left out.
 - `sites.json`: every instance file's slug, name, kind, parent, origin and item route. It is the only list of slugs the search site accepts and of addresses it links to. `filter_sites` lists the sites a search can be narrowed to: those at least one result opens in, by name.
-- `manifest.json`: the counts per type and language, every shard's SHA-256, and `language_details`: each language's ISO 639-1 code, ISO 639-3 id, its name in itself and, from 1.2.0, its search `locale` (the individual language's ISO 639-3 code: the id, except zho → cmn and fas → pes). The search service and the search site read the locale as given, with no table of their own.
+- `synonyms.json`: the glossary's spellings (`glossary_spellings`, every language), each spelling, lowercase, searching the other spellings of the terms it spells, as legacy's database search searched a glossary word's spellings. The loader adds them to `settings.json`'s synonyms.
+- `filters/entities.json`: the countries, partners and dynasties the documents point to, each with its name in every language it has one, as written, and its count. Compact JSON.
+- `filters/tags-<language>-<category>.json`: the tags of one language and category that the documents have, by label, each with its count. Compact JSON, one file per list, so the search component's type-ahead downloads only the list a visitor types in.
+- `manifest.json`: the counts per type and language, every shard's SHA-256, and `language_details`: each language's ISO 639-1 code, ISO 639-3 id, its name in itself and its search `locale` (the individual language's ISO 639-3 code: the id, except zho → cmn and fas → pes). The search service and the search site read the locale as given, with no table of their own.
 
-The schema is `schema/mwnf.search-1.schema.json`. `schema/validate.mjs` checks a package folder against it with no dependency:
+The schema is `schema/mwnf.search-2.schema.json`. `schema/validate.mjs` checks a package folder against it with no dependency:
 
 ```bash
 node schema/validate.mjs output/search
 ```
 
-The loader and data-packages' CI use the same checks; data-packages keeps a copy in `scripts/search-data.mjs`. A breaking change to the documents is `mwnf.search/2`.
+The loader and data-packages' CI use the same checks; data-packages keeps a copy in `scripts/search-data.mjs`. A breaking change to the documents is `mwnf.search/3`.

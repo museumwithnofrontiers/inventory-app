@@ -1,4 +1,3 @@
-import { createHash } from 'crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
@@ -16,7 +15,7 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
   const input: BuildInput = {
     items: [A, B].map(id => ({
       id, type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
-      start_date: null, end_date: null, partner_id: null, country_id: null,
+      start_date: null, end_date: null, partner_id: null, country_id: null, project_id: null,
     })),
     translations: [{
       item_id: A, language: 'ar', context_id: 'c', own_context_id: 'c', name: 'محراب', alternate_name: null,
@@ -33,10 +32,13 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
   mkdirSync(join(dir, 'documents'), { recursive: true })
   for (const [file, content] of shards) writeFileSync(join(dir, file), content)
   writeFileSync(join(dir, 'sites.json'), JSON.stringify({
-    schema: 'mwnf.search/1',
+    schema: 'mwnf.search/2',
     sites: [{ slug: 'islamicart', name: 'Discover Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }],
   }))
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifestFile(documents, shards, excludedNoSite, 1)))
+  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: {} }))
+  mkdirSync(join(dir, 'filters'), { recursive: true })
+  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
 }
 
 describe('validatePackage', () => {
@@ -69,42 +71,51 @@ describe('validatePackage', () => {
     expect(validatePackage(dir).errors.join('\n')).toMatch(/is not its origin/)
   })
 
-  it('accepts a package of an earlier version: a legacy key, links without name or address, no new fields', () => {
+  it('refuses a document of mwnf.search/1: display_language, a single place list, no filter ids', () => {
     dir = mkdtempSync(join(tmpdir(), 'search-data-'))
     writePackage(dir)
-    for (const hex of ['a', 'b']) {
-      const file = join(dir, `documents/${hex}.ndjson`)
-      const doc = JSON.parse(readFileSync(file, 'utf-8'))
-      const old = { backward_compatibility: null, ...doc, sites: doc.sites.map((l: { site: string; path: string }) => ({ site: l.site, path: l.path })) }
-      delete old.date_to
-      delete old.display_language
-      writeFileSync(file, JSON.stringify(old) + '\n')
-    }
-    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
-    delete manifest.language_details
-    manifest.shards = manifestFile([], shardDocuments([]), 0, 1).shards.map((s: { file: string }) => {
-      const content = readFileSync(join(dir, s.file), 'utf-8')
-      return { file: s.file, documents: content === '' ? 0 : content.split('\n').length - 1, sha256: createHash('sha256').update(content, 'utf-8').digest('hex') }
-    })
-    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))
-    expect(validatePackage(dir).errors).toEqual([])
+    const file = join(dir, 'documents/a.ndjson')
+    const doc = JSON.parse(readFileSync(file, 'utf-8'))
+    const old = { ...doc, display_language: { ar: 'ar' } }
+    delete old.tag_ids
+    old.texts.ar.place = []
+    delete old.texts.ar.location
+    const errors = documentErrors(old, new Set(['islamicart'])).join()
+    expect(errors).toMatch(/missing "tag_ids"/)
+    expect(errors).toMatch(/unknown "display_language"/)
+    expect(errors).toMatch(/texts.ar: unknown "place"/)
+    expect(errors).toMatch(/texts.ar.location is not a list/)
   })
 
-  it('accepts a 1.1.0 manifest whose languages have no locale, and refuses a malformed one', () => {
+  it('needs a locale for every language of the manifest', () => {
     dir = mkdtempSync(join(tmpdir(), 'search-data-'))
     writePackage(dir)
     const path = join(dir, 'manifest.json')
     const manifest = JSON.parse(readFileSync(path, 'utf-8'))
-    for (const l of manifest.language_details) delete l.locale
+    delete manifest.language_details[0].locale
     writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors.join()).toMatch(/is not \{code, id, name, locale\}/)
+    delete manifest.language_details
+    writeFileSync(path, JSON.stringify(manifest))
+    expect(validatePackage(dir).errors.join()).toMatch(/no language_details/)
+  })
+
+  it('checks synonyms.json and the filter files when they are there', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir)
+    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { lustre: ['Luster'] } }))
+    writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [{ id: 'egy', count: 1, labels: { en: 'Egypt' } }], partners: [], dynasties: [] }))
+    writeFileSync(join(dir, 'filters/tags-ar-keyword.json'), JSON.stringify({ schema: 'mwnf.search/2', language: 'ar', category: 'keyword', tags: [{ id: A, label: 'محراب', count: 1 }] }))
     expect(validatePackage(dir).errors).toEqual([])
-    manifest.language_details[0].locale = 'Swedish'
-    writeFileSync(path, JSON.stringify(manifest))
-    expect(validatePackage(dir).errors.join()).toMatch(/is not \{code, id, name, locale\?\}/)
+    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { Lustre: [] } }))
+    writeFileSync(join(dir, 'filters/tags-xx-keyword.json'), '{}')
+    const errors = validatePackage(dir).errors.join()
+    expect(errors).toMatch(/synonyms.json: "Lustre"/)
+    expect(errors).toMatch(/tags-xx-keyword.json: not tags-/)
   })
 
   it('checks the repository copy is the exported folder layout', () => {
-    expect(resolve(__dirname, '../../schema/mwnf.search-1.schema.json')).toBeTruthy()
+    expect(resolve(__dirname, '../../schema/mwnf.search-2.schema.json')).toBeTruthy()
   })
 })
 

@@ -14,7 +14,7 @@ search exporter (export batch) → data-packages → npm @museumwnf/search-data@
 |---|---|
 | `package.json`, `package-lock.json` | The **pin**: the exact `@museumwnf/search-data` version the server holds. |
 | `loader.mjs` | Loads the pinned package (or `--from-dir` a local export) into a new index, checks it, and swaps it in. `--rollback` swaps the previous version back. |
-| `settings.json` | The index settings; every `texts.*.` field is expanded to the package's languages, each with the `locale` the manifest's `language_details` gives it (the ISO 639-3 id for a 1.1.0 package); a locale Meilisearch doesn't know is left to its own detection. A change here alone loads the pinned version again on the next deploy: the live state records a fingerprint of these settings. |
+| `settings.json` | The index settings; every `texts.*.` field is expanded to the package's languages, each with the `locale` the manifest's `language_details` gives it, and the package's `synonyms.json` (the glossary's spellings) added to its synonyms; a locale Meilisearch doesn't know is left to its own detection. A change here alone loads the pinned version again on the next deploy: the live state records a fingerprint of these settings. |
 | `probes.json` | The searches every new index must pass before it goes live (Arabic, accents, typos, reference numbers). The reference probes (`from`) run on a record of the package being loaded, which the loader picks: its MWNF reference and holder's number are its own and the longest such pair. No release depends on one record staying as it is. |
 | `keys.mjs` | Creates the loader key and the search-only key from the master key. |
 | `edge/` | nginx: `http.conf.template`, `server.conf.template` (rendered with `envsubst`), and `local.conf` for Docker. |
@@ -23,7 +23,7 @@ search exporter (export batch) → data-packages → npm @museumwnf/search-data@
 
 ## Release flow
 
-1. **Export:** the batch runs the search exporter with the others (`exporter all --publish`) and stages `packages/search-data` in data-packages. That repository's CI checks the payload against `mwnf.search/1` and refuses a drop of more than 5% of the documents without the label `search-shrink-ok`.
+1. **Export:** the batch runs the search exporter with the others (`exporter all --publish`) and stages `packages/search-data` in data-packages. That repository's CI checks the payload against `mwnf.search/2` and refuses a drop of more than 5% of the documents without the label `search-shrink-ok`.
 2. **Publish:** merging the data-packages pull request releases the new version with provenance.
 3. **Propagate:** `node tools/propagate.mjs --expect search-data@x.y.z` (viewer-workflows) opens two pull requests: one bumping the pin here, and one in the search site, which reads `sites.json`.
 4. **Load:** merging the inventory-app pull request runs `deploy-search-ovh.yml`.

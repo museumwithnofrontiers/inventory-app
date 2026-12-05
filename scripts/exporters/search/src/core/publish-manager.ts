@@ -182,7 +182,7 @@ export class PublishManager {
       version,
       type: 'module',
       private: false,
-      description: 'Search payload of the MWNF inventory (mwnf.search/1): every item a site shows, for the global search',
+      description: 'Search payload of the MWNF inventory (mwnf.search/2): every item a site shows, for the global search',
       // 'UNLICENSED' would mean "all rights reserved, no permission granted",
       // which contradicts the MWNF legal notice (non-commercial/educational
       // use is permitted). No SPDX identifier matches the notice's terms, so
@@ -194,10 +194,12 @@ export class PublishManager {
         '.': './manifest.json',
         './*.json': './*.json',
         './documents/*': './documents/*',
+        './filters/*': './filters/*',
       },
       files: [
         '*.json',
         'documents/*.ndjson',
+        'filters/*.json',
         'README.md',
       ],
       engines: {
@@ -220,7 +222,7 @@ export class PublishManager {
     return `# ${packageName}
 
 The search payload of the Museum With No Frontiers inventory, schema
-\`mwnf.search/1\` (inventory-app ADR 005): one document per item that a site
+\`mwnf.search/2\` (inventory-app ADR 005): one document per item that a site
 shows, with its reference numbers, the sites that show it and its texts in
 every language it has. The global search loads a pinned version of it into
 its index; the search site reads \`sites.json\` from it.
@@ -234,6 +236,12 @@ its index; the search site reads \`sites.json\` from it.
   slugs the search site accepts and of addresses it links to.
 - \`documents/<0-f>.ndjson\`: one document per line, sorted by id, split by
   the first character of the id.
+- \`synonyms.json\`: the glossary's spellings, each searching the other
+  spellings of its term. The search service adds them to its synonyms.
+- \`filters/entities.json\`: the countries, partners and dynasties the
+  documents point to, with their names in each language and their counts.
+- \`filters/tags-<language>-<category>.json\`: the tags of one language and
+  category, with their counts. The search component offers them as you type.
 
 \`\`\`javascript
 import sites from '${packageName}/sites.json' with { type: 'json' }
