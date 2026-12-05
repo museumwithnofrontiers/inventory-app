@@ -104,3 +104,62 @@ export function restorePartnerColumns(rows) {
   }
   return rows
 }
+
+/** The partner's contacts, selected as one JSON list under this name (pass 6). */
+const CONTACTS = 'partner_columns_contacts'
+
+/**
+ * The partner's contacts (`partner_contacts`, every one, in display order), for
+ * a SELECT list on a table with a `partner_id` column (pass 6, shared). The
+ * partner's `featured` and `city` and the translation's `also_known_as` are
+ * plain columns: select them as they are.
+ *
+ * @param {string} alias the alias (or table name) holding `partner_id`
+ * @returns {string}
+ */
+export function partnerContactsSelect(alias) {
+  return (
+    `(SELECT JSON_ARRAYAGG(JSON_OBJECT('order', pcs.display_order, ${CONTACT_FIELDS.map(field => `'${field}', pcs.${field}`).join(', ')}))` +
+    ` FROM partner_contacts pcs WHERE pcs.partner_id = ${alias}.partner_id) AS ${CONTACTS}`
+  )
+}
+
+/**
+ * The partner's contacts under the model's names, in display order, each with
+ * only the fields it has (a contact with none is left out). What a package
+ * ships instead of legacy's `contact_person_1` / `contact_person_2`.
+ *
+ * @param {Record<string, unknown>} row a row selected with `partnerContactsSelect`
+ * @returns {Record<string, string>[]}
+ */
+export function partnerContacts(row) {
+  const raw = row[CONTACTS]
+  const list = typeof raw === 'string' ? JSON.parse(raw) : raw
+  if (!Array.isArray(list)) return []
+  return list
+    .filter(isObject)
+    .sort((a, b) => Number(a.order ?? 0) - Number(b.order ?? 0))
+    .map(contact => {
+      /** @type {Record<string, string>} */
+      const fields = {}
+      for (const field of CONTACT_FIELDS) {
+        const value = contact[field]
+        if (typeof value === 'string' && value !== '') fields[field] = value
+      }
+      return fields
+    })
+    .filter(fields => Object.keys(fields).length > 0)
+}
+
+/**
+ * Removes the contacts `partnerContactsSelect` selected from each row. In
+ * place; returns the rows.
+ *
+ * @template T
+ * @param {T[]} rows
+ * @returns {T[]}
+ */
+export function dropPartnerContacts(rows) {
+  for (const row of rows) delete /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (row))[CONTACTS]
+  return rows
+}
