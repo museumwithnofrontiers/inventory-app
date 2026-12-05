@@ -124,10 +124,10 @@ describe('ItemExporter — related objects outside the gallery', () => {
     expect(outside?.type).toBe('object')
   })
 
-  it('orders related items by their legacy key, numbers as numbers, and types each', async () => {
-    const target = (id: string, type: string, bc: string) => ({
-      source_id: 'item-a', target_id: id, target_type: type, target_backward_compatibility: bc,
-      target_project_id: 'isl-project-uuid', language_id: null, justification: null,
+  it('orders related items by their name, case aside, numbers as numbers (M3), and types each', async () => {
+    const target = (id: string, type: string, name: string) => ({
+      source_id: 'item-a', target_id: id, target_type: type, target_backward_compatibility: 'mwnf3:objects:ISL:jo:Mus01:1',
+      target_project_id: 'isl-project-uuid', target_internal_name: name, language_id: null, justification: null,
     })
     const db = {
       query: async (sql: string) => {
@@ -135,11 +135,11 @@ describe('ItemExporter — related objects outside the gallery', () => {
         // The query's own order is by target id, as an export of the database gives it.
         if (sql.includes('FROM item_item_links')) {
           return [
-            target('a1', 'object', 'mwnf3:objects:ISL:jo:Mus01_H:34'),
-            target('b2', 'monument', 'mwnf3:monuments:ISL:jo:Mon01:5'),
-            target('c3', 'object', 'mwnf3:objects:ISL:jo:Mus01:9'),
-            target('d4', 'object', 'mwnf3:objects:ISL:sy:Mus01:5'),
-            target('e5', 'object', 'mwnf3:objects:ISL:jo:Mus01:10'),
+            target('a1', 'object', 'Tile 10'),
+            target('b2', 'monument', 'bath of Hammam'),
+            target('c3', 'object', 'Bowl'),
+            target('d4', 'object', 'Tile 9'),
+            target('e5', 'object', 'Bowl'),
           ]
         }
         return []
@@ -149,7 +149,8 @@ describe('ItemExporter — related objects outside the gallery', () => {
     const items = JSON.parse(readFileSync(join(outputDir, 'items.json'), 'utf-8')) as Array<Record<string, unknown>>
     const related = items.find(item => item.id === 'item-a')?.related_items as Array<Record<string, unknown>>
 
-    expect(related.map(entry => entry.id)).toEqual(['b2', 'c3', 'e5', 'a1', 'd4'])
+    // Same name: by id. The legacy key plays no part.
+    expect(related.map(entry => entry.id)).toEqual(['b2', 'c3', 'e5', 'd4', 'a1'])
     expect(related.map(entry => entry.type)).toEqual(['monument', 'object', 'object', 'object', 'object'])
   })
 })

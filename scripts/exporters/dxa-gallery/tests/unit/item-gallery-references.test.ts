@@ -130,6 +130,42 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
+  it('names each gallery in every language it has a title (P3)', async () => {
+    const base = stubDb({ galleries: [galleryRow(SELF, 'Carpets'), galleryRow(WITH_SITE, 'Glass')] })
+    const db = {
+      query: async (sql: string, params?: (string | number | null)[]) => {
+        if (sql.includes('ORDER BY collection_id, language_id, context_id, id')) {
+          return [
+            { collection_id: WITH_SITE, language_id: 'eng', title: 'Glass' },
+            { collection_id: WITH_SITE, language_id: 'fra', title: 'Verre' },
+            { collection_id: WITH_SITE, language_id: 'fra', title: 'Verre (second context)' },
+            { collection_id: SELF, language_id: 'fra', title: '  ' },
+          ]
+        }
+        return base.query(sql, params)
+      },
+    } as unknown as Database
+    await new ItemExporter(context(db)).export()
+
+    const references = readItem().gallery_references as Array<Record<string, unknown>>
+    expect(references.find(r => r.id === WITH_SITE)?.names).toEqual({ en: 'Glass', fr: 'Verre' })
+    // An empty title is no title: no language is filled from another.
+    expect(references.find(r => r.id === SELF)?.names).toEqual({})
+  })
+
+  it('does not filter placements on a membership flag (M6)', async () => {
+    let gallerySql = ''
+    const base = stubDb({ galleries: [galleryRow(SELF, 'Carpets')] })
+    const db = {
+      query: async (sql: string, params?: (string | number | null)[]) => {
+        if (sql.includes('FROM collection_item ci')) gallerySql = sql
+        return base.query(sql, params)
+      },
+    } as unknown as Database
+    await new ItemExporter(context(db)).export()
+    expect(gallerySql).not.toContain('membership')
+  })
+
   it('lists every gallery with a website, this one included, as legacy did', async () => {
     const db = stubDb({
       galleries: [galleryRow(SELF, 'Carpets'), galleryRow(WITH_SITE, 'Glass'), galleryRow(WITHOUT_SITE, 'Doubts')],

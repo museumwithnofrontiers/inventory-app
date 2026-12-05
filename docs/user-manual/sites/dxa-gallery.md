@@ -75,8 +75,8 @@ So, to add an object to a gallery, place it in the gallery's collection (**Attac
 | A second, short text on some sheets | The **Description** of the item's *Explore Islamic Art Collections* translation. For a Sharing History object, the **Short description** of its own translation. |
 | The pictures of a sheet | The item's **picture items**, in their order ([Pictures]({{ '/user-manual/master/items' | relative_url }}#pictures)). A draft picture is left out; a picture of another project than the item's is shown. |
 | Audio and video | The item's **Links** of type Video or Audio (**Media** tab), the ones added in the panel included. |
-| Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications. The links added in the panel are shown. |
-| "On display in" | The other galleries and exhibitions the item is placed in, if they are sites of their own and not drafts. |
+| Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications, in the order of the related items' names. The links added in the panel are shown. |
+| "On display in" | Every gallery and exhibition the item is placed in, if it is a site of its own and not a draft, with its title in the visitor's language. |
 | The other galleries at the bottom of the home page | The galleries under **Galleries** in the collection tree that have a site, picked at random; each links to its site. |
 | The search facets (artist, dynasty, material, subject, type) | The gallery facet **tags** linked to the item. |
 | Partners | The partners holding the gallery's items, and the museums of the gallery's own project. |
