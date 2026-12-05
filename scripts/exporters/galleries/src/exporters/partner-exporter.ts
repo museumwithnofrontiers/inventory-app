@@ -23,7 +23,6 @@ interface PartnerRow {
   longitude: string | null
   map_zoom: number | null
   monument_item_id: string | null
-  featured: number | boolean | null
 }
 
 interface PartnerTranslationRow {
@@ -110,7 +109,7 @@ export class PartnerExporter extends BaseExporter {
     const partnerPh = this.placeholders(partnerIds.length)
     const partners = await this.db.query<PartnerRow>(
       `SELECT id, type, internal_name, backward_compatibility,
-              country_id, latitude, longitude, map_zoom, featured,
+              country_id, latitude, longitude, map_zoom,
               CASE WHEN ${itemIdShipped('partners.monument_item_id', 'dr_monument')} THEN monument_item_id END AS monument_item_id
        FROM partners
        WHERE id IN (${partnerPh})
@@ -282,7 +281,6 @@ export class PartnerExporter extends BaseExporter {
               tone: projectTone(this.context.projectHomes.get(this.partnerProjectId) ?? null),
             }
           : null,
-        featured: partner.featured === true || Number(partner.featured) === 1,
         languages: Object.keys(translationMap.get(partner.id) ?? {}).sort(),
         contact_persons: contactMap.get(partner.id) ?? [],
         additional_urls: websites.get(partner.id) ?? [],
