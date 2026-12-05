@@ -25,6 +25,7 @@ describe('PartnerExporter — shared partner shape', () => {
   const exhibition = (projectId: string | null): Exhibition => ({
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
+    contextId: null,
     slug: 'the_use_of_colours_in_art',
     host: 'https://colours.museumwnf.org',
     mwnf3ProjectId: projectId === null ? null : 'EXHCOLOUR',
@@ -160,12 +161,13 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(queries.find(q => q.sql.includes('FROM partner_translations'))?.sql).toContain('contact_fax')
   })
 
-  it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
+  // Pass 6: the partner's contacts (partner_contacts), every one in display order (shared partnerContacts).
+  it('lists the contact persons in display order, leaving out the empty ones', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 1), partnerRow('partner-b', 1)],
       translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+        { ...translationRow('partner-a'), partner_columns_contacts: JSON.stringify([{ order: 2, name: 'Second' }, { order: 1, name: 'First' }]) },
+        { ...translationRow('partner-b'), partner_columns_contacts: JSON.stringify([{ order: 1, name: null }, { order: 2, name: 'Only the second' }]) },
       ],
     })
     await new PartnerExporter(context(db, null)).export()
@@ -241,9 +243,10 @@ describe('PartnerExporter — shared partner shape', () => {
     ])
   })
 
-  // dxa-api: nvl(museumnames.name, museums.name) in the language asked (MATHAF,
-  // mwnf3:museums:Mus51:qt, has no name row at all).
-  it("names a mwnf3 museum by its own name in a language it has no row in, and lists no language for it", async () => {
+  // Pass 6, no invented text: dxa-api named a mwnf3 museum by its internal
+  // name in a language it had no row in; the package does not — a partner is
+  // in a language's file only where it has a translation there.
+  it('gives a museum no name in a language it has no row in, its internal name included', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 1), partnerRow('partner-b', 0)],
       translations: [translationRow('partner-a'), { ...translationRow('partner-a'), language_id: 'fra' }],
@@ -252,8 +255,8 @@ describe('PartnerExporter — shared partner shape', () => {
 
     const read = (lang: string) =>
       JSON.parse(readFileSync(join(outputDir, 'translations', `partners.${lang}.json`), 'utf-8')) as Record<string, Record<string, string>>
-    expect(read('en')['partner-b']).toEqual({ name: 'Museum partner-b' })
-    expect(read('fr')['partner-b']).toEqual({ name: 'Museum partner-b' })
+    expect(read('en')).not.toHaveProperty('partner-b')
+    expect(read('fr')).not.toHaveProperty('partner-b')
     expect(read('en')['partner-a']).toMatchObject({ name: 'Partner partner-a' })
     expect(readOutput().find(p => p.id === 'partner-b')?.languages).toEqual([])
   })
@@ -290,8 +293,10 @@ describe('PartnerExporter — shared partner shape', () => {
     const output = readOutput()
     expect(output.find(p => p.id === 'epm')?.own_project).toEqual({
       id: 'p-epm', name: 'Explore Islamic Art Collections', backward_compatibility: 'mwnf3:projects:EPM', level: 'partner', exhibition: false,
+      // No home site in this context: the galleries' colour (as the dxa-gallery packages).
+      tone: 'galleries',
     })
-    expect(output.find(p => p.id === 'exh')?.own_project).toMatchObject({ level: null, exhibition: true })
+    expect(output.find(p => p.id === 'exh')?.own_project).toMatchObject({ level: null, exhibition: true, tone: 'exh' })
     // No project: null, never an absent key
     expect(output.find(p => p.id === 'none')?.own_project).toBeNull()
   })
