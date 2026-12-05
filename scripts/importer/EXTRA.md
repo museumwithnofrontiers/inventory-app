@@ -264,8 +264,11 @@ position. Run alone with `--only explore-monument-structures`.
 | `explore_monument_id` (column `momument_id`), `location_id`, `mn_order`, `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc`                                                                             | explore_itineraries_rel_monuments                                                    | importers/phase-06/explore-itinerary-content-importer.ts                                                  |
 | `explore_monument_ids[]`, `explore_geo`, `explore_museums`                                                                                                                                                       | exploremonument, exploremonument_museums                                             | importers/phase-06/explore-monument-importer.ts                                                           |
 | `contextual_descriptions`, `image_captions`, `source_bc_by_language`                                                                                                                                             | theme_item_i18n                                                                      | importers/phase-10/thg-theme-item-translation-importer.ts                                                 |
-| `membership` (a constant)                                                                                                                                                                                        | thg_gallery.mwnf3_project_id                                                         | importers/phase-10/thg-gallery-native-project-importer.ts                                                 |
 | `contextual_descriptions` (`{language id: text}`)                                                                                                                                                                | objects_trails_justification                                                         | importers/phase-07/travels-trail-entry-importer.ts                                                        |
+
+`membership` on gallery placements is no longer written (pass 6, M6). It marked a gallery's own project's
+items with the constant `project`; legacy made no such difference, so every placement is an ordinary one.
+After the next full import, no row has it.
 
 ## Partner fields (M16 D2, #2646)
 
