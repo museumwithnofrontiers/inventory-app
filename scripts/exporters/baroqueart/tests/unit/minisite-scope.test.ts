@@ -24,6 +24,7 @@ const instance: MinisiteInstance = {
   collectionId: ROOT,
   partnerIds: [CURATOR],
   packageName: '@museumwnf/parent-exhibition-data',
+  languages: ['eng'],
 }
 
 const collections = [
@@ -131,6 +132,7 @@ describe('loadMinisiteInstance', () => {
     partner_ids: [CURATOR],
     package_name: '@museumwnf/parent-exhibition-data',
     legacy_url: 'https://example.org/exhibitions/one/',
+    languages: ['eng'],
   }
 
   it('reads a valid instance', () => {
