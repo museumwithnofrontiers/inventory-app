@@ -180,6 +180,11 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   (`sharinghistory`), not the legacy project key.
 - `backward_compatibility` still ships on items, partners and collections,
   for comparison; nothing reads it.
+- No text is invented (pass 6): a record with no text in a language has none
+  in that language's file, with no English or internal name standing in, and
+  no National Context title is written (the site shows the country's name).
+  No legacy setting ships: `manifest.site.legacy_url` and
+  `translation_extra.legacy_exhibition` are gone.
 
 ### Ready-made fields (pass 3)
 
@@ -194,13 +199,17 @@ files the other exporters wrote). All additive.
 | items.json | `on_display_in` | `[{ exhibition_id, theme_id, at }]`: the exhibitions, themes and chapters that place the item with a confirmed relation (curator_status not 'N'), a chapter as its theme, a National Context page as the exhibition's `'introduction'`; `at` is `'introduction'` or `{ theme, page }` on the mini-site, numbered over the siblings titled in English (page 0 = overview) |
 | translations/items.&lt;lang&gt;.json | `tile_dates`, `location_line`, `place_line`, `holder_line`, `caption_place` | display lines, each part without line breaks or a final full stop: dates + dynasty; location + region + country; location + country; an object's holder; the mini-site caption's place (object: holder, location, present-day country, country; monument: location, present-day country, country) |
 | collections.json | `level`, `children` | the published exhibition tree under the exhibitions root: `exhibition`, `theme` or `chapter`, and each node's children in order (no unpublished exhibition, no National Context page) |
-| translations/collections.&lt;lang&gt;.json | `title` of a National Context page | the country's name in that language |
-| translations/{countries,partners,collections}.&lt;lang&gt;.json | `sort_key` | the rank of the name (title) in that language, accents and case folded as MySQL's utf8_general_ci; English, then the internal name, standing in for a missing one |
+| translations/{countries,partners,collections}.&lt;lang&gt;.json | `sort_key` | the rank of the name (title) in that language, accents and case folded as MySQL's utf8_general_ci; a record with no name in that language is ranked by its English name, and one with neither comes last (ties by id) |
 | countries.json | `has_timeline` | the country has timeline events |
+| countries.json | `timeline_bibliography` | `{ <language code>: string[] }`: the bibliographies of all the country's timelines, each entry once, in folded text order (pass 6) |
+| collections.json | `url` | on every node of the published exhibition tree: the page's address on its exhibition's mini-site (`<origin>/#/`, `<origin>/#/theme/<n>[/<page>]`), the origin from the instance files (`shared/sites.mjs` `minisiteOrigins`); absent for an exhibition without a mini-site, and on the mini-site packages (pass 6) |
+| items.json | `on_display_in[].url` | the same address for each place (pass 6) |
+| manifest.json | `sections` | `{ exhibitions, historical_profiles, historical_background, topics }`: the id of each tree's root, so a site never matches `purpose` codes (pass 6) |
+| mini-site manifest.json | `site.parent.profiles` | `[{ country_id, collection_id, page_id, names }]`: the parent site's Historical Profiles in its order (display order, then internal name), each with its first page and its country's name in the languages it has one (pass 6) |
 | timelines.json | `kind`, `gallery_collection_id` | `political` (no published exhibition) or `thematic`; the exhibition whose placements the timeline gallery lists |
 | timelines.json | `extra.bibliography` | keyed by language code (was by language id) |
 | timeline_events.json | `sort_key`, `pictures` | by start year, then date; `[{ url, item_id }]`, the event's own pictures then its items' first pictures |
-| translations/timeline_events.&lt;lang&gt;.json | `date_label`, `picture_captions` | "from - to" (one date when they match); a caption per picture: the item relation's justification, else the picture's caption, else the item's name |
+| translations/timeline_events.&lt;lang&gt;.json | `date_label`, `picture_captions` | "from - to" (one date when they match); a caption per picture: the item relation's justification in that language, else the picture's caption, else empty (the exporter writes no text a record does not hold) |
 | partners.json | `listed`, `items_kind` | in the partner list: a name in English and a country; what "View objects/monuments" opens (objects when it holds searchable ones, else monuments, else null) |
 | mini-site collections.json | `slots` | `[{ position, variants }]`: the page's picture slots by position, one per main view (variant 1), `variants` being indexes into the collection's `items`, main view first; only placements with a picture the curator approved |
 
