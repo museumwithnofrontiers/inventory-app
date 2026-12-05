@@ -57,13 +57,21 @@ export interface ExhibitionSite {
   kind: 'exhibition' | 'minisite'
   /** A mini-site's project: the first its parent site lists; null for an online exhibition. */
   projectId: string | null
+  /** The exporter that builds the site (its instance file's `exporter`), which sets its routes. */
+  exporter: string | null
 }
 
 export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instances')): HomeSites {
   const byProject = new Map<string, string>()
   const bySiteCollection = new Map<string, string>()
   const firstProjectBySlug = new Map<string, string>()
-  const exhibitions: { collectionId: string; slug: string; kind: 'exhibition' | 'minisite'; parent: string | null }[] = []
+  const exhibitions: {
+    collectionId: string
+    slug: string
+    kind: 'exhibition' | 'minisite'
+    parent: string | null
+    exporter: string | null
+  }[] = []
   for (const file of readdirSync(dir).filter(name => name.endsWith('.json')).sort()) {
     const path = resolve(dir, file)
     let data: Record<string, unknown>
@@ -96,15 +104,23 @@ export function loadHomeSites(dir: string = resolve(process.cwd(), '..', 'instan
     }
     if ((kind === 'exhibition' || kind === 'minisite') && typeof collectionId === 'string') {
       const parent = data['parent']
-      exhibitions.push({ collectionId, slug, kind, parent: typeof parent === 'string' ? parent : null })
+      const exporter = data['exporter']
+      exhibitions.push({
+        collectionId,
+        slug,
+        kind,
+        parent: typeof parent === 'string' ? parent : null,
+        exporter: typeof exporter === 'string' ? exporter : null,
+      })
     }
   }
   const exhibitionSites = new Map<string, ExhibitionSite>()
-  for (const { collectionId, slug, kind, parent } of exhibitions) {
+  for (const { collectionId, slug, kind, parent, exporter } of exhibitions) {
     exhibitionSites.set(collectionId, {
       slug,
       kind,
       projectId: kind === 'minisite' && parent ? (firstProjectBySlug.get(parent) ?? null) : null,
+      exporter,
     })
   }
   return { byProject, bySiteCollection, exhibitionSites }

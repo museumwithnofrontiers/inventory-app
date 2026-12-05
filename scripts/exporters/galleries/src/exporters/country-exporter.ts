@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { isoCountryCode } from '../../../shared/iso-codes.mjs'
+import { GLOBAL_TIMELINE_LIKE_PATTERNS } from './timeline-exporter.js'
 
 interface CountryRow {
   id: string
@@ -15,8 +16,11 @@ interface CountryTranslationRow {
 }
 
 /**
- * `countries.json` — the partners' countries, and nothing else: the partners
- * page groups the directory by country name. The shape is dxa-gallery's.
+ * `countries.json` — every country the package names: the partners'
+ * (the partners page groups the directory by country name), the hub's
+ * objects' and the country timelines' (pass 3, A3: the shared viewer names a
+ * timeline's country and puts its `iso_code` in URLs from this file, instead
+ * of reading it out of the timeline's legacy key). The shape is dxa-gallery's.
  */
 export class CountryExporter extends BaseExporter {
   getName(): string {
@@ -27,16 +31,31 @@ export class CountryExporter extends BaseExporter {
     this.logger.info('Exporting countries.json...')
 
     const partnerIds = await this.partnerIds()
-    const used =
+    const [byPartners, byItems, byTimelines] = await Promise.all([
       partnerIds.length === 0
-        ? []
-        : await this.db.query<{ country_id: string }>(
+        ? Promise.resolve([] as { country_id: string }[])
+        : this.db.query<{ country_id: string }>(
             `SELECT DISTINCT country_id FROM partners
              WHERE id IN (${this.placeholders(partnerIds.length)}) AND country_id IS NOT NULL`,
             partnerIds
-          )
+          ),
+      this.memberItemIds.length === 0
+        ? Promise.resolve([] as { country_id: string }[])
+        : this.db.query<{ country_id: string }>(
+            `SELECT DISTINCT country_id FROM items
+             WHERE id IN (${this.placeholders(this.memberItemIds.length)}) AND country_id IS NOT NULL`,
+            this.memberItemIds
+          ),
+      // The same timelines as timelines.json (TimelineExporter).
+      this.db.query<{ country_id: string }>(
+        `SELECT DISTINCT country_id FROM timelines
+         WHERE (${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')})
+           AND country_id IS NOT NULL`,
+        [...GLOBAL_TIMELINE_LIKE_PATTERNS]
+      ),
+    ])
 
-    const countryIds = used.map(row => row.country_id)
+    const countryIds = [...new Set([...byPartners, ...byItems, ...byTimelines].map(row => row.country_id))].sort()
     if (countryIds.length === 0) {
       await this.writeJson('countries.json', [])
       this.logger.warning('countries.json (0 countries referenced)')

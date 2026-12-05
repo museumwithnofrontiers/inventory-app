@@ -219,7 +219,7 @@ export class ItemExporter extends BaseExporter {
     // in the EPM context (planTranslations in object-transformer.ts). So the EPM
     // context row is the item's short description no matter which project owns
     // the item — including EPM-native items, whose only row is that one.
-    const epmContextId = await this.resolveEpmContextId()
+    const epmContextId = await this.resolveShortDescriptionContextId()
 
     const [
       translations,
@@ -511,7 +511,8 @@ export class ItemExporter extends BaseExporter {
       this.memberItemIds,
       this.context.homeSites.exhibitionSites,
       langCodeMap,
-      count => this.placeholders(count)
+      count => this.placeholders(count),
+      this.context.pageUrlOf
     )
 
     const output = items.map(item => ({
@@ -550,11 +551,12 @@ export class ItemExporter extends BaseExporter {
     return { file: 'items.json', count: output.length }
   }
 
-  private async resolveEpmContextId(): Promise<string | null> {
-    const rows = await this.db.query<{ id: string }>(
-      `SELECT id FROM contexts WHERE backward_compatibility = ?`,
-      ['mwnf3:projects:EPM']
-    )
+  /** The configured short-description context, if the database has it (pass 3, A2: by UUID, no legacy key). */
+  private async resolveShortDescriptionContextId(): Promise<string | null> {
+    const id = this.context.shortDescriptionContextId
+    if (!id) return null
+    const rows = await this.db.query<{ id: string }>(`SELECT id FROM contexts WHERE id = ?`, [id])
+    if (!rows[0]) this.logger.warning(`Short-description context ${id} not found: no short descriptions`)
     return rows[0]?.id ?? null
   }
 
