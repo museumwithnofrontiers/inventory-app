@@ -541,13 +541,27 @@ These files are the same sources used by Laravel seeders and the API importer.
 
 ## Special Transformations
 
-### EPM Context
+### An mwnf3 object's or monument's short description
 
-Items in the EPM project receive special handling:
+Each mwnf3 object and monument row gives one translation, in its own
+project's context (`transformObjectTranslation`, `transformMonumentTranslation`,
+`domain/transformers/short-description.ts`):
 
-- **description2** field → becomes a second translation in EPM context
-- First translation uses the default context
-- Second translation uses the EPM context (identified by backward_compatibility)
+- `description` → the Description, as written;
+- `description2` (office4's "Short description") → `extra.description2`, which
+  the item translation columns step (phase 11) moves to `short_description`.
+
+A row with only `description2`, every EPM row among them (2,641) and 226 rows
+of other projects, has a short description and no description. Legacy's DIA
+showed an EPM row's text under "Description" because the row had no long
+one: that is the site's display choice, not the data (decision A1,
+2026-12-05). A `description2` equal to the row's `description` (3 rows) is
+stored once, as the description.
+
+Before decision A1 the importer filed `description2` as a second translation
+in the EPM context, for every project (6,349 copies, Baroque Art's included),
+and gave a row with only `description2` no own-context translation. The EPM
+context is now only the EPM project's own.
 
 ### Exhibition related content: base row and translations
 

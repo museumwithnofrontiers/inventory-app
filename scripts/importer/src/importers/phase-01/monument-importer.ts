@@ -12,7 +12,6 @@ import {
   transformMonument,
   transformMonumentTranslation,
   extractMonumentTags,
-  planMonumentTranslations,
 } from '../../domain/transformers/index.js';
 import type { LegacyMonument, MonumentGroup } from '../../domain/types/index.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
@@ -64,19 +63,10 @@ export class MonumentImporter extends BaseImporter {
         `Found ${monumentGroups.length} unique monuments (${monuments.length} language rows)`
       );
 
-      // Check if EPM context exists
-      const epmContextBackwardCompat = formatBackwardCompatibility({
-        schema: 'mwnf3',
-        table: 'projects',
-        pkValues: ['EPM'],
-      });
-      const epmContextId = await this.getEntityUuidAsync(epmContextBackwardCompat, 'context');
-      const hasEpmContext = !!epmContextId;
-
       // Import each monument group
       for (const group of monumentGroups) {
         try {
-          const imported = await this.importMonument(group, hasEpmContext, epmContextId, result);
+          const imported = await this.importMonument(group, result);
           if (imported) {
             result.imported++;
             this.showProgress();
@@ -109,12 +99,7 @@ export class MonumentImporter extends BaseImporter {
     return result;
   }
 
-  private async importMonument(
-    group: MonumentGroup,
-    hasEpmContext: boolean,
-    epmContextId: string | null,
-    result: ImportResult
-  ): Promise<boolean> {
+  private async importMonument(group: MonumentGroup, result: ImportResult): Promise<boolean> {
     const defaultLanguageId = await this.getDefaultLanguageIdAsync();
     const transformed = transformMonument(group, defaultLanguageId);
 
@@ -128,20 +113,12 @@ export class MonumentImporter extends BaseImporter {
     // plain INSERT with no upsert, so a re-run could never otherwise revisit
     // a row already written, even one whose extra still held legacy HTML that
     // the conversion pipeline has since learned to handle.
-    const existingItemId = await this.getEntityUuidAsync(
-      transformed.backwardCompatibility,
-      'item'
-    );
+    const existingItemId = await this.getEntityUuidAsync(transformed.backwardCompatibility, 'item');
     if (existingItemId) {
       if (this.isDryRun || this.isSampleOnlyMode) {
         return false;
       }
-      return this.refreshExistingMonumentTranslations(
-        group,
-        hasEpmContext,
-        epmContextId,
-        existingItemId
-      );
+      return this.refreshExistingMonumentTranslations(group, existingItemId);
     }
 
     // Collect sample
@@ -222,13 +199,12 @@ export class MonumentImporter extends BaseImporter {
     const itemId = await this.context.strategy.writeItem(itemData);
     this.registerEntity(itemId, transformed.backwardCompatibility, 'item');
 
-    // Create translations
-    const translationPlans = planMonumentTranslations(group, hasEpmContext);
-    for (const plan of translationPlans) {
+    // One translation per legacy language row, in the item's own context:
+    // its description and its short description (legacy description2) as
+    // written (short-description.ts).
+    for (const translation of group.translations) {
       try {
-        // Cast to LegacyMonument since planMonumentTranslations works with the type
-        const translation = plan.translation as unknown as LegacyMonument;
-        const translationResult = transformMonumentTranslation(translation, plan.descriptionField);
+        const translationResult = transformMonumentTranslation(translation);
         if (!translationResult) continue;
 
         // Add any warnings to result
@@ -250,13 +226,10 @@ export class MonumentImporter extends BaseImporter {
           ? await this.authorHelper.findOrCreate(translationResult.translationCopyEditorName)
           : null;
 
-        // Determine context for translation
-        const translationContextId = plan.contextType === 'epm' ? epmContextId! : contextId;
-
         await this.context.strategy.writeItemTranslation({
           ...translationResult.data,
           item_id: itemId,
-          context_id: translationContextId,
+          context_id: contextId,
           author_id: authorId,
           text_copy_editor_id: textCopyEditorId,
           translator_id: translatorId,
@@ -327,8 +300,6 @@ export class MonumentImporter extends BaseImporter {
    */
   private async refreshExistingMonumentTranslations(
     group: MonumentGroup,
-    hasEpmContext: boolean,
-    epmContextId: string | null,
     itemId: string
   ): Promise<boolean> {
     const contextBackwardCompat = formatBackwardCompatibility({
@@ -342,14 +313,11 @@ export class MonumentImporter extends BaseImporter {
     }
 
     let changed = false;
-    const translationPlans = planMonumentTranslations(group, hasEpmContext);
-    for (const plan of translationPlans) {
-      const translation = plan.translation as unknown as LegacyMonument;
-      const translationResult = transformMonumentTranslation(translation, plan.descriptionField);
+    for (const translation of group.translations) {
+      const translationResult = transformMonumentTranslation(translation);
       if (!translationResult) continue;
 
       const languageId = translationResult.data.language_id;
-      const translationContextId = plan.contextType === 'epm' ? epmContextId! : contextId;
 
       const rawExtra = translationResult.data.extra ?? '{}';
       const wouldBeExtra = sanitizeJsonField(JSON.parse(rawExtra) as Record<string, unknown>);
@@ -357,7 +325,7 @@ export class MonumentImporter extends BaseImporter {
         (await this.context.strategy.getItemTranslationExtraByContext(
           itemId,
           languageId,
-          translationContextId
+          contextId
         )) ?? {};
 
       if (jsonValuesEqual(existingExtra, wouldBeExtra)) continue;
@@ -365,7 +333,7 @@ export class MonumentImporter extends BaseImporter {
       await this.context.strategy.setItemTranslationExtraByContext(
         itemId,
         languageId,
-        translationContextId,
+        contextId,
         rawExtra
       );
       changed = true;

@@ -487,8 +487,14 @@ export class ItemExporter extends BaseExporter {
 
       // For an EPM-native item the own row IS the EPM row, and its text is the
       // short description — legacy shows an empty long description there.
+      // The short description is the own text's `short_description` column.
+      // Until the re-import of decision A1 (2026-12-05) it was filed as an
+      // EPM-context text, and an EPM-native item's own row held it as its
+      // description: both are still read for data imported before. To drop
+      // after the re-import.
+      const ownShort = ownRow?.columns?.['short_description'] ?? null
       const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const shortDescription = epmRow ? epmRow.description : null
+      const shortDescription = ownShort ?? (epmRow ? epmRow.description : null)
       const byLang = translationMap.get(itemId) ?? {}
       if (!ownRow) {
         // Only the EPM short description is the item's in this language: it
@@ -497,7 +503,7 @@ export class ItemExporter extends BaseExporter {
         translationMap.set(itemId, byLang)
         continue
       }
-      const description = ownIsEpm ? null : ownRow.description
+      const description = ownIsEpm && !ownShort ? null : ownRow.description
 
       // What the model still keeps in the text's `extra` (a binding
       // description, Sharing History's "Also known as"); every other text is

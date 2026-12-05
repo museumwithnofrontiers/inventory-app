@@ -21,7 +21,9 @@ Paths are relative to `src/`; `T:` is `domain/transformers/`.
 These keys are written here first, then moved to columns of their own by
 `importers/phase-11/item-translation-columns-importer.ts`, the text as written:
 - M16 B1 (#2635): `materials` → `materials`, `description2` → `short_description`, `dynasty` → `dynasty`,
-  `province` → `region`, `history` → `history`;
+  `province` → `region`, `history` → `history`. `description2` comes from Sharing History texts and, since
+  decision A1 (2026-12-05), from mwnf3 objects and monuments too (short-description.ts), no longer filed as an
+  EPM-context translation;
 - M16 B4 (#2638): `credits_as_written.{author, copy_editor, translator, translation_copy_editor}` →
   `author_credit`, `copy_editor_credit`, `translator_credit`, `translation_copy_editor_credit`; and the
   Explore and Travels `prepared_by` → `author_credit`;

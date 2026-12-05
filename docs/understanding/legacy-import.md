@@ -88,6 +88,8 @@ The importer converts legacy HTML to Markdown and refuses a result that still ho
 
 Each legacy column goes to the field that means the same thing, which is not always the field of the same name. A Travels itinerary's full text is its `description2` (legacy Explore read it as the "long" introduction) and the shorter `description` is the text legacy's itinerary page showed: the importer stores the full text as the Description and the shorter one as the Introduction. A text legacy kept twice is stored once: an introduction that repeats the full text, up to markup, spacing and damaged characters, is not stored (12 of the 14 GPA itinerary texts, 2 IAM ones).
 
+An mwnf3 object's or monument's `description2`, the field legacy's editor labels "Short description", is the Short description of the row's one translation, in its own project's context, next to its Description. A row with only `description2` (every EPM row and a few others) has a Short description and no Description; a site that has no long text to show shows the short one in its place, as legacy did. The text is never filed as a second translation in another context.
+
 ### Residual data goes to `extra`
 
 A legacy field with no Inventory field is kept in the record's `extra`, under its own name, so nothing is lost. `scripts/importer/EXTRA.md` registers every key. `extra` is a holding area, not the place for regular content.

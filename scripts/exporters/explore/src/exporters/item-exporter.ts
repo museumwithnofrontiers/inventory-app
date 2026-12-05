@@ -501,7 +501,13 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
-        short_description: otherRow?.description ?? null,
+        // The own text's `short_description` (legacy description2, restored
+        // as `extra.description2`); a second context's description for data
+        // imported before decision A1 (2026-12-05). To drop after the re-import.
+        short_description:
+          (typeof extra?.description2 === "string" ? extra.description2 : null) ??
+          otherRow?.description ??
+          null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,

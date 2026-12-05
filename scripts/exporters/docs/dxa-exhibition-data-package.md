@@ -334,7 +334,10 @@ none when several), then the instance's `text_context_ids` in order, that holds
 any text of the item; never fields or languages of two contexts. The export logs
 each item whose text came from a `text_context_ids` context. A language with no
 row in that context but an EPM short description ships the `short_description`
-alone; with neither, the language is not the item's.
+alone; with neither, the language is not the item's. `short_description` is the
+text's own `short_description` column; the EPM-context row is read only for data
+imported before decision A1 (2026-12-05), when the importer filed legacy
+`description2` there.
 
 The text's fields are read from the model's columns (shared
 `itemColumnFieldsSelect` / `itemColumnFields`, `visitInformationFields`,
