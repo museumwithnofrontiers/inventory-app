@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildCollectionImageEntry, mergePlacements } from '../../src/exporters/collection-exporter.js'
+import { buildCollectionImageEntry, imageTextsById, mergePlacements } from '../../src/exporters/collection-exporter.js'
 import { minisiteLanguages } from '../../src/exporters/manifest-exporter.js'
 import type { MinisiteInstance } from '../../src/minisite/instance.js'
 import { resolveScope } from '../../src/minisite/scope.js'
@@ -147,15 +147,35 @@ describe('buildCollectionImageEntry', () => {
   it("carries an image's role, never a link from extra (pass 3)", () => {
     expect(
       buildCollectionImageEntry(
-        { alt_text: null, display_order: 1, extra: { link: 'https://example.org/partner' } },
+        { id: 'i1', alt_text: null, display_order: 1, extra: { link: 'https://example.org/partner' } },
         'logo',
         'https://img/logo.png'
       )
-    ).toEqual({ url: 'https://img/logo.png', alt_text: null, display_order: 1, type: 'logo' })
-    expect(buildCollectionImageEntry({ alt_text: null, display_order: 0, extra: null }, null, 'u')).toEqual({
+    ).toEqual({ id: 'i1', url: 'https://img/logo.png', alt_text: null, display_order: 1, type: 'logo' })
+    expect(buildCollectionImageEntry({ id: 'i0', alt_text: null, display_order: 0, extra: null }, null, 'u', {})).toEqual({
+      id: 'i0',
       url: 'u',
       alt_text: null,
       display_order: 0,
+    })
+  })
+})
+
+describe('imageTextsById (pass 6, N8)', () => {
+  it("gives each image its own texts by language code, only the fields that hold one", () => {
+    const rows = [
+      { image_id: 'm1', language_id: 'eng', caption: 'A map', name: null, date: null, museum: null, location: null },
+      { image_id: 'm1', language_id: 'fra', caption: 'Une carte', name: '', date: null, museum: null, location: null },
+      { image_id: 'p1', language_id: 'eng', caption: null, name: 'Portrait', date: '1850', museum: 'Museum', location: 'Vienna' },
+      { image_id: 'p1', language_id: 'xxx', caption: 'Unknown language', name: null, date: null, museum: null, location: null },
+      { image_id: 'e1', language_id: 'eng', caption: '  ', name: null, date: null, museum: null, location: null },
+    ]
+    const texts = imageTextsById(rows, new Map([['eng', 'en'], ['fra', 'fr']]))
+    expect(texts.get('m1')).toEqual({ en: { caption: 'A map' }, fr: { caption: 'Une carte' } })
+    expect(texts.get('p1')).toEqual({ en: { name: 'Portrait', date: '1850', museum: 'Museum', location: 'Vienna' } })
+    expect(texts.has('e1')).toBe(false)
+    expect(buildCollectionImageEntry({ id: 'm1', alt_text: null, display_order: 2, extra: null }, 'map', 'u', texts.get('m1'))).toMatchObject({
+      texts: { en: { caption: 'A map' } },
     })
   })
 })

@@ -185,6 +185,12 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   no National Context title is written (the site shows the country's name).
   No legacy setting ships: `manifest.site.legacy_url` and
   `translation_extra.legacy_exhibition` are gone.
+- No legacy restore (pass 6): a collection text's columns ship only under
+  their own names (`subtitle`, `introduction`, `duration`, `cover_caption`),
+  not back under legacy keys in `extra` (`intro_text`, `cover_images` …); the
+  history pages' `image_captions` and the profiles' `map_descriptions`, which
+  the shared helper rebuilt by legacy key, are each image's `texts`; and no
+  `legacy_exhibition.show` flag (a draft is `published: false`).
 
 ### Ready-made fields (pass 3)
 
@@ -205,6 +211,7 @@ files the other exporters wrote). All additive.
 | collections.json | `url` | on every node of the published exhibition tree: the page's address on its exhibition's mini-site (`<origin>/#/`, `<origin>/#/theme/<n>[/<page>]`), the origin from the instance files (`shared/sites.mjs` `minisiteOrigins`); absent for an exhibition without a mini-site, and on the mini-site packages (pass 6) |
 | items.json | `on_display_in[].url` | the same address for each place (pass 6) |
 | manifest.json | `sections` | `{ exhibitions, historical_profiles, historical_background, topics }`: the id of each tree's root, so a site never matches `purpose` codes (pass 6) |
+| collections.json | `images[].id`, `images[].texts` | each collection image's id, and its own texts `{ <language code>: { caption, name, date, museum, location } }` (the Historical Profiles' map captions, the history pages' picture lines), only the fields that hold one (pass 6) |
 | mini-site manifest.json | `site.parent.profiles` | `[{ country_id, collection_id, page_id, names }]`: the parent site's Historical Profiles in its order (display order, then internal name), each with its first page and its country's name in the languages it has one (pass 6) |
 | timelines.json | `kind`, `gallery_collection_id` | `political` (no published exhibition) or `thematic`; the exhibition whose placements the timeline gallery lists |
 | timelines.json | `extra.bibliography` | keyed by language code (was by language id) |
