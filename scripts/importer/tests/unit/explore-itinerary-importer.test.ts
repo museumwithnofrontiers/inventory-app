@@ -152,7 +152,7 @@ describe('ExploreItineraryImporter', () => {
       {
         collection: 'mwnf3_explore:itinerary:1',
         extra: {
-          explore_itinerary: { type: '4', order: 9, location_home_link: 'N', countries: ['tn'] },
+          explore_itinerary: { type: '4', order: 9, location_home_link: 'N', countries: ['tun'] },
         },
       },
       // Only its kind tells the exporter that the itineraries page does not list it.
@@ -165,7 +165,7 @@ describe('ExploreItineraryImporter', () => {
       {
         collection: 'mwnf3_explore:itinerary:3',
         extra: {
-          explore_itinerary: { type: '4', order: 1, location_home_link: 'N', countries: ['tn'] },
+          explore_itinerary: { type: '4', order: 1, location_home_link: 'N', countries: ['tun'] },
         },
       },
     ]);
@@ -173,11 +173,11 @@ describe('ExploreItineraryImporter', () => {
 
   // Legacy's API names a thematic itinerary's country from its own `country`
   // list; a route has none.
-  it("reads the itinerary's own countries", () => {
+  it("reads the itinerary's own countries, as ISO-3 country ids", () => {
     expect(
       itineraryExtra({ type: '4', itinorder: 1, location_home_link: 'N', country: 'es, pt' })
         .countries
-    ).toEqual(['es', 'pt']);
+    ).toEqual(['esp', 'prt']);
     expect(
       itineraryExtra({ type: '1', itinorder: 1, location_home_link: 'N', country: '' }).countries
     ).toEqual([]);
