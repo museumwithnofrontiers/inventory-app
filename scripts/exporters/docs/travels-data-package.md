@@ -65,7 +65,8 @@ below.
   is the instance file's name for its colours, or null; `trail_ids` its listed
   trails in tree order); `countries` and `menu_countries`, per site language
   the `{ id, name, trail_ids }` of the listed trails' countries sorted by their name in that
-  language, the menu's without the instance file's hidden countries;
+  language (`name` left out where the country has none in that language), the menu's without the instance file's hidden countries;
+  a theme's `names` only in the languages its project has a name in;
   `books_url`, the Publications site's address; `root_id`, the Travels root,
   whose texts' `introduction` is the home page's text (pass 3).
 
@@ -75,12 +76,14 @@ Explore's collection shape. An exhibition trail also carries:
 
 | Field | |
 |---|---|
-| `entries` | its entries, `{ id, display_order, contextual_descriptions }`: the reference's id in `references.json`, and legacy's justification of the entry per language |
+| `entries` | its entries, `{ id, display_order, texts }`: the reference's id in `references.json`, and the placement's texts per language under the model's names (`description`, legacy's justification of the entry; `title`, `caption`…). `contextual_descriptions` before 1.0.11 |
 | `partners` | the partners it links, `{ id, level }`: its "Starting point" museum at level `partner` (D-T6), whose record is in `partners.json` |
 | `publications` | the publications that accompany it, `{ id, backward_compatibility, titles, site, path, url }`: the publication's page on the Publications site |
 
 Every collection also carries `days` (the column) and `child_ids` (its
-children in tree order). The display stage adds:
+children in tree order). Each of its `items` is `{ id, display_order, extra, texts }`:
+`extra` the placement's own (from 1.0.11 no legacy key is put back into it), `texts` the
+placement's texts per language under the model's names, where it has some. The display stage adds:
 
 | On | Field | |
 |---|---|---|
@@ -90,7 +93,7 @@ children in tree order). The display stage adds:
 | a trail | `languages`, `book_languages` | `{ code, label }` of the site languages it has texts in, and of its book's titles, sorted by label |
 | an itinerary | `number` | its number, I, II…: its place by display order once every itinerary of its trail has one, until then the number of its imported record |
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
-| an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), each caption resolved per site language (the language's, else English's, else the alt text); the first one's address |
+| an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions, alt_text }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), `captions` only in the languages the picture has one in (from 1.0.11 no other language's caption stands in), `alt_text` the image's language-less text where it has one; the first one's address |
 
 A text's columns ship under their own names: `subtitle`, `introduction`,
 `duration` and `cover_caption` (each when it holds a text). From 1.0.10
@@ -119,6 +122,10 @@ inventory ids: `hidden_project_ids` (GPA), `theme_styles` (IAM: `yellow`),
 `menu_hidden_country_ids` (`dza`). The fields are additive: what the website
 reads today stays until it reads these.
 
+No text is filled in from another language (pass 6): a name, a caption or a
+text a record lacks in a language is left out, and the website falls back by
+whole record at runtime (the record in English).
+
 ## items.json and translations/items.\<lang\>.json
 
 Explore's item shape, without Explore's `filters` and its apart `explore`
@@ -130,7 +137,8 @@ and its visit information under the model's names, `how_to_reach`,
 `practical_information` (`info` before), `contact`, `opening_hours`. The
 translation's `extra` is not spread into it. An item's `thg_galleries` are the galleries of the
 Galleries site (children of the roots sharing the `galleries-root`
-collection's context) that hold it.
+collection's context) that hold it. A picture's `photographer` and `copyright`
+are its image's (or its text in that language); no legacy key is read for them.
 
 ## references.json
 
@@ -142,7 +150,11 @@ the item on that site (no mini-site).
 ## partners.json, glossary.json, countries.json, languages.json
 
 Explore's. The partners are the holders of the shipped monuments and the
-trails' starting points. A partner's texts carry the structured address
+trails' starting points. From 1.0.11 a partner's `featured` is the partner's
+flag, its `contact_persons` every contact in display order (`partner_contacts`),
+its `additional_urls` its links, its texts' `also_known_as`, `how_to_reach` and
+`opening_hours` the translation's column and its visit information: no legacy
+`extra` key is read. A partner's texts carry the structured address
 (`address_line_1`, `address_line_2`, `postal_code`) next to the free-text
 `address`, each omitted when empty. A country's `code` is the ISO 3166-1 alpha-2 code of
 its ISO-3 id (null for `xxx` and `zzz`), no longer its legacy code.
