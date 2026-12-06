@@ -23,8 +23,8 @@ Publications is no project and no collection tree. The scope
   is stored twice, and nothing of the item's sheet is copied.
 
 The editions legacy hides (`visible` false, D-P2) ship nowhere, nor do their
-covers, pages and PDFs. The editions' shop links (`extra.shop_links`) are
-never exported (D-P8).
+covers, pages and PDFs. A shown edition ships its "Get It From" shop links
+(`shop_links`, pass 10 S1, replacing D-P8); no availability ships.
 
 A linked collection is a trail only when it is an exhibition trail in the
 Travels site's tree (the collection with the purpose its instance file names,
@@ -152,7 +152,8 @@ comparison only), `language`, `format`
 (`print`, `print-on-demand`, `ebook`), `edition`, `publish_year`, `isbn`,
 `publisher` (text, D-P4), `page_count`, `image_count`, `plan_count`,
 `dimensions`, `binding`, `display_order`, `cover` (its cover rendition, or
-null) and `documents` (its sample and credits PDFs). The edition's own texts,
+null), `documents` (its sample and credits PDFs) and `shop_links` (its `shop`
+links, `{ title, url, order }` in Display order; pass 10, S1). The edition's own texts,
 where its page prints texts that are not the publication's (its translation
 in its language, pass 10, M6), are folded into its `display`: `''` where the
 edition has none of a text the publication has. The counts are the edition's
