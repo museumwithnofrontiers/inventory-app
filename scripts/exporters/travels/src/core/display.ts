@@ -46,6 +46,8 @@ export interface Collection {
   backward_compatibility?: string | null
   display_order?: number | null
   images?: Image[]
+  /** The cover item's picture (collections.cover_item_id), when it has one. */
+  cover_image?: Image
   items?: { id: string }[]
   publications?: { url?: string | null; titles?: Record<string, string> }[]
 }
@@ -344,7 +346,9 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
         previous_id: siblings[index - 1]?.id ?? null,
         next_id: siblings[index + 1]?.id ?? null,
         gallery,
-        cover_url: gallery[0]?.url ?? null,
+        // The main picture legacy's itinerary list shows: the cover item's
+        // picture, else the itinerary's own first image, else the gallery's first (pass 8, D5).
+        cover_url: c.cover_image?.url ?? sorted(c.images)[0]?.url ?? gallery[0]?.url ?? null,
       })
       for (const lang of siteLanguages) {
         if (texts[lang]?.[c.id] === undefined) continue

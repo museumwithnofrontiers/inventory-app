@@ -80,6 +80,8 @@ Explore's collection shape. An exhibition trail also carries:
 | `partners` | the partners it links, `{ id, level }`: its "Starting point" museum at level `partner` (D-T6), whose record is in `partners.json` |
 | `publications` | the publications that accompany it, `{ id, backward_compatibility, titles, site, path, url }`: the publication's page on the Publications site |
 
+A collection with a cover item (`collections.cover_item_id`; an itinerary's main picture, pass 8) carries `cover_item_id` and `cover_image`, `{ url, alt_text }`, that item's first image (from 1.0.13; left out otherwise).
+
 Every collection also carries `days` (the column) and `child_ids` (its
 children in tree order). Its `items` are in display order (then by id; from 1.0.12 no legacy key orders them). Each is `{ id, display_order, extra, texts }`:
 `extra` the placement's own (from 1.0.11 no legacy key is put back into it), `texts` the
@@ -93,7 +95,7 @@ placement's texts per language under the model's names, where it has some. The d
 | a trail | `languages`, `book_languages` | `{ code, label }` of the site languages it has texts in, and of its book's titles, sorted by label |
 | an itinerary | `number` | its number, I, II…: its place among its trail's itineraries by display order; null when one of them has none (from 1.0.12 no legacy key is read for it) |
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
-| an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions, alt_text }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), `captions` only in the languages the picture has one in (from 1.0.11 no other language's caption stands in), `alt_text` the image's language-less text where it has one; the first one's address |
+| an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions, alt_text }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), `captions` only in the languages the picture has one in (from 1.0.11 no other language's caption stands in), `alt_text` the image's language-less text where it has one; `cover_url` the main picture legacy's itinerary list shows: from 1.0.13 the collection's `cover_image` (its cover item's picture), else the itinerary's own first image, else the gallery's first picture (before 1.0.13 always the gallery's first) |
 
 An itinerary's `description` is its full text and its `introduction` the
 shorter text legacy's itinerary page showed, once the importer's pass 6

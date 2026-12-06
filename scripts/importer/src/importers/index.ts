@@ -141,6 +141,7 @@ export {
   TravelsItineraryPictureImporter,
   TravelsLocationPictureImporter,
   TravelsMonumentPictureImporter,
+  TravelsItineraryCoverImporter,
   TravelsTrailEntryImporter,
   TravelsTrailPartnerImporter,
 } from './phase-07/index.js';

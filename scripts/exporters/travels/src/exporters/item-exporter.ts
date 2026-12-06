@@ -86,7 +86,6 @@ interface PictureTranslationRow {
   picture_id: string
   language_id: string
   caption: string | null // description field on picture item translations
-  extra: unknown // JSON: a text the importer left there (photographer, copyright)
   [column: string]: unknown // the picture image's fields (pictureCreditsSelect)
 }
 
@@ -265,7 +264,7 @@ export class ItemExporter extends BaseExporter {
       pictureTranslations = await this.db.query<PictureTranslationRow>(
         // Row order is unspecified; sorted so the `captions` key order below is
         // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
+        `SELECT item_id AS picture_id, language_id, description AS caption, ${pictureCreditsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,

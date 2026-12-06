@@ -120,8 +120,8 @@ The Explore id lists below (`country_ids`, `location_ids`, `territory_ids`, `the
 `importers/phase-11/collection-relations-importer.ts` (M16 E3, #2649), each id resolved by its legacy key:
 `collection_country`, and `collection_collection` by kind, in legacy's order. A list holding an alias country
 code (`ix`, `px`) or an id that resolves to nothing stays, reported. After re-running one of their writers on
-its own, run `--only collection-relations` again. The exporters give the keys back
-(`scripts/exporters/shared/collection-relations.mjs`, `country-codes.mjs`).
+its own, run `--only collection-relations` again. The exporters read the model's relations; the shared helper
+that gave the keys back was removed (pass 8), as no exporter used it.
 
 A collection legacy hides is a draft (`collections.draft`, M17 A1, #2742): the exhibition importers set it from
 `show = 'n'`, the Explore theme importer from `status = 'i'`, and neither writes the flag into `extra` any more.

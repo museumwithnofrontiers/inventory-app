@@ -98,6 +98,7 @@ Travels
 | A trail's country, in the lists and the breadcrumbs | The trail's **Country**, named in the page's language. |
 | An itinerary's number of days | The itinerary's **Days** field. |
 | The order of the trails, of a trail's itineraries and of an itinerary's locations | Their **Display order**. |
+| An itinerary's main picture (its picture in the trail's list of itineraries) | The itinerary's **Cover picture**: one of its monuments' pictures. Without one, the itinerary's own first image, else the first picture of its gallery. |
 | An itinerary's number (I, II, III…) | Its place among its trail's itineraries, by **Display order**. |
 | A trail's curators and photographers | The trail's **Contributors** *curated by* and *photo by* that have **Visible** on, one person a line. The other categories (author, prepared by, local coordinator…) go in the package too, for each text. |
 | A trail's theme, and the theme's name | The project of the trail's first monument, and that project's name in its **Translations**. |

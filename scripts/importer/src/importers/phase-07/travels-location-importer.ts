@@ -26,6 +26,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { withMappedLocationNumber } from '../../utils/travels-key-fixes.js';
 import { locationDisplayOrder } from '../../utils/travels-order.js';
 import type { ImportResult } from '../../core/types.js';
 
@@ -75,11 +76,13 @@ export class TravelsLocationImporter extends BaseImporter {
       this.logInfo('Importing locations...');
 
       // Query all location rows and group by project/country/trail/itinerary/number
-      const locations = await this.context.legacyDb.query<LegacyLocation>(
+      const locations = (
+        await this.context.legacyDb.query<LegacyLocation>(
         `SELECT project_id, country, itinerary_id, number, lang, trail_id, title
         FROM mwnf3_travels.tr_locations 
          ORDER BY project_id, country, trail_id, itinerary_id, number, lang`
-      );
+        )
+      ).map(withMappedLocationNumber); // mistyped legacy keys (utils/travels-key-fixes.ts)
 
       const groupedLocations = new Map<string, LegacyLocation[]>();
       for (const location of locations) {

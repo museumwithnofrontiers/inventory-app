@@ -27,6 +27,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 import { monumentDisplayOrders } from '../../utils/travels-order.js';
 import type { ImportResult } from '../../core/types.js';
 import { transformTravelsMonument } from '../../domain/transformers/travels-monument-transformer.js';
@@ -88,11 +89,13 @@ export class TravelsMonumentImporter extends BaseImporter {
       const defaultLanguageId = await this.getDefaultLanguageIdAsync();
 
       // Query all travel monuments from legacy database
-      const monuments = await this.context.legacyDb.query<LegacyTravelMonument>(
+      const monuments = (
+        await this.context.legacyDb.query<LegacyTravelMonument>(
         `SELECT project_id, country, itinerary_id, location_id, number, lang, trail_id, title
         FROM mwnf3_travels.tr_monuments 
          ORDER BY project_id, country, trail_id, itinerary_id, location_id, number, lang`
-      );
+        )
+      ).map(withMappedLocationId); // mistyped legacy keys (utils/travels-key-fixes.ts)
 
       this.logInfo(`Found ${monuments.length} travel monument rows`);
 

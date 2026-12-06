@@ -194,6 +194,19 @@ describe('the display stage', () => {
     expect(display.texts['fr']!['it-1']).toEqual({ location_names: ['Kairouan'] })
   })
 
+  it("covers an itinerary with its cover item's picture, else its own first image (pass 8, D5)", () => {
+    const withCover = input()
+    const it1 = withCover.collections.find(c => c.id === 'it-1')!
+    it1.images = [{ url: 'https://x/main.jpg', display_order: 1 }]
+    expect(buildDisplay(withCover).collections.get('it-1')).toMatchObject({ cover_url: 'https://x/main.jpg' })
+    it1.cover_image = { url: 'https://x/1.jpg' }
+    it1.images = []
+    const display = buildDisplay(withCover)
+    expect(display.collections.get('it-1')).toMatchObject({ cover_url: 'https://x/1.jpg' })
+    // The cover picture is not added to the gallery a second time.
+    expect((display.collections.get('it-1')!['gallery'] as { url: string }[]).filter(p => p.url === 'https://x/1.jpg')).toHaveLength(1)
+  })
+
   it("gives a trail's texts their country, main locations, book link, region and credits under named fields", () => {
     const display = buildDisplay(input())
     // The subtitle is the text's own column (input), never read from `extra`.
