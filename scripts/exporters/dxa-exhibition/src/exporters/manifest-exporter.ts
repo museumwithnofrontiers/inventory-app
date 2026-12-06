@@ -55,11 +55,10 @@ export interface ProjectEntry {
  *
  * `site` is what the website's `dataset.config.js` needs at boot and cannot
  * read from `exhibition.json` any more, now that every entity is loaded
- * lazily: the languages legacy actually publishes (`exhibition_i18n.enabled`
- * — the same set as `exhibition.json.languages_enabled`), each with its
- * native label, and the exhibition's title per language. When the instance
- * carries a `languagesEnabled` override, `site.languages` is built from that
- * list instead — see `exhibition-exporter.ts`'s note on the same override.
+ * lazily: the languages the site publishes (its instance file's
+ * `languages_enabled`, pass 8 E2a — the same set as
+ * `exhibition.json.languages_enabled`), each with its native label, and the
+ * exhibition's title per language.
  */
 export class ManifestExporter extends BaseExporter {
   getName(): string {
@@ -78,15 +77,11 @@ export class ManifestExporter extends BaseExporter {
       [this.exhibition.id]
     )
 
-    const languagesOverride = this.context.languagesEnabled
-    if (languagesOverride) {
-      const knownCodes = new Set(langCodeMap.values())
-      for (const code of languagesOverride) {
-        if (!knownCodes.has(code)) {
-          throw new Error(
-            `Instance override 'languages_enabled' names an unknown language code '${code}'`
-          )
-        }
+    const languagesEnabled = this.context.languagesEnabled
+    const knownCodes = new Set(langCodeMap.values())
+    for (const code of languagesEnabled) {
+      if (!knownCodes.has(code)) {
+        throw new Error(`Instance file 'languages_enabled' names an unknown language code '${code}'`)
       }
     }
 
@@ -98,18 +93,13 @@ export class ManifestExporter extends BaseExporter {
       if (!code) continue
       languages.push(code)
       if (row.title) names[code] = row.title
-      if (!languagesOverride && this.exhibition.i18n.get(row.language_id)?.enabled === 'Y') {
-        enabledIds.push(row.language_id)
-      }
     }
     languages.sort()
 
-    if (languagesOverride) {
-      const idByCode = new Map([...langCodeMap.entries()].map(([id, code]) => [code, id]))
-      for (const code of languagesOverride) {
-        const id = idByCode.get(code)
-        if (id) enabledIds.push(id)
-      }
+    const idByCode = new Map([...langCodeMap.entries()].map(([id, code]) => [code, id]))
+    for (const code of languagesEnabled) {
+      const id = idByCode.get(code)
+      if (id) enabledIds.push(id)
     }
 
     const manifest = {
@@ -131,8 +121,6 @@ export class ManifestExporter extends BaseExporter {
       exhibition: {
         id: this.exhibition.id,
         backward_compatibility: this.exhibition.backwardCompatibility,
-        slug: this.exhibition.slug,
-        mwnf3_project_id: this.exhibition.mwnf3ProjectId,
         project_id: this.exhibition.projectId,
       },
       languages,
