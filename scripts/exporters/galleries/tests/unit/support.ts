@@ -67,7 +67,6 @@ export function context(db: Database, outputDir: string): ExportContext {
     itemUrlOf: (collectionId: string, itemId: string) =>
       collectionId === 'carpets' ? `https://example.test/carpets/#/item/${itemId}` : null,
     pageUrlOf: (site: string, path: string) => `https://example.test/${site}/#${path}`,
-    bannerItemId: null,
     projectHomes: new Map(),
     noticeProjectIds: [],
     timelineCollections: [],

@@ -2,9 +2,8 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
 import { siteItemUrl } from '../core/project-homes.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import { itemColumnFields, itemColumnFieldsSelect, pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { FACET_CATEGORIES } from './tag-exporter.js'
-import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
 // The credit roles: item_translation_author's role → the package's key.
@@ -175,7 +174,6 @@ interface ItemGalleryRow {
   backward_compatibility: string
   internal_name: string
   title: string | null
-  extra: unknown
 }
 
 /**
@@ -236,12 +234,12 @@ export class ItemExporter extends BaseExporter {
                 it.type, it.holder, it.owner, it.initial_owner, it.dates,
                 it.location, it.dimensions, it.place_of_production,
                 it.method_for_datation, it.method_for_provenance,
-                it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')}
+                it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnFieldsSelect('it')}
          FROM item_translations it
          WHERE it.item_id IN (${itemPh}) AND ${textShipped('it')}
          ORDER BY it.item_id, it.context_id`,
         this.memberItemIds
-      ).then(restoreItemColumns),
+      ),
       this.db.query<PictureItemRow>(
         `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
                 pic.display_order, ii.path, ii.alt_text
@@ -329,7 +327,7 @@ export class ItemExporter extends BaseExporter {
       this.db.query<ItemGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, c.id AS collection_id, c.type AS collection_type,
-                c.backward_compatibility, c.internal_name, ct.title, c.extra
+                c.backward_compatibility, c.internal_name, ct.title
          FROM collection_item ci
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct
@@ -339,9 +337,6 @@ export class ItemExporter extends BaseExporter {
            -- their own are kept (buildGalleryMap). Pass 1, I8: the same set as
            -- the thematic-gallery legacy-key prefix this replaces.
            AND c.type IN ('gallery', 'exhibition')
-           -- Legacy names only the galleries a link table lists, never the one
-           -- a record belongs to through its project alone.
-           AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(ci.extra, '$.membership')), '') <> 'project'
          ORDER BY ci.item_id, c.id`,
         this.memberItemIds
       ),
@@ -400,6 +395,10 @@ export class ItemExporter extends BaseExporter {
       const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
 
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
+      // The text's own columns (ADR 006), read by their names: no legacy key
+      // is selected or read (pass 8, W10; Travels' shared helper). The package
+      // keeps the field names the shared gallery sheet reads.
+      const columns = itemColumnFields(ownRow as unknown as Record<string, unknown>)
 
       // Both texts are the own text's columns (decision A1): `description`,
       // and `short_description` (legacy description2). No other context's
@@ -419,7 +418,7 @@ export class ItemExporter extends BaseExporter {
         location: ownRow.location,
         // Its own key: the item sheet prints the location alone, the exhibition's
         // banner caption the location and the province.
-        province: extra?.['province'] ?? null,
+        province: columns['region'] ?? null,
         dimensions: ownRow.dimensions,
         place_of_production: ownRow.place_of_production,
         method_for_datation: ownRow.method_for_datation,
@@ -427,35 +426,36 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        history: extra?.['history'] ?? null,
-        patrons: extra?.['patrons'] ?? null,
-        architects: extra?.['architects'] ?? null,
-        workshop: extra?.['workshop'] ?? null,
+        history: columns['history'] ?? null,
+        patrons: columns['patrons'] ?? null,
+        architects: columns['architects'] ?? null,
+        workshop: columns['workshop'] ?? null,
         // The free-text Period / Dynasty line legacy prints on the sheet.
-        dynasty: extra?.['dynasty'] ?? null,
+        dynasty: columns['dynasty'] ?? null,
         // The artist line as this language's sheet prints it. The record's
         // `artist_names` come from one language row and stand for none.
-        artist: extra?.['artist'] ?? null,
+        artist: columns['artist'] ?? null,
         // The artist's life data, per language, as this sheet prints it after the artist line.
-        artist_birthdate: extra?.['artist_birthdate'] ?? null,
-        artist_birthplace: extra?.['artist_birthplace'] ?? null,
-        artist_deathdate: extra?.['artist_deathdate'] ?? null,
-        artist_deathplace: extra?.['artist_deathplace'] ?? null,
-        scriber: extra?.['scriber'] ?? null,
+        artist_birthdate: columns['artist_birth_date'] ?? null,
+        artist_birthplace: columns['artist_birth_place'] ?? null,
+        artist_deathdate: columns['artist_death_date'] ?? null,
+        artist_deathplace: columns['artist_death_place'] ?? null,
+        scriber: columns['scribe'] ?? null,
         binding_desc: extra?.['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
-        // legacy shows below the sheet. Not to be confused with the picture
-        // `copyright` read further down — different record, per-image credit.
-        copyright: extra?.['copyright'] ?? null,
-        catalogue_holding_link: extra?.['catalogue_holding_link'] ?? null,
-        linkcatalogs: extra?.['linkcatalogs'] ?? null,
+        // legacy shows below the sheet: the text's `image_rights` column. Not
+        // to be confused with the picture `copyright` read further down —
+        // different record, per-image credit.
+        copyright: columns['image_rights'] ?? null,
+        catalogue_holding_link: columns['catalogue_link'] ?? null,
+        linkcatalogs: columns['catalogue_references'] ?? null,
         ...creditFields(ownRow.id, credits),
         // The Material(s) / Technique(s) line and the keywords as the record
         // writes them, which legacy prints: one entry each, so the language's
         // own spelling and separators ("؛" in Arabic) survive. The material and
         // keyword tags are shared across records.
-        keywords: extra?.['keywords'] ? [extra['keywords']] : [],
-        materials: extra?.['materials'] ? [extra['materials']] : [],
+        keywords: columns['keywords'] ? [columns['keywords']] : [],
+        materials: columns['materials'] ? [columns['materials']] : [],
       }
       translationMap.set(itemId, byLang)
     }
@@ -606,15 +606,15 @@ export class ItemExporter extends BaseExporter {
     if (pictureItems.length === 0) return imageMap
 
     const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-    const pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
+    const pictureTranslations = await this.db.query<PictureTranslationRow>(
       // Row order is unspecified; sorted so the `captions` key order below is
       // byte-identical across two exports of one database.
-      `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+      `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
        FROM item_translations
        WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
        ORDER BY picture_id, language_id`,
       pictureIds
-    ))
+    )
 
     const byPicture = new Map<
       string,
@@ -623,13 +623,11 @@ export class ItemExporter extends BaseExporter {
     for (const row of pictureTranslations) {
       const code = langCodeMap.get(row.language_id)
       if (!code) continue
-      const extra = parseJson<Record<string, string>>(row.extra)
+      // The picture's photographer and credit from its image (or its text in
+      // this language), by the shared helper: no legacy key is read.
+      const { photographer, copyright } = pictureCredits(row as unknown as Record<string, unknown>)
       const bucket = byPicture.get(row.picture_id) ?? {}
-      bucket[code] = {
-        caption: row.caption,
-        photographer: extra?.['photographer'] ?? null,
-        copyright: extra?.['copyright'] ?? null,
-      }
+      bucket[code] = { caption: row.caption, photographer, copyright }
       byPicture.set(row.picture_id, bucket)
     }
 
@@ -768,9 +766,6 @@ export class ItemExporter extends BaseExporter {
   private buildGalleryMap(rows: ItemGalleryRow[]): Map<string, unknown[]> {
     const result = new Map<string, unknown[]>()
     for (const row of rows) {
-      const anchor =
-        parseJson<{ thg_gallery?: Record<string, unknown> }>(withSiteCollectionExtra(row.extra, row.collection_id))
-          ?.thg_gallery ?? {}
       // Only a gallery or exhibition that has a website of its own is listed:
       // a link to one that has none (e.g. Carpets' "Doubts") leads nowhere.
       // Legacy's live/hidden status is the old sites' runtime state, which the
@@ -780,8 +775,6 @@ export class ItemExporter extends BaseExporter {
         id: row.collection_id,
         backward_compatibility: row.backward_compatibility,
         kind: row.collection_type,
-        slug: (anchor['slug'] as string | undefined) ?? null,
-        legacy_host: (anchor['host'] as string | undefined) ?? null,
         // The website's own slug (its instance file's), which a site links to
         // as a sibling of its own address.
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,

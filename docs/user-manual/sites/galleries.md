@@ -33,6 +33,15 @@ The list is sorted by the English title, so changing it can move the gallery in 
 
 A new logo can't be added in the panel: send the file to the team.
 
+### Add a museum to the directory
+
+1. **Inventory → Partners → New partner**. Set **Type** to *Museum*, **Project** to *MWNF Galleries*, the **Country**, the **City** and an **Internal name**, then **Create**.
+2. **Translations** tab: add a translation for each language the museum is described in, with its **Name**, **Description** and address and contact lines.
+3. **Images** tab: upload the museum's pictures to **Available Images** first, then **Attach image**.
+4. Its objects: each object or monument the museum lends needs **Project** *MWNF Galleries* and the museum as its **Partner**.
+
+The museum appears in the directory, as "Affiliate", the next time the hub's data is published. Two things can't be done in the panel yet: the logo (send the file to the team) and the "Partner" level (ask the team, see below).
+
 ### Change a museum's level in the directory
 
 The level comes from the partner's visible participation in the *MWNF Galleries* project: *Partner* shows as "Partner"; no level, or a participation that is not visible, shows as "Affiliate". You can see it on the partner's **Collection participations** tab (type **Project**), but a project participation came with the import and can't be edited in the panel. Ask the team, and say which museum and which level.
@@ -51,7 +60,7 @@ The level comes from the partner's visible participation in the *MWNF Galleries*
 | The featured galleries and partners | Picked at random by the site on each visit: four galleries and three museums. Nothing in the panel changes them. |
 | A gallery's picture on the hub | The website's own file, kept under the gallery. Ask the team for a new one. |
 | A partner's level | The partner's visible participation in the *MWNF Galleries* project: *Partner* shows as "Partner", anything else as "Affiliate". |
-| A partner's texts, logos, pictures | The partner's **Translations**, **Logos** and **Images** ([Partners]({{ '/user-manual/master/partners' | relative_url }})). |
+| A partner's texts, logos, pictures | The partner's **Translations** and **Images**; a new logo is added by the team ([Partners]({{ '/user-manual/master/partners' | relative_url }})). |
 | A museum's objects | The *MWNF Galleries* project's items that the museum holds (their **Partner**). |
 
 ## Things to know
@@ -62,4 +71,4 @@ The level comes from the partner's visible participation in the *MWNF Galleries*
 
 ## Settings outside the panel
 
-The hub's instance file (`scripts/exporters/instances/galleries.json`) names the collections whose timelines the hub shows (`timeline_collections`): a timeline appears on the hub when it is attached to one of them. They are Discover Islamic Art's main collection (its country chronologies) and Sharing History's exhibition 2, "Political Context". The object the banner shows and captions is set in the exporter's code. The hub has no home page object. The website repository holds the banner picture, each gallery's tile picture and grid icon, the "Other Virtual Museums" pictures, and the fixed list of the old galleries.museumwnf.org addresses it redirects. The development team changes them on request.
+The hub's instance file (`scripts/exporters/instances/galleries.json`) names the collections whose timelines the hub shows (`timeline_collections`): a timeline appears on the hub when it is attached to one of them. They are Discover Islamic Art's main collection (its country chronologies) and Sharing History's exhibition 2, "Political Context". The object the banner shows and captions is the hub collection's **Cover item** (the *Galleries* collection under **Galleries**). The hub has no home page object. The website repository holds the banner picture, each gallery's tile picture and grid icon, the "Other Virtual Museums" pictures, and the fixed list of the old galleries.museumwnf.org addresses it redirects. The development team changes them on request.

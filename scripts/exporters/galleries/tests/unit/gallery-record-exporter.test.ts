@@ -14,10 +14,10 @@ describe('GalleryRecordExporter', () => {
   })
   afterEach(() => out.cleanup())
 
-  const routes = (bannerRows: unknown[] = [{ id: 'chest-uuid' }]) =>
+  const routes = (bannerRows: unknown[] = [{ id: 'chest-uuid' }], coverItemId: string | null = 'chest-uuid') =>
     fakeDb([
       LANGUAGES,
-      [/FROM collections WHERE id = \?/, () => [{ extra: { thg_gallery: { slug: 'galleries', host: 'https://gallery-partners.museumwnf.org' } } }]],
+      [/FROM collections WHERE id = \?/, () => [{ cover_item_id: coverItemId }]],
       [
         /FROM collection_translations/,
         () => [
@@ -36,17 +36,15 @@ describe('GalleryRecordExporter', () => {
       [/FROM items WHERE id = \?/, () => bannerRows],
     ])
 
-  it("writes the hub's record in a gallery package's shape, its banner object by UUID", async () => {
+  it("writes the hub's record in a gallery package's shape, its banner object the hub collection's Cover item", async () => {
     const db = routes()
-    const result = await new GalleryRecordExporter({ ...context(db, out.dir), bannerItemId: 'chest-uuid' }).export()
+    const result = await new GalleryRecordExporter(context(db, out.dir)).export()
 
     expect(result).toEqual({ file: 'gallery.json', count: 1 })
     expect(out.read('gallery.json')).toMatchObject({
       id: 'hub-uuid',
       backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:45',
       kind: 'gallery',
-      slug: 'galleries',
-      legacy_host: 'https://gallery-partners.museumwnf.org',
       project_id: 'galleries-project-uuid',
       languages: ['en'],
       names: { en: 'MWNF Galleries' },
@@ -56,7 +54,8 @@ describe('GalleryRecordExporter', () => {
     })
     // The banner picture is the website's own file (pass 6, N4).
     const record = out.read('gallery.json') as Record<string, unknown>
-    for (const key of ['image_path', 'banner_image_path', 'homepage_image_path', 'featured', 'live_date']) {
+    // No legacy setting either (pass 8, E2/E4/A4).
+    for (const key of ['image_path', 'banner_image_path', 'homepage_image_path', 'featured', 'live_date', 'slug', 'legacy_host', 'mwnf3_project_id']) {
       expect(record).not.toHaveProperty(key)
     }
     const lookup = db.calls.find(call => /FROM items WHERE id = \?/.test(call.sql))
@@ -65,12 +64,12 @@ describe('GalleryRecordExporter', () => {
   })
 
   it('names no banner object when the configured one is not in the database', async () => {
-    await new GalleryRecordExporter({ ...context(routes([]), out.dir), bannerItemId: 'gone-uuid' }).export()
+    await new GalleryRecordExporter(context(routes([], 'gone-uuid'), out.dir)).export()
     expect(out.read('gallery.json')).toMatchObject({ banner_item_id: null })
   })
 
-  it('names no banner object when none is configured', async () => {
-    const db = routes()
+  it('names no banner object when the hub collection has no Cover item', async () => {
+    const db = routes([{ id: 'chest-uuid' }], null)
     await new GalleryRecordExporter(context(db, out.dir)).export()
     expect(out.read('gallery.json')).toMatchObject({ banner_item_id: null, homepage_item_id: null })
     expect(db.calls.some(call => /FROM items/.test(call.sql))).toBe(false)

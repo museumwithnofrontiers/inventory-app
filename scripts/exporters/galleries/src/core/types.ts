@@ -46,8 +46,6 @@ export interface ExportContext {
   itemUrlOf: (collectionId: string, itemId: string) => string | null
   /** A page's address on a site of the instance files: its origin and the route, hash form. */
   pageUrlOf: (site: string, path: string) => string
-  /** The object the hub's banner shows (gallery.json `banner_item_id`), by UUID; null for none. */
-  bannerItemId: string | null
   /** Project UUID → the slug of its home site (`core/project-homes.ts` `homeSiteByProject`). */
   projectHomes: ReadonlyMap<string, string>
   /** The projects whose sheets carry the Explore-partner notice (hub instance file `notice_project_ids`). */
@@ -64,12 +62,6 @@ export interface ExportContext {
 export interface ExportResult {
   file: string
   count: number
-}
-
-/** The gallery anchor stored on `collections.extra.thg_gallery`. */
-export interface GalleryAnchor {
-  slug?: string
-  host?: string
 }
 
 /** A partner's contact person, as recorded on the museum/institution row. */

@@ -29,8 +29,8 @@ describe('CountryExporter', () => {
     await new CountryExporter(context(db, out.dir)).export()
 
     expect(out.read('countries.json')).toEqual([
-      { id: 'che', code: 'sw', iso_code: 'ch', internal_name: 'Switzerland' },
-      { id: 'pse', code: 'pa', iso_code: 'ps', internal_name: 'Palestine' },
+      { id: 'che', backward_compatibility: 'sw', iso_code: 'ch', internal_name: 'Switzerland' },
+      { id: 'pse', backward_compatibility: 'pa', iso_code: 'ps', internal_name: 'Palestine' },
     ])
   })
 

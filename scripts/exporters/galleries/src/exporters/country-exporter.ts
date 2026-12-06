@@ -91,7 +91,9 @@ export class CountryExporter extends BaseExporter {
 
     const output = countries.map(country => ({
       id: country.id,
-      code: country.backward_compatibility,
+      // The imported key, kept for comparison only: no logic reads it. It used
+      // to ship as `code` for the shared viewer's fallback (pass 8, W1r).
+      backward_compatibility: country.backward_compatibility,
       // ISO 3166-1 alpha-2, derived from the inventory's ISO-3 id: what the
       // shared viewer puts in URLs instead of the legacy code (pass 1, I11).
       iso_code: isoCountryCode(country.id),

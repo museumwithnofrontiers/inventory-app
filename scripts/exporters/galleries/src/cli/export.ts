@@ -53,11 +53,6 @@ const SITE_KEY = 'galleries'
 const PACKAGE_NAME = '@museumwnf/galleries-data'
 const HUB_COLLECTION_ID = '8c8fbadc-b7ac-5ffc-8285-4c1ebb23dd98'
 const PARTNER_PROJECT_ID = 'a0817323-79ca-53fc-95ac-9f65ee2fcbac'
-// Developer configuration too, inventory UUIDs in place of the legacy keys the
-// exporter looked them up by (pass 3, A2):
-//  - The object the hub's banner shows and captions (Document chest, legacy
-//    `mwnf#obj#GALLERIES;sw;Mus01;42`). null: no banner object.
-const HUB_BANNER_ITEM_ID: string | null = 'bf743b8c-3b55-5eca-9558-3f933909bf96'
 
 /**
  * Each site collection's website home page, from the instance files
@@ -214,7 +209,6 @@ program
           siteUrlByCollection: siteUrls(homeSites.bySiteCollection),
           itemUrlOf: itemUrls(homeSites.bySiteCollection),
           pageUrlOf: pageUrls(),
-          bannerItemId: HUB_BANNER_ITEM_ID,
           projectHomes: homeSiteByProject(homeSites),
           noticeProjectIds: loadNoticeProjectIds(SITE_KEY),
           timelineCollections: loadTimelineCollections(SITE_KEY),
