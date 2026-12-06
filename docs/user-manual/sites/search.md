@@ -59,7 +59,7 @@ The item's first picture is shown in the result, not searched: its first picture
 
 ## Filters
 
-A visitor can narrow a search by the item's **Country**, **Partner**, **Dynasty** (the Dynasty records linked to the item, not the dynasty line), its **tags** of any category, and a range of years. The names shown are those of the records in the panel, in the visitor's language when they have one. A tag is offered in the language it was written in.
+A visitor can narrow a search by the item's **Country**, **Partner**, **Dynasty** (the Dynasty records linked to the item, not the dynasty line), its **tags** of any category, and a range of years. The names shown are those of the records in the panel, in the visitor's language when they have one. A tag is offered in the language it was written in; a category with no tag in the visitor's language offers the English ones. The **material** tags are the Thematic galleries vocabulary; the materials line of every record is searched by the **Material / Technique** field.
 
 ## Spellings from the glossary
 
