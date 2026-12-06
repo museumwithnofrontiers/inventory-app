@@ -32,6 +32,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 import type { ImportResult } from '../../core/types.js';
 import { AuthorHelper } from '../../helpers/author-helper.js';
 import { parseExplorePreparedBy } from '../../helpers/explore-prepared-by-parser.js';
@@ -121,12 +122,14 @@ export class TravelsMonumentTranslationImporter extends BaseImporter {
       this.logInfo('Importing travel monument translations...');
 
       // Query all travel monument translations
-      const translations = await this.context.legacyDb.query<LegacyTravelMonumentTranslation>(
+      const translations = (
+        await this.context.legacyDb.query<LegacyTravelMonumentTranslation>(
         `SELECT project_id, country, itinerary_id, location_id, number, lang, trail_id, title,
                 description, how_to_reach, info, contact, prepared_by
         FROM mwnf3_travels.tr_monuments
          ORDER BY project_id, country, trail_id, itinerary_id, location_id, number, lang`
-      );
+        )
+      ).map(withMappedLocationId); // mistyped legacy keys (utils/travels-key-fixes.ts)
 
       this.logInfo(`Found ${translations.length} monument translations to import`);
 

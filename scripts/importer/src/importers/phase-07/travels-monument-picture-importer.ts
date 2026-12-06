@@ -16,6 +16,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 import type {
   ImportResult,
   ItemData,
@@ -85,11 +86,13 @@ export class TravelsMonumentPictureImporter extends BaseImporter {
       );
 
       // Query all monument pictures
-      const pictures = await this.context.legacyDb.query<LegacyMonumentPicture>(
+      const pictures = (
+        await this.context.legacyDb.query<LegacyMonumentPicture>(
         `SELECT country, project_id, lang, itinerary_id, location_id, number, trail_id, image_number, path, thumb, caption, photographer, copyright, lastupdate, type
         FROM mwnf3_travels.tr_monuments_pictures
          ORDER BY project_id, country, trail_id, itinerary_id, location_id, number, type, image_number, lang`
-      );
+        )
+      ).map(withMappedLocationId); // mistyped legacy keys (utils/travels-key-fixes.ts)
 
       if (pictures.length === 0) {
         this.logInfo('No monument pictures found');

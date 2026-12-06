@@ -27,6 +27,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { withMappedLocationNumber } from '../../utils/travels-key-fixes.js';
 import type { ImportResult } from '../../core/types.js';
 
 /**
@@ -92,12 +93,14 @@ export class TravelsLocationTranslationImporter extends BaseImporter {
       this.logInfo('Importing location translations...');
 
       // Query all location translations
-      const translations = await this.context.legacyDb.query<LegacyLocationTranslation>(
+      const translations = (
+        await this.context.legacyDb.query<LegacyLocationTranslation>(
         `SELECT project_id, country, itinerary_id, number, lang, trail_id, title,
                 description, author, about, prepared_by
         FROM mwnf3_travels.tr_locations
          ORDER BY project_id, country, trail_id, itinerary_id, number, lang`
-      );
+        )
+      ).map(withMappedLocationNumber); // mistyped legacy keys (utils/travels-key-fixes.ts)
 
       this.logInfo(`Found ${translations.length} location translations to import`);
 

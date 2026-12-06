@@ -6,6 +6,7 @@ import type { ExportResult } from '../core/types.js'
 import { type LanguageKey, languageKeyer, rekeyLanguages } from '../core/language-keys.js'
 import { TRAIL_TYPE } from '../core/scope.js'
 import { BaseExporter, parseJson } from './base-exporter.js'
+import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface CollectionRow {
   id: string
@@ -20,6 +21,7 @@ interface CollectionRow {
   longitude: string | null
   map_zoom: number | null
   days: number | null
+  cover_item_id: string | null
   extra: unknown
 }
 
@@ -129,7 +131,7 @@ export class CollectionExporter extends BaseExporter {
       await Promise.all([
         this.db.query<CollectionRow>(
           `SELECT id, type, purpose, internal_name, backward_compatibility, parent_id,
-                  display_order, country_id, latitude, longitude, map_zoom, days, extra
+                  display_order, country_id, latitude, longitude, map_zoom, days, cover_item_id, extra
            FROM collections
            WHERE id IN (${colPh})`,
           collectionIds
@@ -231,6 +233,26 @@ export class CollectionExporter extends BaseExporter {
       })
     }
 
+    // The cover item's picture (collections.cover_item_id; pass 8, D5): an
+    // itinerary's main picture, the one legacy's itinerary list shows. Its
+    // first image, when the item ships.
+    const coverIds = [...new Set(collections.map(c => c.cover_item_id).filter((id): id is string => !!id))]
+    const coverRows =
+      coverIds.length === 0
+        ? []
+        : await this.db.query<{ item_id: string; path: string; alt_text: string | null }>(
+            `SELECT ii.item_id, ii.path, ii.alt_text
+             FROM item_images ii
+             JOIN items i ON i.id = ii.item_id
+             WHERE ii.item_id IN (${this.placeholders(coverIds.length)}) AND ${itemShipped('i')}
+             ORDER BY ii.item_id, ii.display_order, ii.path`,
+            coverIds
+          )
+    const coverImage = new Map<string, { url: string; alt_text: string | null }>()
+    for (const row of coverRows) {
+      if (!coverImage.has(row.item_id)) coverImage.set(row.item_id, { url: this.imageUrl(row.path), alt_text: row.alt_text })
+    }
+
     const itemMap = new Map<string, Record<string, unknown>[]>()
     for (const link of itemLinks) {
       if (!itemMap.has(link.collection_id)) itemMap.set(link.collection_id, [])
@@ -286,6 +308,9 @@ export class CollectionExporter extends BaseExporter {
         days: c.days,
         extra: parseJson(c.extra),
         images: imageMap.get(c.id) ?? [],
+        ...(c.cover_item_id && coverImage.has(c.cover_item_id)
+          ? { cover_item_id: c.cover_item_id, cover_image: coverImage.get(c.cover_item_id) }
+          : {}),
         items: itemMap.get(c.id) ?? [],
         ...(c.type === TRAIL_TYPE
           ? {

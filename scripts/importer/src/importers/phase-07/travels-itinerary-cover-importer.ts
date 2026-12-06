@@ -33,6 +33,7 @@ import {
   type MainPictureRow,
   type MonumentPictureRow,
 } from '../../utils/travels-itinerary-cover.js';
+import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 
 export class TravelsItineraryCoverImporter extends BaseImporter {
   getName(): string {
@@ -45,7 +46,9 @@ export class TravelsItineraryCoverImporter extends BaseImporter {
       this.logInfo("Setting each itinerary's cover item from its main picture...");
       const covers = itineraryCovers(
         await this.context.legacyDb.query<MainPictureRow>(MAIN_PICTURES_SQL),
-        await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)
+        (await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)).map(
+          withMappedLocationId
+        )
       );
       this.logInfo(`Found ${covers.size} main pictures that are monument pictures`);
       for (const [itineraryKey, cover] of covers) {
@@ -55,7 +58,10 @@ export class TravelsItineraryCoverImporter extends BaseImporter {
         if (!collectionId || !itemId) {
           const missing = !collectionId ? itineraryKey : pictureKey;
           this.logWarning(`${itineraryKey}: ${missing} not found, no cover`);
-          result.warnings = [...(result.warnings ?? []), `${itineraryKey}: ${missing} not found, no cover`];
+          result.warnings = [
+            ...(result.warnings ?? []),
+            `${itineraryKey}: ${missing} not found, no cover`,
+          ];
           result.skipped++;
           this.showSkipped();
           continue;

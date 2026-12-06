@@ -99,7 +99,10 @@ export function itineraryCovers(
 }
 
 /** True when `main` is the picture its itinerary takes as cover (so it is not copied). */
-export function isItineraryCover(main: MainPictureRow, covers: Map<string, ItineraryCover>): boolean {
+export function isItineraryCover(
+  main: MainPictureRow,
+  covers: Map<string, ItineraryCover>
+): boolean {
   const cover = covers.get(itineraryBackwardCompatibility(main));
   return cover !== undefined && cover.main.path.toLowerCase() === main.path.trim().toLowerCase();
 }

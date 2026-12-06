@@ -30,6 +30,7 @@ import {
   type MainPictureRow,
   type MonumentPictureRow,
 } from '../../utils/travels-itinerary-cover.js';
+import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 import path from 'path';
 
 export { itineraryMainPictures, type MainPictureRow };
@@ -276,7 +277,7 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
     const rows = await this.context.legacyDb.query<MainPictureRow>(MAIN_PICTURES_SQL);
     const covers = itineraryCovers(
       rows,
-      await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)
+      (await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)).map(withMappedLocationId)
     );
 
     for (const main of itineraryMainPictures(rows)) {

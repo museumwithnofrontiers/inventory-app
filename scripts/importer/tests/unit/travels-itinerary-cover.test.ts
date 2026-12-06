@@ -15,7 +15,13 @@ const main = (number: string, lang: string, path: string): MainPictureRow => ({
   lang,
   path,
 });
-const picture = (itinerary: string, location: string, number: string, image: number, path: string): MonumentPictureRow => ({
+const picture = (
+  itinerary: string,
+  location: string,
+  number: string,
+  image: number,
+  path: string
+): MonumentPictureRow => ({
   project_id: 'IAM',
   country: 'it',
   trail_id: 1,
@@ -36,12 +42,17 @@ describe("an itinerary's main picture as its cover", () => {
   ];
 
   it("points at the monument picture whose file the main picture is, in the itinerary's own monuments", () => {
-    const mains = [main('I', 'en', 'trails/iam/it/1/i/1/a/2.jpg'), main('I', 'fr', ' Trails/IAM/it/1/i/1/a/2.jpg ')];
+    const mains = [
+      main('I', 'en', 'trails/iam/it/1/i/1/a/2.jpg'),
+      main('I', 'fr', ' Trails/IAM/it/1/i/1/a/2.jpg '),
+    ];
     const covers = itineraryCovers(mains, pictures);
     expect([...covers.keys()]).toEqual(['mwnf3_travels:itinerary:IAM:it:1:I']);
-    expect(monumentPictureBackwardCompatibility(covers.get('mwnf3_travels:itinerary:IAM:it:1:I')!.picture)).toBe(
-      'mwnf3_travels:monument_picture:IAM:it:1:I:1:a:_:2'
-    );
+    expect(
+      monumentPictureBackwardCompatibility(
+        covers.get('mwnf3_travels:itinerary:IAM:it:1:I')!.picture
+      )
+    ).toBe('mwnf3_travels:monument_picture:IAM:it:1:I:1:a:_:2');
     expect(isItineraryCover(mains[0]!, covers)).toBe(true);
   });
 
