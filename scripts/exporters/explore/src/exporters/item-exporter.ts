@@ -176,7 +176,7 @@ export class ItemExporter extends BaseExporter {
     // monument cross-cataloged under both ISL and EPM projects gets one row
     // per context, by design — contexts are additive, not overlapping
     // duplicates). Used below to know which row is the item's primary
-    // translation vs. a secondary one (see short_description handling).
+    // translation vs. a secondary one.
     const itemProjectIds = [
       ...new Set(
         items.map((i) => i.project_id).filter((p): p is string => !!p),
@@ -449,12 +449,9 @@ export class ItemExporter extends BaseExporter {
     // item_id -> lang_code -> translation fields
     // Group rows by item_id+language first: an item can have more than one
     // context row for the same language (own project context + e.g. EPM).
-    // These are combined, not merged with overwrite — the own-context row
-    // supplies every field, and a second context's row (when present)
-    // contributes only its description, as `short_description` (by
-    // convention: the primary/own context holds the long description, a
-    // secondary context like EPM holds the short one). See Epic 11 in the
-    // islamicart parity backlog / memory `project_context_semantics`.
+    // The own-context row supplies every field. Explore's row, when it is not
+    // the own one, ships apart as `explore`; any other context's row adds
+    // nothing (decision A1: no EPM copies, each text in its own context).
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>();
     for (const t of translations) {
       const code = langCodeMap.get(t.language_id);
@@ -486,7 +483,6 @@ export class ItemExporter extends BaseExporter {
         ownRow.context_id === exploreContextId
           ? undefined
           : rows.find((r) => r.context_id === exploreContextId);
-      const otherRow = rows.find((r) => r !== ownRow && r !== exploreRow);
 
       // Fields without a dedicated column live in item_translations.extra
       // JSON; the importers store an item-type-dependent set there. Spread
@@ -502,12 +498,10 @@ export class ItemExporter extends BaseExporter {
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
         // The own text's `short_description` (legacy description2, restored
-        // as `extra.description2`); a second context's description for data
-        // imported before decision A1 (2026-12-05). To drop after the re-import.
+        // as `extra.description2`; decision A1). No other context's text
+        // stands in for it: the site crops the description where it is empty.
         short_description:
-          (typeof extra?.description2 === "string" ? extra.description2 : null) ??
-          otherRow?.description ??
-          null,
+          typeof extra?.description2 === "string" ? extra.description2 : null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
