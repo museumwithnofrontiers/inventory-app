@@ -1,8 +1,9 @@
 import type { ExportResult } from '../core/types.js'
-import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
+import { creditKey, loadCollectionCredits } from '../../../shared/credits.mjs'
 import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
 import { dropPlacementTexts, placementTexts, placementTextsSelect } from '../../../shared/placement-translations.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
+import { publishedLanguageCodes } from '../../../shared/iso-codes.mjs'
 import { loadMinisiteInstances } from '../minisite/instance.js'
 import { BaseExporter } from './base-exporter.js'
 import { dropProjectRoots } from '../../../shared/project-roots.mjs'
@@ -134,7 +135,7 @@ export class CollectionExporter extends BaseExporter {
     const collectionIds = collections.map(c => c.id)
     const colPh = this.placeholders(collectionIds.length)
     const langCodeMap = await this.buildLangCodeMap()
-    const languageKey = languageKeyer(langCodeMap)
+    const languageKey = languageKeyer(langCodeMap, new Set(publishedLanguageCodes().keys()))
 
     const [allTranslations, images, itemLinks, glossaryLinks] = await Promise.all([
       this.db.query<CollectionTranslationRow>(
@@ -251,13 +252,14 @@ export class CollectionExporter extends BaseExporter {
     }
 
     // collection_id -> lang_code -> fields
-    // The collection credits are Contributors now (M16 I5); each translation's
-    // `extra` gets them back under their keys, as the packages ship them.
+    // The collection credits are Contributors now (M16 I5). The exhibition's
+    // credits ship under their own name; `extra` is the translation's own
+    // (pass 8, N10: no second copy of the credits in it).
     const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
     const translationMap = new Map<string, Record<string, Record<string, unknown>>>()
     for (const t of translations) {
       const textCredits = credits.get(creditKey(t.collection_id, t.language_id, t.context_id))
-      const extra = withCollectionCredits(parseJson(t.extra), textCredits)
+      const extra = parseJson(t.extra)
       const depth = minisite.get(t.collection_id)
       if (depth !== undefined) {
         // A page's title is the mini-site's: the link names the exhibition and the theme.
@@ -282,8 +284,7 @@ export class CollectionExporter extends BaseExporter {
         introduction: t.own_introduction ?? null,
         subtitle: t.own_subtitle ?? null,
         // Pass 6 (I-b2): the exhibition's credits, a Contributor of the
-        // collection, under their own name; the copy in `extra` stays for
-        // the layouts that read it there.
+        // collection, under their own name.
         exhibition_credits: textCredits?.['exhibition_credits'] ?? null,
         ...(extra ? { extra } : {}),
         ...(glossaryIds.has(`${t.collection_id} ${t.language_id}`)
@@ -412,6 +413,7 @@ function captionsFromTexts(
       const text = fields[field]
       if (!text) continue
       const lang = languageKey(languageId)
+      if (lang === '') continue
       if (!caption[lang]) caption[lang] = {}
       caption[lang]![outField] ??= text
     }
@@ -436,6 +438,7 @@ function extractCaptions(
       if (!text) continue
       // Keyed by language as the package writes it (#2394).
       const lang = languageKey(key)
+      if (lang === '') continue
       if (!caption[lang]) caption[lang] = {}
       caption[lang]![outField] ??= text
     }

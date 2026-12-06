@@ -9,7 +9,6 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { mysqlJsonOrder } from '../../../shared/credits.mjs'
 import { itemIdShipped, itemShipped } from '../../../shared/drafts.mjs'
 
 interface PartnerRow {
@@ -387,9 +386,8 @@ function parseJson<T>(raw: unknown): T | null {
 }
 
 /**
- * One contact person, with only the fields it has, in the key order the
- * package has always shipped them in (MySQL's JSON key order); null for a
- * contact with none.
+ * One contact person, with only the fields it has (name, title, email,
+ * phone, fax, in that order); null for a contact with none.
  */
 export function contactPerson(row: Omit<PartnerContactRow, 'partner_id'>): PartnerContactPerson | null {
   const fields: Record<string, string> = {}
@@ -397,7 +395,7 @@ export function contactPerson(row: Omit<PartnerContactRow, 'partner_id'>): Partn
     const value = row[key]
     if (typeof value === 'string') fields[key] = value
   }
-  return Object.keys(fields).length > 0 ? (mysqlJsonOrder(fields) as PartnerContactPerson) : null
+  return Object.keys(fields).length > 0 ? (fields as unknown as PartnerContactPerson) : null
 }
 
 /**

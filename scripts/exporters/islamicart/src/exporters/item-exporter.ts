@@ -5,6 +5,7 @@ import { pictureCredits, pictureCreditsSelect } from '../../../shared/item-colum
 import { compareCatalogue, compareRelated, type RelatedOrderKey } from '../core/order.js'
 import { exportFilename } from '../core/site-rules.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
+import { ownLinkContext } from '../../../shared/link-context.mjs'
 
 // The monument's address: its visit information's (M16 D1), else what the
 // importer left with its visitor contact details (extra.monument_contact.address).
@@ -141,6 +142,8 @@ interface PictureItemRow {
   display_order: number | null
   path: string
   alt_text: string | null
+  /** The picture's `image-type` tag (`plan`), `null` for a photo. */
+  picture_type: string | null
 }
 
 interface PictureTranslationRow {
@@ -317,9 +320,16 @@ export class ItemExporter extends BaseExporter {
     //   - item_images.path     → the file path
     //   - item_translations.description (caption, per language)
     //   - item_translations.extra JSON { photographer, copyright }
+    //   - its `image-type` tag (`plan`): the picture's type, none for a photo
+    // Legacy's sheet listed the photos by number, then the plans by number
+    // (class.item.inc.php: type '' then type 'plan', each ORDER BY image_number),
+    // so the record's main picture, its lowest-numbered photo, comes first.
+    // A plan and a photo may share a number; the type keeps them apart.
     const pictureItems = await this.db.query<PictureItemRow>(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
-              pic.display_order, ii.path, ii.alt_text
+              pic.display_order, ii.path, ii.alt_text,
+              (SELECT MIN(t.internal_name) FROM item_tag pt JOIN tags t ON t.id = pt.tag_id
+                WHERE pt.item_id = pic.id AND t.category = 'image-type') AS picture_type
        FROM items pic
        JOIN item_images ii ON ii.item_id = pic.id
        WHERE pic.type = 'picture'
@@ -328,7 +338,7 @@ export class ItemExporter extends BaseExporter {
                          WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
          AND pic.parent_id IN (${itemPh})
          AND ${itemShipped('pic')}
-       ORDER BY pic.parent_id, pic.display_order`,
+       ORDER BY pic.parent_id, picture_type IS NOT NULL, picture_type, pic.display_order, pic.id`,
       itemIds
     )
 
@@ -348,6 +358,7 @@ export class ItemExporter extends BaseExporter {
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
     const galleryRoots = this.context.site.thematicGalleryRootIds
+    const linkContext = ownLinkContext('iil.context_id', contextIds)
     const [
       dynastyLinks,
       tagLinks,
@@ -427,12 +438,12 @@ export class ItemExporter extends BaseExporter {
       // Outgoing links only (source_id IN items). The legacy data model stores
       // directed links; fetching both directions and reversing doubles the list.
       // Justification texts are joined per link per language.
-      // A link's context is the editorial use it was made for, as for a text:
-      // the site's own links are those in its projects' contexts or in the
-      // default context (where the importer puts legacy's ISL link tables), or
-      // with none. Another family's links (Explore's records of one monument,
-      // a thematic gallery's related items) are not this site's related items;
-      // legacy never showed them.
+      // A link's context is the editorial use it was made for, as for a text
+      // (shared/link-context.mjs): the site's own links are those in its
+      // projects' contexts, in the default context (where the importer puts
+      // legacy's ISL link tables), or with none. Another family's links
+      // (Explore's records of one monument, a thematic gallery's related
+      // items) are not this site's related items; legacy never showed them.
       this.db.query<ItemItemLinkRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical — both the target order within `related_items` and the
@@ -443,11 +454,9 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
-           AND (iil.context_id IS NULL
-                OR iil.context_id IN (${contextPh})
-                OR iil.context_id IN (SELECT id FROM contexts WHERE is_default = 1))
+           AND ${linkContext.sql}
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        [...itemIds, ...contextIds]
+        [...itemIds, ...linkContext.params]
       ),
     ])
 
@@ -633,6 +642,8 @@ export class ItemExporter extends BaseExporter {
       imageMap.get(pic.item_id)!.push({
         url: this.imageUrl(pic.path),
         display_order: pic.display_order,
+        // The picture's type from its Picture type tag (`plan`); null for a photo.
+        picture_type: pic.picture_type,
         // The languages the picture has a row in, empty or not: legacy's sheet
         // lists a picture on a page only where it has one.
         languages: Object.keys(perLang).sort(),
@@ -869,6 +880,7 @@ export class ItemExporter extends BaseExporter {
 interface ImageEntry {
   url: string
   display_order: number | null
+  picture_type: string | null
   languages: string[]
   captions: Record<string, string>
   photographers: Record<string, string>
