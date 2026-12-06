@@ -317,7 +317,7 @@ old fields keep shipping. New and changed fields, by file:
 | `exhibition.json` | `hidden_partner_ids` | Read in the collection's order, each once, checked against `partners` |
 | `manifest.json` | `projects.<id>.tone` | The project's tone (`exh` for an exhibition's, else its home site's: `isl`, `awe`, …; null when the site has no tone); names now from `project_translations` |
 | `items.json` | `sort_key` | The exhibition's default order as a rank from 0: by English country name, English partner name, the item's placement Display order in the exhibition, internal name, id |
-| `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none) |
+| `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none). The six online exhibitions name Explore Islamic Art Collections (`928f5e0d-53e3-5f53-b9c2-5af389c30dd4`), the project the sites listed as `noticeProjects` |
 | `items.json` | `source_url` | The item's page on its project's home site; null when this site is that home or the project has none |
 | `items.json` | `details` | A monument's details, each with its name per language and Display order, as the Gallery package |
 | `items.json` | `artist_names_by_language` | The artist line per language: a Sharing History record's own spelling in each language that has one, else the record's artist entities in every language its text has (dxa-exhibition only; `artist_names` stays, a Sharing History record's in English only) |
