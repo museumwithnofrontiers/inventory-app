@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ExploreItineraryContentImporter } from '../../src/importers/phase-06/explore-itinerary-content-importer.js';
+import { distinctStopRanks, ExploreItineraryContentImporter } from '../../src/importers/phase-06/explore-itinerary-content-importer.js';
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
 import type { IWriteStrategy } from '../../src/core/strategy.js';
@@ -385,5 +385,41 @@ describe('ExploreItineraryContentImporter', () => {
     const sql: string = crossSchemaCall![0] as string;
     expect(sql).toContain('project_id');
     expect(sql).toContain('institution_id');
+  });
+});
+
+describe('distinctStopRanks (Explore pass 8, D8)', () => {
+  const link = (itinerary: number, location: number, monument: number, order: number | null) => ({
+    itineraries_id: itinerary,
+    monumentId: monument,
+    locationId: location,
+    mn_order: order,
+    desc_types: null,
+    explore_mn_desc: null,
+    tr_mn_desc: null,
+    vm_mn_desc: null,
+  });
+
+  it("numbers a location's tied ranks in legacy's order (rank, then monument id)", () => {
+    // Itinerary 38, Guadiana: location 79 lists monuments 53 and 54 at rank 1.
+    const ranks = distinctStopRanks([
+      link(38, 162, 257, 1),
+      link(38, 79, 54, 1),
+      link(38, 79, 53, 1),
+      link(38, 162, 258, 2),
+    ]);
+    expect(ranks.get('38:53')).toBe(1);
+    expect(ranks.get('38:54')).toBe(2);
+    expect(ranks.get('38:257')).toBe(1);
+    expect(ranks.get('38:258')).toBe(2);
+  });
+
+  it('keeps the ranks as written where a location has no tie, ranks repeating across locations', () => {
+    const ranks = distinctStopRanks([link(1, 10, 5, 3), link(1, 10, 6, 7), link(1, 11, 8, 3)]);
+    expect([...ranks]).toEqual([
+      ['1:5', 3],
+      ['1:6', 7],
+      ['1:8', 3],
+    ]);
   });
 });
