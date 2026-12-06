@@ -394,8 +394,6 @@ One workflow per dataset viewer. Each builds its Vite viewer against the **lates
 | `baroqueart` | `deploy-viewer-baroqueart-ovh.yml` | `scripts/viewers/baroqueart/**` | `/baroqueart/` | `/opt/baroqueart/` | https://inventory.metanull.eu/baroqueart/ |
 | `islamicart` | `deploy-viewer-islamicart-ovh.yml` | `scripts/viewers/islamicart/**` | `/islamicart/` | `/opt/islamicart/` | https://inventory.metanull.eu/islamicart/ |
 | `sharinghistory` | `deploy-viewer-sharinghistory-ovh.yml` | `scripts/viewers/sharinghistory/**` | `/sharinghistory/` | `/opt/sharinghistory/` | https://inventory.metanull.eu/sharinghistory/ |
-| `amulets` | `deploy-viewer-amulets-ovh.yml` | `scripts/viewers/amulets/**` | `/amulets/` | `/opt/amulets/` | https://inventory.metanull.eu/amulets/ |
-| `carpets` | `deploy-viewer-carpets-ovh.yml` | `scripts/viewers/carpets/**` | `/carpets/` | `/opt/carpets/` | https://inventory.metanull.eu/carpets/ |
 
 **Workflow properties** (identical apart from the dataset name)
 

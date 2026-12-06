@@ -283,3 +283,31 @@ describe('ManifestExporter', () => {
     expect(manifest.projects).toEqual({})
   })
 })
+
+// Pass 10 (V5x): every file is written with its legacy MWNF addresses on the
+// new sites (shared/new-site-links.mjs), the manifest's project addresses too.
+describe('writeJson and the new-site links', () => {
+  it('writes each file through the context rewrite', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const dir = mkdtempSync(join(tmpdir(), 'dxa-gallery-links-'))
+    try {
+      const context = contextWith({ languages: [], translations: [], labels: [] })
+      context.outputDir = dir
+      context.newSiteLinks = value => JSON.parse(JSON.stringify(value).replaceAll('https://old.test/', 'https://new.test/#/'))
+      const exporter = new ManifestExporter(context) as unknown as { writeJson: (f: string, d: unknown) => Promise<void> }
+      await exporter.writeJson('manifest.json', { projects: { p: { site_url: 'https://old.test/x' } } })
+      expect(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))).toEqual({
+        projects: { p: { site_url: 'https://new.test/#/x' } },
+      })
+      // A Date reaches the rewrite as its ISO string, not as an empty object.
+      const { withNewSiteLinks } = await import('../../../shared/new-site-links.mjs')
+      context.newSiteLinks = value => withNewSiteLinks(value, [], () => null)
+      await exporter.writeJson('timeline_events.json', [{ date_from: new Date('1893-01-01T00:00:00.000Z') }])
+      expect(JSON.parse(readFileSync(join(dir, 'timeline_events.json'), 'utf-8'))).toEqual([{ date_from: '1893-01-01T00:00:00.000Z' }])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

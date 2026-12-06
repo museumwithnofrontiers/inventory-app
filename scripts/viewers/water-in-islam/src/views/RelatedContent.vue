@@ -75,7 +75,7 @@ const groups = computed(() => {
       <div class="related-content-category" v-for="group in groups" :key="group.id">
         <div class="related-content-category-header">{{ group.name }}</div>
 
-        <div class="related-content" v-for="entry in group.entries" :key="entry.legacy_id">
+        <div class="related-content" v-for="(entry, index) in group.entries" :key="entry.id ?? index">
           <!-- kind: "text" — the entry IS the bibliography. No link, no title,
                no author; the importer converts the legacy HTML to markdown on
                the way in, so this goes through md() rather than v-html raw. -->

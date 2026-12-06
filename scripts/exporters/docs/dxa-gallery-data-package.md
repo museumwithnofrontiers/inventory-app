@@ -529,6 +529,15 @@ read by viewer-layout's `galleryConfig({ legacyPaths })` ≥ 3.89.0), as the
 Inventory Principles ask. The records still ship `backward_compatibility` for
 comparison; no site logic reads it.
 
+Links to the old MWNF sites ship already on the new sites (pass 10, V5x):
+every legacy address of a site that has a new one, in any file (the
+manifest's project `site_url`, `related_database_url` and
+`artistic_introduction_url`, the partners' `additional_urls`, links inside
+texts), is written as that site's new address, `<origin>/#<route>`, through
+`shared/new-site-links.mjs` and viewer-core's `legacy-addresses` table, as the
+Explore package does. Any other link ships as it is. The viewer's runtime
+rewrite of these links can then go.
+
 ## countries.json / dynasties.json
 
 Scoped to what the gallery references — but that is **three** sets, not two

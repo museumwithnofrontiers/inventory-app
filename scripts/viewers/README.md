@@ -18,23 +18,22 @@ runtime.
 | [`islamicart/`](islamicart/README.md) | `@museumwnf/islamicart-data` | https://inventory.metanull.eu/islamicart/ | `.github/workflows/deploy-viewer-islamicart-ovh.yml` |
 | [`baroqueart/`](baroqueart/README.md) | `@museumwnf/baroqueart-data` | https://inventory.metanull.eu/baroqueart/ | `.github/workflows/deploy-viewer-baroqueart-ovh.yml` |
 | [`sharinghistory/`](sharinghistory/README.md) | `@museumwnf/sharinghistory-data` | https://inventory.metanull.eu/sharinghistory/ | `.github/workflows/deploy-viewer-sharinghistory-ovh.yml` |
-| [`amulets/`](amulets/README.md) | `@museumwnf/amulets-data` | https://inventory.metanull.eu/amulets/ | `.github/workflows/deploy-viewer-amulets-ovh.yml` |
-| [`carpets/`](carpets/README.md) | `@museumwnf/carpets-data` | https://inventory.metanull.eu/carpets/ | `.github/workflows/deploy-viewer-carpets-ovh.yml` |
 | [`the-use-of-colours-in-art/`](the-use-of-colours-in-art/README.md) | `@museumwnf/the-use-of-colours-in-art-data` | https://inventory.metanull.eu/the-use-of-colours-in-art/ | `.github/workflows/deploy-viewer-the-use-of-colours-in-art-ovh.yml` |
 | [`water-in-islam/`](water-in-islam/README.md) | `@museumwnf/water-in-islam-data` | https://inventory.metanull.eu/water-in-islam/ | `.github/workflows/deploy-viewer-water-in-islam-ovh.yml` |
 
 The first three viewers are **verification tools** for their packages. The
-other four are DXA rebuilds
+other two are DXA rebuilds
 ([epic #1539](https://github.com/museumwithnofrontiers/inventory-app/issues/1539)):
 faithful reproductions of public legacy websites
-(<https://amulets.museumwnf.org>, <https://carpets.museumwnf.org>,
-<https://exhibitions.museumwnf.org/the_use_of_colours_in_art/en>,
+(<https://exhibitions.museumwnf.org/the_use_of_colours_in_art/en>,
 <https://exhibitions.museumwnf.org/water_in_islam/en>), reproducing
 their routes, page structure, facet behaviour and palette rather than
 reinterpreting them. Their UI strings come from
 [`../site-i18n`](../site-i18n/README.md), never from the data package.
+The `amulets` and `carpets` gallery viewers were retired in pass 10: the
+thematic galleries run on the shared viewers, from their own repositories.
 
-`amulets` and `carpets` are **galleries**; `the-use-of-colours-in-art` and
+`the-use-of-colours-in-art` and
 `water-in-islam` are **exhibitions**, which is a gallery plus a curated theme
 layer — the themes tour, its theme galleries, the related-content reading list
 and separate institution pages. See their READMEs for what that adds, and
@@ -67,13 +66,6 @@ ported between forks explicitly.
   exhibition's children, pages a theme's children. The
   `backward_compatibility` keys in the data are informational only — no
   viewer parses them.
-- **The gallery viewers are the exception on that last point.** DXA gallery
-  sites keep the legacy dbUid *in the public URL*
-  (`/database-item/mwnf3/objects/DCA/uk/Mus31/19/en`), so `amulets` and
-  `carpets` do read `backward_compatibility` — it is the item's public
-  identity there, not an implementation detail. They also anchor their site
-  metadata on `gallery.json` rather than a `purpose` marker, since a gallery
-  package has no `collections.json`.
 
 ## Development
 

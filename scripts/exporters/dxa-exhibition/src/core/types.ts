@@ -75,6 +75,11 @@ export interface ExportContext {
   timelineCollectionIds?: readonly string[]
   /** The instance's `homepage_item_id`: the home page banner's item when it is not the cover item. */
   homepageItemId?: string
+  /**
+   * Puts every legacy MWNF address a file holds on the new sites (pass 10,
+   * V5x; `shared/new-site-links.mjs`, as Explore). None: files are written as read.
+   */
+  newSiteLinks?: (value: unknown) => unknown
 }
 
 export interface ExportResult {

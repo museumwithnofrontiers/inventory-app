@@ -208,7 +208,7 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({ partners: [partnerRow('partner-a', 1)] })
     await new PartnerExporter(context(db, 'project-colour-uuid')).export()
 
-    const levelQuery = queries.find(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id'))
+    const levelQuery = queries.find(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id') && !q.sql.includes('LEFT JOIN items'))
     expect(levelQuery?.sql).toContain('proj.id = ?')
     expect(levelQuery?.sql).not.toContain('proj.id IN')
   })
@@ -217,7 +217,7 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({ partners: [partnerRow('partner-a', 1)] })
     await new PartnerExporter(context(db, null)).export()
 
-    expect(queries.some(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id'))).toBe(false)
+    expect(queries.some(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id') && !q.sql.includes('LEFT JOIN items'))).toBe(false)
     expect(queries.some(q => q.sql.includes('cp.parent_partner_id'))).toBe(false)
   })
 

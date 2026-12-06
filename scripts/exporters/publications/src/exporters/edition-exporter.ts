@@ -135,6 +135,7 @@ export class EditionExporter extends BaseExporter {
         ids
       ),
     ])
+    const shopLinks = await this.shopLinks(editions.map(e => e.id))
 
     const order = new Map(ids.map((id, index) => [id, index]))
     editions.sort(
@@ -170,6 +171,7 @@ export class EditionExporter extends BaseExporter {
           .map(d => toDocument(d, langCodeMap, path => this.documentUrl(path))),
         texts: editionTexts(texts, e.id, e.language_id),
         counts_as_written: countsAsWritten(parseJson(e.extra)),
+        shop_links: shopLinks.get(e.id) ?? [],
       }
     })
 
@@ -177,4 +179,43 @@ export class EditionExporter extends BaseExporter {
     this.logger.success(`editions.json (${output.length} editions)`)
     return { file: 'editions.json', count: output.length }
   }
+
+  /**
+   * Each version's "Get It From" links (pass 10, S1, replacing D-P8): its
+   * `shop` links, `{ title, url, order }` in their Display order. No
+   * availability ships.
+   */
+  private async shopLinks(editionIds: string[]): Promise<Map<string, ShopLink[]>> {
+    const byEdition = new Map<string, ShopLink[]>()
+    if (editionIds.length === 0) return byEdition
+    const rows = await this.db.query<ShopLinkRow>(
+      `SELECT linkable_id, title, url, display_order
+       FROM links
+       WHERE linkable_type = 'publication_edition' AND type = 'shop'
+         AND linkable_id IN (${this.placeholders(editionIds.length)})
+       ORDER BY linkable_id, display_order, title, url`,
+      editionIds
+    )
+    for (const row of rows) {
+      byEdition.set(row.linkable_id, [
+        ...(byEdition.get(row.linkable_id) ?? []),
+        { title: row.title, url: row.url, order: row.display_order },
+      ])
+    }
+    return byEdition
+  }
+}
+
+interface ShopLinkRow {
+  linkable_id: string
+  title: string | null
+  url: string
+  display_order: number
+}
+
+/** A version's "Get It From" link (pass 10, S1). */
+export interface ShopLink {
+  title: string | null
+  url: string
+  order: number
 }

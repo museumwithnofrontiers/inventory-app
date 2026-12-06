@@ -7,7 +7,7 @@ website while reading a **static data package** instead of calling an API.
 This is the first DXA **exhibition** viewer
 ([epic #1539](https://github.com/museumwithnofrontiers/inventory-app/issues/1539),
 [story #1547](https://github.com/museumwithnofrontiers/inventory-app/issues/1547)), forked
-from [`../carpets`](../carpets/README.md). Its data comes from the matching
+from the carpets viewer (retired in pass 10). Its data comes from the matching
 exporter,
 [`../../exporters/dxa-exhibition`](../../exporters/dxa-exhibition/README.md) (site note: [`../../exporters/instances/the-use-of-colours-in-art.md`](../../exporters/instances/the-use-of-colours-in-art.md));
 its UI strings come from [`../../site-i18n`](../../site-i18n/README.md); the

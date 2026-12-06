@@ -133,7 +133,6 @@ pictures inline:
       "theme_id": "<uuid|null>",          // pass 6: the theme of THIS exhibition placing the target —
                                           // the theme showing the source first, then one placing the
                                           // source too, then tree order; null when none places it
-      "theme_backward_compatibility": "…", // that theme's legacy key, passthrough (absent when theme_id is null)
       "descriptions": { "en": "…" }        // directional text, per language
     }]
   }]
@@ -263,7 +262,6 @@ file there still comes from the collection's `extra.further_readings`.
 ```jsonc
 [{
   "id": "<link uuid>",                   // pass 6
-  "legacy_id": "6",                      // passthrough only; nothing is paired on it
   "language": "en",                      // pass 6; null = for every language (texts keyed "und")
   "category_id": 3,                      // the site names it (site-i18n)
   "kind": "link",                        // link | document | text — by the url: absolute = link, a path = document
@@ -341,7 +339,7 @@ old fields keep shipping. New and changed fields, by file:
 | `items.json` | `details` | A monument's details, each with its name per language and Display order, as the Gallery package |
 | `items.json` | `artist_names_by_language` | The artist line per language: a Sharing History record's own spelling in each language that has one, else the record's artist entities in every language its text has (dxa-exhibition only; `artist_names` stays, a Sharing History record's in English only) |
 | `items.json` | `gallery_references[].site`, `.url`, `.item_url` | The gallery's site slug, home address and the item's address there; `name` is the gallery's title, never its internal name. Every placement on display counts (as dxa-gallery's inventory-app#2908): no placement is left out by an `extra.membership` key |
-| `items.json` | `exhibition_references[].order` | The Gallery package's field: 1-based order. `legacy_order` still ships, empty (`[]`) on an online exhibition's reference: its theme item id was read off the placement text's legacy key, which pass 6 no longer selects; the viewers rank by `order` |
+| `items.json` | `exhibition_references[].order` | The Gallery package's field: 1-based order; the viewers rank by it. `legacy_order` no longer ships (pass 10 E7) |
 | `items.json` | `related_items[].url` | The related item's page on its home site, null when none; related items by English name, then id |
 | `items.json` | `images[].photographer`, `.copyright` | The flat values are the English ones only (the per-language maps are unchanged) |
 | `themes.json` | `pictures[].related[].theme_id` | See themes.json above; related pictures are the links in the exhibition's own context, by the target's English name, then id |
@@ -387,6 +385,25 @@ The items pass 6 left for the re-import, done: no logic reads a legacy key.
 | `items.json` | `tag_ids` | The tags of the five facet categories, by category |
 | `tags.json` | `legacy_tag_id` | **Removed.** The tags are chosen by category (artist, dynasty, material, subject, type), not by a `thg:tags:` key. A facet value is the tag id; an old link's legacy facet value is the site's to map, in its own `legacyPaths.tags` (viewer-core 2.33.0 or later), as the galleries' (N6) |
 | `timelines.json` | — | The worldwide timelines are the instance's `timeline_collection_ids` (X7), no key pattern |
+
+### Pass 10 (E7): dead legacy fields removed
+
+| File | Field | Change |
+|---|---|---|
+| `items.json` | `exhibition_references[].legacy_order` | **Removed** (read off legacy keys; the viewers rank by `order`, as in the Gallery package since pass 8) |
+| `related_content.json` | `legacy_id` | **Removed**, on links and further-reading blocks (no viewer keys or pairs on it) |
+| `themes.json` | `pictures[].related[].theme_backward_compatibility` | **Removed** (`theme_id` names the theme) |
+| `countries.json` | `code` | **Kept**: the exhibition viewer still reads it to name a related-content entry's `entity_country` (`uk`, `ma`) and the timeline gallery's country filter |
+
+`backward_compatibility` itself still ships where it did.
+
+### Pass 10 (V5x): links on the new sites
+
+Every legacy MWNF address of a site that has a new one, in any file (the
+manifest's project addresses, the partners' `additional_urls`, links inside
+texts), ships as that site's new address, `<origin>/#<route>`, through
+`shared/new-site-links.mjs` and viewer-core's `legacy-addresses` table, as the
+Gallery and Explore packages do. Any other link ships as it is.
 
 ## Sizing expectation
 

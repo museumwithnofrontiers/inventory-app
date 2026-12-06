@@ -44,6 +44,16 @@ generic exporter would have had to guess:
 > **2026-11-16:** legacy now hides six museums and, since MWNF-655, two
 > monument institutions (es/Mon01, pa/Mon81) here; the figures below are the
 > 2026-08-29 measurement.
+>
+> **2026-12-06 (pass 10, P2):** `hidden_partner_ids` also names four
+> ministries of the Water project that hold no item (tn/Mus81, sy/Mus81,
+> jo/Mus84, pa/Mus81), which legacy doesn't list (116 partners, the package
+> 120 before). Legacy's museum query has two filters only: its hidden table and
+> MWNF-371. MWNF-371 can't be the cause: it would drop every museum of the
+> Water project, and 47 museums holding only Water records are listed. So it is
+> the site's hidden list (site configuration), as for the two ministries
+> es/Mon01 and pa/Mon81; the snapshot in `extra.thg_gallery.hidden_partners`
+> predates it.
 
 `extra.thg_gallery.hidden_partners` holds eleven entries for this exhibition and
 none for Colours, so `exhibition.json.hidden_partner_ids` ships non-empty for

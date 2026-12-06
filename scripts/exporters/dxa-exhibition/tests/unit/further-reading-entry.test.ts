@@ -25,7 +25,6 @@ describe('furtherReadingEntry', () => {
     )
 
     expect(entry).toEqual({
-      legacy_id: '35',
       category_id: 1,
       display_order: 1,
       kind: 'text',
@@ -33,14 +32,12 @@ describe('furtherReadingEntry', () => {
     })
   })
 
-  it('stringifies legacy_id so it groups with the media-backed entries', () => {
-    // relatedContentLegacyId() parses its ids out of a backward_compatibility
-    // key and so yields strings; a number here would sort and compare apart.
+  it('ships no legacy id (pass 10 E7)', () => {
     const entry = furtherReadingEntry(
       { legacy_id: 31, category_id: 1, display_order: 2, texts: { eng: 'x' } },
       langCodeMap
     )
-    expect(entry?.legacy_id).toBe('31')
+    expect(entry).not.toHaveProperty('legacy_id')
   })
 
   it('drops an entry whose languages are all unknown', () => {

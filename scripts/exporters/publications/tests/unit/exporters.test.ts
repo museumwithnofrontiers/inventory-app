@@ -126,7 +126,7 @@ describe('the Publications exporters', () => {
     })
   })
 
-  it('writes the editions without their shop links', async () => {
+  it('writes the editions with their shop links, never from extra (pass 10, S1)', async () => {
     const db = fakeDb([
       languages,
       [
@@ -162,6 +162,13 @@ describe('the Publications exporters', () => {
         'FROM publication_documents',
         [{ id: 'd1', publication_id: 'p1', publication_edition_id: 'e1', language_id: 'eng', kind: 'credits', path: DOC }],
       ],
+      [
+        'FROM links',
+        [
+          { linkable_id: 'e1', title: 'Amazon', url: 'https://amazon.test/b', display_order: 1 },
+          { linkable_id: 'e1', title: 'Casa del Libro', url: 'https://casa.test/b', display_order: 2 },
+        ],
+      ],
     ])
     await new EditionExporter(contextWith(db, outputDir, scopeWith({ publicationIds: ['p1'] }))).export()
     const [e] = read('editions.json')
@@ -179,7 +186,11 @@ describe('the Publications exporters', () => {
       image_count: 100,
       counts_as_written: { count_images: '100 + a DVD' },
     })
-    expect(JSON.stringify(e)).not.toContain('shop')
+    expect(e['shop_links']).toEqual([
+      { title: 'Amazon', url: 'https://amazon.test/b', order: 1 },
+      { title: 'Casa del Libro', url: 'https://casa.test/b', order: 2 },
+    ])
+    expect(JSON.stringify(e)).not.toContain('shop.test')
   })
 
   it('writes the trails with their Travels page and entries', async () => {
