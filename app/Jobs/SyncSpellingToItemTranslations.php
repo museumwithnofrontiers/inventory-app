@@ -87,6 +87,7 @@ class SyncSpellingToItemTranslations implements ShouldBeUnique, ShouldQueue
             $translation->name,
             $translation->alternate_name,
             $translation->description,
+            $translation->short_description,
             $translation->type,
             $translation->holder,
             $translation->owner,

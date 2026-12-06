@@ -130,7 +130,6 @@ export interface DisplayOutput {
   }
 }
 
-const ROMAN = /^[IVXLC]+$/
 
 /**
  * `name` in `lang`, else ''. No other language's text stands in (pass 6, N5):
@@ -161,11 +160,10 @@ export function sortedUnique(names: string[], lang: string): string[] {
 }
 
 /**
- * An itinerary's number: its place among its trail's itineraries when each of
- * them has a display order. Until the imported itineraries have theirs
- * (inventory-app pass 1, I12), the number legacy printed, the last segment of
- * its imported key — read here so the website never parses a key; null for an
- * itinerary with neither.
+ * An itinerary's number: its place among its trail's itineraries, in display
+ * order, as a Roman numeral. Null when one of them has no display order: no
+ * legacy key is read for it (pass 6, D3; every imported itinerary has its
+ * display order, which gives legacy's number).
  */
 export function itineraryNumber(itinerary: Collection, siblings: Collection[]): string | null {
   if (siblings.length > 0 && siblings.every(s => typeof s.display_order === 'number')) {
@@ -174,11 +172,7 @@ export function itineraryNumber(itinerary: Collection, siblings: Collection[]): 
     )
     return toRoman(ordered.findIndex(s => s.id === itinerary.id) + 1)
   }
-  const segment =
-    String(itinerary.backward_compatibility ?? '')
-      .split(':')
-      .pop() ?? ''
-  return ROMAN.test(segment) ? segment : null
+  return null
 }
 
 export function toRoman(n: number): string {

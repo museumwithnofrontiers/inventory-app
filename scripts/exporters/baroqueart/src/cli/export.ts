@@ -190,7 +190,6 @@ program
           rootCollectionId,
           siteName: site.name,
           siteLanguages: site.languages,
-          shortDescriptionContextId: site.shortDescriptionContextId,
           baseUrl: options.baseUrl,
           logger,
         }

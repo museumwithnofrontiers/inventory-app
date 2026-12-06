@@ -52,9 +52,9 @@ describe('loadTimelineCollections (pass 6, M5)', () => {
   const SH = '800eafca-271f-5e32-b26c-35205b5d53db'
   const DIA = '0a3c2e9b-1111-5222-8333-944455556666'
 
-  it('is null while the instance file names no timeline collections', () => {
+  it('is empty when the instance file names no timeline collections', () => {
     write({ slug: 'galleries' })
-    expect(loadTimelineCollections('galleries', dir)).toBeNull()
+    expect(loadTimelineCollections('galleries', dir)).toEqual([])
   })
 
   it('reads the named collections and their source, sorted by UUID', () => {

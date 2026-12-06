@@ -117,22 +117,24 @@ specification doc. It is prose for humans, read by nothing at export time.
   contexts holding any (never two contexts mixed). The Table Is Set and Arts
   in Dialogue name the Travels context: legacy read a placed travel
   monument's text from Travels. Absent, `[]`.
+- `timeline_collections` — `galleries.json` only (the galleries hub): the
+  collections whose timelines the hub ships, each with the `source` its
+  timelines carry in the package (`mwnf3` or `sharing_history`): Discover
+  Islamic Art's root collection (its 18 country chronologies, attached by the
+  pass-6 re-import) and Sharing History exhibition 2 (19). No legacy key is
+  read. Absent, the hub ships no timeline.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
   `islamicart` exporter reads in place of legacy keys (see
   [`../islamicart/README.md`](../islamicart/README.md)). The other readers of
   a standalone file ignore them.
-- `languages`, `short_description_context_id` — `baroqueart.json` and its
-  mini-site files: `languages` (every Baroque file, required) lists the
+- `languages` — `baroqueart.json` and its
+  mini-site files (every Baroque file, required): it lists the
   languages the site offers its interface in, as ISO 639-3 ids, from legacy's
   own list (`Extras::getglobalLanguages` and each exhibition's `$LNGLIST`:
-  English, plus Italian on Reformation). `short_description_context_id`
-  (`baroqueart.json` only, optional) names the context whose item texts give
-  a record its short description where its own text has none, until the
-  re-import moves every `description2` to the own text's
-  `short_description`. The `baroqueart` exporter reads both in place of a
-  legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
+  English, plus Italian on Reformation). The `baroqueart` exporter reads it
+  in place of a legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
 - `item_scope` — `kind: "standalone"` only, optional, never with
   `project_ids`: the items of a site that is a collection tree (Explore,
   Travels), for the shared rule below. `root_purpose` is the purpose of the

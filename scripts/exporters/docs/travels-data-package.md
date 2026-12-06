@@ -81,7 +81,7 @@ Explore's collection shape. An exhibition trail also carries:
 | `publications` | the publications that accompany it, `{ id, backward_compatibility, titles, site, path, url }`: the publication's page on the Publications site |
 
 Every collection also carries `days` (the column) and `child_ids` (its
-children in tree order). Each of its `items` is `{ id, display_order, extra, texts }`:
+children in tree order). Its `items` are in display order (then by id; from 1.0.12 no legacy key orders them). Each is `{ id, display_order, extra, texts }`:
 `extra` the placement's own (from 1.0.11 no legacy key is put back into it), `texts` the
 placement's texts per language under the model's names, where it has some. The display stage adds:
 
@@ -91,7 +91,7 @@ placement's texts per language under the model's names, where it has some. The d
 | a trail | `listed`, `in_menu` | whether the lists show it (its theme isn't one of the instance file's hidden projects), and the menu (its country isn't hidden there either) |
 | a trail | `cover_url` | its first picture's address, or null |
 | a trail | `languages`, `book_languages` | `{ code, label }` of the site languages it has texts in, and of its book's titles, sorted by label |
-| an itinerary | `number` | its number, I, II…: its place by display order once every itinerary of its trail has one, until then the number of its imported record |
+| an itinerary | `number` | its number, I, II…: its place among its trail's itineraries by display order; null when one of them has none (from 1.0.12 no legacy key is read for it) |
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
 | an itinerary | `gallery`, `cover_url` | its pictures `{ url, captions, alt_text }` in the order legacy listed them (location after location: its own, then each monument's and its details'; the itinerary's own last), `captions` only in the languages the picture has one in (from 1.0.11 no other language's caption stands in), `alt_text` the image's language-less text where it has one; the first one's address |
 
