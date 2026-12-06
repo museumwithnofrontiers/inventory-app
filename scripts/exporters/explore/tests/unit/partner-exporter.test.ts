@@ -153,12 +153,12 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.item_count).toBe(0)
   })
 
-  it('reads featured from the portal_display extra flag, case-insensitively', async () => {
+  it('reads featured from the partner own column, never a legacy flag (pass 8)', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
+      partners: [{ ...partnerRow('partner-a', 'A'), featured: 1 }, { ...partnerRow('partner-b', 'B'), featured: 0 }],
       translations: [
-        translationRow('partner-a', { portal_display: 'Y' }),
-        translationRow('partner-b', { portal_display: 'n' }),
+        translationRow('partner-a', { portal_display: 'n' }),
+        translationRow('partner-b', { portal_display: 'y' }),
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -178,15 +178,14 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.featured).toBe(false)
   })
 
-  it('still carries contact persons and extra URLs from the same extra object as portal_display', async () => {
+  it('carries the contacts from partner_contacts and the extra URLs from extra', async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A')],
+      partners: [{ ...partnerRow('partner-a', 'A'), featured: 1 }],
       translations: [
-        translationRow('partner-a', {
-          portal_display: 'y',
-          contact_person_1: { name: 'Jane Curator' },
-          urls: [{ url: 'https://example.test/more' }],
-        }),
+        {
+          ...translationRow('partner-a', { urls: [{ url: 'https://example.test/more' }] }),
+          partner_columns_contacts: [{ order: 1, name: 'Jane Curator', title: null, email: null, phone: null, fax: null }],
+        },
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -241,11 +240,11 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A')],
       translations: [
-        translationRow('partner-a', {
-          ex_name: 'Raqqada Museum',
-          how_to_reach: 'Bus from Kairouan',
-          opening_hours: '',
-        }),
+        {
+          ...translationRow('partner-a', { ex_name: 'Not read' }),
+          also_known_as: 'Raqqada Museum',
+          visit_information_texts: { how_to_reach: 'Bus from Kairouan', opening_hours: '' },
+        },
       ],
     })
     await new PartnerExporter(context(db)).export()
@@ -260,17 +259,20 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(en['partner-a']).not.toHaveProperty('opening_hours')
   })
 
-  it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
+  it('lists the contact persons in display order, leaving out the empty ones', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
       translations: [
         {
           ...translationRow('partner-a'),
-          extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } },
+          partner_columns_contacts: [
+            { order: 2, name: 'Second' },
+            { order: 1, name: 'First' },
+          ],
         },
         {
           ...translationRow('partner-b'),
-          extra: { contact_person_2: { name: 'Only the second' } },
+          partner_columns_contacts: [{ order: 1, name: '' }, { order: 2, name: 'Only the second' }],
         },
       ],
     })

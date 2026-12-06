@@ -1,10 +1,25 @@
 import type { ExportResult } from "../core/types.js";
 import { languageKeyer, rekeyIfMap } from "../core/language-keys.js";
 import { BaseExporter } from "./base-exporter.js";
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs';
+import {
+  dropItemColumnFields,
+  itemColumnFields,
+  itemColumnFieldsSelect,
+  pictureCredits,
+  pictureCreditsSelect,
+} from '../../../shared/item-columns.mjs';
+import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs';
 import { itemIdShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs';
 import { resolveItemSites } from '../../../shared/sites.mjs';
 import { recordSource } from "../core/sources.js";
+
+/** The credit columns, shipped as `author`, `copy_editor`, `translator`, `translation_copy_editor`. */
+const CREDIT_COLUMNS = new Set([
+  "author_credit",
+  "copy_editor_credit",
+  "translator_credit",
+  "translation_copy_editor_credit",
+]);
 
 /** The item texts' `extra` keys whose value is keyed by language. */
 const LANGUAGE_KEYED_EXTRA = new Set([
@@ -84,7 +99,9 @@ interface PictureTranslationRow {
   picture_id: string;
   language_id: string;
   caption: string | null; // description field on picture item translations
-  extra: unknown; // JSON: { photographer, copyright }
+  extra: unknown;
+  photographer?: string | null; // pictureCredits: the image's, or the text's own
+  copyright?: string | null;
 }
 
 interface ItemDynastyRow {
@@ -207,7 +224,7 @@ export class ItemExporter extends BaseExporter {
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
-    const translations = restoreItemColumns(await this.db.query<ItemTranslationRow>(
+    const translations = await this.db.query<ItemTranslationRow>(
       // Row order is unspecified; sorted so two exports of one database are
       // byte-identical (also fixes which row `rows[0]` picks below when an
       // item's own context is not among its translation rows).
@@ -216,7 +233,8 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              it.provenance, it.obtention, it.bibliography, it.extra,
+              ${itemColumnFieldsSelect('it')}, ${visitInformationSelect('it', 'item_id')},
               it.id AS translation_id,
               it.author_credit AS own_author_credit,
               it.copy_editor_credit AS own_copy_editor_credit,
@@ -228,7 +246,16 @@ export class ItemExporter extends BaseExporter {
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
       [...itemIds, ...contextIds],
-    ));
+    );
+    // Each text's own columns and visit information, under the model's names
+    // (pass 8, A13): no legacy key is selected or put back.
+    const columnFields = new Map<ItemTranslationRow, Record<string, string>>();
+    for (const t of translations) {
+      const row = t as unknown as Record<string, unknown>;
+      columnFields.set(t, { ...itemColumnFields(row), ...visitInformationFields(row) });
+      Reflect.deleteProperty(row, VISIT_INFORMATION_COLUMN);
+    }
+    dropItemColumnFields(translations);
 
     // The linked Authors' CVs, per text, in the text's language: a name and
     // its curriculum, in credit order, each author once (first context).
@@ -326,15 +353,15 @@ export class ItemExporter extends BaseExporter {
     let pictureTranslations: PictureTranslationRow[] = [];
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map((p) => p.picture_id))];
-      pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
+      pictureTranslations = (await this.db.query<PictureTranslationRow>(
         // Row order is unspecified; sorted so the `captions` key order below is
         // byte-identical across two exports of one database.
-        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+        `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,
         pictureIds,
-      ));
+      )).map((row) => ({ ...row, ...pictureCredits(row as unknown as Record<string, unknown>) }));
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
@@ -497,11 +524,9 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
-        // The own text's `short_description` (legacy description2, restored
-        // as `extra.description2`; decision A1). No other context's text
-        // stands in for it: the site crops the description where it is empty.
-        short_description:
-          typeof extra?.description2 === "string" ? extra.description2 : null,
+        // The own text's `short_description` column comes with the columns
+        // below (decision A1; pass 8, A13). No other context's text stands in
+        // for it: the site crops the description where it is empty.
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -521,6 +546,11 @@ export class ItemExporter extends BaseExporter {
         translation_copy_editor: ownRow.own_translation_copy_editor_credit,
         credit_cvs: creditCvs.get(ownRow.translation_id) ?? null,
       };
+      // The text's own columns and visit information under the model's names;
+      // the four credit columns ship above as author, copy_editor, … .
+      for (const [k, v] of Object.entries(columnFields.get(ownRow) ?? {})) {
+        if (!CREDIT_COLUMNS.has(k) && fields[k] == null) fields[k] = v;
+      }
       if (extra) {
         for (const [k, v] of Object.entries(extra)) {
           // The record's own credit columns, which only the galleries print.
@@ -538,6 +568,9 @@ export class ItemExporter extends BaseExporter {
           description: exploreRow.description,
           ...((parseJson(exploreRow.extra) as Record<string, unknown> | null) ??
             {}),
+          ...Object.fromEntries(
+            Object.entries(columnFields.get(exploreRow) ?? {}).filter(([k]) => !CREDIT_COLUMNS.has(k)),
+          ),
         });
         if (Object.keys(explore).length > 0) fields["explore"] = explore;
       }
@@ -570,11 +603,10 @@ export class ItemExporter extends BaseExporter {
       if (!picTransMap.has(t.picture_id)) picTransMap.set(t.picture_id, {});
       const code = langCodeMap.get(t.language_id);
       if (!code) continue;
-      const extra = parseJson(t.extra) as Record<string, string> | null;
       picTransMap.get(t.picture_id)![code] = {
         caption: t.caption,
-        photographer: extra?.photographer ?? null,
-        copyright: extra?.copyright ?? null,
+        photographer: t.photographer ?? null,
+        copyright: t.copyright ?? null,
       };
     }
 

@@ -17,6 +17,12 @@ const members = [
   { location: LOC, item: 'other', order: 1, key: 'mwnf3_explore:x', extra: { explore_monument_ids: [600] } },
 ]
 
+// Each record's source (record-source.mjs), as the database would give it.
+const SOURCES = new Map(
+  members.map(m => [m.item, m.key.startsWith('mwnf3_travels:') ? 'trails' : m.key.startsWith('mwnf3_explore:') ? 'explore' : 'virtualMuseum'])
+)
+const sourcesOf = async () => SOURCES
+
 describe('exploreMonuments, as Explore groups a location', () => {
   it('opens every record of a monument on its best-ranked one', () => {
     const pages = exploreMonuments(members)
@@ -27,6 +33,12 @@ describe('exploreMonuments, as Explore groups a location', () => {
   it('keeps the membership order among records of one source', () => {
     const pages = exploreMonuments(members.filter(m => m.item !== TRAVELS))
     expect(pages.get(ISL_B)).toEqual([{ location: LOC, main: ISL_A }])
+  })
+
+  it('ranks by each record source when it is given', () => {
+    const bySource = members.map(({ key: _key, ...m }) => ({ ...m, source: SOURCES.get(m.item) ?? null }))
+    const pages = exploreMonuments(bySource)
+    for (const id of [ISL_A, ISL_B, TRAVELS]) expect(pages.get(id)).toEqual([{ location: LOC, main: TRAVELS }])
   })
 
   it('ranks the sources as Explore does', () => {
@@ -60,8 +72,8 @@ describe('resolveItemPages', () => {
   const query = async (sql: string, params: (string | number | null)[] = []) => {
     if (sql.startsWith('SELECT id, parent_id, type, purpose FROM collections')) return collections
     if (sql.includes('SELECT DISTINCT ci.collection_id')) return params.includes(ISL_B) || params.includes(TRAVELS) ? [{ collection_id: LOC }] : []
-    if (sql.includes('i.backward_compatibility, ci.extra')) {
-      return members.map(m => ({ collection_id: m.location, item_id: m.item, display_order: m.order, backward_compatibility: m.key, extra: m.extra }))
+    if (sql.includes('ci.display_order, ci.extra')) {
+      return members.map(m => ({ collection_id: m.location, item_id: m.item, display_order: m.order, extra: m.extra }))
     }
     if (sql.includes('SELECT ci.item_id, ci.collection_id')) return params.includes(TRAVELS) ? [{ item_id: TRAVELS, collection_id: 'tloc' }] : []
     throw new Error(`unexpected query ${sql}`)
@@ -72,7 +84,7 @@ describe('resolveItemPages', () => {
       [ISL_B, [link('islamicart', ISL_B), link('explore', ISL_B)]],
       [TRAVELS, [link('explore', TRAVELS), link('travels', TRAVELS)]],
     ])
-    const pages = await resolveItemPages(query, links, sites, new Map())
+    const pages = await resolveItemPages(query, links, sites, new Map(), { sourcesOf })
     expect(pages.get(ISL_B)?.map(l => l.path)).toEqual([`/item/${ISL_B}`, `/monument/${TRAVELS}?location=${LOC}`])
     expect(pages.get(TRAVELS)?.map(l => l.path)).toEqual([`/monument/${TRAVELS}?location=${LOC}`, '/itinerary/itin?tab=vl'])
     expect(pages.get(TRAVELS)?.[1].url).toBe('https://x.test/travels/#/itinerary/itin?tab=vl')
@@ -81,7 +93,7 @@ describe('resolveItemPages', () => {
   it('drops a mini-site link: its items show on its exhibition pages, not on item pages', async () => {
     const withMini = [...sites, { ...site('islamicart-mudejar-art', { type: 'subtree', collectionId: 'c' }), kind: 'minisite' }]
     const links = new Map([[ISL_B, [link('islamicart', ISL_B), link('islamicart-mudejar-art', ISL_B)]]])
-    const pages = await resolveItemPages(query, links, withMini, new Map())
+    const pages = await resolveItemPages(query, links, withMini, new Map(), { sourcesOf })
     expect(pages.get(ISL_B)?.map(l => l.site)).toEqual(['islamicart'])
   })
 
@@ -131,7 +143,7 @@ describe('resolveItemPages', () => {
       [ISL_B, [link('islamicart', ISL_B), link('islamicart-mudejar-art', ISL_B), link('islamicart-artistic-introduction', ISL_B)]],
       [ISL_A, [link('islamicart-mudejar-art', ISL_A), link('baroqueart-devotion', ISL_A), link('sharinghistory-migrations', ISL_A)]],
     ])
-    const pages = await resolveItemPages(q, links, all, new Map(), { minisitePages: true })
+    const pages = await resolveItemPages(q, links, all, new Map(), { minisitePages: true, sourcesOf })
     expect(pages.get(ISL_B)).toEqual([
       link('islamicart', ISL_B),
       { site: 'islamicart-mudejar-art', path: '/exhibition/2/2', url: 'https://x.test/islamicart-mudejar-art/#/exhibition/2/2' },
@@ -140,7 +152,7 @@ describe('resolveItemPages', () => {
     // Baroque Art's mini-sites are numbered by the same rule; Sharing History's otherwise: dropped.
     expect(pages.get(ISL_A)?.map(l => `${l.site}${l.path}`)).toEqual(['islamicart-mudejar-art/exhibition/2/1', 'baroqueart-devotion/exhibition/1/1'])
     sql.length = 0
-    const plain = await resolveItemPages(q, links, all, new Map())
+    const plain = await resolveItemPages(q, links, all, new Map(), { sourcesOf })
     expect(plain.get(ISL_B)?.map(l => l.site)).toEqual(['islamicart'])
     expect(sql.some(t => t.includes('display_order FROM collections'))).toBe(false)
   })
@@ -150,7 +162,7 @@ describe('resolveItemPages', () => {
       ['detail-1', [link('explore', 'detail-1')]],
       ['nowhere', [link('explore', 'nowhere'), link('travels', 'nowhere')]],
     ])
-    const pages = await resolveItemPages(query, links, sites, new Map([['detail-1', ISL_B], ['nowhere', null]]))
+    const pages = await resolveItemPages(query, links, sites, new Map([['detail-1', ISL_B], ['nowhere', null]]), { sourcesOf })
     expect(pages.get('detail-1')?.map(l => l.path)).toEqual([`/monument/${TRAVELS}?location=${LOC}`])
     expect(pages.get('nowhere')).toEqual([])
   })
