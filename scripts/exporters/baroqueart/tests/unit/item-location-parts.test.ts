@@ -84,7 +84,6 @@ describe('ItemExporter — location parts', () => {
     rootCollectionId: 'root',
     siteName: 'Discover Baroque Art',
     siteLanguages: ['eng'],
-    shortDescriptionContextId: null,
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},

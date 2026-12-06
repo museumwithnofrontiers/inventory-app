@@ -57,7 +57,6 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     rootCollectionId: 'root',
     siteName: 'Discover Baroque Art',
     siteLanguages: ['eng'],
-    shortDescriptionContextId: null,
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
