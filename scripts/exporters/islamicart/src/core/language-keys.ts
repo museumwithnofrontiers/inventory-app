@@ -10,9 +10,14 @@
  */
 export type LanguageKey = (key: string) => string
 
-/** `codes`: language id → ISO 639-1 code, as `buildLangCodeMap()` returns it. */
-export function languageKeyer(codes: Map<string, string>): LanguageKey {
-  return key => codes.get(key) ?? key
+/**
+ * `codes`: language id → ISO 639-1 code, as `buildLangCodeMap()` returns it
+ * (the site's languages only). A language id the site doesn't offer becomes
+ * `''`: its text isn't shipped (pass 8, N12). `languageIds`: every language id
+ * the inventory knows, to tell such an id from a key that is no language.
+ */
+export function languageKeyer(codes: Map<string, string>, languageIds: ReadonlySet<string> = new Set()): LanguageKey {
+  return key => codes.get(key) ?? (languageIds.has(key) ? '' : key)
 }
 
 /**
@@ -24,6 +29,7 @@ export function rekeyLanguages<T>(map: Record<string, T>, key: LanguageKey): Rec
   const out: Record<string, T> = {}
   for (const [lang, value] of Object.entries(map)) {
     const code = key(lang)
+    if (code === '') continue
     if (!(code in out)) out[code] = value
   }
   return out
