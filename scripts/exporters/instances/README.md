@@ -110,6 +110,12 @@ specification doc. It is prose for humans, read by nothing at export time.
   contexts holding any (never two contexts mixed). The Table Is Set and Arts
   in Dialogue name the Travels context: legacy read a placed travel
   monument's text from Travels. Absent, `[]`.
+- `timeline_collections` — `galleries.json` only (the galleries hub): the
+  collections whose timelines the hub ships, each with the `source` its
+  timelines carry in the package (`mwnf3` or `sharing_history`): Discover
+  Islamic Art's root collection (its 18 country chronologies, attached by the
+  pass-6 re-import) and Sharing History exhibition 2 (19). No legacy key is
+  read. Absent, the hub ships no timeline.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the

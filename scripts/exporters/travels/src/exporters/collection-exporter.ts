@@ -155,16 +155,16 @@ export class CollectionExporter extends BaseExporter {
         this.scope.itemIds.length === 0
           ? Promise.resolve([] as CollectionItemRow[])
           : this.db.query<CollectionItemRow>(
-              // A location's monuments carry no display order: legacy listed
-              // them by their number (tr_monuments ORDER BY number, a varchar:
-              // a, b, c…), the last part of their legacy key, so the key orders
-              // them as legacy's itinerary gallery did.
+              // In display order (a location's monuments have legacy's order,
+              // tr_monuments ORDER BY number, as their display order); the id
+              // only keeps two exports of one database identical. No legacy
+              // key is read (pass 6, D2).
               `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${placementTextsSelect('ci')}
                FROM collection_item ci
                JOIN items i ON i.id = ci.item_id
                WHERE ci.collection_id IN (${colPh})
                  AND ci.item_id IN (${itemPh})
-               ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, i.backward_compatibility, ci.item_id`,
+               ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, ci.item_id`,
               [...collectionIds, ...this.scope.itemIds]
             ).then(withPlacementTexts),
         this.scope.entryIds.length === 0

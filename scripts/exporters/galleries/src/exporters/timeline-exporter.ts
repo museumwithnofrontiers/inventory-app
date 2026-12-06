@@ -44,111 +44,34 @@ interface TimelineEventItemRow {
   display_order: number
 }
 
-/**
- * The worldwide chronology every DXA gallery shows.
- *
- * The gallery timeline is NOT gallery-specific, and it is NOT one table either.
- * `/v2/events` is served by `App\MWNF\DAO\v2\Events`, which **merges two
- * sources** and sorts the result by year:
- *
- *  1. `mwnf3.hcr` — the Discover Islamic Art country chronologies
- *     (`app/MWNF/SQL/mwnf3/Events.blade.php`). Importer keyspace
- *     `mwnf3:hcr:country:<cc>` — 18 timelines, 1,075 events.
- *  2. `mwnf3_sharing_history.sh_hcr` — but only exhibition 2, "Political
- *     Context", pinned by a comment that calls itself a "HARDCODED BUSINESS
- *     DECISION" in `app/MWNF/SQL/sh/Events.blade.php`. Importer keyspace
- *     `mwnf3_sharing_history:sh_hcr:country:<cc>:exhibition:2` — 19 timelines,
- *     315 events.
- *
- * Matching only the first source is a mistake an earlier fork of this exporter
- * made: it undercounts against what the live API actually serves, because the
- * second source's countries and events are silently dropped. Widening to a
- * bare `mwnf3:hcr:%` is the opposite mistake — it catches the separate
- * Baroque Art chronology (`mwnf3:hcr:bar:country:*`), which no DXA gallery
- * shows. Two exact families, no wildcard in the middle.
- *
- * The remaining 142 Sharing History chronologies (exhibitions 1, 3–11) stay out
- * for the same reason legacy leaves them out, and North Macedonia disappears
- * with them: `mc` has exhibitions 4/5/8/9 and no exhibition 2, which is why the
- * live `/events/count?ic[]=mc` answers 0.
- *
- * Verified against a live gallery instance: per-country totals match on both
- * single-source countries and merged ones.
- */
-export const GLOBAL_TIMELINE_LIKE_PATTERNS = [
-  // `\_` escapes the LIKE single-character wildcard so these match the literal
-  // underscores in the keyspace rather than any character.
-  'mwnf3:hcr:country:%',
-  'mwnf3\\_sharing\\_history:sh\\_hcr:country:%:exhibition:2',
-]
-
-/**
- * The JS mirror of the SQL predicate below, kept next to the patterns it
- * evaluates so a test can pin the rule without a database. Both the query and
- * this function read the same `GLOBAL_TIMELINE_LIKE_PATTERNS`, so they cannot
- * drift apart.
- */
-export function isGlobalCountryTimeline(backwardCompatibility: string | null | undefined): boolean {
-  if (!backwardCompatibility) return false
-  return GLOBAL_TIMELINE_LIKE_PATTERNS.some(pattern =>
-    likePatternToRegExp(pattern).test(backwardCompatibility)
-  )
-}
-
-/** Translates a MySQL LIKE pattern (`%`, `_`, `\_`, `\%`) into an anchored RegExp. */
-function likePatternToRegExp(pattern: string): RegExp {
-  let source = '^'
-  for (let index = 0; index < pattern.length; index += 1) {
-    const char = pattern[index]!
-    if (char === '\\' && index + 1 < pattern.length) {
-      index += 1
-      source += escapeRegExp(pattern[index]!)
-    } else if (char === '%') {
-      source += '.*'
-    } else if (char === '_') {
-      source += '.'
-    } else {
-      source += escapeRegExp(char)
-    }
-  }
-  return new RegExp(source + '$')
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-}
-
 type TimelineCollections = ExportContext['timelineCollections']
 
 /**
- * Which timelines the hub ships (pass 6, M5). When the hub's instance file
- * names its `timeline_collections`, the timelines attached to those
- * collections, read from the model alone. Until it does, the pre-pass-6
- * selection by key pattern above, kept only for that interim: it goes once
- * the instance file names the collections (after the re-import that links the
- * collection-less chronologies, D6).
+ * Which timelines the hub ships: the worldwide country chronology every DXA
+ * gallery shows, read from the model alone (pass 6, M5).
+ *
+ * Legacy's `/v2/events` merged two sources: the Discover Islamic Art country
+ * chronologies (18 timelines) and Sharing History's exhibition 2, "Political
+ * Context" (19 timelines). Since the pass-6 re-import both are attached to a
+ * collection: the first to Discover Islamic Art's root collection (D6), the
+ * second to Sharing History exhibition 2. The hub's instance file names those
+ * collections (`timeline_collections`), and the hub ships the timelines
+ * attached to them. No legacy key is read. A file that names none ships none.
  */
 export function hubTimelineScope(collections: TimelineCollections): { where: string; params: string[] } {
-  if (collections) {
-    if (collections.length === 0) return { where: '1 = 0', params: [] }
-    return {
-      where: `collection_id IN (${collections.map(() => '?').join(', ')})`,
-      params: collections.map(c => c.collection_id),
-    }
-  }
+  if (collections.length === 0) return { where: '1 = 0', params: [] }
   return {
-    where: `(${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')})`,
-    params: [...GLOBAL_TIMELINE_LIKE_PATTERNS],
+    where: `collection_id IN (${collections.map(() => '?').join(', ')})`,
+    params: collections.map(c => c.collection_id),
   }
 }
 
-/** A shipped timeline's `source`: its collection's, as the instance file names it; else the interim reading. */
+/** A shipped timeline's `source`: its collection's, as the instance file names it. */
 export function hubTimelineSource(
   collections: TimelineCollections,
-  timeline: { collection_id: string | null; backward_compatibility: string | null }
+  timeline: { collection_id: string | null }
 ): 'mwnf3' | 'sharing_history' | null {
-  if (collections) return collections.find(c => c.collection_id === timeline.collection_id)?.source ?? null
-  return timelineSource(timeline.backward_compatibility)
+  return collections.find(c => c.collection_id === timeline.collection_id)?.source ?? null
 }
 
 export class TimelineExporter extends BaseExporter {
@@ -164,7 +87,7 @@ export class TimelineExporter extends BaseExporter {
       `SELECT id, internal_name, backward_compatibility, country_id, collection_id
        FROM timelines
        WHERE ${scope.where}
-       ORDER BY country_id, backward_compatibility, id`,
+       ORDER BY country_id, collection_id, id`,
       scope.params
     )
     const sourceOf = (timeline: TimelineRow) => hubTimelineSource(this.context.timelineCollections, timeline)
@@ -172,7 +95,7 @@ export class TimelineExporter extends BaseExporter {
     if (timelines.length === 0) {
       await this.writeJson('timelines.json', [])
       await this.writeJson('timeline_events.json', [])
-      this.logger.warning('timelines.json (0 — no global country timelines found)')
+      this.logger.warning('timelines.json (0 — the instance file names no timeline_collections)')
       return { file: 'timelines.json', count: 0 }
     }
 
@@ -313,12 +236,4 @@ export class TimelineExporter extends BaseExporter {
 
     return { file: 'timelines.json', count: timelines.length }
   }
-}
-
-/** Which of the two merged chronologies a timeline came from. */
-export function timelineSource(backwardCompatibility: string | null): 'mwnf3' | 'sharing_history' | null {
-  if (!backwardCompatibility) return null
-  if (backwardCompatibility.startsWith('mwnf3_sharing_history:')) return 'sharing_history'
-  if (backwardCompatibility.startsWith('mwnf3:')) return 'mwnf3'
-  return null
 }
