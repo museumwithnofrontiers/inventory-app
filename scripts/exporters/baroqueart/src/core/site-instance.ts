@@ -12,7 +12,6 @@ const INSTANCE_FILE = join(
   'baroqueart.json'
 )
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const LANGUAGE_PATTERN = /^[a-z]{3}$/
 
 export interface SiteInstance {
@@ -26,12 +25,6 @@ export interface SiteInstance {
    * Discover Baroque Art offered (`Extras::getglobalLanguages`: English only).
    */
   languages: string[]
-  /**
-   * The context whose item texts give a record its short description where
-   * its own text has none (the instance file's `short_description_context_id`),
-   * or null.
-   */
-  shortDescriptionContextId: string | null
 }
 
 /** An instance file's `languages`: a non-empty list of ISO 639-3 ids, or the error message. */
@@ -49,8 +42,7 @@ export function parseLanguages(value: unknown): string[] | string {
 /**
  * Discover Baroque Art's identity, read from its instance file rather than
  * from a legacy project code: its name, the UUIDs of the projects whose
- * records it is home to, the languages it offers and the context it reads
- * short descriptions from.
+ * records it is home to and the languages it offers.
  */
 export function loadSiteInstance(file: string = INSTANCE_FILE): SiteInstance {
   const data = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
@@ -67,14 +59,9 @@ export function loadSiteInstance(file: string = INSTANCE_FILE): SiteInstance {
   }
   const languages = parseLanguages(data['languages'])
   if (typeof languages === 'string') throw new Error(`${file}: ${languages}`)
-  const contextId = data['short_description_context_id'] ?? null
-  if (contextId !== null && (typeof contextId !== 'string' || !UUID_PATTERN.test(contextId))) {
-    throw new Error(`${file}: "short_description_context_id" must be a context UUID`)
-  }
   return {
     name,
     projectIds: projectIds as string[],
     languages,
-    shortDescriptionContextId: contextId,
   }
 }

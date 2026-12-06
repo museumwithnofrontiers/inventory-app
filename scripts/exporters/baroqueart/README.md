@@ -103,10 +103,8 @@ Other scoping rules, all on inventory concepts:
 - a placement's description and a collection's introduction ship under the
   keys the site reads (`detail_justification` → `justification`,
   `intro_text`) whatever the record's legacy key;
-- an item's `short_description` is the text's Short description field, or
-  else the row of the context the instance file names
-  (`short_description_context_id`), where the importer filed Baroque Art's
-  short texts until the re-import.
+- an item's `short_description` is its own text's Short description field
+  (legacy `description2`, decision A1); no other context's text is read.
 
 ### Site fields
 

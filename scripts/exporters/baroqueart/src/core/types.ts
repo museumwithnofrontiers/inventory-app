@@ -12,8 +12,6 @@ export interface ExportContext {
   siteName: string
   /** The languages the website offers its interface in (ISO 639-3 ids), from its instance file. */
   siteLanguages: string[]
-  /** The context whose item texts give a record its short description (instance file); null for none. */
-  shortDescriptionContextId: string | null
   baseUrl: string
   logger: Logger
   /** Set for a mini-site package: the records of one collection subtree only. */
