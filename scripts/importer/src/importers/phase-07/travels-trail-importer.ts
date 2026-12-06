@@ -19,6 +19,9 @@
  * - type = 'exhibition trail'
  * - parent_id = travels root collection
  * - country_id = looked up from country code
+ * - display_order = the trail's place in legacy's list, 1, 2, … (pass 8, D4):
+ *   legacy lists a theme's trails by country code, then number
+ *   (`ORDER BY trails.country`), the order of the query below
  *
  * Dependencies:
  * - TravelsContextImporter (must run first)
@@ -114,8 +117,11 @@ export class TravelsTrailImporter extends BaseImporter {
 
       this.logInfo(`Found ${groupedTrails.size} trails to import`);
 
+      let position = 0;
       for (const trailGroup of groupedTrails.values()) {
         const legacy = trailGroup[0]!;
+        // Counted before the skip, so a re-run gives each trail the same place.
+        position++;
         try {
           const backwardCompat = `mwnf3_travels:trail:${legacy.project_id}:${legacy.country}:${legacy.number}`;
 
@@ -162,6 +168,7 @@ export class TravelsTrailImporter extends BaseImporter {
             language_id: this.defaultLanguageId,
             parent_id: this.travelsRootId,
             type: 'exhibition trail',
+            display_order: position,
             latitude: null,
             longitude: null,
             map_zoom: null,

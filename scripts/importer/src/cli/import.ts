@@ -112,6 +112,7 @@ import {
   TravelsItineraryPictureImporter,
   TravelsLocationPictureImporter,
   TravelsMonumentPictureImporter,
+  TravelsItineraryCoverImporter,
   TravelsTrailEntryImporter,
   TravelsTrailPartnerImporter,
   // Phase 12: Publications
@@ -882,6 +883,13 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     description: 'Import travel monument pictures',
     importerClass: TravelsMonumentPictureImporter,
     dependencies: ['travels-monument'],
+  },
+  {
+    key: 'travels-itinerary-cover',
+    name: 'Travels Itinerary Covers',
+    description: "Set each itinerary's cover_item_id to the monument picture its main picture is (pass 8)",
+    importerClass: TravelsItineraryCoverImporter,
+    dependencies: ['travels-itinerary', 'travels-itinerary-picture', 'travels-monument-picture'],
   },
   {
     key: 'travels-trail-entry',

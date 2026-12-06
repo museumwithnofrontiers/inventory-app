@@ -21,7 +21,18 @@ import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
 import { pickImageCopyright } from '../../utils/image-copyright.js';
 import { legacyKey } from '../../utils/legacy-key.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
+import {
+  MAIN_PICTURES_SQL,
+  MONUMENT_PICTURES_SQL,
+  isItineraryCover,
+  itineraryCovers,
+  itineraryMainPictures,
+  type MainPictureRow,
+  type MonumentPictureRow,
+} from '../../utils/travels-itinerary-cover.js';
 import path from 'path';
+
+export { itineraryMainPictures, type MainPictureRow };
 
 /**
  * Legacy itinerary picture structure
@@ -54,34 +65,6 @@ interface PictureGroup {
   type: string;
   path: string;
   translations: LegacyItineraryPicture[];
-}
-
-/** A language row of tr_itineraries that carries a main picture. */
-export interface MainPictureRow {
-  project_id: string;
-  country: string;
-  trail_id: number;
-  number: string;
-  lang: string;
-  path: string;
-}
-
-/**
- * One main picture per distinct (itinerary, path): the language rows repeat
- * the same file, so each file is imported once, in the rows' order.
- */
-export function itineraryMainPictures(rows: MainPictureRow[]): MainPictureRow[] {
-  const seen = new Set<string>();
-  const out: MainPictureRow[] = [];
-  for (const row of rows) {
-    const trimmed = row.path?.trim();
-    if (!trimmed) continue;
-    const key = `${row.project_id}:${row.country}:${row.trail_id}:${row.number}:${trimmed.toLowerCase()}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({ ...row, path: trimmed });
-  }
-  return out;
 }
 
 export class TravelsItineraryPictureImporter extends BaseImporter {
@@ -282,19 +265,22 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
   /**
    * The itinerary's main picture, `tr_itineraries.path`: one per itinerary,
    * repeated on its language rows, and never listed in tr_itineraries_pictures.
-   * It becomes the itinerary's first CollectionImage; image-sync then takes the
-   * file through the upload pipeline like every other legacy picture.
+   * When its file is one of the itinerary's monument pictures, it is not
+   * copied: TravelsItineraryCoverImporter makes that picture the itinerary's
+   * cover item (pass 8, D5). Otherwise it becomes the itinerary's first
+   * CollectionImage; image-sync then takes the file through the upload
+   * pipeline like every other legacy picture.
    */
   private async importMainPictures(result: ImportResult): Promise<void> {
     this.logInfo('Importing travel itinerary main pictures...');
-    const rows = await this.context.legacyDb.query<MainPictureRow>(
-      `SELECT project_id, country, trail_id, number, lang, path
-         FROM mwnf3_travels.tr_itineraries
-        WHERE path IS NOT NULL AND TRIM(path) <> ''
-        ORDER BY project_id, country, trail_id, number, lang`
+    const rows = await this.context.legacyDb.query<MainPictureRow>(MAIN_PICTURES_SQL);
+    const covers = itineraryCovers(
+      rows,
+      await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)
     );
 
     for (const main of itineraryMainPictures(rows)) {
+      if (isItineraryCover(main, covers)) continue;
       const itineraryBackwardCompat = `mwnf3_travels:itinerary:${main.project_id}:${main.country}:${main.trail_id}:${main.number}`;
       try {
         const collectionId = await this.getEntityUuidAsync(itineraryBackwardCompat, 'collection');

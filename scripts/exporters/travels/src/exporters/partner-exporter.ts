@@ -54,7 +54,6 @@ interface PartnerImageRow {
   display_order: number
   copyright: string | null
   photographer: string | null
-  extra: unknown
 }
 
 interface PartnerLogoRow {
@@ -156,7 +155,8 @@ export class PartnerExporter extends BaseExporter {
         partnerIds
       ),
       this.db.query<PartnerImageRow>(
-        `SELECT partner_id, path, alt_text, display_order, copyright, photographer, extra
+        // The image's own credit columns; its `extra` is not read (pass 8, A1).
+        `SELECT partner_id, path, alt_text, display_order, copyright, photographer
          FROM partner_images
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, display_order`,
@@ -265,16 +265,13 @@ export class PartnerExporter extends BaseExporter {
     const imageMap = new Map<string, PartnerImage[]>()
     for (const img of images) {
       if (!imageMap.has(img.partner_id)) imageMap.set(img.partner_id, [])
-      const extra = img.extra
-        ? parseJson<{ photographer?: string; copyright?: string }>(img.extra)
-        : null
       imageMap.get(img.partner_id)!.push({
         url: this.imageUrl(img.path),
         alt_text: img.alt_text,
         display_order: img.display_order,
-        photographer: img.photographer ?? extra?.photographer ?? null,
+        photographer: img.photographer ?? null,
         // The column holds legacy's text with the mark the burn adds (M16 I4, #2659).
-        copyright: extra?.copyright ?? withoutCopyrightMark(img.copyright),
+        copyright: withoutCopyrightMark(img.copyright),
       })
     }
 
@@ -337,21 +334,6 @@ export class PartnerExporter extends BaseExporter {
     )
 
     return { file: 'partners.json', count: output.length }
-  }
-}
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
   }
 }
 

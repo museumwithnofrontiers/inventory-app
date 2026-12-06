@@ -13,9 +13,7 @@
  * - `thg_theme.cover_picture` → `collections.cover_item_id`;
  * - `days` → `collections.days`.
  *
- * The exporters give each key back to the packages
- * (`scripts/exporters/shared/collection-relations.mjs`), so keep the lists
- * equal.
+ * The exporters read the model's relations; no exporter gives the keys back.
  */
 
 import { COUNTRY_CODE_ALIASES, COUNTRY_CODE_MAP } from './code-mappings.js';

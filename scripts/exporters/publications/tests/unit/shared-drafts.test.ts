@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveReferences } from '../../../shared/references.mjs'
 import { trailLinks } from '../../../shared/links.mjs'
-import { loadCollectionRelations } from '../../../shared/collection-relations.mjs'
 import { itemIdShipped, itemShipped, textShipped } from '../../../shared/drafts.mjs'
 import { SITES } from './support.js'
 
@@ -43,14 +42,7 @@ describe('drafts in the shared modules', () => {
     expect((await trailLinks(query, ['t1', 't2'], SITES)).map(link => link.id)).toEqual(['t1'])
   })
 
-  it('names no draft cover item', async () => {
-    const asked: string[] = []
-    await loadCollectionRelations(async (sql: string) => {
-      asked.push(sql)
-      return []
-    }, ['c1'])
-    expect(asked[0]).toContain(`CASE WHEN i.id IS NOT NULL AND NOT ${itemShipped('i')} THEN NULL ELSE c.cover_item_id END`)
-    // The reference helper: null, unknown or shipped passes.
+  it('passes a null, unknown or shipped reference', () => {
     expect(itemIdShipped('c.cover_item_id', 'x')).toContain('x.id = c.cover_item_id')
   })
 })
