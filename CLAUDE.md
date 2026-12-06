@@ -78,7 +78,7 @@ Never propose shortcuts or alternative flows.
 2. ImageUploadEvent
 3. ImageUploadListener → validates, resizes, creates AvailableImage, deletes ImageUpload, dispatches AvailableImageEvent
 4. AvailableImageListener → moves the file from the uploads disk to the private originals disk
-5. Entities attach images with `attachFromAvailableImage()` and detach them with `detachToAvailableImage()`. Both exist on every `*Image` model: ItemImage, CollectionImage, PartnerImage, PartnerTranslationImage, ContributorImage, TimelineEventImage and PublicationImage (DetachableImage).
+5. Entities attach images with `attachFromAvailableImage()` and detach them with `detachToAvailableImage()`. Both exist on every `*Image` model: ItemImage, CollectionImage, PartnerImage, PartnerTranslationImage, ContributorImage, TimelineEventImage and PublicationImage, and on PartnerLogo (DetachableImage).
    - Both are row swaps: the id, path, copyright, photographer and credit carry over, and the original never moves.
    - Detaching also removes the burned rendition from the pictures cache.
 6. Deleting an attached image removes its original and its burned rendition (DeletesImageFilesOnDelete).

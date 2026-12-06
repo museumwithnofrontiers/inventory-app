@@ -27,7 +27,8 @@ class TagTest extends TestCase
 
     /**
      * The categories a publication's tags take: legacy subjects, themes
-     * (books_themes) and target readers (books_targetreaders).
+     * (books_themes), target readers (books_targetreaders) and regions
+     * (bookbase.region, R1 pass 10).
      *
      * @return array<string, array{0: string}>
      */
@@ -37,6 +38,7 @@ class TagTest extends TestCase
             'subject' => ['subject'],
             'theme' => ['theme'],
             'audience' => ['audience'],
+            'region' => ['region'],
         ];
     }
 

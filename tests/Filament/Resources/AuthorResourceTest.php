@@ -103,4 +103,60 @@ class AuthorResourceTest extends TestCase
             'id' => $author->id,
         ]);
     }
+
+    public function test_the_form_edits_the_name_parts(): void
+    {
+        $user = $this->createCrudUser();
+        $author = Author::factory()->create([
+            'name' => 'Jane Doe',
+            'firstname' => 'Jane',
+            'lastname' => 'Doe',
+            'givenname' => null,
+            'originalname' => null,
+        ]);
+
+        $this->setCurrentPanel();
+
+        Livewire::actingAs($user)
+            ->test(EditAuthor::class, ['record' => $author->getRouteKey()])
+            ->assertFormSet([
+                'firstname' => 'Jane',
+                'lastname' => 'Doe',
+            ])
+            ->fillForm([
+                'firstname' => 'Jane M.',
+                'lastname' => 'Doe-Smith',
+                'givenname' => 'Janie',
+                'originalname' => 'جين دو',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('authors', [
+            'id' => $author->id,
+            'firstname' => 'Jane M.',
+            'lastname' => 'Doe-Smith',
+            'givenname' => 'Janie',
+            'originalname' => 'جين دو',
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(CreateAuthor::class)
+            ->fillForm([
+                'name' => 'Ann Writer',
+                'firstname' => str_repeat('a', 101),
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['firstname' => 'max']);
+    }
+
+    public function test_the_author_shows_its_biographies_tab(): void
+    {
+        $user = $this->createViewOnlyUser();
+        $author = Author::factory()->create(['name' => 'Jane Doe']);
+
+        $this->actingAs($user)->get("/admin/authors/{$author->getKey()}")
+            ->assertOk()
+            ->assertSee('Translations');
+    }
 }

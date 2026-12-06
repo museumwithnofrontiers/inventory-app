@@ -2,8 +2,9 @@
  * Publication relations (M14, #2529, #2530, #2533)
  *
  * - PublicationTagImporter: bookbase.theme_id (category theme), bookbase.target_id
- *   (category audience) and books_books_subjects (category subject) as English tags,
- *   found or created through TagHelper like every other importer's tags.
+ *   (category audience), books_books_subjects (category subject) and bookbase.region
+ *   (category region, R1 pass 10) as English tags, found or created through TagHelper
+ *   like every other importer's tags.
  * - PublicationCollectionImporter: bookbase.ref_trail "IAM;pt;1" → the Travels
  *   exhibition trail the publication accompanies (11 of 11).
  * - PublicationItemImporter: the objects and monuments whose `linkcatalogs` cite a
@@ -56,6 +57,10 @@ export class PublicationTagImporter extends BaseImporter {
          UNION ALL
          SELECT s.book_id, n.name, 'subject' AS category
            FROM mwnf3.books_books_subjects s JOIN mwnf3.books_subjects n ON n.subject_id = s.subject_id
+         UNION ALL
+         -- A work's region (3 works: Tyrol, Sicily), as written (R1, pass 10).
+         SELECT b.book_id, TRIM(b.region) AS name, 'region' AS category
+           FROM mwnf3.bookbase b WHERE NULLIF(TRIM(b.region), '') IS NOT NULL
          ORDER BY book_id, category, name`
       );
       this.logInfo(`Found ${links.length} publication tag links`);

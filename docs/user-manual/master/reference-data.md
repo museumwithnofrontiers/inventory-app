@@ -29,7 +29,7 @@ Which projects a site shows is decided by the site, not by the project record.
 
 ## Tags
 
-**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows, a one-line field), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter…) and, for some, a **language**.
+**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows, a one-line field), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter, image type, region…) and, for some, a **language**.
 
 ![The Tags list]({{ '/user-manual/images/tags.png' | relative_url }})
 
@@ -102,7 +102,7 @@ You also reach them from the collection's **Contributors** tab. Names in credits
 
 ## Authors and credits
 
-**Shared Data → Authors** lists the authors of item texts: the writers, copy editors and translators. An author has a **name** and an internal name.
+**Shared Data → Authors** lists the authors of item texts: the writers, copy editors and translators. An author has a **name** and an internal name, and the name in parts as written (**First name**, **Last name**, **Given name**, **Original name**). The **Translations** tab holds the author's **biography**, one per language and context (a Markdown text box): **New author translation** adds one, **Edit** changes one.
 
 An item translation links up to four authors (author, text copy editor, translator, translation copy editor) and keeps, next to each link, the credit line **as printed** ([Credits as printed]({{ '/user-manual/master/items' | relative_url }}#credits-as-printed)). Correcting an author's name changes the link everywhere, but not the credit lines as printed.
 

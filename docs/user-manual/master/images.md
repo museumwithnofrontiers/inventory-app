@@ -80,7 +80,7 @@ When the burned line changes, the websites get the new picture by themselves: it
 
 ## Partner logos
 
-A partner's **Logos** tab lists its logos. You can view, download and edit them (type, alt text, order, copyright), and delete them. Logos came with the import: the panel has no button to add one. A logo is never burned with a copyright.
+A partner's **Logos** tab lists its logos. **Attach logo** takes an image from the Available Images pool, as for any record ([Attaching an image to a record](#attaching-an-image-to-a-record)), with its **type** (*primary* unless you choose another) and alt text. You can view, download and edit a logo (type, alt text, order, copyright), **Detach** it back to the pool, or delete it. A logo is never burned with a copyright.
 
 ## Documents
 

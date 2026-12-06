@@ -48,6 +48,7 @@ class TagResource extends Resource
         'type' => 'Type',
         'filter' => 'Filter',
         'image-type' => 'Image type',
+        'region' => 'Region',
     ];
 
     protected static ?string $model = Tag::class;

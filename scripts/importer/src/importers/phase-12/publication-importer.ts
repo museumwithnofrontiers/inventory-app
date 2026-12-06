@@ -6,7 +6,8 @@
  *
  * - bookbase.name → internal_name; mwnf3:bookbase:{book_id} → backward_compatibility
  * - project_id → mwnf3:projects:{project}; country; display_lang_id → language_id
- * - region → extra; legacy's date and category are not kept (M16 I6, #2654)
+ * - region → a `region` tag (PublicationTagImporter, R1 pass 10); legacy's date and
+ *   category are not kept (M16 I6, #2654)
  * - status is published: legacy has no work in preparation (`new` is a promotional flag and is
  *   not imported, as on the editions)
  *
@@ -25,20 +26,12 @@ interface LegacyWork {
   country: string | null;
   display_lang_id: string | null;
   category: string | null;
-  region: string | null;
-  date: string | Date | null;
 }
 
-/**
- * A work's legacy fields that have no column: its region. Legacy's category is
- * already the publication's `category`, and its date is the legacy record's
- * date, not a publication date (the editions' `publish_year` holds that), so
- * neither is kept (M16 I6, #2654).
- */
-export function publicationExtra(work: Pick<LegacyWork, 'region'>): Record<string, string> | null {
-  const region = work.region?.trim();
-  return region ? { region } : null;
-}
+// A work's region is a `region` tag (PublicationTagImporter, R1 pass 10), so
+// nothing goes to `extra`. Legacy's category is already the publication's
+// `category`, and its date is the legacy record's date, not a publication date
+// (the editions' `publish_year` holds that), so neither is kept (M16 I6, #2654).
 
 export class PublicationImporter extends BaseImporter {
   getName(): string {
@@ -50,7 +43,7 @@ export class PublicationImporter extends BaseImporter {
 
     try {
       const works = await this.context.legacyDb.query<LegacyWork>(
-        `SELECT book_id, name, project_id, country, display_lang_id, category, region, date
+        `SELECT book_id, name, project_id, country, display_lang_id, category
            FROM mwnf3.bookbase ORDER BY book_id`
       );
       const categoryRows = await this.context.legacyDb.query<{
@@ -95,8 +88,6 @@ export class PublicationImporter extends BaseImporter {
             if (!projectId)
               this.logWarning(`Project not found for ${backwardCompat}: ${work.project_id}`);
           }
-          const extra = publicationExtra(work);
-
           if (this.isDryRun || this.isSampleOnlyMode) {
             this.registerEntity('', backwardCompat, 'publication');
             result.imported++;
@@ -113,7 +104,7 @@ export class PublicationImporter extends BaseImporter {
             language_id: languageId,
             status: 'published',
             display_order: null,
-            extra: extra ? JSON.stringify(extra) : null,
+            extra: null,
           });
           result.imported++;
           this.showProgress();

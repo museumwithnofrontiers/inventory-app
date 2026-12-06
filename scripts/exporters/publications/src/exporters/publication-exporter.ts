@@ -1,5 +1,6 @@
 import type { ExportResult, PublicationDocument, PublicationImage } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { REGION_TAG_CATEGORY } from './tag-exporter.js'
 
 interface PublicationRow {
   id: string
@@ -150,10 +151,12 @@ export class PublicationExporter extends BaseExporter {
         ids
       ),
       this.db.query<{ publication_id: string; tag_id: string }>(
-        `SELECT publication_id, tag_id FROM publication_tag
-         WHERE publication_id IN (${ph})
-         ORDER BY publication_id, tag_id`,
-        ids
+        // A book's region tag ships nowhere, as tags.json leaves it out (R1, pass 10).
+        `SELECT pt.publication_id, pt.tag_id FROM publication_tag pt
+         JOIN tags t ON t.id = pt.tag_id
+         WHERE pt.publication_id IN (${ph}) AND (t.category IS NULL OR t.category <> ?)
+         ORDER BY pt.publication_id, pt.tag_id`,
+        [...ids, REGION_TAG_CATEGORY]
       ),
     ])
 
