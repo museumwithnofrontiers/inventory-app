@@ -14,7 +14,7 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
-import { ExploreMonumentResolver, membershipTargets } from './explore-monument-resolver.js';
+import { ExploreMonumentResolver } from './explore-monument-resolver.js';
 
 interface LegacyMonumentTheme {
   cycleId: number;
@@ -61,8 +61,7 @@ export class ExploreMonumentThemeLinkImporter extends BaseImporter {
           // Resolve monument item
           const monumentResolution = await this.monumentResolver.resolve(link.monumentId);
           if (monumentResolution.mode === 'resolvedCandidates') {
-            // Not a Travels record beside a Virtual Museum / Sharing History one (I1).
-            for (const candidate of membershipTargets(monumentResolution)) {
+            for (const candidate of monumentResolution.resolvedCandidates ?? []) {
               if (!this.isDryRun && !this.isSampleOnlyMode) {
                 const linkBC2 = `mwnf3_explore:monument_theme:${link.cycleId}:${link.monumentId}:${candidate.source}`;
                 await this.context.strategy.writeCollectionItem({

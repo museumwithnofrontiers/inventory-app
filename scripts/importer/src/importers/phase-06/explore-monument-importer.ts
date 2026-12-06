@@ -40,7 +40,7 @@ import {
   type ExploreMonumentPeriodRow,
 } from '../../domain/transformers/explore-monument-transformer.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
-import { ExploreMonumentResolver, membershipTargets } from './explore-monument-resolver.js';
+import { ExploreMonumentResolver } from './explore-monument-resolver.js';
 
 export class ExploreMonumentImporter extends BaseImporter {
   private exploreContextId: string | null = null;
@@ -183,12 +183,8 @@ export class ExploreMonumentImporter extends BaseImporter {
             );
             for (const candidate of resolution.resolvedCandidates ?? []) {
               this.context.tracker.set(backwardCompat, candidate.itemId, 'item');
-            }
-            // The location lists the records legacy shows: not a Travels
-            // record beside a Virtual Museum / Sharing History one (I1).
-            for (const target of membershipTargets(resolution)) {
               if (!this.isDryRun && !this.isSampleOnlyMode && collectionId) {
-                await this.writeLocationLink(collectionId, target.itemId, legacy);
+                await this.writeLocationLink(collectionId, candidate.itemId, legacy);
               }
             }
             result.imported++;

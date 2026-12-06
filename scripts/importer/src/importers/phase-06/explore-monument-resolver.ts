@@ -90,20 +90,21 @@ export interface MembershipTarget {
 }
 
 /**
- * The records an Explore monument's collection memberships go to (its Explore
- * location, its thematic cycles, the exhibition galleries listing it).
+ * The records an exhibition gallery listing an Explore monument holds for it
+ * (thg_gallery_explore_monuments).
  *
- * A monument that resolves to several records gets one membership per record,
+ * A monument that resolves to several records gives one member per record,
  * except a Travels record when a Virtual Museum or Sharing History record is
- * among them (pass 10, I1): legacy's Explore and gallery collections list
- * mwnf3 / Sharing History records and Explore monuments, never a Travels
- * record, so the Travels record of a monument both describe would be a second
- * member legacy doesn't show (e.g. Explore 869, the Dome of the Rock, gave
- * Arts in Dialogue both ISL:pa:Mon01:4 and Travels IAM:pa:1:I:1:c). A
- * monument whose only record is a Travels one keeps it: that record stands for
- * the Explore monument. Itineraries pick their own record (a Travels one,
- * legacy's itineraries being Travels trails), and texts still go to every
- * record.
+ * among them (pass 10, I1): legacy's galleries list mwnf3 / Sharing History
+ * records and Explore monuments, never a Travels record, so the Travels record
+ * of a monument both describe would be a second member legacy doesn't show
+ * (e.g. Explore 869, the Dome of the Rock, gave Arts in Dialogue both
+ * ISL:pa:Mon01:4 and Travels IAM:pa:1:I:1:c). A monument whose only record is
+ * a Travels one keeps it: that record stands for the Explore monument.
+ *
+ * Explore's own collections (locations, thematic cycles, itineraries) keep
+ * every record: Explore's pages show a monument's Travels description beside
+ * its Virtual Museum one, and the Explore grouping is remodelled separately.
  */
 export function membershipTargets(resolution: ExploreMonumentResolution): MembershipTarget[] {
   if (resolution.mode === 'resolvedCandidates') {

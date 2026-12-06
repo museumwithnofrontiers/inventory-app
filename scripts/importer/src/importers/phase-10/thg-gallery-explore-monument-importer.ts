@@ -17,7 +17,7 @@
  * When a monument carries more than one such reference the resolver reports every
  * candidate, and this importer attaches each record legacy shows: every one but a
  * Travels record beside a Virtual Museum / Sharing History one (membershipTargets,
- * pass 10 I1) — the same rule as the Explore locations and thematic cycles.
+ * pass 10 I1). Explore's own locations and thematic cycles keep every record.
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
