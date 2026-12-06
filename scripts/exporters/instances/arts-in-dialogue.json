@@ -8,6 +8,30 @@
   "text_context_ids": [
     "868958cb-3f0e-5d10-bd60-c24f6a4ba972"
   ],
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
+  "languages_enabled": [
+    "en"
+  ],
+  "hidden_partner_ids": [
+    "f44fb8f2-6c70-5288-9890-4968a73642a1",
+    "b43ae2c6-2060-5819-bd1c-dd9ca66b9f11"
+  ],
+  "has_timeline": true,
+  "has_country_timeline": false,
+  "banner_image_path": "thematic_gallery/thg_galleries/54/banner.jpg",
+  "homepage_image_path": "thematic_gallery/thg_galleries/54/home_image.jpg",
+  "popup": {
+    "en": {
+      "text": "**On the occasion of the launch of this Exhibition a guided tour will be available on streaming, recorded by:**\n\n![Textile Museum of Canada  Toronto, Canada](https://images.museumwnf.org/full/upload/toronto.jpg \"Textile Museum of Canada  Toronto, Canada\")\n\n![Aga Khan Museum  Toronto, Canada](https://images.museumwnf.org/full/upload/toronto2.jpg \"Aga Khan Museum  Toronto, Canada\")\n\n![MIBACT | Museum of Capodimonte  Naples, Italy](https://images.museumwnf.org/full/upload/naples.jpg \"MIBACT | Museum of Capodimonte  Naples, Italy\")\n\n**Museum With No Frontiers thanks these Partners for their contribution.**",
+      "show": true
+    }
+  },
   "collections": {
     "0a393936-e887-535c-bf34-e7741e566c1d": {
       "extra": {
@@ -133,7 +157,5 @@
         }
       }
     }
-  },
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"]
+  }
 }

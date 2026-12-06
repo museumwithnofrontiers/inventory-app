@@ -27,13 +27,7 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'the_use_of_colours_in_art',
-    host: 'https://the-use-of-colours-in-art.museumwnf.org',
-    mwnf3ProjectId: 'EXHCOLOUR',
     projectId: 'exhcolour-project-uuid',
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const itemRow = {
@@ -81,6 +75,8 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   beforeEach(() => {
@@ -162,19 +158,7 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'the_use_of_colours_in_art',
-    host: 'https://the-use-of-colours-in-art.museumwnf.org',
-    mwnf3ProjectId: 'EXHCOLOUR',
     projectId: 'exhcolour-project-uuid',
-    anchor: {
-      hidden_partners: [
-        { partner_id: 'partner-b-uuid', backward_compatibility: 'mwnf3:museums:B:x' },
-        { partner_id: 'partner-a-uuid', backward_compatibility: 'mwnf3:museums:A:x' },
-        { partner_id: 'partner-b-uuid', backward_compatibility: 'mwnf3:museums:B:x' },
-      ],
-    } as Exhibition['anchor'],
-    chrome: {},
-    i18n: new Map(),
   }
 
   const context = (db: Database): ExportContext => ({
@@ -195,6 +179,16 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: [],
+    // The instance file's hidden_partner_ids, in the curated order, one twice.
+    site: {
+      hiddenPartnerIds: ['partner-b-uuid', 'partner-a-uuid', 'partner-b-uuid'],
+      hasTimeline: false,
+      hasCountryTimeline: false,
+      bannerImagePath: null,
+      homepageImagePath: null,
+      popup: {},
+    },
   })
 
   beforeEach(() => {
@@ -206,26 +200,25 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('orders the sibling-site title/chrome queries by collection_id, language_id', async () => {
+  it('orders the sibling-site title query by collection_id, language_id', async () => {
     const db: Database = {
       query: async (sql: string) => {
         queries.push(sql)
         if (sql.includes('JOIN collections root')) {
-          return [{ id: 'sibling-1', backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:48', type: 'gallery', extra: null }]
+          return [{ id: 'sibling-1', backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:48', type: 'gallery' }]
         }
         return []
       },
     } as unknown as Database
     await new ExhibitionExporter(context(db)).export()
     const siblingQueries = queries.filter(sql => sql.includes('FROM collection_translations'))
-    expect(siblingQueries.filter(sql => sql.includes('ORDER BY collection_id, language_id')).length).toBe(2)
+    expect(siblingQueries.filter(sql => sql.includes('ORDER BY collection_id, language_id')).length).toBe(1)
   })
 
   /**
-   * `hidden_partner_ids` reads each curated `hidden_partners` entry's
-   * `partner_id` (pass 6: the legacy key beside it is not read), keeps the
-   * curated order whatever order the existence check returns, and lists each
-   * partner once.
+   * `hidden_partner_ids` reads the instance file's `hidden_partner_ids`
+   * (pass 8, E2a), keeps the curated order whatever order the existence check
+   * returns, and lists each partner once.
    */
   it('reads hidden_partner_ids by partner id, in the curated order, not the query row order', async () => {
     const db: Database = {
@@ -255,13 +248,7 @@ describe('ThemeExporter — deterministic list order (#1916)', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: 'exhibition-context-uuid',
-    slug: 'the_use_of_colours_in_art',
-    host: null,
-    mwnf3ProjectId: null,
     projectId: null,
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const theme: Theme = {
@@ -291,6 +278,8 @@ describe('ThemeExporter — deterministic list order (#1916)', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   beforeEach(() => {

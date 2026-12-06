@@ -220,6 +220,7 @@ program
           logger,
           siteKey: instance.slug,
           languagesEnabled: instance.languagesEnabled,
+          site: instance.site,
           noticeProjectIds: instance.noticeProjectIds,
           textContextIds: instance.textContextIds,
           timelineCollectionIds: instance.timelineCollectionIds,

@@ -21,12 +21,13 @@ export interface Instance {
   /** The npm package this instance publishes as. */
   packageName: string
   /**
-   * Override for `exhibition.json`'s `languages_enabled` / `manifest.site.languages`
-   * (2-char codes). Legacy's per-language `enabled` flag drives that list by
-   * default; an instance sets this when legacy enables nothing (or the wrong
-   * set) for a site that should still ship a working build.
+   * The languages the site publishes (`languages_enabled`, 2-char codes):
+   * `exhibition.json`'s `languages_enabled` and `manifest.site.languages`.
+   * Required (pass 8, E2a): legacy's per-language `enabled` flag is not read.
    */
-  languagesEnabled?: string[]
+  languagesEnabled: string[]
+  /** The site's own settings (pass 8, E2a), named fields of its instance file. */
+  site: ExhibitionSiteSettings
   /**
    * The projects whose records' sheets carry legacy's Explore-partner notice
    * (`notice_project_ids`, project UUIDs, read as the dxa-gallery exporter
@@ -52,6 +53,26 @@ export interface Instance {
   homepageItemId?: string
 }
 
+/**
+ * An exhibition site's own settings, written once into its instance file
+ * from legacy's `thg_gallery` and `exhibition_i18n` rows (pass 8, E2a) and
+ * kept there by hand: the exporter reads these names only, never the
+ * importer-written `collections` blocks.
+ */
+export interface ExhibitionSiteSettings {
+  /** Partners the site never lists or links (`hidden_partner_ids`, partner UUIDs). */
+  hiddenPartnerIds: string[]
+  /** The site's own chronology (`has_timeline`). */
+  hasTimeline: boolean
+  /** The worldwide country chronology (`has_country_timeline`). */
+  hasCountryTimeline: boolean
+  /** The banner and home page pictures, the site's chrome files by their legacy media path. */
+  bannerImagePath: string | null
+  homepageImagePath: string | null
+  /** The welcome pop-up, by language code: its text and whether it opens (`popup`). */
+  popup: Record<string, { text: string; show: boolean }>
+}
+
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const PACKAGE_NAME_PATTERN = /^@museumwnf\/[a-z0-9-]+-data$/
@@ -69,6 +90,12 @@ const KNOWN_FIELDS = new Set([
   'timeline_collection_ids',
   'text_context_ids',
   'homepage_item_id',
+  'hidden_partner_ids',
+  'has_timeline',
+  'has_country_timeline',
+  'banner_image_path',
+  'homepage_image_path',
+  'popup',
   'collections',
 ])
 
@@ -303,8 +330,8 @@ export function loadInstance(ref: string): Instance {
     )
   }
 
-  let languagesEnabled: string[] | undefined
-  if ('languages_enabled' in data) {
+  let languagesEnabled: string[]
+  {
     const raw = data['languages_enabled']
     if (!Array.isArray(raw) || raw.length === 0) {
       throw new Error(
@@ -349,6 +376,8 @@ export function loadInstance(ref: string): Instance {
     throw new Error(`Instance file 'homepage_item_id' must be a lowercase UUID (got ${JSON.stringify(homepageItemId)}): ${path}`)
   }
 
+  const site = parseSiteSettings(data, path)
+
   let timelineCollectionIds: string[] | undefined
   if ('timeline_collection_ids' in data) {
     const raw = data['timeline_collection_ids']
@@ -364,10 +393,51 @@ export function loadInstance(ref: string): Instance {
     name,
     collectionId,
     packageName,
-    ...(languagesEnabled ? { languagesEnabled } : {}),
+    languagesEnabled,
+    site,
     noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
     ...(timelineCollectionIds ? { timelineCollectionIds } : {}),
     textContextIds: [...new Set(textContextIds as string[])],
     ...(homepageItemId ? { homepageItemId: homepageItemId as string } : {}),
+  }
+}
+
+/** The site's own settings from an instance file's named fields (pass 8, E2a). */
+function parseSiteSettings(data: Record<string, unknown>, path: string): ExhibitionSiteSettings {
+  const hidden = data['hidden_partner_ids'] ?? []
+  if (!Array.isArray(hidden) || hidden.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))) {
+    throw new Error(`Instance file 'hidden_partner_ids' must be an array of lowercase UUIDs: ${path}`)
+  }
+  const flag = (key: string): boolean => {
+    const value = data[key] ?? false
+    if (typeof value !== 'boolean') throw new Error(`Instance file '${key}' must be true or false: ${path}`)
+    return value
+  }
+  const picture = (key: string): string | null => {
+    const value = data[key] ?? null
+    if (value !== null && (typeof value !== 'string' || value === '')) {
+      throw new Error(`Instance file '${key}' must be a non-empty path or null: ${path}`)
+    }
+    return value as string | null
+  }
+  const rawPopup = data['popup'] ?? {}
+  if (rawPopup === null || typeof rawPopup !== 'object' || Array.isArray(rawPopup)) {
+    throw new Error(`Instance file 'popup' must be an object keyed by language code: ${path}`)
+  }
+  const popup: Record<string, { text: string; show: boolean }> = {}
+  for (const [code, entry] of Object.entries(rawPopup as Record<string, unknown>)) {
+    const e = entry as { text?: unknown; show?: unknown } | null
+    if (!e || typeof e.text !== 'string' || typeof e.show !== 'boolean') {
+      throw new Error(`Instance file 'popup.${code}' must be { "text": string, "show": boolean }: ${path}`)
+    }
+    popup[code] = { text: e.text, show: e.show }
+  }
+  return {
+    hiddenPartnerIds: [...(hidden as string[])],
+    hasTimeline: flag('has_timeline'),
+    hasCountryTimeline: flag('has_country_timeline'),
+    bannerImagePath: picture('banner_image_path'),
+    homepageImagePath: picture('homepage_image_path'),
+    popup,
   }
 }

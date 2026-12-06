@@ -44,13 +44,13 @@ translations/
 ```jsonc
 {
   "id": "<collection uuid>",
-  "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:47",
-  "slug": "the_use_of_colours_in_art",   // load-bearing: legacy public URL path
-  "legacy_host": "https://exhibitions.museumwnf.org",
-  "mwnf3_project_id": "EXHCOLOUR",
+  "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:47", // shipped for comparison, read by no logic
   "kind": "exhibition",
-  "languages": ["de", "en"],              // thg_gallery_lang — the UI roster
-  "languages_enabled": ["en"],            // the instance's enabled flags (site configuration)
+  "project_id": "<uuid>",                 // the instance's project_id
+  "site": "the-use-of-colours-in-art",    // the site's slug and home page
+  "url": "https://…",
+  "languages": ["de", "en"],              // every language the collection has a title in
+  "languages_enabled": ["en"],            // the instance's languages_enabled
   "titles":    { "de": "…", "en": "…" },  // the collection's title
   "subtitles": { "de": "…", "en": "…" },  // its subtitle
   "headlines": { "de": "…", "en": "…" },  // its quote: the home page headline
@@ -58,24 +58,40 @@ translations/
   "banner_captions": { "en": "…" },       // its cover caption
   "banner_item_id": "<uuid>",             // its cover item
   "homepage_item_id": "<uuid>",           // the instance's homepage_item_id, else the cover item
-  "popup_logo": { "show": true, "image_url": "…" },
-  "banner_image_url": "…",
-  "has_timeline": true,
+  "popup_logos": { "en": "…" },           // the instance's popup.<code>.text
+  "popup_logo_show": { "en": true },      // the instance's popup.<code>.show
+  "banner_image_path": "thematic_gallery/…/banner.jpg",     // the instance's: a chrome file of the site
+  "homepage_image_path": "thematic_gallery/…/home_image.jpg",
+  "has_timeline": true,                   // the instance's has_timeline
+  "has_country_timeline": false,          // the instance's has_country_timeline
   "partners": [                            // exhibition_partner: bottom-banner strip
     { "partner_id": "<uuid>", "category": "…", "display_order": 1 }
   ],
-  "hidden_partner_ids": ["<uuid>", …]      // E6: exclude everywhere (museums and, since MWNF-655, institutions)
+  "hidden_partner_ids": ["<uuid>", …],     // the instance's hidden_partner_ids: exclude everywhere
+  "sibling_sites": [ { "id": "<uuid>", "kind": "gallery", "site": "…", "url": "…", "names": { "en": "…" }, "hidden": false } ],
+  "media": [ … ]                           // the exhibition's own audio and video
 }
 ```
+
+**Site settings (pass 8, E2a).** The site's own settings are named fields of
+its instance file (`scripts/exporters/instances/<slug>.json`), written once
+on 2026-12-06 from legacy's `thg_gallery` and `exhibition_i18n` rows and kept
+there by hand: `languages_enabled` (required), `hidden_partner_ids`,
+`has_timeline`, `has_country_timeline`, `banner_image_path`,
+`homepage_image_path` and `popup` (`{ "<code>": { "text", "show" } }`). The
+exporter reads these names only; the importer-written `collections` blocks
+(`thg_gallery`, `exhibition_i18n`) are no longer read for the exhibition
+itself. The legacy settings no page reads no longer ship: the legacy `slug`,
+`legacy_host` and `mwnf3_project_id` (in `exhibition.json` and
+`manifest.exhibition`), `featured`, `live_date` and `image_path`, and in
+each sibling and each `gallery_references` entry the legacy `slug` and
+`legacy_host` (and a sibling's `image_path`, `featured`, `live_date`): a
+page links by `url` / `item_url`.
 
 Since the pass 6 re-import (2026-12-06) the texts are the exhibition
 collection's own columns, written by the importer (#2917): `subtitle`,
 `quote` (legacy exhibition_i18n heading), `introduction` (legacy `about`)
-and `cover_caption` (legacy exh_img_caption). Of the instance file's
-per-language `exhibition_i18n` (written by the importer's `site-config`
-command) the exporter reads only the site's own chrome: `enabled`,
-`popup_logo` and `popup_logo_show`; the legacy texts it still holds are not
-read. The banner's item is the collection's cover item
+and `cover_caption` (legacy exh_img_caption). The banner's item is the collection's cover item
 (`cover_item_id`, dxa-gallery D1 importer); the home page's is the instance
 file's `homepage_item_id` when it differs (water-in-islam), else the same.
 The legacy item references (`banner_item`, `homepage_item`) are not read.
@@ -84,7 +100,7 @@ Two things about the language fields, both learned from Colours:
 
 - **`languages` and `languages_enabled` are different sets and the difference is
   load bearing.** Colours' UI roster is de+en and every one of its 15 themes has
-  German translations, but `exhibition_i18n.enabled` is `'N'` for German — and
+  German translations, but legacy's `exhibition_i18n.enabled` was `'N'` for German (the instance's `languages_enabled` is `["en"]`) — and
   the live German instance is a shell: `exhibitionTitle: null`,
   `items/count: 5`, `events/count: 0`. Per decision Q2 `languages_enabled`
   decides which per-language builds ship; `languages` only says what text the
@@ -362,7 +378,7 @@ The items pass 6 left for the re-import, done: no logic reads a legacy key.
 
 | File | Field | Change |
 |---|---|---|
-| `exhibition.json` | `subtitles`, `headlines`, `abouts`, `banner_captions` | The collection's own `subtitle`, `quote`, `introduction` and `cover_caption` (X17); of the instance's `exhibition_i18n` only `enabled` and the popup are read |
+| `exhibition.json` | `subtitles`, `headlines`, `abouts`, `banner_captions` | The collection's own `subtitle`, `quote`, `introduction` and `cover_caption` (X17); the site settings are the instance's named fields (pass 8, E2a) |
 | `exhibition.json` | `banner_item_id`, `homepage_item_id` | The collection's `cover_item_id`; the home page's, the instance's `homepage_item_id`, else the cover item. No legacy item reference |
 | `items.json` (translations) | `short_description` | The own text's column only (X18, decision A1); no EPM context |
 | `items.json` | `tag_ids` | The tags of the five facet categories, by category |
