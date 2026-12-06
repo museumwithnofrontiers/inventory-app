@@ -131,9 +131,8 @@ A site lists a partner through its participations. The partner's **Collection pa
 
 | Type | Where it came from | Can you change it? |
 |---|---|---|
-| **Project** | The import: the partner takes part in a project (Discover Islamic Art, MWNF Galleries…). Most sites' partner lists come from these. | No: shown, not editable. Ask the team. |
+| **Collection** | The partner takes part in a collection. A project's partners (Discover Islamic Art, MWNF Galleries…) are these links on the project's top collection, the one named like the project: most sites' partner lists come from them. | Yes, as below. |
 | **Exhibition**, **Gallery** | The import: a thematic exhibition's or gallery's partners. | No: shown, not editable. Ask the team. |
-| **Collection** | Added in the panel. | Yes, as below. |
 
 For a link of type **Collection**:
 
@@ -141,7 +140,7 @@ For a link of type **Collection**:
 2. **Attach** adds the partner, with its **Level** (*Partner*, *Associated Partner*, *Minor Contributor*, *Material provider*).
 3. **Edit** changes the level, the **Visible** switch, or the **Parent partner**. **Detach** removes the link.
 
-A partner that isn't visible is left out of the list; its items still show. To hide or re-level a partner whose link is of type Project, Exhibition or Gallery, tell the team which partner and which site.
+A partner that isn't visible is left out of the list; its items still show. To hide or re-level a partner whose link is of type Exhibition or Gallery, tell the team which partner and which site.
 
 Background: [Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner).
 

@@ -86,7 +86,7 @@ Everything belongs to the *Sharing History* project and its context, under **Sha
 | **National Contexts** | the collections with purpose *National context*: one per country and exhibition |
 
 - **Timelines**: the timelines of each country and exhibition, with their events.
-- **Partners**: the partners taking part in the project (participations of type **Project**, read-only in the panel), with a level and **Visible** on. Their **City** is printed in the partner list.
+- **Partners**: the partners taking part in the project (the **Partners** tab of the project's top collection, *Sharing History*), with a level and **Visible** on. Their **City** is printed in the partner list.
 
 ## Mini-sites
 

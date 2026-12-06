@@ -7,13 +7,13 @@
  * - mwnf3.further_associated_museums (tier 3: minor_contributor)
  *
  * These map to collection_partner.level in inventory-app, on the project's
- * own collection (`collection_type='project'`) — what partner-exporter.ts's
+ * root collection, as `collection` rows the panel edits (pass 10) — what partner-exporter.ts's
  * curated-partner filter keys off.
  *
  * Legacy also nests an associated (or further associated) museum under one
  * tier-1 museum of the same project, through `associated_museums.partner_id`
  * / `further_associated_museums.partner_id` (a `partner_museums.partner_id`).
- * That owner goes on the member's project-tier row as `parent_partner_id`
+ * That owner goes on the member's root-collection row as `parent_partner_id`
  * (M16 J2, #2709): two top-level museums in the same country keep their own
  * associated museums apart, and the same museum can be a parent in one
  * project and not in another, as in legacy. Until J2 this lived in one
@@ -54,7 +54,7 @@ interface LegacyFurtherAssociatedMuseum {
   country_id: string;
 }
 
-/** A partner's project-tier row: the project's collection and the partner. */
+/** A partner's root-collection row: the project's collection and the partner. */
 interface ProjectLink {
   collectionId: string;
   partnerId: string;
@@ -298,7 +298,7 @@ export class PartnerHierarchyImporter extends BaseImporter {
     await this.context.strategy.attachPartnerToCollectionWithLevel(
       collectionId,
       partnerId,
-      'project',
+      'collection',
       level
     );
 
@@ -307,7 +307,7 @@ export class PartnerHierarchyImporter extends BaseImporter {
 
   /**
    * Puts the tier-1 museum `topPartnerId` (a `partner_museums.partner_id`) on
-   * the member's project-tier row. An owner legacy doesn't resolve, or one in
+   * the member's root-collection row. An owner legacy doesn't resolve, or one in
    * another project, gives no parent; the second is reported (legacy has none).
    */
   private async recordParent(

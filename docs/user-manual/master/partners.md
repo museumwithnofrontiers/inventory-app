@@ -70,7 +70,7 @@ A partner appears in a site's partner list through its **participation** in the 
 **Attach** adds a participation, **Edit** changes its level, visibility or parent partner, **Detach** removes it. You can do the same from the collection's **Partners** tab.
 
 {: .note }
-The **Type** column says where a participation came from. Only the links of type **Collection** can be edited or detached. The links of type **Project** (a partner's part in a project, which most sites' partner lists use), **Exhibition** and **Gallery** (a thematic exhibition's or gallery's partners) came with the import: the tab shows them, without **Edit** or **Detach**, and the collection's **Partners** tab doesn't list them. Ask the team to change one.
+The **Type** column says where a participation came from. Only the links of type **Collection** can be edited or detached. A partner's part in a project, which most sites' partner lists use, is a **Collection** link on the project's top collection (the one named like the project). The links of type **Exhibition** and **Gallery** (a thematic exhibition's or gallery's partners) came with the import: the tab shows them, without **Edit** or **Detach**, and the collection's **Partners** tab doesn't list them. Ask the team to change one.
 
 ### Contacts
 

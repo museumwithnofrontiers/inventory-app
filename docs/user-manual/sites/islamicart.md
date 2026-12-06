@@ -79,7 +79,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 - **The collections**: every collection under the two projects' root collections in the collection tree, **Discover Islamic Art** and **Explore Islamic Art Collections**, whatever its context. A new theme belongs to the site once it is placed under them:
   - **Virtual Exhibitions** (purpose *Exhibitions root*): each exhibition is a collection of type **Exhibition**, its themes and pages are child collections of type **Theme**;
   - **Artistic Introduction** (purpose *Artistic introduction root*): a collection with its chapters as **Theme** children.
-- **The partners**: the partners taking part in the projects (participations of type **Project**), with a level and **Visible** on ([Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner)). These came with the import and are read-only in the panel: ask the team to change one.
+- **The partners**: the partners taking part in the projects (the **Partners** tab of each project's top collection, such as *Discover Islamic Art*), with a level and **Visible** on ([Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner)).
 - **The dynasty browser**: every **Dynasty**, with its translations and its linked items.
 - **The glossary**: the terms whose spellings appear in the site's texts ([Glossary]({{ '/user-manual/master/reference-data' | relative_url }}#glossary)).
 

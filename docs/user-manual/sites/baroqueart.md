@@ -79,7 +79,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 
 - **The items**: every object and monument of the *Discover Baroque Art* project.
 - **The collections**: the collections in that project's context, under **Discover Baroque Art** in the collection tree: the virtual exhibitions and their themes.
-- **The partners**: the partners taking part in the project (participations of type **Project**, read-only in the panel), with a level and **Visible** on.
+- **The partners**: the partners taking part in the project (the **Partners** tab of the project's top collection, *Discover Baroque Art*), with a level and **Visible** on.
 - **Mini-sites**: one exhibition collection each, named in the mini-site's instance file, with everything under it.
 
 ## What the site shows, and where it comes from

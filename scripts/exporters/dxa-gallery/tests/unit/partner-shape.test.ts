@@ -83,7 +83,7 @@ describe('PartnerExporter — shared partner shape', () => {
         if (sql.includes('FROM partner_images')) return []
         if (sql.includes('FROM partner_logos')) return []
         if (sql.includes('cp.parent_partner_id IS NOT NULL')) return rows.parents ?? []
-        if (sql.includes("cp.collection_type = 'project'")) return rows.levels ?? []
+        if (sql.includes("cp.collection_type = 'collection'")) return rows.levels ?? []
         if (sql.includes('AS item_id')) return rows.heldItems ?? []
         return []
       },
@@ -205,7 +205,7 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({ partners: [partnerRow('partner-a', 1)] })
     await new PartnerExporter(context(db, 'project-dca-uuid')).export()
 
-    const levelQuery = queries.find(q => q.sql.includes("cp.collection_type = 'project'") && !q.sql.includes('AS own_project_id'))
+    const levelQuery = queries.find(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id'))
     expect(levelQuery?.sql).toContain('proj.id = ?')
     expect(levelQuery?.sql).not.toContain('proj.id IN')
   })
@@ -214,7 +214,7 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({ partners: [partnerRow('partner-a', 1)] })
     await new PartnerExporter(context(db, null)).export()
 
-    expect(queries.some(q => q.sql.includes("cp.collection_type = 'project'") && !q.sql.includes('AS own_project_id'))).toBe(false)
+    expect(queries.some(q => q.sql.includes("cp.collection_type = 'collection'") && !q.sql.includes('AS own_project_id'))).toBe(false)
     expect(queries.some(q => q.sql.includes('cp.parent_partner_id'))).toBe(false)
   })
 
@@ -267,7 +267,7 @@ describe('PartnerExporter — shared partner shape', () => {
 
     const sql = queries.find(q => q.sql.includes('AS own_project_id'))?.sql ?? ''
     expect(sql).toContain('COALESCE(p.project_id')
-    expect(sql).toContain("cp.collection_type = 'project'")
+    expect(sql).toContain("cp.collection_type = 'collection' AND c.parent_id IS NULL")
     // An exhibition's project is the fallback only when no other project lists
     // the partner: lending to an exhibition does not change whose partner it is.
     // The projects an exhibition anchors come from the site configuration

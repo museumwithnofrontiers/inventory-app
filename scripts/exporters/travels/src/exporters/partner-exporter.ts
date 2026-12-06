@@ -11,6 +11,7 @@ import { BaseExporter } from './base-exporter.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
 import { partnerContacts, partnerContactsSelect } from '../../../shared/partner-columns.mjs'
 import { visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
+import { projectPartnerRow } from '../../../shared/project-roots.mjs'
 
 interface PartnerRow {
   id: string
@@ -184,7 +185,7 @@ export class PartnerExporter extends BaseExporter {
          FROM collection_partner cp
          JOIN collections c ON c.id = cp.collection_id
          JOIN projects proj ON proj.context_id = c.context_id
-         WHERE cp.collection_type = 'project'
+         WHERE ${projectPartnerRow()}
            AND cp.visible = true
            AND proj.id IN (${ph})
            AND cp.partner_id IN (${partnerPh})
@@ -206,7 +207,7 @@ export class PartnerExporter extends BaseExporter {
     ])
 
     // The partner each member belongs to in these projects (legacy's associated
-    // partners): the project-tier row's parent_partner_id (M16 J2).
+    // partners): the root-collection row's parent_partner_id (M16 J2).
     const parentMap = await partnerParents(
       (sql, params) => this.db.query(sql, params),
       this.projectIds,

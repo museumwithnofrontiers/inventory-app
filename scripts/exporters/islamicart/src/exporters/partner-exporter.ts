@@ -120,8 +120,8 @@ export class PartnerExporter extends BaseExporter {
     // institution that happens to own an item.
     //
     // `level IS NOT NULL` is what actually enforces that narrowing: monument/object import
-    // also attaches every item's owning partner to collection_partner (same collection_type
-    //='project') for ownership tracking, but leaves `level` null since that generic
+    // also attaches every item's owning partner to the project's root collection (the same
+    // `collection` rows) for ownership tracking, but leaves `level` null since that generic
     // attachment was never curated onto the legacy Partners page. Only the dedicated
     // hierarchy importers (partner-hierarchy-importer.ts / institution-hierarchy-importer.ts)
     // set a level, so requiring one here excludes the generic item-owner rows.
@@ -144,7 +144,7 @@ export class PartnerExporter extends BaseExporter {
        WHERE EXISTS (
          SELECT 1
          FROM collection_partner cp
-         WHERE cp.collection_type = 'project'
+         WHERE cp.collection_type = 'collection'
            AND cp.visible = true
            AND cp.level IS NOT NULL
            AND cp.partner_id = p.id
@@ -200,7 +200,7 @@ export class PartnerExporter extends BaseExporter {
         // pick is already order-independent by rank).
         `SELECT cp.partner_id, cp.level, cp.collection_id
          FROM collection_partner cp
-         WHERE cp.collection_type = 'project'
+         WHERE cp.collection_type = 'collection'
            AND cp.visible = true
            AND cp.collection_id IN (${rootPh})
            AND cp.partner_id IN (${partnerPh})
@@ -238,7 +238,7 @@ export class PartnerExporter extends BaseExporter {
     }
 
     // The partner each member belongs to in these projects (legacy's associated
-    // partners): the project-tier row's parent_partner_id (M16 J2).
+    // partners): the root-collection row's parent_partner_id (M16 J2).
     const parentMap = await partnerParents(
       (sql, params) => this.db.query(sql, params),
       this.projectIds,

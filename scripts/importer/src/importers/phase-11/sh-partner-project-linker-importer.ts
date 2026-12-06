@@ -2,7 +2,7 @@
  * Sharing History Partner Project Linker
  *
  * Attaches every Sharing History partner to its project collection via
- * `collection_partner` rows (`collection_type='project'`), with the flat
+ * `collection_partner` rows (`collection_type='collection'`, pass 10), with the flat
  * legacy tier mapped to `level`:
  *
  * - default                              → 'partner'
@@ -163,7 +163,7 @@ export class ShPartnerProjectLinkerImporter extends BaseImporter {
       await this.context.strategy.attachPartnerToCollectionWithLevel(
         collectionId,
         partnerId,
-        'project',
+        'collection',
         level
       );
       result.imported++;

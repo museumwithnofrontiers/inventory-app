@@ -170,7 +170,7 @@ A picture item is a child of its object or monument. The **Pictures** table on t
 
 To add a picture to an item sheet:
 
-1. On the parent's **Content** tab, in **Pictures**, select **Create**. Give it the same partner, country and project as its parent: the sites show only the pictures of the item's own project.
+1. On the parent's **Content** tab, in **Pictures**, select **Create**. The new picture starts with its parent's partner and project; give it the same country. A site shows every picture of an item it shows, whatever the picture's own project.
 2. On the new picture's page, add its **translation**: its name and its caption (the description).
 3. Upload the image to the pool and attach it to the **picture** item ([chapter 3]({{ '/user-manual/master/images' | relative_url }})).
 4. Set its **display order** among the pictures.

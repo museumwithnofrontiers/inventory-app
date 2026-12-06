@@ -269,7 +269,7 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(output.find(p => p.id === 'member')?.parent_id).toBeNull()
     expect(output.find(p => p.id === 'self')?.parent_id).toBeNull()
     const parents = queries.find(q => q.sql.includes('cp.parent_partner_id IS NOT NULL'))
-    expect(parents?.sql).toContain("cp.collection_type = 'project'")
+    expect(parents?.sql).toContain("cp.collection_type = 'collection' AND c.parent_id IS NULL")
     expect(parents?.params).toEqual(['project-isl', 'member', 'self'])
   })
 

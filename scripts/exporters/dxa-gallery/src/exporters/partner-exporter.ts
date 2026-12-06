@@ -14,6 +14,7 @@ import { dropPartnerContacts, partnerContacts, partnerContactsSelect } from '../
 import { siteProjectId } from '../../../shared/site-configuration.mjs'
 import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
+import { projectPartnerRow } from '../../../shared/project-roots.mjs'
 
 interface PartnerRow {
   id: string
@@ -70,7 +71,7 @@ interface PartnerLogoRow {
 }
 
 // The curated legacy hierarchy (partner / associated_partner / minor_contributor,
-// the same project-tier rows and parent_partner_id the standalone exporters read) scoped to the
+// the same root-collection rows and parent_partner_id the standalone exporters read) scoped to the
 // gallery's own single native project — a gallery has at most one, unlike the
 // project-scoped exporters which can carry several (e.g. ISL + EPM).
 interface PartnerLevelRow {
@@ -235,7 +236,7 @@ export class PartnerExporter extends BaseExporter {
          ORDER BY partner_id, display_order`,
         partnerIds
       ),
-      // level/parent_id: the same curated project-tier hierarchy the
+      // level/parent_id: the same curated root-collection hierarchy the
       // standalone (project-scoped) exporters read, scoped to this gallery's
       // one native project. Skipped entirely when the gallery has none (43,
       // 45) — there is no project to curate the hierarchy under.
@@ -245,7 +246,7 @@ export class PartnerExporter extends BaseExporter {
              FROM collection_partner cp
              JOIN collections c ON c.id = cp.collection_id
              JOIN projects proj ON proj.context_id = c.context_id
-             WHERE cp.collection_type = 'project'
+             WHERE ${projectPartnerRow()}
                AND cp.visible = true
                AND proj.id = ?
                AND cp.partner_id IN (${partnerPh})`,
@@ -253,7 +254,7 @@ export class PartnerExporter extends BaseExporter {
           )
         : Promise.resolve([] as PartnerLevelRow[]),
       // The partner each member belongs to (legacy's associated partners): the
-      // project-tier row's parent_partner_id (M16 J2).
+      // root-collection row's parent_partner_id (M16 J2).
       galleryProjectId
         ? partnerParents((sql, params) => this.db.query(sql, params), [galleryProjectId], partnerIds)
         : Promise.resolve(new Map<string, string>()),
@@ -282,7 +283,7 @@ export class PartnerExporter extends BaseExporter {
                    FROM collection_partner cp
                    JOIN collections c ON c.id = cp.collection_id
                   WHERE cp.partner_id = p.id
-                    AND cp.collection_type = 'project'
+                    AND ${projectPartnerRow()}
                     AND c.context_id = proj.context_id
                   ORDER BY cp.level IS NULL, cp.level
                   LIMIT 1) AS level,
@@ -294,7 +295,7 @@ export class PartnerExporter extends BaseExporter {
              JOIN collections c ON c.id = cp.collection_id
              JOIN projects pp ON pp.context_id = c.context_id
             WHERE cp.partner_id = p.id
-              AND cp.collection_type = 'project'
+              AND ${projectPartnerRow()}
             ORDER BY ${inExhibitionProjects('pp.id')},
                      pp.id
             LIMIT 1))
