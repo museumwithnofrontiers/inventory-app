@@ -1,4 +1,5 @@
 import type { ExportResult } from '../core/types.js'
+import { ownLinkContext } from '../../../shared/link-context.mjs'
 import { BaseExporter } from './base-exporter.js'
 import { pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
@@ -196,6 +197,9 @@ export class ItemExporter extends BaseExporter {
       }
     }
 
+    // The link-context rule: related items are the links made in this site's contexts.
+    const linkContext = ownLinkContext('iil.context_id', contextIds)
+
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
@@ -368,8 +372,11 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
+           -- The site's own links only (shared/link-context.mjs): the Travels
+           -- context, its items' project contexts, the default one, or none.
+           AND ${linkContext.sql}
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        itemIds
+        [...itemIds, ...linkContext.params]
       ),
     ])
 
