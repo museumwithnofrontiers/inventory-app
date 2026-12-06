@@ -80,6 +80,15 @@ describe('the site view rules', () => {
     expect(editionsByYear(p, index, 'en').map(e => e.id)).toEqual(['e2', 'e1'])
   })
 
+  it('prints a count legacy wrote as more than a number as written (one-off)', () => {
+    expect(displayText({ title: 'T' }, edition({ counts_as_written: { count_images: '868 + a DVD' } }))).toMatchObject({
+      pages: 200,
+      images: '868 + a DVD',
+      plans: null,
+    })
+    expect(displayText({ title: 'T' }, edition({ counts_as_written: null }))).toMatchObject({ images: 100 })
+  })
+
   it("prints a version's own texts as written, nothing where it has none, under display names", () => {
     const own = { title: 'The Umayyads', subtitle: null, description: 'Own about', introduction: null, author_credit: null, photography_credit: null, coordination_credit: null, note: 'A note' }
     const text = displayText({ title: 'The Umayyads', description: 'About', author_credit: 'B', note: 'Book note' }, edition({ texts: own }))

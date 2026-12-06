@@ -156,9 +156,9 @@ null) and `documents` (its sample and credits PDFs). The edition's own texts,
 where its page prints texts that are not the publication's (its translation
 in its language, pass 10, M6), are folded into its `display`: `''` where the
 edition has none of a text the publication has. The counts are the edition's
-numbers: since pass 10 a count legacy wrote as more than a number ("868 + a
-DVD with 55,000 supplementary digital images", 3 versions) ships as its
-number (868).
+numbers; a count legacy wrote as more than a number ("868 + a DVD with 55,000
+supplementary digital images", 3 versions) is the number in `image_count`
+and its text as written in `display.images` (a one-off pending a decision).
 
 *display*: `display`, the texts the version's page prints: its own where it
 has texts of its own, its book's in its language otherwise (the book's `note`

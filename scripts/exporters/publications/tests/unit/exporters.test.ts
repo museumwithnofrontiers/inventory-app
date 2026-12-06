@@ -137,6 +137,7 @@ describe('the Publications exporters', () => {
             isbn: '978-3-902782-00-0', publisher: 'MWNF', page_count: 200, image_count: 100, plan_count: 3,
             dimensions: '24 × 17 cm', binding: 'paperback', display_order: null,
             backward_compatibility: 'mwnf3:books:7:en:1:book:1',
+            extra: { count_images: '100 + a DVD', shop_links: [{ name: 'Shop', url: 'https://shop.test' }] },
           },
         ],
       ],
@@ -175,6 +176,8 @@ describe('the Publications exporters', () => {
         title: 'Edition title', subtitle: null, description: null, introduction: null,
         author_credit: 'A', photography_credit: null, coordination_credit: null, note: 'A note',
       },
+      image_count: 100,
+      counts_as_written: { count_images: '100 + a DVD' },
     })
     expect(JSON.stringify(e)).not.toContain('shop')
   })
