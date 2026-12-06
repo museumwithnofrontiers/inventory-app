@@ -1,60 +1,26 @@
 /**
- * The site records' collections, and the one legacy lookup left.
+ * The site records' collections (pass 6, G3–G5; pass 8, D5): no legacy
+ * lookup is left.
  *
- * The instance file names the site records' pages by model id (pass 6,
- * G3–G5): a scope's lists and a banner's `country` and `location` by
- * collection id, an itinerary's countries by ISO-3 country id. The package
- * ships them as `scope_ids` and `targets` (collections that ship nowhere
- * left out) and an itinerary's `country_ids`, by country collection.
+ * The instance file names the site records' pages by model id: a scope's
+ * lists and a banner's `country` and `location` by collection id, an
+ * itinerary's countries by ISO-3 country id. The package ships them as
+ * `scope_ids` and `targets` (collections that ship nowhere left out) and an
+ * itinerary's `country_ids`, by country collection. A theme's country texts
+ * name their country by ISO-3 id (`country_id`, since the pass 8 import) and
+ * ship its country collection too.
  *
  * An Explore monument has no item of its own yet (D1, G2), so a monument id
  * stays legacy: `scope.monuments` is the one list left in `scope`, and a
- * banner keeps its `monument`.
- *
- * `legacyPaths` (legacy id → collection id, from the collections' legacy
- * keys) is left only for the theme texts' `country_texts`, keyed by legacy
- * country code until they are child collections (D5, after the re-import).
- * The old addresses are the site's own fixed list (E1).
+ * banner keeps its `monument`. The old addresses are the site's own fixed
+ * list (E1).
  */
-
-/** The legacy kinds an address or a scope names, as the collections' legacy keys spell them. */
-export const LEGACY_KINDS = ['thematiccycle', 'country', 'region', 'location', 'itinerary'] as const
-export type LegacyKind = (typeof LEGACY_KINDS)[number]
-export type LegacyPaths = Record<LegacyKind, Record<string, string>>
-
-const KEY = /^mwnf3_explore:([a-z]+):(.+)$/
-
-/**
- * Per legacy kind, each shipped collection's legacy id to its id, keys
- * sorted so two exports of one database are byte-identical.
- */
-export function legacyPaths(rows: { id: string; backward_compatibility: string | null }[]): LegacyPaths {
-  const found = Object.fromEntries(LEGACY_KINDS.map(kind => [kind, new Map<string, string>()])) as Record<
-    LegacyKind,
-    Map<string, string>
-  >
-  for (const row of rows) {
-    const match = KEY.exec(row.backward_compatibility ?? '')
-    if (!match || !(LEGACY_KINDS as readonly string[]).includes(match[1]!)) continue
-    const ids = found[match[1] as LegacyKind]
-    if (!ids.has(match[2]!)) ids.set(match[2]!, row.id)
-  }
-  return Object.fromEntries(
-    LEGACY_KINDS.map(kind => [
-      kind,
-      Object.fromEntries([...found[kind]].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
-    ])
-  ) as LegacyPaths
-}
 
 /** A site record's scope lists of collection ids. */
 const SCOPE_LISTS = ['themes', 'countries', 'territories', 'locations', 'itineraries'] as const
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const resolve = (paths: LegacyPaths, kind: LegacyKind, id: unknown): string | null =>
-  id === null || id === undefined ? null : (paths[kind][String(id)] ?? null)
 
 const shippedId = (shipped: ReadonlySet<string>, id: unknown): string | null =>
   typeof id === 'string' && shipped.has(id) ? id : null
@@ -122,17 +88,25 @@ export function withScopeIds(extra: unknown, shipped: ReadonlySet<string>): unkn
 
 /**
  * A theme text's `extra` with each country text (`country_texts[]`, keyed by
- * legacy country id `countryId`) also naming its country collection,
- * `countryCollectionId` (pass 3, A3), so the site finds a country's text by
- * the country's id. An entry whose country ships nowhere gets `null`. The
- * texts' model home is still to come (G6).
+ * ISO-3 country id `country_id`, pass 8, D5) also naming its country
+ * collection, `countryCollectionId` (pass 3, A3), so the site finds a
+ * country's text by the country's collection. An entry whose country ships
+ * nowhere gets `null`. `countryCollections` is ISO-3 id → the shipped
+ * collection that carries that `country_id`. The texts' model home is still
+ * to come (G6).
  */
-export function withCountryTextIds(extra: unknown, paths: LegacyPaths): unknown {
+export function withCountryTextIds(extra: unknown, countryCollections: ReadonlyMap<string, string>): unknown {
   if (!isObject(extra) || !Array.isArray(extra['country_texts'])) return extra
   return {
     ...extra,
     country_texts: (extra['country_texts'] as unknown[]).map(entry =>
-      isObject(entry) ? { ...entry, countryCollectionId: resolve(paths, 'country', entry['countryId']) } : entry
+      isObject(entry)
+        ? {
+            ...entry,
+            countryCollectionId:
+              typeof entry['country_id'] === 'string' ? (countryCollections.get(entry['country_id']) ?? null) : null,
+          }
+        : entry
     ),
   }
 }

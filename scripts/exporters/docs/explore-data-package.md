@@ -135,7 +135,7 @@ the model's names (`how_to_reach`, `practical_information`, `contact`,
 `opening_hours`, `address`, …; pass 8, no longer inside `extra`); and their `extra`: a location's
 `prepared_by`; a Travels location's `author`, `about` and `prepared_by`; a
 theme's `country_texts`, each naming its country by `countryCollectionId`
-too (pass 3, A3; `countryId` stays, legacy's code); an itinerary's `local_team`, `author`,
+too (pass 3, A3), and by its ISO-3 `country_id` (pass 8, D5; legacy's code `countryId` is gone); an itinerary's `local_team`, `author`,
 `introd_type`, `et_title`, `et_introduction` (G11, #2160).
 
 Each translation also carries `glossary_ids`: the glossary entries the
