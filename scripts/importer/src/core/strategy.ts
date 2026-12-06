@@ -43,6 +43,7 @@ import type {
   DynastyTranslationData,
   ItemDynastyData,
   TimelineData,
+  TimelineTranslationData,
   TimelineEventData,
   TimelineEventTranslationData,
   TimelineEventItemData,
@@ -438,6 +439,12 @@ export interface IWriteStrategy {
    * @returns The timeline UUID
    */
   writeTimeline(data: TimelineData): Promise<string>;
+
+  /**
+   * Write a timeline's texts in one language (B5, pass 10); a field given
+   * as null keeps the row's value
+   */
+  writeTimelineTranslation(data: TimelineTranslationData): Promise<void>;
 
   /**
    * Write a timeline event record

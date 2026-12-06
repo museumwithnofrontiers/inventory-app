@@ -2,15 +2,24 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { type LanguageKey, languageKeyer, rekeyIfMap } from '../core/language-keys.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
+import { bibliographiesByLanguage } from '../../../shared/bibliography.mjs'
 
 interface TimelineRow {
   id: string
   internal_name: string
   country_id: string | null
   collection_id: string | null
-  extra: unknown
   /** The bound collection's `draft`: 1, 0 (mysql2 gives a number). */
   collection_draft: number | boolean | null
+}
+
+/** A timeline's texts in one language (B5, pass 10). */
+export interface TimelineTextRow {
+  timeline_id: string
+  language_id: string
+  title: string | null
+  subtitle: string | null
+  bibliography: string | null
 }
 
 interface TimelineEventRow {
@@ -50,14 +59,13 @@ interface TimelineEventItemRow {
 }
 
 /**
- * The `extra` keys the site reads (N11). A timeline's: the chronology's own
- * title and subtitle, and every timeline's bibliography. An event text's: the
- * chronology activity's other legacy columns. Nothing else in `extra` reaches
- * the package: the chronology root's other columns, a disabled legacy
- * bibliography (a draft), an event's `ongoing` and an event picture's caption
- * texts are read by neither the site nor legacy's pages.
+ * The `extra` keys the site reads (N11), an event text's: the chronology
+ * activity's other legacy columns. Nothing else in `extra` reaches the
+ * package: an event's `ongoing` and an event picture's caption texts are read
+ * by neither the site nor legacy's pages. A timeline's texts (its title,
+ * subtitle and bibliography) are its translations (B5, pass 10), which the
+ * package still ships under the timeline's `extra` (`timelineExtra`).
  */
-export const TIMELINE_EXTRA_KEYS = ['title', 'subtitle', 'bibliography'] as const
 export const EVENT_TEXT_EXTRA_KEYS = ['subtitle', 'organisers', 'coorganisers', 'sponsors', 'remarks', 'rea_cities', 'rea_countries'] as const
 
 export class TimelineExporter extends BaseExporter {
@@ -79,10 +87,8 @@ export class TimelineExporter extends BaseExporter {
     // with collection_id: null, so it never dangles on a collection that
     // collections.json does not ship whole.
     //
-    // t.extra carries the per-language timeline bibliography (and the
-    // chronology's title); only the keys the site reads are exported.
     const timelines = await this.db.query<TimelineRow>(
-      `SELECT t.id, t.internal_name, t.country_id, t.collection_id, t.extra,
+      `SELECT t.id, t.internal_name, t.country_id, t.collection_id,
               (SELECT c2.draft FROM collections c2 WHERE c2.id = t.collection_id) AS collection_draft
        FROM timelines t
        WHERE t.collection_id IN (
@@ -106,6 +112,16 @@ export class TimelineExporter extends BaseExporter {
     const timelinePh = this.placeholders(timelineIds.length)
     const langCodeMap = await this.buildLangCodeMap()
 
+    // The timelines' texts (B5, pass 10): the chronology's title, the
+    // country timelines' bibliographies.
+    const timelineTexts = await this.db.query<TimelineTextRow>(
+      `SELECT timeline_id, language_id, title, subtitle, bibliography
+       FROM timeline_translations
+       WHERE timeline_id IN (${timelinePh})
+       ORDER BY timeline_id, language_id`,
+      timelineIds
+    )
+
     const events = await this.db.query<TimelineEventRow>(
       `SELECT id, timeline_id, year_from, year_to, year_from_ah, year_to_ah,
               date_from, date_to, display_order
@@ -118,7 +134,7 @@ export class TimelineExporter extends BaseExporter {
     const countryMap = new Map(timelines.map(t => [t.id, t.country_id]))
 
     if (events.length === 0) {
-      await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, languageKeyer(langCodeMap)))
+      await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, timelineTexts, languageKeyer(langCodeMap)))
       await this.writeJson('timeline_events.json', [])
       this.logger.success(`timelines.json (${timelines.length} timelines, 0 events)`)
       return { file: 'timelines.json', count: timelines.length }
@@ -219,16 +235,19 @@ export class TimelineExporter extends BaseExporter {
       item_ids: itemMap.get(e.id) ?? [],
     }))
 
-    await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, languageKeyer(langCodeMap)))
+    await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, timelineTexts, languageKeyer(langCodeMap)))
     await this.writeJson('timeline_events.json', eventOutput)
     this.logger.success(`timelines.json (${timelines.length} timelines, ${eventOutput.length} events)`)
 
     return { file: 'timelines.json', count: timelines.length }
   }
 
-  private buildTimelineOutput(timelines: TimelineRow[], languageKey: LanguageKey): unknown[] {
+  private buildTimelineOutput(timelines: TimelineRow[], texts: TimelineTextRow[], languageKey: LanguageKey): unknown[] {
     return timelines.map(t => {
-      const extra = timelineExtra(parseJson(t.extra) as Record<string, unknown> | null, languageKey)
+      const extra = timelineExtra(
+        texts.filter(text => text.timeline_id === t.id),
+        languageKey
+      )
       // Unpublished-exhibition timelines become project-level ("Permanent
       // Collection") timelines: collection_id null (see the scoping comment
       // in export()).
@@ -277,13 +296,22 @@ export function pickKeys(value: unknown, keys: readonly string[]): Record<string
   return Object.keys(picked).length > 0 ? picked : null
 }
 
+/** The language of a timeline's `title` and `subtitle`: legacy's chronology is English only. */
+export const TIMELINE_TITLE_LANGUAGE = 'eng'
+
 /**
- * A timeline's `extra`, the keys the site reads only, with its bibliography
- * keyed by language code, as the package keys an item's and a collection's
- * (pass 3, W24).
+ * A timeline's texts (B5, pass 10) as the package ships them, under the
+ * timeline's `extra`, as before: `title` and `subtitle`, from its English
+ * text (the package gives them no language), and `bibliography`, each
+ * language's entries keyed by language code, as the package keys an item's
+ * and a collection's (pass 3, W24). Null when it has none of them.
  */
-export function timelineExtra(extra: Record<string, unknown> | null, languageKey: LanguageKey): Record<string, unknown> | null {
-  const picked = pickKeys(extra, TIMELINE_EXTRA_KEYS)
-  if (!picked || !('bibliography' in picked)) return picked
-  return { ...picked, bibliography: rekeyIfMap(picked['bibliography'], languageKey) }
+export function timelineExtra(texts: readonly TimelineTextRow[], languageKey: LanguageKey): Record<string, unknown> | null {
+  const english = texts.find(text => text.language_id === TIMELINE_TITLE_LANGUAGE)
+  const out: Record<string, unknown> = {}
+  if (english?.title) out['title'] = english.title
+  if (english?.subtitle) out['subtitle'] = english.subtitle
+  const bibliography = bibliographiesByLanguage(texts)
+  if (Object.keys(bibliography).length > 0) out['bibliography'] = rekeyIfMap(bibliography, languageKey)
+  return Object.keys(out).length > 0 ? out : null
 }

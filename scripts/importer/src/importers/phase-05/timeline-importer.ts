@@ -10,7 +10,8 @@
  * - 5,931 TimelineEventTranslations (4,299 mwnf3 + 1,632 SH)
  * - 656 timeline_event_item pivots (from sh_hcr_images, item-linked)
  * - 16 standalone TimelineEventImages (from sh_hcr_images)
- * - Bibliography injected into Timeline.extra (from rel_sh_bibliography_hcr_country)
+ * - Bibliography as each language's timeline text (from rel_sh_bibliography_hcr_country;
+ *   B5, pass 10); a disabled entry (a draft) stays in Timeline.extra
  * - The 18 mwnf3 country timelines bound to the Discover Islamic Art collection (mwnf3:projects:ISL)
  * - 32 sh_hcr_image_texts → timeline_event_item.extra
  * - BAR-specific per-country timelines bound to the Baroque Art collection
@@ -50,6 +51,8 @@ import type {
 import { mapCountryCode } from '../../utils/code-mappings.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
 import { compareGeneralCi } from '../../utils/legacy-collation.js';
+import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
+import { bibliographyText } from '../../utils/bibliography-text.js';
 
 // ---------------------------------------------------------------------------
 // BAR-specific internal types (not exported — private to this importer)
@@ -121,7 +124,7 @@ export class TimelineImporter extends BaseImporter {
       result.skipped += imageResult.skipped;
       result.errors.push(...imageResult.errors);
 
-      // Step 4: Import bibliography into Timeline.extra
+      // Step 4: Import bibliography into the timelines' texts
       this.logInfo('Importing SH HCR bibliography...');
       const biblioResult = await this.importShBibliography();
       result.imported += biblioResult.imported;
@@ -739,7 +742,7 @@ export class TimelineImporter extends BaseImporter {
   }
 
   // ===========================================================================
-  // Step 4: SH Bibliography → Timeline.extra
+  // Step 4: SH Bibliography → TimelineTranslation.bibliography
   // ===========================================================================
 
   private async importShBibliography(): Promise<ImportResult> {
@@ -858,10 +861,26 @@ export class TimelineImporter extends BaseImporter {
           continue;
         }
 
-        // Build extra JSON and update the timeline
+        // Each language's bibliography is that language's timeline text (B5,
+        // pass 10): its entries, each as written, a blank line between two. A
+        // list that can't be split back that way stays in extra, as before.
         const extra: Record<string, unknown> = {};
-        if (Object.keys(activeBiblio).length > 0) {
-          extra.bibliography = activeBiblio;
+        const unjoined: Record<string, string[]> = {};
+        for (const [languageId, entries] of Object.entries(activeBiblio)) {
+          const bibliography = bibliographyText(entries.map((entry) => convertHtmlToMarkdown(entry)));
+          if (bibliography === null) {
+            this.logWarning(`Bibliography of ${timelineBC} (${languageId}) can't be joined; kept in extra`);
+            unjoined[languageId] = entries;
+            continue;
+          }
+          await this.context.strategy.writeTimelineTranslation({
+            timeline_id: timelineId,
+            language_id: languageId,
+            bibliography,
+          });
+        }
+        if (Object.keys(unjoined).length > 0) {
+          extra.bibliography = unjoined;
         }
         if (Object.keys(disabledBiblio).length > 0) {
           extra.disabled_bibliography = disabledBiblio;

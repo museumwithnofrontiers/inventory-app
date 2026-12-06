@@ -12,6 +12,7 @@ use App\Filament\Resources\TimelineResource\Pages\EditTimeline;
 use App\Filament\Resources\TimelineResource\Pages\ListTimeline;
 use App\Filament\Resources\TimelineResource\Pages\ViewTimeline;
 use App\Filament\Resources\TimelineResource\RelationManagers\EventsRelationManager;
+use App\Filament\Resources\TimelineResource\RelationManagers\TranslationsRelationManager;
 use App\Filament\Support\CollectionDisplayLabel;
 use App\Filament\Support\ExtraJsonField;
 use App\Filament\Support\MarkdownState;
@@ -201,6 +202,7 @@ class TimelineResource extends Resource
     public static function getRelations(): array
     {
         return [
+            TranslationsRelationManager::class,
             EventsRelationManager::class,
         ];
     }

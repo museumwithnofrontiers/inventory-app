@@ -231,7 +231,7 @@
         },
         "timelines": {
             "keys": {
-                "bibliography": 16,
+                "bibliography": 0,
                 "description": 1,
                 "disabled_bibliography": 1,
                 "organisers": 1,
@@ -239,7 +239,7 @@
                 "rea_from_year": 1,
                 "rea_to_year": 1,
                 "sponsors": 1,
-                "title": 1
+                "title": 0
             }
         }
     }

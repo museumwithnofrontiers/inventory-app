@@ -126,7 +126,10 @@ class AllowList
                 'author', 'language', 'context',
             ],
             'timeline' => [
-                'country', 'collection', 'events',
+                'country', 'collection', 'events', 'translations',
+            ],
+            'timeline_translation' => [
+                'timeline', 'language',
             ],
             'timeline_event' => [
                 'timeline', 'translations', 'images', 'items',

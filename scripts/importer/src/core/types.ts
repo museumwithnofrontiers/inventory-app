@@ -520,6 +520,18 @@ export interface TimelineData {
 }
 
 /**
+ * A timeline's texts in one language (B5, pass 10). A field left out (or
+ * null) keeps what the row already has, so two steps can each write theirs.
+ */
+export interface TimelineTranslationData {
+  timeline_id: string;
+  language_id: string;
+  title?: string | null;
+  subtitle?: string | null;
+  bibliography?: string | null;
+}
+
+/**
  * Timeline event data for write operations
  */
 export interface TimelineEventData {

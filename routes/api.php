@@ -53,6 +53,7 @@ use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TimelineEventController;
 use App\Http\Controllers\TimelineEventImageController;
 use App\Http\Controllers\TimelineEventTranslationController;
+use App\Http\Controllers\TimelineTranslationController;
 use App\Http\Controllers\UserPermissionsController;
 use App\Http\Controllers\VisitInformationController;
 use App\Http\Middleware\AuthorizeApiRequest;
@@ -147,6 +148,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         // Timeline routes (read)
         Route::get('timeline/{timeline}', [TimelineController::class, 'show'])->name('timeline.show');
         Route::get('timeline', [TimelineController::class, 'index'])->name('timeline.index');
+        Route::get('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'show'])->name('timeline-translation.show');
+        Route::get('timeline-translation', [TimelineTranslationController::class, 'index'])->name('timeline-translation.index');
 
         // Timeline Event routes (read)
         Route::get('timeline-event/{timelineEvent}', [TimelineEventController::class, 'show'])->name('timeline-event.show');
@@ -327,6 +330,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('author', [AuthorController::class, 'store'])->name('author.store');
         Route::post('author-translation', [AuthorTranslationController::class, 'store'])->name('author-translation.store');
         Route::post('timeline', [TimelineController::class, 'store'])->name('timeline.store');
+        Route::post('timeline-translation', [TimelineTranslationController::class, 'store'])->name('timeline-translation.store');
         Route::post('timeline-event', [TimelineEventController::class, 'store'])->name('timeline-event.store');
         Route::post('timeline-event-translation', [TimelineEventTranslationController::class, 'store'])->name('timeline-event-translation.store');
         Route::post('partner', [PartnerController::class, 'store'])->name('partner.store');
@@ -428,6 +432,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
 
         Route::patch('timeline/{timeline}', [TimelineController::class, 'update'])->name('timeline.update');
         Route::put('timeline/{timeline}', [TimelineController::class, 'update'])->name('timeline.update.put');
+        Route::patch('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'update'])->name('timeline-translation.update');
+        Route::put('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'update'])->name('timeline-translation.update.put');
 
         Route::patch('timeline-event/{timelineEvent}', [TimelineEventController::class, 'update'])->name('timeline-event.update');
         Route::put('timeline-event/{timelineEvent}', [TimelineEventController::class, 'update'])->name('timeline-event.update.put');
@@ -582,6 +588,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::delete('author/{author}', [AuthorController::class, 'destroy'])->name('author.destroy');
         Route::delete('author-translation/{authorTranslation}', [AuthorTranslationController::class, 'destroy'])->name('author-translation.destroy');
         Route::delete('timeline/{timeline}', [TimelineController::class, 'destroy'])->name('timeline.destroy');
+        Route::delete('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'destroy'])->name('timeline-translation.destroy');
         Route::delete('timeline-event/{timelineEvent}', [TimelineEventController::class, 'destroy'])->name('timeline-event.destroy');
         Route::delete('timeline-event-translation/{timelineEventTranslation}', [TimelineEventTranslationController::class, 'destroy'])->name('timeline-event-translation.destroy');
         Route::delete('timeline-event-image/{timelineEventImage}', [TimelineEventImageController::class, 'destroy'])->name('timeline-event-image.destroy');

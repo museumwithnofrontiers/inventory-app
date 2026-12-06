@@ -63,6 +63,7 @@ import type {
   DynastyTranslationData,
   ItemDynastyData,
   TimelineData,
+  TimelineTranslationData,
   TimelineEventData,
   TimelineEventTranslationData,
   TimelineEventItemData,
@@ -1496,6 +1497,29 @@ export class SqlWriteStrategy implements IWriteStrategy {
     }
     this.tracker.set(trackerKey, id, 'image');
     return id;
+  }
+
+  async writeTimelineTranslation(data: TimelineTranslationData): Promise<void> {
+    const sanitized = sanitizeAllStrings(data);
+    const id = deterministicUuid(`timeline_translation:${sanitized.timeline_id}:${sanitized.language_id}`);
+    await this.db.execute(
+      `INSERT INTO timeline_translations (id, timeline_id, language_id, title, subtitle, bibliography, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE title = COALESCE(VALUES(title), title),
+         subtitle = COALESCE(VALUES(subtitle), subtitle),
+         bibliography = COALESCE(VALUES(bibliography), bibliography),
+         updated_at = VALUES(updated_at)`,
+      [
+        id,
+        sanitized.timeline_id,
+        sanitized.language_id,
+        sanitized.title ?? null,
+        sanitized.subtitle ?? null,
+        sanitized.bibliography ?? null,
+        this.now,
+        this.now,
+      ]
+    );
   }
 
   // Writes `extra` on its own, so it does not pass through a `sanitizeAllStrings`

@@ -223,7 +223,7 @@ The translated entities and their dimensions:
 | Translation | Language | Context |
 |---|---|---|
 | Item, Partner, Collection, Contributor, Publication, Author | yes | yes |
-| Collection placement, Item Link, Timeline Event, Publication Edition, Glossary, Dynasty, Project, Image | yes | no |
+| Collection placement, Item Link, Timeline, Timeline Event, Publication Edition, Glossary, Dynasty, Project, Image | yes | no |
 | Language, Country | yes | no |
 
 A record can have one translation per language (and context, where it applies). For example, an Item can have an English text in the default context, an English text in the Explore context and a French text in the default context.
@@ -279,7 +279,7 @@ A Glossary entry is a specialised term. It has definitions per language (Glossar
 
 ## Timeline
 
-A Timeline groups Timeline Events, for a country and optionally a Collection. A Timeline Event holds its years (AD and AH), dates and order, translations (name, description, date texts), images, and links to the Items that illustrate it.
+A Timeline groups Timeline Events, for a country and optionally a Collection. Its translations (Timeline Translations, per language, no context) hold its display `title` and `subtitle` where it has them, and its `bibliography` as written, one entry after the other with a blank line between two. A Timeline Event holds its years (AD and AH), dates and order, translations (name, description, date texts), images, and links to the Items that illustrate it.
 
 ## Author, Artist, Dynasty
 

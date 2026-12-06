@@ -95,6 +95,7 @@ use App\Filament\Resources\TimelineEventResource\RelationManagers\ItemsRelationM
 use App\Filament\Resources\TimelineEventResource\RelationManagers\TranslationsRelationManager as TimelineEventTranslationsRelationManager;
 use App\Filament\Resources\TimelineResource\Pages\EditTimeline;
 use App\Filament\Resources\TimelineResource\RelationManagers\EventsRelationManager as TimelineEventsRelationManagerForTimeline;
+use App\Filament\Resources\TimelineResource\RelationManagers\TranslationsRelationManager as TimelineTranslationsRelationManager;
 use App\Models\Artist;
 use App\Models\Author;
 use App\Models\Collection;
@@ -388,6 +389,10 @@ class RelationManagerConventionTest extends TestCase
             'kind' => self::KIND_PINNED, 'owner' => 'publicationedition',
             'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
         ],
+        TimelineTranslationsRelationManager::class => [
+            'kind' => self::KIND_PINNED, 'owner' => 'timeline',
+            'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
+        ],
 
         // ── pinned: Project's rollup of the collections that appear via its own items — a derived,
         // read-only BelongsToMany over the items table (no collection_project pivot), not a real FK
@@ -607,13 +612,13 @@ class RelationManagerConventionTest extends TestCase
 
     public function test_the_admin_panel_registers_the_expected_number_of_relation_managers(): void
     {
-        // 8 has-many + 23 pivot + 4 translations + 8 inline + 28 pinned = 71.
+        // 8 has-many + 23 pivot + 4 translations + 8 inline + 29 pinned = 72.
         // A change here means a manager was added or removed on some Resource
         // registered on the admin panel — classify it in
         // self::CLASSIFICATION (and, if it isn't yet convention-compliant,
         // list it on self::PENDING or self::PINNED_PENDING) rather than
         // letting this count silently drift.
-        $this->assertCount(71, self::allManagers());
+        $this->assertCount(72, self::allManagers());
     }
 
     private function classify(string $class): array

@@ -35,7 +35,7 @@ final class EntityRegistry
         'contributor', 'contributor_translation', 'contributor_image',
         'publication', 'publication_translation', 'publication_edition', 'publication_edition_translation', 'publication_image',
         'publication_document', 'visit_information',
-        'timeline', 'timeline_event', 'timeline_event_translation', 'timeline_event_image',
+        'timeline', 'timeline_translation', 'timeline_event', 'timeline_event_translation', 'timeline_event_image',
         'glossary', 'glossary_translation', 'glossary_spelling',
         'author', 'author_translation', 'artist', 'dynasty', 'dynasty_translation', 'tag',
         'country', 'country_translation', 'language', 'language_translation', 'context', 'project', 'project_translation',

@@ -28265,7 +28265,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -28514,7 +28514,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -29823,6 +29823,514 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/TimelineEventTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/timeline-translation/{timelineTranslation}": {
+            "get": {
+                "operationId": "timeline-translation.show",
+                "summary": "Display the specified resource",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "timeline,language"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "timeline-translation.update",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "put": {
+                "operationId": "timeline-translation.update.put",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "timeline-translation.destroy",
+                "summary": "Remove the specified resource from storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/timeline-translation": {
+            "get": {
+                "operationId": "timeline-translation.index",
+                "summary": "Display a listing of the resource, optionally for one timeline or\nlanguage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "timeline,language"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "timeline_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "language_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TimelineTranslationResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "timeline-translation.store",
+                "summary": "Store a newly created resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
                                         }
                                     },
                                     "required": [
@@ -39513,6 +40021,55 @@
                 ],
                 "title": "StoreTimelineRequest"
             },
+            "StoreTimelineTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "examples": [
+                            "timeline,language"
+                        ]
+                    }
+                },
+                "required": [
+                    "timeline_id",
+                    "language_id"
+                ],
+                "title": "StoreTimelineTranslationRequest"
+            },
             "StoreVisitInformationRequest": {
                 "type": "object",
                 "properties": {
@@ -40048,6 +40605,13 @@
                             "$ref": "#/components/schemas/TimelineEventResource"
                         }
                     },
+                    "translations": {
+                        "type": "array",
+                        "description": "The timeline's texts, one per language (TimelineTranslationResource[])",
+                        "items": {
+                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                        }
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -40074,6 +40638,77 @@
                     "updated_at"
                 ],
                 "title": "TimelineResource"
+            },
+            "TimelineTranslationResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The unique identifier (GUID)"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "description": "The timeline these texts belong to (TimelineResource id)"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "description": "The language of these texts (LanguageResource id)"
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The timeline's display title, as written (optional)"
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The timeline's display subtitle, as written (optional)"
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The bibliography, as written: its entries in order, a blank line between two (optional, Markdown)"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of creation of the resource (managed by the system)"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of last modification of the resource (managed by the system)"
+                    },
+                    "timeline": {
+                        "$ref": "#/components/schemas/TimelineResource"
+                    },
+                    "language": {
+                        "$ref": "#/components/schemas/LanguageResource"
+                    }
+                },
+                "required": [
+                    "id",
+                    "timeline_id",
+                    "language_id",
+                    "title",
+                    "subtitle",
+                    "bibliography",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "TimelineTranslationResource"
             },
             "UpdateArtistRequest": {
                 "type": "object",
@@ -43366,6 +44001,51 @@
                     }
                 },
                 "title": "UpdateTimelineRequest"
+            },
+            "UpdateTimelineTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "examples": [
+                            "timeline,language"
+                        ]
+                    }
+                },
+                "title": "UpdateTimelineTranslationRequest"
             },
             "UpdateVisitInformationRequest": {
                 "type": "object",

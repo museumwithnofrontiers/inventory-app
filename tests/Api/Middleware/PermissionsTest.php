@@ -32,6 +32,7 @@ use App\Models\PublicationEditionTranslation;
 use App\Models\PublicationImage;
 use App\Models\PublicationTranslation;
 use App\Models\Tag;
+use App\Models\TimelineTranslation;
 use App\Models\VisitInformation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -271,6 +272,13 @@ class PermissionsTest extends TestCase
             ['GET', 'publication-edition-translation.show', Permission::VIEW_DATA, PublicationEditionTranslation::class],
             ['PATCH', 'publication-edition-translation.update', Permission::UPDATE_DATA, PublicationEditionTranslation::class],
             ['DELETE', 'publication-edition-translation.destroy', Permission::DELETE_DATA, PublicationEditionTranslation::class],
+
+            // TimelineTranslation routes (B5, pass 10)
+            ['GET', 'timeline-translation.index', Permission::VIEW_DATA, null],
+            ['POST', 'timeline-translation.store', Permission::CREATE_DATA, null],
+            ['GET', 'timeline-translation.show', Permission::VIEW_DATA, TimelineTranslation::class],
+            ['PATCH', 'timeline-translation.update', Permission::UPDATE_DATA, TimelineTranslation::class],
+            ['DELETE', 'timeline-translation.destroy', Permission::DELETE_DATA, TimelineTranslation::class],
 
             // PartnerContact routes (M16 D2)
             ['GET', 'partner-contact.index', Permission::VIEW_DATA, null],
