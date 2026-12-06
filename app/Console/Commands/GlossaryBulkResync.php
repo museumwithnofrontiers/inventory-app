@@ -175,7 +175,7 @@ class GlossaryBulkResync extends Command
             ->chunk($chunkSize, function ($translations) use (&$count, $pattern, $spellingIdsByText, $dryRun) {
                 foreach ($translations as $translation) {
                     $text = implode(' ', array_filter([
-                        $translation->name, $translation->alternate_name, $translation->description,
+                        $translation->name, $translation->alternate_name, $translation->description, $translation->short_description,
                         $translation->type, $translation->holder, $translation->owner,
                         $translation->initial_owner, $translation->dates, $translation->location,
                         $translation->dimensions, $translation->place_of_production,
