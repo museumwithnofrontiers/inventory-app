@@ -163,7 +163,7 @@ not in the package: the website keeps them in its own assets (#2463).
     "parent_item_id": "<uuid>",      // the record its "see the full sheet" links to
     "parent_in_package": true,       // whether that link can be resolved locally
     "image_url": "…",
-    "related": [{ "picture_item_id": "…", "theme_backward_compatibility": "…", "descriptions": {…} }]
+    "related": [{ "picture_item_id": "…", "theme_id": "…", "descriptions": {…} }]
   }],
   "sub_themes": [ /* same shape, one level only */ ]
 }

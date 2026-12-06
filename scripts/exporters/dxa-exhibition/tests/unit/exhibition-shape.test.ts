@@ -6,7 +6,6 @@ import type { Theme } from '../../src/core/types.js'
 import {
   compareRelatedContent,
   relatedContentKind,
-  relatedContentLegacyId,
 } from '../../src/exporters/related-content-exporter.js'
 
 // Visibility is whether the site exists, not legacy's `status`, which is
@@ -71,13 +70,7 @@ describe('placementTheme', () => {
  * they are — the importer writes each entry once (inventory-app#2924) — so
  * nothing pairs base and translated rows on a legacy id.
  */
-describe('relatedContentLegacyId / relatedContentKind / compareRelatedContent', () => {
-  it('passes the legacy id through from either keyspace (output only)', () => {
-    expect(relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content:6:link')).toBe('6')
-    expect(relatedContentLegacyId('mwnf3_thematic_gallery:exhibition_related_content_i18n:6:en:link')).toBe('6')
-    expect(relatedContentLegacyId(null)).toBeNull()
-  })
-
+describe('relatedContentKind / compareRelatedContent', () => {
   it('separates an external link from a legacy-hosted document by the url, not a legacy key', () => {
     expect(relatedContentKind('https://www.vam.ac.uk/articles/x')).toBe('link')
     expect(relatedContentKind('thematic_gallery/thg_galleries/47/related/a.pdf')).toBe('document')
@@ -90,8 +83,8 @@ describe('relatedContentLegacyId / relatedContentKind / compareRelatedContent', 
       { id: 'a', category_id: 3, display_order: 1, titles: { en: 'B' } },
       { id: 'c', category_id: 3, display_order: 1, titles: { en: 'A' } },
       { id: 'd', category_id: 2, display_order: 9, titles: {} },
-      { legacy_id: '7', category_id: 3, display_order: 0, texts: { en: 'x' } },
+      { category_id: 3, display_order: 0, texts: { en: 'x' } },
     ]
-    expect([...entries].sort(compareRelatedContent).map(e => e.id ?? e.legacy_id)).toEqual(['d', '7', 'c', 'a', 'b'])
+    expect([...entries].sort(compareRelatedContent).map(e => e.id ?? 'text')).toEqual(['d', 'text', 'c', 'a', 'b'])
   })
 })

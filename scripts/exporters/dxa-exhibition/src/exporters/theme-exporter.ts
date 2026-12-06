@@ -303,9 +303,7 @@ export class ThemeExporter extends BaseExporter {
    * DIFFERENT theme: they are kept. `theme_id` is the theme of this
    * exhibition that places the target picture (the theme showing the
    * source first, then one placing the source too, then the tree's Display
-   * order), null when none does;
-   * `theme_backward_compatibility` passes that theme's legacy key through,
-   * for the viewers that still read it.
+   * order), null when none does.
    */
   private async loadRelated(
     pictureIds: string[],
@@ -349,7 +347,6 @@ export class ThemeExporter extends BaseExporter {
     )
 
     const themeOf = placementTheme(this.themes, this.exhibition.id, selections)
-    const themeById = new Map(this.themes.map(theme => [theme.id, theme]))
 
     const linkIds = links.map(link => link.id)
     const translations = await this.db.query<RelatedLinkTranslationRow>(
@@ -386,7 +383,6 @@ export class ThemeExporter extends BaseExporter {
         return this.stripNulls({
         picture_item_id: link.target_id,
         theme_id: themeId,
-        theme_backward_compatibility: themeId ? (themeById.get(themeId)?.backwardCompatibility ?? null) : null,
         descriptions: descriptionsByLink.get(link.id) ?? {},
         // The text shown when the pair is walked the other way. Legacy stores
         // one row per direction, so this is usually empty; it ships when

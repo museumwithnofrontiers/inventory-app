@@ -38,18 +38,11 @@ export interface ExhibitionReference {
   theme: Titled
   subtheme: Titled | null
   /**
-   * Legacy's order inside its list: the exhibition's id for `virtual`; the
-   * theme's id, the theme before its subthemes, and the subtheme's id for
-   * `sharing_history`; the theme item's id for `exhibition`, which legacy
-   * sorted after the exhibition's title.
-   */
-  legacy_order: number[]
-  /**
    * The line's rank in the item's list of references (pass 3, I5/V12): the
    * lists in legacy's order (virtual, Sharing History, online exhibitions),
    * and inside a list the inventory's Display order — the exhibition's, then
-   * its theme's, sub-theme's and placement's. 1 is first, as in the galleries hub package. Replaces
-   * `legacy_order`, which still ships beside it.
+   * its theme's, sub-theme's and placement's. 1 is first, as in the galleries hub package. It
+   * replaced `legacy_order`, read off legacy keys, which no longer ships (pass 10 E7).
    */
   order: number
 }
@@ -65,7 +58,6 @@ interface VirtualRow {
   theme_id: string
   page_id: string
   theme_order: number | null
-  page_bc: string | null
   page_order: number | null
 }
 
@@ -79,7 +71,6 @@ interface TreeRow {
   parent_id: string
   type: string
   display_order: number | null
-  backward_compatibility: string | null
   titled_en: number | string
 }
 
@@ -87,7 +78,6 @@ interface ExhibitionRow {
   item_id: string
   root_id: string
   theme_id: string
-  theme_bc: string | null
   theme_order: number | null
   subtheme_id: string
   subtheme_order: number | null
@@ -105,7 +95,6 @@ interface RootRow {
   id: string
   type: string
   display_order: number | null
-  backward_compatibility: string | null
 }
 
 /** The mini-sites of this parent site are Sharing History's exhibitions (instances/<slug>.json `parent`). */
@@ -115,12 +104,6 @@ const SHARING_HISTORY_SITE = 'sharinghistory'
 function pageRank(row: { theme_order: number | null; page_order: number | null; page_id: string }): string {
   const pad = (n: number | null) => String(n ?? Number.MAX_SAFE_INTEGER).padStart(16, '0')
   return `${pad(row.theme_order)} ${pad(row.page_order)} ${row.page_id}`
-}
-
-/** The numeric id a legacy key ends with (`mwnf3:exhibition_pages:264` → 264). */
-function lastId(bc: string | null | undefined): number {
-  const n = Number((bc ?? '').split(':').pop())
-  return Number.isFinite(n) ? n : Number.MAX_SAFE_INTEGER
 }
 
 
@@ -136,7 +119,7 @@ export async function buildExhibitionReferences(
 
   const siteRootIds = [...sites.keys()].sort()
   const roots = await db.query<RootRow>(
-    `SELECT id, type, display_order, backward_compatibility FROM collections WHERE id IN (${placeholders(siteRootIds.length)}) ORDER BY id`,
+    `SELECT id, type, display_order FROM collections WHERE id IN (${placeholders(siteRootIds.length)}) ORDER BY id`,
     siteRootIds
   )
   // A mini-site that is an exhibition: Sharing History's when its parent site
@@ -160,7 +143,7 @@ export async function buildExhibitionReferences(
           // item itself when it showed none of its pictures.
           `SELECT CASE WHEN i.type = 'picture' AND i.parent_id IN (${memberPh}) THEN i.parent_id ELSE i.id END AS item_id,
                   th.parent_id AS root_id, th.id AS theme_id, th.display_order AS theme_order,
-                  pg.id AS page_id, pg.backward_compatibility AS page_bc, pg.display_order AS page_order
+                  pg.id AS page_id, pg.display_order AS page_order
            FROM collection_item ci
            JOIN items i ON i.id = ci.item_id
            JOIN collections pg ON pg.id = ci.collection_id
@@ -191,7 +174,7 @@ export async function buildExhibitionReferences(
       : db.query<TreeRow>(
           // The mini-site numbers its themes and subthemes among those with
           // an English title, the language its addresses are built in.
-          `SELECT c.id, c.parent_id, c.type, c.display_order, c.backward_compatibility,
+          `SELECT c.id, c.parent_id, c.type, c.display_order,
                   EXISTS (SELECT 1 FROM collection_translations t
                           WHERE t.collection_id = c.id AND t.language_id = 'eng'
                             AND TRIM(COALESCE(t.title, '')) <> '') AS titled_en
@@ -207,7 +190,7 @@ export async function buildExhibitionReferences(
       ? Promise.resolve([] as ExhibitionRow[])
       : db.query<ExhibitionRow>(
           `SELECT pic.parent_id AS item_id, pt.parent_id AS root_id,
-                  pt.id AS theme_id, pt.backward_compatibility AS theme_bc, pt.display_order AS theme_order,
+                  pt.id AS theme_id, pt.display_order AS theme_order,
                   st.id AS subtheme_id, st.display_order AS subtheme_order,
                   ci.display_order AS picture_order
            FROM collection_item ci
@@ -281,7 +264,6 @@ export async function buildExhibitionReferences(
     const seen = firstPage.get(key)
     if (!seen || pageRank(row) < pageRank(seen)) firstPage.set(key, row)
   }
-  const rootBc = new Map(roots.map(r => [r.id, r.backward_compatibility]))
   const rootOrder = new Map(roots.map(r => [r.id, r.display_order ?? Number.MAX_SAFE_INTEGER]))
   for (const row of firstPage.values()) {
     if (row.theme_order === null || row.page_order === null) continue
@@ -293,7 +275,6 @@ export async function buildExhibitionReferences(
       exhibition: titled(row.root_id),
       theme: titled(row.theme_id),
       subtheme: null,
-      legacy_order: [lastId(rootBc.get(row.root_id))],
       order: 0,
       sortKey: [rootOrder.get(row.root_id)!, row.theme_order, row.page_order],
     })
@@ -330,7 +311,6 @@ export async function buildExhibitionReferences(
       exhibition: titled(rootId),
       theme: titled(theme.id),
       subtheme: isSubtheme ? titled(placed.id) : null,
-      legacy_order: [lastId(theme.backward_compatibility), isSubtheme ? 1 : 0, isSubtheme ? lastId(placed.backward_compatibility) : 0],
       order: 0,
       sortKey: [rootOrder.get(rootId)!, position.get(theme.id)!, isSubtheme ? position.get(placed.id)! : 0],
     })
@@ -349,10 +329,6 @@ export async function buildExhibitionReferences(
       exhibition: titled(row.root_id),
       theme: titled(row.theme_id),
       subtheme: titled(row.subtheme_id),
-      // Legacy's theme item id was read off the placement text's legacy key;
-      // pass 6 reads none, so this older field is empty here and `order` is
-      // the tiebreak (the viewers read `order` first).
-      legacy_order: [],
       order: 0,
       sortKey: [rootOrder.get(row.root_id)!, row.theme_order, row.subtheme_order, row.picture_order ?? 0],
     })

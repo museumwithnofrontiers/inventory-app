@@ -16,7 +16,6 @@ interface RelatedContentRow {
   url: string | null
   display_order: number | null
   extra: unknown
-  backward_compatibility: string | null
 }
 
 interface RelatedContentExtra {
@@ -73,8 +72,7 @@ export class RelatedContentExporter extends BaseExporter {
 
     const rows = await this.db.query<RelatedContentRow>(
       `SELECT id, language_id, title, description, authors, category, resource_type, location, country_code,
-              further_reading, url, display_order, extra,
-              backward_compatibility
+              further_reading, url, display_order, extra
        FROM links
        WHERE linkable_type = 'collection' AND linkable_id = ?
          AND category IS NOT NULL
@@ -96,8 +94,6 @@ export class RelatedContentExporter extends BaseExporter {
       output.push(
         this.stripNulls({
           id: row.id,
-          // Passthrough for the viewers that still read it; nothing is paired on it.
-          legacy_id: relatedContentLegacyId(row.backward_compatibility),
           // null: the entry is for every language.
           language: code,
           // Link columns since M16 F3; `extra` for a database imported before it.
@@ -200,7 +196,6 @@ export function furtherReadingEntry(
   if (Object.keys(texts).length === 0) return null
 
   return {
-    legacy_id: String(entry.legacy_id),
     category_id: entry.category_id ?? null,
     kind: 'text',
     display_order: entry.display_order ?? 0,
@@ -256,20 +251,6 @@ export function compareRelatedContent(a: Record<string, unknown>, b: Record<stri
   const id = (e: Record<string, unknown>) => String(e['id'] ?? '')
   const text = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0)
   return category(a) - category(b) || order(a) - order(b) || text(label(a), label(b)) || text(id(a), id(b))
-}
-
-/**
- * `legacy_id`, passed through for the viewers that still read it: the legacy
- * `exhibition_related_content.related_content_id` in the link's key. Output
- * only — no entry is chosen, paired or ordered on it.
- */
-export function relatedContentLegacyId(backwardCompatibility: string | null): string | null {
-  if (!backwardCompatibility) return null
-  const segments = backwardCompatibility.split(':')
-  if (segments[1] !== 'exhibition_related_content' && segments[1] !== 'exhibition_related_content_i18n') {
-    return null
-  }
-  return segments[2] ?? null
 }
 
 /**
