@@ -53,15 +53,13 @@ export class TimelineExporter extends BaseExporter {
     this.logger.info('Exporting timelines.json / timeline_events.json...')
 
     // Timelines are scoped the same way collections are: a timeline of one of
-    // the site's collections (src/core/site-tree.ts). The country timelines
-    // belong to no collection: they are this site's, and its instance file says
-    // so (`unlinked_timelines`) until they are linked to the site's root.
+    // the site's collections (src/core/site-tree.ts). The 18 country timelines
+    // belong to the Discover Islamic Art root collection.
     const collectionIds = this.context.siteCollectionIds
     const timelines = await this.db.query<TimelineRow>(
       `SELECT t.id, t.internal_name, t.country_id, t.collection_id
        FROM timelines t
        WHERE t.collection_id IN (${this.placeholders(Math.max(collectionIds.length, 1))})
-       ${this.context.site.unlinkedTimelines ? 'OR t.collection_id IS NULL' : ''}
        ORDER BY t.country_id, t.internal_name`,
       collectionIds.length > 0 ? collectionIds : ['']
     )

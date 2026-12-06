@@ -32,7 +32,7 @@ The site shows every object and monument of its two projects, so there is nothin
 2. Select **Edit translation** at the end of the row.
 3. Correct the texts (**Basic Text**, **Object Details**, **Artist**…), in Markdown, then **Save changes**.
 
-The short description on the sheet is the row's **Short description**. Where that is empty, the site still shows the **Description** of the item's row in the other of the two contexts (for a *Discover Islamic Art* item, its *Explore Islamic Art Collections* row), as items imported before the next re-import have it. After it, every imported item holds its short text in its own row's **Short description**, and an *Explore Islamic Art Collections* item with no long text shows its short one.
+The short description on the sheet is the row's **Short description**: the collapsible "View Short Description" text under the **Description**. A row with a **Short description** and no **Description** (most *Explore Islamic Art Collections* items) shows its short text as the Description, with no toggle, as the legacy site did. No other row of the item is read.
 
 ### Add an object to an exhibition page (a mini-site)
 
@@ -93,7 +93,7 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 
 | On the site | In the panel |
 |---|---|
-| The item sheet | The item's translation in its project's context, its **Short description** included; where that is empty, the item's text in the other of the two contexts gives the short description ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
+| The item sheet | The item's translation in its project's context, its **Short description** included; with no **Description**, the short text is shown as the Description ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
 | The *Period / Dynasty* line on a sheet | The item's **Dynasty** text; where it is empty, the names of the item's linked **Dynasties** in the sheet's language. |
 | The *Patrons* line on a monument's sheet | The item's **Patrons**; where it is empty, its **Original owner**. |
 | The holding museum's link on an object's sheet | The item's **Partner**, unless the partner takes part as an *associated partner*: then the holder text has no link. |
@@ -105,6 +105,7 @@ The main site keeps only the mini-site's exhibition and theme titles, and its pl
 | The picture shown on an exhibition page | The placement's **Picture shown**; alternatives at the same place are **variants**. |
 | Dynasty pages | **Shared Data → Dynasties**: name, also known as, area, history, dates as written, linked items (the page counts the linked objects and monuments). The dynasty lists run in the order the dynasties rose (**From (AD)**; one without it comes last). |
 | "On display in" on a sheet, and the links to the exhibitions | The placements on the exhibitions' pages; each exhibition's address is its mini-site's instance file. |
+| The timelines | The timelines of the site's collections: the 18 country timelines belong to the **Discover Islamic Art** root collection (the timeline's **Collection**). A timeline with no collection is not shown. |
 | The timeline's events, in order | **Shared Data → Timelines**: each event's first year, then its order in the timeline. |
 | Partners | The projects' participations with a level and **Visible** on. A partner's **Featured** flag and its **Contacts** tab (in their order) are what the site shows. A mini-site credits the partners its instance file names. A partner whose English name starts with "Further Associated" is listed last under its parent and shows no About tab. |
 

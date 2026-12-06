@@ -257,12 +257,8 @@ export class ItemExporter extends BaseExporter {
     const contextIds = this.context.contextIds
     const contextPh = this.placeholders(contextIds.length)
 
-    // Each item's "own" context — resolved via its project's context_id.
-    // An item can have item_translations rows in more than one context (e.g. a
-    // monument cross-cataloged under both ISL and EPM projects gets one row
-    // per context, by design — contexts are additive, not overlapping
-    // duplicates). Used below to know which row is the item's primary
-    // translation vs. a secondary one (see short_description handling).
+    // Each item's "own" context — resolved via its project's context_id. The
+    // translation read for an item is the one in its own context.
     const itemProjectIds = [
       ...new Set(items.map(i => i.project_id).filter((p): p is string => !!p)),
     ]
@@ -431,6 +427,12 @@ export class ItemExporter extends BaseExporter {
       // Outgoing links only (source_id IN items). The legacy data model stores
       // directed links; fetching both directions and reversing doubles the list.
       // Justification texts are joined per link per language.
+      // A link's context is the editorial use it was made for, as for a text:
+      // the site's own links are those in its projects' contexts or in the
+      // default context (where the importer puts legacy's ISL link tables), or
+      // with none. Another family's links (Explore's records of one monument,
+      // a thematic gallery's related items) are not this site's related items;
+      // legacy never showed them.
       this.db.query<ItemItemLinkRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical — both the target order within `related_items` and the
@@ -441,8 +443,11 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
+           AND (iil.context_id IS NULL
+                OR iil.context_id IN (${contextPh})
+                OR iil.context_id IN (SELECT id FROM contexts WHERE is_default = 1))
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        itemIds
+        [...itemIds, ...contextIds]
       ),
     ])
 
@@ -475,14 +480,9 @@ export class ItemExporter extends BaseExporter {
     // ── Build maps ───────────────────────────────────────────────────────────
 
     // item_id -> lang_code -> translation fields
-    // Group rows by item_id+language first: an item can have more than one
-    // context row for the same language (own project context + e.g. EPM).
-    // These are combined, not merged with overwrite — the own-context row
-    // supplies every field, and a second context's row (when present)
-    // contributes only its description, as `short_description` (by
-    // convention: the primary/own context holds the long description, a
-    // secondary context like EPM holds the short one). See Epic 11 in the
-    // islamicart parity backlog / memory `project_context_semantics`.
+    // Each item has one translation per language, in its own project's context
+    // (decision A1: legacy's description2 is the row's own short_description).
+    // Should another context's row exist, only the own one is read.
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
     for (const t of translations) {
       const code = langCodeMap.get(t.language_id)
@@ -501,13 +501,6 @@ export class ItemExporter extends BaseExporter {
       const ownContext = itemOwnContext.get(itemId)
       const ownRow =
         (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
-      const otherRow = rows.find(r => r !== ownRow)
-      // A language with no own-context row: the row there is a secondary
-      // context's, so its description is the short one. Legacy keeps both texts
-      // on one row and prints this one as the short description, with no long
-      // description (e.g. ISL;es;Mus01;26 in Arabic).
-      const ownIsSecondary = ownContext !== undefined && ownRow.context_id !== ownContext
-
       // Fields without a dedicated column live in item_translations.extra JSON.
       // Each key is only ever set by the importer for the item type it applies
       // to (history/patrons/architects: monuments; workshop/scriber/binding_desc/
@@ -515,10 +508,6 @@ export class ItemExporter extends BaseExporter {
       const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, unknown> | null) : null
       const text = (column: keyof ItemTranslationRow, key: string): string | null =>
         columnText(ownRow[column] as string | null, extra, key)
-      // The short description has a column of its own (M16 B1); until the
-      // texts are moved there (the cutover), a secondary context's row holds it.
-      const shortDescription =
-        ownRow.short_description ?? (ownIsSecondary ? ownRow.description : (otherRow?.description ?? null))
       const materials = text('materials', 'materials')
       const keywords = text('keywords', 'keywords')
       const catalogueLink = ownRow.catalogue_link || (typeof extra?.catalogue_holding_link === 'string' ? extra.catalogue_holding_link : null)
@@ -529,8 +518,8 @@ export class ItemExporter extends BaseExporter {
       translationMap.get(itemId)![code] = {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
-        description: ownIsSecondary ? null : ownRow.description,
-        short_description: shortDescription,
+        description: ownRow.description,
+        short_description: ownRow.short_description,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
