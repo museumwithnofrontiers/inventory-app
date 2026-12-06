@@ -164,60 +164,6 @@
       "port": 4175
     },
     {
-      "name": "amulets-viewer",
-      "runtimeExecutable": "docker",
-      "runtimeArgs": [
-        "run",
-        "--rm",
-        "-v",
-        "./scripts/viewers/amulets:/app",
-        "-v",
-        "amulets-viewer-nm:/app/node_modules",
-        "-w",
-        "/app",
-        "-p",
-        "4179:4179",
-        "node:lts-alpine",
-        "npm",
-        "run",
-        "dev",
-        "--",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "4179",
-        "--strictPort"
-      ],
-      "port": 4179
-    },
-    {
-      "name": "carpets-viewer",
-      "runtimeExecutable": "docker",
-      "runtimeArgs": [
-        "run",
-        "--rm",
-        "-v",
-        "./scripts/viewers/carpets:/app",
-        "-v",
-        "carpets-viewer-nm:/app/node_modules",
-        "-w",
-        "/app",
-        "-p",
-        "4180:4180",
-        "node:lts-alpine",
-        "npm",
-        "run",
-        "dev",
-        "--",
-        "--host",
-        "0.0.0.0",
-        "--port",
-        "4180",
-        "--strictPort"
-      ],
-      "port": 4180
-    },
-    {
       "name": "the-use-of-colours-in-art-viewer",
       "runtimeExecutable": "docker",
       "runtimeArgs": [
