@@ -5,7 +5,8 @@
  * 1. Multilingual translations from thematiccycletranslated (25 rows), whose
  *    description is the cycle's introduction, English included
  * 2. Country associations from thematiccyclecountries (25 rows) → extra.country_ids
- * 3. Country-specific texts from thematiccycle_country_texts (19 rows) → extra.country_texts
+ * 3. Country-specific texts from thematiccycle_country_texts (19 rows) → extra.country_texts,
+ *    each naming its country by ISO-3 id (`country_id`, Explore pass 8, D5)
  * 4. Country-specific pictures from thematiccycle_country_pictures (3 rows) → CollectionImage
  *
  * Dependencies:
@@ -15,7 +16,7 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
-import { LANGUAGE_CODE_MAP } from '../../utils/code-mappings.js';
+import { COUNTRY_CODE_MAP, LANGUAGE_CODE_MAP } from '../../utils/code-mappings.js';
 
 interface LegacyCycleTranslation {
   cycleId: number;
@@ -166,7 +167,7 @@ export class ExploreThematicCycleTranslationImporter extends BaseImporter {
 
       const textsByCycle = new Map<
         number,
-        Array<{ countryId: string; langId: string; text: string }>
+        Array<{ country_id: string; langId: string; text: string }>
       >();
       for (const t of countryTexts) {
         if (!t.text) continue;
@@ -178,8 +179,18 @@ export class ExploreThematicCycleTranslationImporter extends BaseImporter {
           );
           continue;
         }
+        // The country by its ISO-3 id, as the model names countries (Explore
+        // pass 8, D5): the exporter finds the theme's country collection by
+        // it, with no legacy code to resolve.
+        const countryId = COUNTRY_CODE_MAP[String(t.countryId).toLowerCase()];
+        if (!countryId) {
+          this.logWarning(
+            `Thematic cycle ${t.cycleId} country text: unknown country '${t.countryId}', skipping`
+          );
+          continue;
+        }
         const list = textsByCycle.get(t.cycleId) ?? [];
-        list.push({ countryId: t.countryId, langId: languageId, text: t.text });
+        list.push({ country_id: countryId, langId: languageId, text: t.text });
         textsByCycle.set(t.cycleId, list);
       }
 
