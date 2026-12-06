@@ -54,6 +54,8 @@ class ItemTranslationResource extends JsonResource
             'region' => $this->region,
             // The dimensions of the item
             'dimensions' => $this->dimensions,
+            // An object's binding description, as written (legacy binding_desc)
+            'binding_desc' => $this->binding_desc,
             // The materials, as written
             'materials' => $this->materials,
             // The dynasty, as written (the Dynasty links are on the item)

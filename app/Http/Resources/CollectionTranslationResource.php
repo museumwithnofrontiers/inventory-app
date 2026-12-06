@@ -42,6 +42,8 @@ class CollectionTranslationResource extends JsonResource
             'introduction' => $this->introduction,
             // The quote/introduction of the collection translation (optional)
             'quote' => $this->quote,
+            // The bibliography, as written: its entries in order, a blank line between two (optional, Markdown)
+            'bibliography' => $this->bibliography,
             // A trail's duration, as written, e.g. "One day" (optional)
             'duration' => $this->duration,
             // The cover picture's caption, as written

@@ -6,6 +6,7 @@ import { type LanguageKey, languageKeyer, rekeyIfMap, rekeyLanguages, rekeyNeste
 import { loadMinisiteInstances } from '../minisite/instance.js'
 import { BaseExporter } from './base-exporter.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
+import { bibliographiesByLanguage } from '../../../shared/bibliography.mjs'
 
 const SITE_KEY = 'sharinghistory'
 
@@ -75,6 +76,8 @@ interface CollectionTranslationRow {
   description: string | null
   quote: string | null
   url: string | null
+  /** The bibliography, entries a blank line apart (M3, pass 10). */
+  bibliography: string | null
   extra: unknown
 }
 
@@ -162,7 +165,7 @@ export class CollectionExporter extends BaseExporter {
     const [allTranslations, images, imageTypes, imageTexts, itemLinks] = await Promise.all([
       this.db.query<CollectionTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
-        `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
+        `SELECT collection_id, language_id, context_id, title, description, quote, url, bibliography, extra,
          ${collectionColumnFieldsSelect('collection_translations')}
          FROM collection_translations
          WHERE collection_id IN (${colPh})
@@ -261,11 +264,20 @@ export class CollectionExporter extends BaseExporter {
     // The collection credits are Contributors now (M16 I5); each translation's
     // `extra` gets them back under their keys, as the packages ship them.
     const credits = await loadCollectionCredits((sql, params) => this.db.query(sql, params), collectionIds)
+    // Each collection's bibliographies by language (M3, pass 10): every text
+    // of the collection ships them all, keyed by language, under
+    // `extra.bibliography`, as the package did when the importer copied the
+    // map into each text's `extra`.
+    const bibliographies = new Map<string, Record<string, string[]>>()
+    for (const [collectionId, texts] of groupBy(allTranslations, t => t.collection_id)) {
+      const byLanguage = bibliographiesByLanguage(texts)
+      if (Object.keys(byLanguage).length > 0) bibliographies.set(collectionId, byLanguage)
+    }
     const translationMap = new Map<string, Record<string, Record<string, unknown>>>()
     for (const t of translations) {
-      const extra = withCollectionCredits(
-        parseJson(t.extra),
-        credits.get(creditKey(t.collection_id, t.language_id, t.context_id))
+      const extra = withBibliographies(
+        withCollectionCredits(parseJson(t.extra), credits.get(creditKey(t.collection_id, t.language_id, t.context_id))),
+        bibliographies.get(t.collection_id)
       )
       if (!translationMap.has(t.collection_id)) translationMap.set(t.collection_id, {})
       const code = langCodeMap.get(t.language_id)
@@ -513,6 +525,31 @@ function placementCaptions(texts: PlacementText[], languageKey: LanguageKey): Re
     }
   }
   return caption
+}
+
+/**
+ * A collection text's `extra` with the collection's bibliographies (M3, pass
+ * 10) under `bibliography`, by language, in MySQL's key order; a list the
+ * importer left in `extra` (no text in its language) is kept beside them.
+ * With no bibliography, `extra` is returned as it came. Exported for unit tests.
+ */
+export function withBibliographies(extra: unknown, bibliographies: Record<string, string[]> | undefined): unknown {
+  if (!bibliographies) return extra
+  const base = extra && typeof extra === 'object' && !Array.isArray(extra) ? (extra as Record<string, unknown>) : {}
+  const left = base['bibliography']
+  const kept = left && typeof left === 'object' && !Array.isArray(left) ? (left as Record<string, unknown>) : {}
+  return mysqlJsonOrder({ ...base, bibliography: mysqlJsonOrder({ ...kept, ...bibliographies }) })
+}
+
+/** Rows grouped by a key, in their order. */
+function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
+  const out = new Map<string, T[]>()
+  for (const row of rows) {
+    const list = out.get(key(row))
+    if (list) list.push(row)
+    else out.set(key(row), [row])
+  }
+  return out
 }
 
 /**

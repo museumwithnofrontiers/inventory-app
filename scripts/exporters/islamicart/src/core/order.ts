@@ -25,9 +25,10 @@ export interface RelatedOrderKey {
 }
 
 /**
- * The order of an item's related records until the links carry an order of
- * their own (inventory-app#2791): monuments before objects, then by country
- * (ISO 3166-1 alpha-3 id), the holding partner's name and the record's name.
+ * The tie-break of an item's related records, after their links' display
+ * order (M1, pass 10), and their whole order where the links carry none (0):
+ * monuments before objects, then by country (ISO 3166-1 alpha-3 id), the
+ * holding partner's name and the record's name.
  */
 export function compareRelated(a: RelatedOrderKey, b: RelatedOrderKey): number {
   return (

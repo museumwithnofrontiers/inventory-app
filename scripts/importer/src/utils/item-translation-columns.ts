@@ -19,6 +19,7 @@
  *   is no column: it stays in `extra` as `sh_display_status`, M17 B2 #2745.)
  * - B7 (#2690): Sharing History's `third_name`, `archival`,
  *   `holding_institution_org` and `second_name` (→ `alternate_name`).
+ * - M5 (pass 10): an object's `binding_desc`, as written.
  *
  * A key is a top-level `extra` key, or `parent.child` for a key inside an
  * object (`credits_as_written.author`).
@@ -76,6 +77,8 @@ export const ITEM_TRANSLATION_COLUMNS: readonly ItemTranslationColumn[] = [
   { key: 'archival', column: 'archival_reference' },
   { key: 'holding_institution_org', column: 'holder_original_name' },
   { key: 'external_sources', column: 'external_sources' },
+  // M5 (pass 10): an object's binding description, a sheet field like dimensions.
+  { key: 'binding_desc', column: 'binding_desc' },
   // B7 (#2690), Pascal's decision: Sharing History's other name ("Other name of the Object (second
   // name)") is the item's alternate name, the column mwnf3's `name2` fills. No Sharing History
   // text has both; its one `name2` stays in extra (see the Sharing History transformers).

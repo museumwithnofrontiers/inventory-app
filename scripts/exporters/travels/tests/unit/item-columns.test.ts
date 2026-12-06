@@ -147,6 +147,7 @@ describe('the column list', () => {
       'archival→archival_reference',
       'holding_institution_org→holder_original_name',
       'external_sources→external_sources',
+      'binding_desc→binding_desc',
       'second_name→alternate_name',
     ])
     expect(
@@ -155,7 +156,7 @@ describe('the column list', () => {
           'it.translator_credit, it.translation_copy_editor_credit, it.keywords, it.artist, it.artist_period_of_activity, ' +
           'it.artist_birth_date, it.artist_birth_place, it.artist_death_date, it.artist_death_place, it.workshop, it.scribe, ' +
           'it.patrons, it.architects, it.catalogue_references, it.notice, it.external_notice, it.original_name, it.archival_reference, ' +
-          'it.holder_original_name, it.external_sources, ' +
+          'it.holder_original_name, it.external_sources, it.binding_desc, ' +
           'it.backward_compatibility AS item_columns_source, it.alternate_name AS item_columns_scoped_alternate_name, '
       )
     ).toBe(true)

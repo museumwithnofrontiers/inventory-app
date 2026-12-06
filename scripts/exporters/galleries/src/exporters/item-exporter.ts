@@ -3,6 +3,7 @@ import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
 import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnFields, itemColumnFieldsSelect, pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
+import { orderRelatedLinks } from '../../../shared/related-order.mjs'
 import { FACET_CATEGORIES } from './tag-exporter.js'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { ownLinkContext } from '../../../shared/link-context.mjs'
@@ -154,6 +155,8 @@ interface ItemMediaRow {
 interface ItemItemLinkRow {
   source_id: string
   target_id: string
+  display_order: number
+  target_internal_name: string | null
   target_backward_compatibility: string | null
   target_project_id: string | null
   language_id: string | null
@@ -314,6 +317,7 @@ export class ItemExporter extends BaseExporter {
         // byte-identical — both the target order within `related_items` and the
         // language-key order within each target's `justifications`.
         `SELECT iil.source_id, iil.target_id,
+                iil.display_order, tgt.internal_name AS target_internal_name,
                 tgt.backward_compatibility AS target_backward_compatibility,
                 tgt.project_id AS target_project_id,
                 iilt.language_id, iilt.description AS justification
@@ -403,7 +407,6 @@ export class ItemExporter extends BaseExporter {
       const ownContextId = this.context.itemOwnContextIds.get(itemId)
       const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
 
-      const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
       // The text's own columns (ADR 006), read by their names: no legacy key
       // is selected or read (pass 8, W10; Travels' shared helper). The package
       // keeps the field names the shared gallery sheet reads.
@@ -450,7 +453,7 @@ export class ItemExporter extends BaseExporter {
         artist_deathdate: columns['artist_death_date'] ?? null,
         artist_deathplace: columns['artist_death_place'] ?? null,
         scriber: columns['scribe'] ?? null,
-        binding_desc: extra?.['binding_desc'] ?? null,
+        binding_desc: columns['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet: the text's `image_rights` column. Not
         // to be confused with the picture `copyright` read further down —
@@ -507,7 +510,7 @@ export class ItemExporter extends BaseExporter {
       const home = projectId ? homes.get(projectId) : undefined
       return home && home !== this.context.siteKey ? siteItemUrl(home, itemId) : null
     }
-    const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
+    const relatedMap = this.buildRelatedMap(orderRelatedLinks(itemItemLinks), langCodeMap)
     for (const entries of relatedMap.values()) {
       for (const entry of entries as RelatedEntry[]) entry.url = entry.in_package ? null : homeItemUrl(entry.project_id, entry.id)
     }
@@ -822,18 +825,3 @@ function groupBy<T, V>(rows: T[], key: (row: T) => string, value: (row: T) => V)
   return result
 }
 
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
-  }
-}

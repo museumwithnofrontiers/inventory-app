@@ -1266,13 +1266,14 @@ export class SqlWriteStrategy implements IWriteStrategy {
       ? deterministicUuid(`item_item_link:${backwardCompat.toLowerCase()}`)
       : uuidv4();
     await this.db.execute(
-      `INSERT INTO item_item_links (id, source_id, target_id, context_id, backward_compatibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO item_item_links (id, source_id, target_id, context_id, display_order, backward_compatibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         sanitized.source_id,
         sanitized.target_id,
         sanitized.context_id,
+        sanitized.display_order ?? 0,
         backwardCompat,
         this.now,
         this.now,
@@ -2083,6 +2084,17 @@ export class SqlWriteStrategy implements IWriteStrategy {
     await this.db.execute(
       `UPDATE collection_translations SET extra = ?, updated_at = ? WHERE collection_id = ? AND language_id = ?`,
       [sanitizeJsonField(extra), this.now, collectionId, languageId]
+    );
+  }
+
+  async setCollectionTranslationBibliography(
+    collectionId: string,
+    languageId: string,
+    bibliography: string
+  ): Promise<void> {
+    await this.db.execute(
+      `UPDATE collection_translations SET bibliography = ?, updated_at = ? WHERE collection_id = ? AND language_id = ?`,
+      [bibliography, this.now, collectionId, languageId]
     );
   }
 
@@ -3087,13 +3099,14 @@ export class SqlWriteStrategy implements IWriteStrategy {
     // IGNORE: the unique (source, target, context) and legacy key keep a
     // rerun, or a pair a cross-reference link already joins, from a second row.
     const [result] = await this.db.execute<ResultSetHeader>(
-      `INSERT IGNORE INTO item_item_links (id, source_id, target_id, context_id, backward_compatibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT IGNORE INTO item_item_links (id, source_id, target_id, context_id, display_order, backward_compatibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         sanitized.source_id,
         sanitized.target_id,
         sanitized.context_id,
+        sanitized.display_order ?? 0,
         backwardCompat,
         this.now,
         this.now,

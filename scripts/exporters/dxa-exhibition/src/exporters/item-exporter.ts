@@ -199,6 +199,8 @@ interface ItemItemLinkRow {
   target_type: string
   target_backward_compatibility: string | null
   target_project_id: string | null
+  /** The link's place among the source's related items (M1, pass 10); 0: none. */
+  display_order: number
   language_id: string | null
   justification: string | null
 }
@@ -347,7 +349,7 @@ export class ItemExporter extends BaseExporter {
         // language-key order within each target's `justifications`.
         `SELECT iil.source_id, iil.target_id, tgt.type AS target_type,
                 tgt.backward_compatibility AS target_backward_compatibility,
-                tgt.project_id AS target_project_id,
+                tgt.project_id AS target_project_id, iil.display_order,
                 iilt.language_id, iilt.description AS justification
          FROM item_item_links iil
          JOIN items tgt ON tgt.id = iil.target_id
@@ -533,7 +535,7 @@ export class ItemExporter extends BaseExporter {
         // legacy's sheet prints in the holding museum's place.
         institution: ownRow.visit['institution'] ?? null,
         scriber: columns['scribe'] ?? null,
-        binding_desc: extra?.['binding_desc'] ?? null,
+        binding_desc: columns['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
@@ -592,7 +594,7 @@ export class ItemExporter extends BaseExporter {
 
     const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
     await this.describeOutsideRelated(relatedMap, langCodeMap)
-    await this.orderRelatedByName(relatedMap)
+    await this.orderRelated(relatedMap, linkOrders(itemItemLinks))
     // Each project's home site (V13, as the dxa-gallery packages): legacy's
     // sheet linked an item and an outside related item to the record in its
     // home database.
@@ -751,11 +753,16 @@ export class ItemExporter extends BaseExporter {
   }
 
   /**
-   * A sheet's related items by name (the galleries' rule M3): the related
-   * item's English name (its own project's context first), then its id; an
-   * item with no English name after the named ones.
+   * A sheet's related items in their links' display order (M1, pass 10: the
+   * order legacy listed them in, as the importer writes it); links of equal
+   * order by name (the galleries' rule M3): the related item's English name
+   * (its own project's context first), then its id; an item with no English
+   * name after the named ones.
    */
-  private async orderRelatedByName(relatedMap: Map<string, RelatedEntry[]>): Promise<void> {
+  private async orderRelated(
+    relatedMap: Map<string, RelatedEntry[]>,
+    orders: ReadonlyMap<string, ReadonlyMap<string, number>>
+  ): Promise<void> {
     const ids = [...new Set([...relatedMap.values()].flat().map(entry => entry.id))].sort()
     if (ids.length === 0) return
     const rows = await this.db.query<{ item_id: string; name: string | null }>(
@@ -769,7 +776,11 @@ export class ItemExporter extends BaseExporter {
     )
     const names = new Map<string, string>()
     for (const row of rows) if (row.name && !names.has(row.item_id)) names.set(row.item_id, row.name)
-    for (const entries of relatedMap.values()) entries.sort(byName(names))
+    const nameOrder = byName(names)
+    for (const [sourceId, entries] of relatedMap) {
+      const order = orders.get(sourceId)
+      entries.sort((a, b) => (order?.get(a.id) ?? 0) - (order?.get(b.id) ?? 0) || nameOrder(a, b))
+    }
   }
 
   private async buildImageMap(
@@ -883,7 +894,7 @@ export class ItemExporter extends BaseExporter {
       if (code && link.justification) entry.justifications[code] = link.justification
     }
 
-    // Ordered by name afterwards (orderRelatedByName); by id until then.
+    // Ordered afterwards (orderRelated); by id until then.
     const result = new Map<string, RelatedEntry[]>()
     for (const [sourceId, byTarget] of bySource) {
       result.set(sourceId, [...byTarget.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)))
@@ -1077,6 +1088,23 @@ export function rankItems(
  * Related items by name (the galleries' rule M3): English name in English
  * collation, then id; an item with no English name after the named ones.
  */
+/**
+ * Each link's display order (M1, pass 10), by source and target: the lowest
+ * where two contexts link the pair.
+ */
+export function linkOrders(
+  links: ReadonlyArray<{ source_id: string; target_id: string; display_order: number | null }>
+): Map<string, Map<string, number>> {
+  const orders = new Map<string, Map<string, number>>()
+  for (const link of links) {
+    if (!orders.has(link.source_id)) orders.set(link.source_id, new Map())
+    const bySource = orders.get(link.source_id)!
+    const order = Number(link.display_order ?? 0)
+    bySource.set(link.target_id, Math.min(bySource.get(link.target_id) ?? order, order))
+  }
+  return orders
+}
+
 export function byName(names: ReadonlyMap<string, string>) {
   const collator = new Intl.Collator('en', { sensitivity: 'base' })
   return (a: { id: string }, b: { id: string }): number => {

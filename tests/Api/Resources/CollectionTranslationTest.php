@@ -83,6 +83,8 @@ class CollectionTranslationTest extends TestCase
             'duration' => 'One day',
             'cover_caption' => 'Title: Two Musician Girls (detail)  
 Author: Osman Hamdi Bey',
+            // M3 (pass 10): the entries as written, a blank line between two.
+            'bibliography' => "Hourani, Albert, *A History of the Arab Peoples*, London: Faber, 1991.\n\nSaid, Edward W., *Orientalism*, London: Routledge, 1978.",
         ];
 
         $this->putJson(route('collection-translation.update', $resource), $texts)
@@ -90,7 +92,8 @@ Author: Osman Hamdi Bey',
             ->assertJsonPath('data.subtitle', $texts['subtitle'])
             ->assertJsonPath('data.introduction', $texts['introduction'])
             ->assertJsonPath('data.duration', $texts['duration'])
-            ->assertJsonPath('data.cover_caption', $texts['cover_caption']);
+            ->assertJsonPath('data.cover_caption', $texts['cover_caption'])
+            ->assertJsonPath('data.bibliography', $texts['bibliography']);
 
         $this->assertDatabaseHas('collection_translations', ['id' => $resource->id] + $texts);
     }

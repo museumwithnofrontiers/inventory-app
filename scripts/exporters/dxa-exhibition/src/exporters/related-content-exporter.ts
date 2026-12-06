@@ -1,5 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
+import { bibliographiesByLanguage } from '../../../shared/bibliography.mjs'
 
 interface RelatedContentRow {
   id: string
@@ -44,10 +45,11 @@ interface RelatedContentExtra {
  *
  * - **Not every entry has something to link to.** An entry can be a
  *   bibliography and nothing else — no link, no document, no title, no type.
- *   Those cannot be links (a link's `url` is required), so the
- *   importer writes them to the exhibition collection's `extra.further_readings`
- *   and this exporter folds them back into the same array with `kind: "text"`
- *   and a per-language `texts` map. `kind` is what the page switches on.
+ *   Those cannot be links (a link's `url` is required): they are the
+ *   exhibition's bibliography, which the importer writes to its texts'
+ *   `bibliography` column (M3, pass 10), and this exporter folds them back
+ *   into the same array with `kind: "text"` and a per-language `texts` map
+ *   (`bibliographyBlocks`). `kind` is what the page switches on.
  *
  * - **Documents and links are not the same field.** A document's `url` is a
  *   path on the legacy media server (never imported, so the viewer supplies
@@ -135,24 +137,37 @@ export class RelatedContentExporter extends BaseExporter {
 
   /**
    * The "Further Reading" blocks — related-content entries that carry a
-   * bibliography and nothing else. They have no link because
-   * that table needs a URL, so the importer files them on the exhibition
-   * collection's `extra` instead (museumwithnofrontiers/inventory-app#1607 territory: the
-   * same read-modify-write the gallery anchor and hidden-museum list use).
+   * bibliography and nothing else. They have no link because that table
+   * needs a URL: they are the exhibition's bibliography (M3, pass 10), in its
+   * texts' `bibliography` column; an entry the importer could not file there
+   * stays on the collection's `extra.further_readings`.
    *
    * They ship in the same array as the linked entries, with `kind: "text"` and
    * no `url`/`document_path`, so the page renders one ordered list.
    */
   private async loadFurtherReadings(langCodeMap: Map<string, string>): Promise<Record<string, unknown>[]> {
+    // M3 (pass 10): the exhibition's bibliography, in each language's text.
+    const texts = await this.db.query<{ language_id: string; bibliography: string | null }>(
+      `SELECT language_id, bibliography FROM collection_translations
+       WHERE collection_id = ? AND bibliography IS NOT NULL
+       ORDER BY language_id, context_id`,
+      [this.exhibition.id]
+    )
+    const fromTexts = bibliographyBlocks(bibliographiesByLanguage(texts), langCodeMap)
+
+    // What the importer left on the collection (an entry of another category,
+    // or blocks it couldn't file by language).
     const rows = await this.db.query<{ extra: unknown }>(
       `SELECT extra FROM collections WHERE id = ?`,
       [this.exhibition.id]
     )
     const extra = parseJson<{ further_readings?: LegacyFurtherReading[] }>(rows[0]?.extra)
-    const entries = extra?.further_readings
-    if (!Array.isArray(entries)) return []
+    const entries = Array.isArray(extra?.further_readings) ? extra.further_readings : []
 
-    return entries.map(entry => furtherReadingEntry(entry, langCodeMap)).filter((e): e is Record<string, unknown> => e !== null)
+    return [
+      ...fromTexts,
+      ...entries.map(entry => furtherReadingEntry(entry, langCodeMap)).filter((e): e is Record<string, unknown> => e !== null),
+    ]
   }
 }
 
@@ -193,6 +208,37 @@ export function furtherReadingEntry(
     // no author and nothing to link to.
     texts,
   }
+}
+
+/** The related-content category legacy names "Further Reading". */
+export const FURTHER_READING_CATEGORY = 1
+
+/**
+ * The exhibition's bibliography as Further Reading blocks (M3, pass 10): its
+ * texts' `bibliography` columns, by language, each split into its entries
+ * (`shared/bibliography.mjs`). Block n is the n-th entry of each language, in
+ * the language order MySQL gives a JSON object, keyed by language code, with
+ * Display order n; a language outside the roster is left out, and a block
+ * with no text left is dropped. The blocks carry no `legacy_id`: the column
+ * holds the texts only.
+ */
+export function bibliographyBlocks(
+  bibliographies: Record<string, string[]>,
+  langCodeMap: Map<string, string>
+): Record<string, unknown>[] {
+  const count = Math.max(0, ...Object.values(bibliographies).map(entries => entries.length))
+  const blocks: Record<string, unknown>[] = []
+  for (let index = 0; index < count; index++) {
+    const texts: Record<string, string> = {}
+    for (const [languageId, entries] of Object.entries(bibliographies)) {
+      const code = langCodeMap.get(languageId)
+      const text = entries[index]
+      if (code && text) texts[code] = text
+    }
+    if (Object.keys(texts).length === 0) continue
+    blocks.push({ category_id: FURTHER_READING_CATEGORY, kind: 'text', display_order: index + 1, texts })
+  }
+  return blocks
 }
 
 /**

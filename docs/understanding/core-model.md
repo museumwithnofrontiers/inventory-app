@@ -56,7 +56,7 @@ Related records: Item Translations, Item Images, Item Documents, Links, Tags, Ar
 An Item Translation holds the Item's text in one language and context. One table serves all four item types; a column a type does not use stays empty. Nothing is copied from one column to another to fill it.
 
 - Names and description: `name`, `alternate_name`, `original_name`, `description`, `short_description`.
-- Sheet fields: `type` (the kind of work, as written), `holder`, `holder_original_name`, `owner`, `initial_owner`, `dates`, `location`, `region`, `dimensions`, `materials`, `dynasty`, `place_of_production`, `method_for_datation`, `method_for_provenance`, `provenance`, `obtention`, `bibliography`, `history`, `keywords`, `archival_reference`, `catalogue_references`, `image_rights`, `external_sources`, `notice`, `external_notice`.
+- Sheet fields: `type` (the kind of work, as written), `holder`, `holder_original_name`, `owner`, `initial_owner`, `dates`, `location`, `region`, `dimensions`, `binding_desc` (an object's binding, as written), `materials`, `dynasty`, `place_of_production`, `method_for_datation`, `method_for_provenance`, `provenance`, `obtention`, `bibliography`, `history`, `keywords`, `archival_reference`, `catalogue_references`, `image_rights`, `external_sources`, `notice`, `external_notice`.
 - Creator lines, as the sheet prints them: `artist`, `artist_period_of_activity`, `artist_birth_date`, `artist_birth_place`, `artist_death_date`, `artist_death_place`, `workshop`, `scribe`, `patrons`, `architects`. They sit next to the Artist links; neither is derived from the other.
 - Editorial credits, in two forms: links to Author records (`author_id`, `text_copy_editor_id`, `translator_id`, `translation_copy_editor_id`) and the credit lines as written (`author_credit`, `copy_editor_credit`, `translator_credit`, `translation_copy_editor_credit`).
 - `draft`: this text is not ready for any site, while the Item's other texts can be.
@@ -66,7 +66,7 @@ An Item Translation holds the Item's text in one language and context. One table
 
 ### Item Link
 
-An Item Link is a directed relationship from a source Item to a target Item, in a Context. Its translations carry the readable explanation in each language: `description`, and `reciprocal_description` for the opposite direction. The meaning of the relationship is carried by these texts; there is no fixed list of link kinds. Both Items reach the link: one as an outgoing link, the other as an incoming one.
+An Item Link is a directed relationship from a source Item to a target Item, in a Context. Its `display_order` places it among the source's related Items in that Context, from 1 (0: not ordered); the importer writes the order legacy listed them in. Every exporter lists related Items in that order, then by name, then id. Its translations carry the readable explanation in each language: `description`, and `reciprocal_description` for the opposite direction. The meaning of the relationship is carried by these texts; there is no fixed list of link kinds. Both Items reach the link: one as an outgoing link, the other as an incoming one.
 
 ## Partner
 
@@ -118,7 +118,7 @@ A Collection holds:
 - `days`: an itinerary's number of days;
 - `extra` and `backward_compatibility`.
 
-Related records: Collection Translations (`title`, `subtitle`, `description`, `introduction`, `quote`, `duration`, `cover_caption`, `url`, per language and context), Collection Images, Contributors, Links, Visit Information, Publications, related countries (ordered), and related Collections. A related Collection has a kind: `location`, `territory`, `theme`, `additional_region` or `historical_background`.
+Related records: Collection Translations (`title`, `subtitle`, `description`, `introduction`, `quote`, `bibliography` (the entries as written, a blank line between two), `duration`, `cover_caption`, `url`, per language and context), Collection Images, Contributors, Links, Visit Information, Publications, related countries (ordered), and related Collections. A related Collection has a kind: `location`, `territory`, `theme`, `additional_region` or `historical_background`.
 
 Example trees:
 

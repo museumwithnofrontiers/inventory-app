@@ -50,7 +50,7 @@ A reimport runs the check on the staged copy, and read-only on the deployed serv
 The keys with a ceiling above 0 are kept on purpose. Examples:
 
 - `sh_display_status` on Sharing History item texts: Sharing History's "illustration only" flag (legacy `display_status = 'N'`). It is how one site lists an item, not a draft, and `items` has no `extra` column, so it sits on the Sharing History texts. The Sharing History exporter reads it.
-- `bibliography` on collection and timeline texts, and `further_readings` on collections: lists of entries per language. Joining the entries into one text would merge legacy fields.
+- `bibliography` on timeline texts: lists of entries per language (timelines are a separate change). On collection texts, `bibliography` and the collections' `further_readings` moved to the `bibliography` column in pass 10 (M3): each language's entries as written, a blank line between two, which the exporters split back.
 - `further_readings` on Explore monument texts: PDFs that are missing on the legacy file share, so there is no file to make an Item Document from. They are listed in [`m16-f3-further-readings-missing-on-legacy.csv`](m16-f3-further-readings-missing-on-legacy.csv).
 - `structured_bibliography` on item texts: the items' bibliography as a list of entries.
 

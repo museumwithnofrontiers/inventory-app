@@ -36,7 +36,7 @@ The imported data fills these columns:
 | `image_rights` (the sheet's rights line) | yes | yes | | |
 | artist lines: `artist`, `artist_period_of_activity`, `artist_birth_date`, `artist_birth_place`, `artist_death_date`, `artist_death_place`, `workshop`, `scribe`, `patrons`, `architects` | yes | yes | | |
 | credits: `author_id` and the other Author links, `author_credit`, `copy_editor_credit`, `translator_credit`, `translation_copy_editor_credit` | yes | yes | | |
-| `owner`, `initial_owner`, `dimensions`, `place_of_production` | yes | | | |
+| `owner`, `initial_owner`, `dimensions`, `binding_desc` (the binding, M5), `place_of_production` | yes | | | |
 | `method_for_provenance`, `provenance`, `obtention` | yes | | | |
 | `external_sources` | | yes | | |
 | `original_name` | Sharing History | Sharing History | | |

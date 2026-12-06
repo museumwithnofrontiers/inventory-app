@@ -44,6 +44,7 @@ class ItemTranslationFactory extends Factory
             'location' => $this->faker->optional()->address,
             'region' => $this->faker->optional()->state,
             'dimensions' => $this->faker->optional()->sentence,
+            'binding_desc' => $this->faker->optional()->sentence,
             'materials' => $this->faker->optional()->words(3, true),
             'dynasty' => $this->faker->optional()->word,
             'place_of_production' => $this->faker->optional()->city,

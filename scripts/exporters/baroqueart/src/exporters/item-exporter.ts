@@ -2,6 +2,7 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { trailsByItem } from '../core/exhibition-trails.js'
 import { ownLinkContext } from '../../../shared/link-context.mjs'
+import { orderRelatedLinks } from '../../../shared/related-order.mjs'
 import {
   itemColumnFields,
   itemColumnFieldsSelect,
@@ -128,6 +129,8 @@ interface ItemDynastyRow {
 interface ItemItemLinkRow {
   source_id: string
   target_id: string
+  display_order: number
+  target_internal_name: string | null
   language_id: string
   justification: string | null
 }
@@ -483,8 +486,10 @@ export class ItemExporter extends BaseExporter {
         // byte-identical — both the target order within `related_items` and the
         // language-key order within each target's `justifications`.
         `SELECT iil.source_id, iil.target_id,
+                iil.display_order, tgt.internal_name AS target_internal_name,
                 iilt.language_id, iilt.description AS justification
          FROM item_item_links iil
+         JOIN items tgt ON tgt.id = iil.target_id
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
@@ -526,10 +531,8 @@ export class ItemExporter extends BaseExporter {
       // the model's columns, no legacy key read). Each is only set for the
       // item type it applies to (history/patrons/architects: monuments;
       // workshop/scribe/catalogue references: objects), so no type gating is
-      // needed. The binding description has no column and stays in the text's
-      // `extra` (ADR 006), where the importer keeps it.
+      // needed. The binding description is its column too (M5, pass 10).
       const f = ownRow.fields
-      const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, string> | null) : null
 
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
       translationMap.get(itemId)![code] = {
@@ -576,7 +579,7 @@ export class ItemExporter extends BaseExporter {
         // The Period of activity row, per language.
         period_activity: f.artist_period_of_activity ?? null,
         scriber: f.scribe ?? null,
-        binding_desc: extra?.binding_desc ?? null,
+        binding_desc: f.binding_desc ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
@@ -730,7 +733,7 @@ export class ItemExporter extends BaseExporter {
     const itemIdSet = new Set(itemIds)
     const relatedMap = new Map<string, string[]>()
     const justificationMap = new Map<string, Map<string, Record<string, string>>>()
-    for (const link of itemItemLinks) {
+    for (const link of orderRelatedLinks(itemItemLinks)) {
       if (!itemIdSet.has(link.target_id)) continue
       if (!relatedMap.has(link.source_id)) relatedMap.set(link.source_id, [])
       const existing = relatedMap.get(link.source_id)!
@@ -881,19 +884,4 @@ interface MediaEntry {
   description: string | null
   url: string
   language: string | null
-}
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson(raw: unknown): unknown | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw
-  try {
-    return JSON.parse(raw as string) as unknown
-  } catch {
-    return null
-  }
 }

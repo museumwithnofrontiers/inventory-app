@@ -192,6 +192,8 @@ interface ItemItemLinkRow {
   target_backward_compatibility: string | null
   target_project_id: string | null
   target_internal_name: string
+  /** The link's place among the source's related items (M1, pass 10); 0: none. */
+  display_order: number
   language_id: string | null
   justification: string | null
 }
@@ -338,7 +340,7 @@ export class ItemExporter extends BaseExporter {
         `SELECT iil.source_id, iil.target_id, tgt.type AS target_type,
                 tgt.backward_compatibility AS target_backward_compatibility,
                 tgt.project_id AS target_project_id,
-                tgt.internal_name AS target_internal_name,
+                tgt.internal_name AS target_internal_name, iil.display_order,
                 iilt.language_id, iilt.description AS justification
          FROM item_item_links iil
          JOIN items tgt ON tgt.id = iil.target_id
@@ -492,7 +494,7 @@ export class ItemExporter extends BaseExporter {
         artist_deathdate: columns['artist_death_date'] ?? null,
         artist_deathplace: columns['artist_death_place'] ?? null,
         scriber: columns['scribe'] ?? null,
-        binding_desc: extra?.['binding_desc'] ?? null,
+        binding_desc: columns['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
@@ -804,9 +806,15 @@ export class ItemExporter extends BaseExporter {
     const memberIds = new Set(this.memberItemIds)
     const bySource = new Map<string, Map<string, RelatedEntry>>()
     const nameOf = new Map<string, string>()
+    // source_id -> target_id -> the link's display order (the lowest, if two contexts link the pair)
+    const orderOf = new Map<string, Map<string, number>>()
 
     for (const link of links) {
       nameOf.set(link.target_id, link.target_internal_name)
+      if (!orderOf.has(link.source_id)) orderOf.set(link.source_id, new Map())
+      const orders = orderOf.get(link.source_id)!
+      const order = Number(link.display_order ?? 0)
+      orders.set(link.target_id, Math.min(orders.get(link.target_id) ?? order, order))
       let byTarget = bySource.get(link.source_id)
       if (!byTarget) {
         byTarget = new Map()
@@ -834,10 +842,17 @@ export class ItemExporter extends BaseExporter {
 
     const result = new Map<string, RelatedEntry[]>()
     for (const [sourceId, byTarget] of bySource) {
-      // M3 (user decision): by the related item's name, then id.
+      // M1 (pass 10): in the links' display order, the order legacy listed
+      // them in; links of equal order by the related item's name (M3), then id.
+      const orders = orderOf.get(sourceId)
       result.set(
         sourceId,
-        [...byTarget.values()].sort((a, b) => byName(nameOf.get(a.id), nameOf.get(b.id)) || plainOrder(a.id, b.id))
+        [...byTarget.values()].sort(
+          (a, b) =>
+            (orders?.get(a.id) ?? 0) - (orders?.get(b.id) ?? 0) ||
+            byName(nameOf.get(a.id), nameOf.get(b.id)) ||
+            plainOrder(a.id, b.id)
+        )
       )
     }
     return result

@@ -647,6 +647,17 @@ export interface IWriteStrategy {
   ): Promise<void>;
 
   /**
+   * Set the bibliography of a collection's translations in one language (M3,
+   * pass 10): the entries as written, a blank line between two
+   * (utils/bibliography-text.ts).
+   */
+  setCollectionTranslationBibliography(
+    collectionId: string,
+    languageId: string,
+    bibliography: string
+  ): Promise<void>;
+
+  /**
    * Find a collection_translation row by (collectionId, languageId, contextId).
    * Returns null if not found.
    */

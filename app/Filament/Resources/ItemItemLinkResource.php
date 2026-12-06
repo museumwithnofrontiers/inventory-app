@@ -16,6 +16,7 @@ use App\Models\ItemItemLink;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -61,6 +62,14 @@ class ItemItemLinkResource extends Resource
                 TranslationFormSchema::itemSelectField(name: 'source_id', label: 'Source item'),
                 TranslationFormSchema::itemSelectField(name: 'target_id', label: 'Target item'),
                 TranslationFormSchema::contextSelectField(required: false),
+                TextInput::make('display_order')
+                    ->label('Display order')
+                    ->helperText('The link\'s place among the source item\'s related items in its context, from 1; 0 for none.')
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0)
+                    ->required(),
             ]);
     }
 
@@ -109,6 +118,10 @@ class ItemItemLinkResource extends Resource
                     ->url(fn (ItemItemLink $record): ?string => $record->context
                         ? (auth()->user()?->can('view', $record->context) ? ContextResource::getUrl('view', ['record' => $record->context]) : null)
                         : null),
+                TextColumn::make('display_order')
+                    ->label('Order')
+                    ->sortable()
+                    ->toggleable(),
                 static::uuidColumn(),
                 ...static::timestampsColumns(),
             ])
@@ -149,6 +162,8 @@ class ItemItemLinkResource extends Resource
                             ->url(fn (ItemItemLink $record): ?string => $record->context
                                 ? (auth()->user()?->can('view', $record->context) ? ContextResource::getUrl('view', ['record' => $record->context]) : null)
                                 : null),
+                        TextEntry::make('display_order')
+                            ->label('Display order'),
                     ])
                     ->columns(2),
                 Section::make('System Information')

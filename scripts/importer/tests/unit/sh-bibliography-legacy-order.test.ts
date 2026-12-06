@@ -60,12 +60,14 @@ describe('ShBibliographyHbImporter bibliography order', () => {
   let exhibitionLinks: Array<Record<string, unknown>>;
   let itemExtra: Map<string, string>;
   let collectionExtra: Map<string, string>;
+  let collectionBibliography: Map<string, string>;
   let context: ImportContext;
 
   beforeEach(() => {
     vi.clearAllMocks();
     itemExtra = new Map();
     collectionExtra = new Map();
+    collectionBibliography = new Map();
 
     const tracker = new UnifiedTracker();
     tracker.setMetadata('default_language_id', 'eng');
@@ -104,6 +106,11 @@ describe('ShBibliographyHbImporter bibliography order', () => {
         collectionExtra.set(id, extra);
       }),
       getItemTranslationExtra: vi.fn().mockResolvedValue(null),
+      setCollectionTranslationBibliography: vi.fn(
+        async (id: string, lang: string, bibliography: string) => {
+          collectionBibliography.set(`${id}:${lang}`, bibliography);
+        }
+      ),
       setItemTranslationExtra: vi.fn(async (id: string, _lang: string, extra: string) => {
         itemExtra.set(id, extra);
       }),
@@ -127,6 +134,10 @@ describe('ShBibliographyHbImporter bibliography order', () => {
     ]);
   });
 
+  // M3 (pass 10): a collection's list is its text's bibliography column, entries a blank line apart.
+  const column = (text: string | undefined) =>
+    (text ?? '').split('\n\n').filter(Boolean).map((entry) => entry.split(',')[0]);
+
   it('keeps the sort_order of a list ordered by hand, and sorts any other by its text', async () => {
     exhibitionLinks = [
       { biblio_id: 1, exhibition_id: 5, sort_order: 1, sort_status: 'Y' },
@@ -134,7 +145,7 @@ describe('ShBibliographyHbImporter bibliography order', () => {
       { biblio_id: 3, exhibition_id: 5, sort_order: 3, sort_status: 'Y' },
     ];
     await new ShBibliographyHbImporter(context).import();
-    expect(markdown(collectionExtra.get('exhibition-uuid'), 'bibliography')).toEqual([
+    expect(column(collectionBibliography.get('exhibition-uuid:eng'))).toEqual([
       'Various authors',
       'Costa',
       'Ramos',
@@ -142,10 +153,65 @@ describe('ShBibliographyHbImporter bibliography order', () => {
 
     exhibitionLinks = exhibitionLinks.map((link) => ({ ...link, sort_status: 'N' }));
     await new ShBibliographyHbImporter(context).import();
-    expect(markdown(collectionExtra.get('exhibition-uuid'), 'bibliography')).toEqual([
+    expect(column(collectionBibliography.get('exhibition-uuid:eng'))).toEqual([
       'Costa',
       'Ramos',
       'Various authors',
     ]);
+  });
+});
+describe('ShBibliographyHbImporter collection bibliography column (M3)', () => {
+  const logger = {
+    info: vi.fn(),
+    warning: vi.fn(),
+    skip: vi.fn(),
+    error: vi.fn(),
+    exception: vi.fn(),
+    showProgress: vi.fn(),
+    showSkipped: vi.fn(),
+    showError: vi.fn(),
+    showSummary: vi.fn(),
+  } as ILogger;
+
+  it('keeps a list in extra when the collection has no text in its language', async () => {
+    const tracker = new UnifiedTracker();
+    tracker.setMetadata('default_language_id', 'eng');
+    tracker.set('en', 'eng', 'language');
+    tracker.set('mwnf3_sharing_history:sh_exhibitions:5', 'exhibition-uuid', 'collection');
+    const query = vi.fn(async (sql: string) => {
+      if (sql.includes('rel_sh_bibliography_exhibition'))
+        return [{ biblio_id: 1, exhibition_id: 5, sort_order: 1, sort_status: 'Y' }];
+      if (sql.includes('rel_sh_bibliography')) return [];
+      if (sql.includes('sh_bibliography_langs'))
+        return [{ biblio_id: 1, lang: 'en', desc: 'Costa, Leonor' }];
+      if (sql.includes('sh_bibliography'))
+        return [{ biblio_id: 1, original_title: '', lang: 'en', status: 'A' }];
+      return [];
+    });
+    const extra = new Map<string, string>();
+    const setBibliography = vi.fn();
+    const strategy = {
+      exists: vi.fn().mockResolvedValue(false),
+      findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
+      getCollectionTranslationLanguages: vi.fn().mockResolvedValue(['fra']),
+      getCollectionTranslationExtra: vi.fn().mockResolvedValue(null),
+      setCollectionTranslationExtra: vi.fn(async (id: string, lang: string, json: string) => {
+        extra.set(`${id}:${lang}`, json);
+      }),
+      setCollectionTranslationBibliography: setBibliography,
+    } as unknown as IWriteStrategy;
+    const legacyDb = {
+      query,
+      execute: vi.fn(),
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    } as unknown as ILegacyDatabase;
+    const context: ImportContext = { legacyDb, strategy, tracker, logger, dryRun: false };
+
+    await new ShBibliographyHbImporter(context).import();
+
+    expect(setBibliography).not.toHaveBeenCalled();
+    const kept = JSON.parse(extra.get('exhibition-uuid:fra') ?? '{}').bibliography ?? {};
+    expect(Object.keys(kept)).toEqual(['eng']);
   });
 });

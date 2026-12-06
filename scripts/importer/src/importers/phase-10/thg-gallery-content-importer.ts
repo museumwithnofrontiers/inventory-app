@@ -28,6 +28,7 @@ import type {
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
 import { mapCountryCode } from '../../utils/code-mappings.js';
 import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
+import { bibliographyText } from '../../utils/bibliography-text.js';
 import {
   loadGalleryAddresses,
   localiseConverted,
@@ -56,6 +57,47 @@ interface LegacyExhibitionLogo {
  * `United Nations Alliance of Civilizations`, and the live API serves the
  * latter.
  */
+/** The related-content category legacy names "Further Reading". */
+export const FURTHER_READING_CATEGORY = 1;
+
+/**
+ * An exhibition's Further Reading blocks as one bibliography per language (M3,
+ * pass 10): each language's block texts in the entries' order, a blank line
+ * between two (utils/bibliography-text.ts). The exporter gives the blocks back
+ * by position, so they go there only when every block has a text in the same
+ * languages, each language has a text of the exhibition to hold it, and no
+ * block holds a blank line. Otherwise every block stays in `kept`, as does an
+ * entry of another category.
+ *
+ * @param entries the exhibition's entries, in legacy's order
+ * @param languageIds the languages the exhibition has a text in
+ */
+export function furtherReadingBibliography(
+  entries: readonly FurtherReadingEntry[],
+  languageIds: readonly string[]
+): { bibliography: Map<string, string>; kept: FurtherReadingEntry[] } {
+  const blocks = entries.filter((entry) => entry.category_id === FURTHER_READING_CATEGORY);
+  const others = entries.filter((entry) => entry.category_id !== FURTHER_READING_CATEGORY);
+  const none = { bibliography: new Map<string, string>(), kept: [...entries] };
+  if (blocks.length === 0) return none;
+
+  const languages = Object.keys(blocks[0]!.texts).sort();
+  const sameLanguages = blocks.every(
+    (block) => Object.keys(block.texts).sort().join(',') === languages.join(',')
+  );
+  if (!sameLanguages || !languages.every((languageId) => languageIds.includes(languageId))) {
+    return none;
+  }
+
+  const bibliography = new Map<string, string>();
+  for (const languageId of languages) {
+    const text = bibliographyText(blocks.map((block) => block.texts[languageId]));
+    if (text === null) return none;
+    bibliography.set(languageId, text);
+  }
+  return { bibliography, kept: others };
+}
+
 /**
  * Does this related-content entry have anything `collection_media` can hold?
  *
@@ -79,7 +121,7 @@ export function relatedContentCarriesMedia(
  * bibliography with no link and no document, keyed by language the same way
  * `collection_item.extra`'s `contextual_descriptions` are.
  */
-interface FurtherReadingEntry {
+export interface FurtherReadingEntry {
   legacy_id: number;
   category_id: number | null;
   display_order: number;
@@ -802,9 +844,13 @@ export class ThgGalleryContentImporter extends BaseImporter implements SiteConfi
   }
 
   /**
-   * Merge one exhibition's bibliographies into `collections.extra`, ordered the
-   * way legacy orders the page. Read-modify-write, so the block sits beside
-   * whatever `ThgGalleryImporter` and the hidden-museum step already wrote.
+   * One exhibition's bibliographies, ordered the way legacy orders the page
+   * (M3, pass 10): the Further Reading blocks go into the `bibliography` of
+   * the exhibition's text in each language, as written, a blank line between
+   * two (`furtherReadingBibliography`). What can't go there stays in
+   * `collections.extra.further_readings`, as before: read-modify-write, so
+   * the block sits beside whatever `ThgGalleryImporter` and the hidden-museum
+   * step already wrote.
    */
   private async writeFurtherReadings(
     collectionId: string,
@@ -821,11 +867,27 @@ export class ThgGalleryContentImporter extends BaseImporter implements SiteConfi
       return;
     }
 
+    const languageIds = await this.context.strategy.getCollectionTranslationLanguages(collectionId);
+    const { bibliography, kept } = furtherReadingBibliography(entries, languageIds);
+    for (const [languageId, text] of bibliography) {
+      await this.context.strategy.setCollectionTranslationBibliography(
+        collectionId,
+        languageId,
+        text
+      );
+    }
+    const left = kept.filter((entry) => entry.category_id === FURTHER_READING_CATEGORY).length;
+    if (left > 0) {
+      result.warnings.push(
+        `collection ${collectionId}: ${left} further-reading entr(ies) kept in extra (not one text per language)`
+      );
+    }
+
     const existing = (await this.context.strategy.getCollectionExtra(collectionId)) ?? {};
-    await this.context.strategy.setCollectionExtra(
-      collectionId,
-      JSON.stringify({ ...existing, further_readings: entries })
-    );
+    const rest: Record<string, unknown> = { ...existing };
+    delete rest['further_readings'];
+    if (kept.length > 0) rest['further_readings'] = kept;
+    await this.context.strategy.setCollectionExtra(collectionId, JSON.stringify(rest));
     result.imported += entries.length;
     for (let i = 0; i < entries.length; i++) this.showProgress();
   }

@@ -132,7 +132,7 @@ describe('splitItemTranslationColumns', () => {
     });
   });
 
-  it('covers the keys of B1 to B6', () => {
+  it('covers the keys of B1 to B7 and M5', () => {
     expect(ITEM_TRANSLATION_COLUMNS.map((c) => `${c.key}→${c.column}`)).toEqual([
       'materials→materials',
       'description2→short_description',
@@ -162,6 +162,7 @@ describe('splitItemTranslationColumns', () => {
       'archival→archival_reference',
       'holding_institution_org→holder_original_name',
       'external_sources→external_sources',
+      'binding_desc→binding_desc',
       'second_name→alternate_name',
     ]);
     expect(ITEM_TRANSLATION_COLUMN_KEYS).toEqual([
@@ -190,6 +191,7 @@ describe('splitItemTranslationColumns', () => {
       'archival',
       'holding_institution_org',
       'external_sources',
+      'binding_desc',
       'second_name',
     ]);
   });
@@ -299,5 +301,17 @@ describe('ItemTranslationColumnsImporter', () => {
     expect(result.success).toBe(false);
     expect(result.errors).toEqual(['Item translation t1: lock wait timeout']);
     expect(setMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('M5: binding_desc', () => {
+  it('moves an object text binding description to its column, as written', () => {
+    expect(
+      splitItemTranslationColumns({ binding_desc: 'Leather, blind-tooled', catalogue_holding_link: 'x' })
+    ).toEqual({
+      extra: { catalogue_holding_link: 'x' },
+      columns: { binding_desc: 'Leather, blind-tooled' },
+      kept: [],
+    });
   });
 });

@@ -258,7 +258,7 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
 
   const relatedItems = (memberId: string): Row[] => {
     const seen = new Set<string>()
-    const out: { row: Row; type: string; name: string }[] = []
+    const out: { row: Row; order: number; type: string; name: string }[] = []
     for (const link of itemLinks) {
       const source = String(link['source_id'])
       if (memberOf(source) !== memberId) continue
@@ -272,6 +272,7 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
         const t = itemById.get(inside)!
         out.push({
           row: { id, type: t['type'] ?? null, project_id: t['project_id'] ?? null, in_package: true, justifications },
+          order: Number(link['display_order'] ?? 0),
           type: String(t['type'] ?? ''),
           name: englishName(id),
         })
@@ -289,14 +290,21 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
             country_id: o['country_id'] ?? null,
             image: o['image_url'] ?? null,
           },
+          order: Number(link['display_order'] ?? 0),
           type: String(o['type'] ?? ''),
           name: englishName(target),
         })
       }
     }
-    // Item links have no order yet (#2791): a stable one, by type then English name.
+    // The links' display order (M1, pass 10), then a stable one: by type, English name and id.
     return out
-      .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name) || String(a.row['id']).localeCompare(String(b.row['id'])))
+      .sort(
+        (a, b) =>
+          a.order - b.order ||
+          a.type.localeCompare(b.type) ||
+          a.name.localeCompare(b.name) ||
+          String(a.row['id']).localeCompare(String(b.row['id']))
+      )
       .map(r => r.row)
   }
 
@@ -375,7 +383,7 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
     }
   }
   const relatedPictures = (pictureId: string, parentId: string): Row[] => {
-    const out: Row[] = []
+    const out: { order: number; row: Row }[] = []
     const seen = new Set<string>()
     for (const link of itemLinks) {
       const source = String(link['source_id'])
@@ -383,15 +391,17 @@ export function buildExhibition(pkg: ModelPackage, log: (line: string) => void =
       const target = pictureAt.get(String(link['target_id'])) ?? pictureAt.get(memberOf(String(link['target_id'])) ?? '')
       if (!target || target === pictureId || seen.has(target)) continue
       seen.add(target)
-      out.push(
-        compact({
+      out.push({
+        order: Number(link['display_order'] ?? 0),
+        row: compact({
           picture_item_id: target,
           descriptions: linkTexts(link.id, 'description'),
           reciprocal_descriptions: linkTexts(link.id, 'reciprocal_description'),
-        })
-      )
+        }),
+      })
     }
-    return out
+    // The links' display order (M1, pass 10); links of equal order as listed (stable sort).
+    return out.sort((a, b) => a.order - b.order).map(r => r.row)
   }
   const themeTexts = new Map<string, Record<string, Row>>()
   const nodeJson = (node: TreeNode, isAbout: boolean): Row => {

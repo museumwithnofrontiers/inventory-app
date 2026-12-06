@@ -36,7 +36,7 @@ import type { LegacyThemeItem } from './thg-theme-item-resolver.js';
  * related_item_id) triple — a related picture may live in another theme, and in
  * three rows even in another exhibition.
  */
-interface LegacyThemeItemRelated {
+export interface LegacyThemeItemRelated {
   gallery_id: number;
   theme_id: number;
   item_id: number;
@@ -49,6 +49,39 @@ interface LegacyThemeItemRow extends LegacyThemeItem {
   gallery_id: number;
   theme_id: number;
   item_id: number;
+}
+
+/**
+ * Each relation's place among its source picture's related pictures, from 1
+ * (M1, pass 10). Legacy numbered a related picture by its place in the theme
+ * it is placed in (`related_item_id`, the target's `display_order` among the
+ * theme's placements, #2791) and listed a picture's related pictures by that
+ * number; it compared the numbers as strings (10…17 before 7), which is not
+ * kept: they are compared as numbers. A picture of another theme with the
+ * same number follows by its gallery and theme.
+ */
+export function relatedDisplayOrders(
+  relations: readonly LegacyThemeItemRelated[]
+): Map<LegacyThemeItemRelated, number> {
+  const bySource = new Map<string, LegacyThemeItemRelated[]>();
+  for (const relation of relations) {
+    const key = `${relation.gallery_id}.${relation.theme_id}.${relation.item_id}`;
+    const list = bySource.get(key) ?? [];
+    list.push(relation);
+    bySource.set(key, list);
+  }
+  const orders = new Map<LegacyThemeItemRelated, number>();
+  for (const list of bySource.values()) {
+    [...list]
+      .sort(
+        (a, b) =>
+          a.related_item_id - b.related_item_id ||
+          (a.related_gallery_id ?? a.gallery_id) - (b.related_gallery_id ?? b.gallery_id) ||
+          (a.related_theme_id ?? a.theme_id) - (b.related_theme_id ?? b.theme_id)
+      )
+      .forEach((relation, index) => orders.set(relation, index + 1));
+  }
+  return orders;
 }
 
 export class ThgItemRelatedImporter extends BaseImporter {
@@ -102,6 +135,8 @@ export class ThgItemRelatedImporter extends BaseImporter {
       );
 
       this.logInfo(`Found ${relatedItems.length} item-item relations to import`);
+
+      const displayOrders = relatedDisplayOrders(relatedItems);
 
       for (const legacy of relatedItems) {
         try {
@@ -233,6 +268,7 @@ export class ThgItemRelatedImporter extends BaseImporter {
               source_id: sourceId,
               target_id: targetId,
               context_id: contextId,
+              display_order: displayOrders.get(legacy) ?? 0,
               backward_compatibility: backwardCompat,
             });
 

@@ -297,8 +297,9 @@ export class ThemeExporter extends BaseExporter {
    *
    * Pass 6: the links written in the exhibition's own context (the importer
    * files every one of them there) whose source is a picture the exhibition
-   * selects, by the target picture's English name, then the link's id — no
-   * legacy key. Gap E5 is that some point at a picture curated under a
+   * selects, in the links' display order (M1, pass 10: the related pictures'
+   * places in their theme, as legacy numbered them), then by the target
+   * picture's English name, then the link's id — no legacy key. Gap E5 is that some point at a picture curated under a
    * DIFFERENT theme: they are kept. `theme_id` is the theme of this
    * exhibition that places the target picture (the theme showing the
    * source first, then one placing the source too, then the tree's Display
@@ -315,8 +316,8 @@ export class ThemeExporter extends BaseExporter {
     if (pictureIds.length === 0 || !this.exhibition.contextId) return byPicture
 
     const picturePh = this.placeholders(pictureIds.length)
-    const links = await this.db.query<RelatedLinkRow & { id: string }>(
-      `SELECT id, source_id, target_id
+    const links = await this.db.query<RelatedLinkRow & { id: string; display_order: number }>(
+      `SELECT id, source_id, target_id, display_order
        FROM item_item_links
        WHERE context_id = ?
          AND source_id IN (${picturePh})
@@ -340,7 +341,12 @@ export class ThemeExporter extends BaseExporter {
     const targetNames = new Map<string, string>()
     for (const row of nameRows) if (row.name && !targetNames.has(row.item_id)) targetNames.set(row.item_id, row.name)
     const compare = byName(targetNames)
-    links.sort((a, b) => compare({ id: a.target_id }, { id: b.target_id }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    links.sort(
+      (a, b) =>
+        Number(a.display_order ?? 0) - Number(b.display_order ?? 0) ||
+        compare({ id: a.target_id }, { id: b.target_id }) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    )
 
     const themeOf = placementTheme(this.themes, this.exhibition.id, selections)
     const themeById = new Map(this.themes.map(theme => [theme.id, theme]))

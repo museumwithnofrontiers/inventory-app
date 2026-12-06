@@ -30,6 +30,7 @@ class ItemItemLinkFactory extends Factory
             'source_id' => Item::factory(),
             'target_id' => Item::factory(),
             'context_id' => Context::factory(),
+            'display_order' => 0,
         ];
     }
 

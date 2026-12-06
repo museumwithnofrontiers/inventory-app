@@ -53,6 +53,7 @@ class UpdateItemItemLinkRequest extends FormRequest
                     )
                     ->ignore($linkId),
             ],
+            'display_order' => ['sometimes', 'integer', 'min:0'],
             'created_at' => ['prohibited'],
             'updated_at' => ['prohibited'],
         ];

@@ -134,6 +134,10 @@ class ItemTranslationResource extends Resource
                         TextInput::make('dimensions')
                             ->placeholder('e.g., 100×80 cm, 2 m height')
                             ->maxLength(255),
+                        MarkdownEditor::make('binding_desc')
+                            ->label('Binding')
+                            ->helperText('An object\'s binding, as the sheet prints it.')
+                            ->minHeight('4.5rem'),
                         MarkdownEditor::make('materials')
                             ->placeholder('e.g., Bronze, cast and engraved')
                             ->minHeight('4.5rem'),
@@ -344,6 +348,7 @@ class ItemTranslationResource extends Resource
                         TranslationInfolistSchema::rtlTextEntry('dates'),
                         TranslationInfolistSchema::rtlTextEntry('location'),
                         TranslationInfolistSchema::rtlTextEntry('dimensions'),
+                        TranslationInfolistSchema::markdownEntry('binding_desc', 'Binding'),
                         TranslationInfolistSchema::markdownEntry('materials'),
                         TranslationInfolistSchema::markdownEntry('dynasty'),
                         TranslationInfolistSchema::markdownEntry('keywords'),

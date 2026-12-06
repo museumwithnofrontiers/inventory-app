@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $introduction
  * @property string|null $duration
  * @property string|null $cover_caption
+ * @property string|null $bibliography
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -108,6 +109,7 @@ class CollectionTranslation extends Model
         'description',
         'introduction',
         'quote',
+        'bibliography',
         'duration',
         'cover_caption',
         'url',

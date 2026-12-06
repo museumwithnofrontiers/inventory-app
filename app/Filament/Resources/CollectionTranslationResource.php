@@ -114,6 +114,10 @@ class CollectionTranslationResource extends Resource
                             ->placeholder('A representative quote or excerpt')
                             ->minHeight('6rem')
                             ->columnSpanFull(),
+                        MarkdownEditor::make('bibliography')
+                            ->helperText('The bibliography, as written: one entry after the other, a blank line between two.')
+                            ->minHeight('7.5rem')
+                            ->columnSpanFull(),
                         TextInput::make('duration')
                             ->placeholder('e.g., One day')
                             ->helperText('A trail\'s duration, as written.')
@@ -174,6 +178,7 @@ class CollectionTranslationResource extends Resource
                         TranslationInfolistSchema::markdownEntry('description', columnSpanFull: true),
                         TranslationInfolistSchema::markdownEntry('introduction', columnSpanFull: true),
                         TranslationInfolistSchema::markdownEntry('quote', columnSpanFull: true),
+                        TranslationInfolistSchema::markdownEntry('bibliography', columnSpanFull: true),
                     ])
                     ->columns(2),
 

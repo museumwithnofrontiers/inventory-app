@@ -18,6 +18,7 @@
  * - B7 (#2690): Sharing History's `third_name` → `original_name`, `archival` →
  *   `archival_reference`, `holding_institution_org` → `holder_original_name`,
  *   `second_name` → `alternate_name`.
+ * - M5 (pass 10): `binding_desc`, an object's binding description.
  *
  * The mwnf3, Sharing History, Explore and Travels object and monument
  * importers write these keys, and later steps move translations between

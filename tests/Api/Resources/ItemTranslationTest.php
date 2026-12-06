@@ -110,6 +110,7 @@ class ItemTranslationTest extends TestCase
             'artist_death_place' => 'Damascus',
             'workshop' => 'Royal workshops of Cairo',
             'scribe' => 'Ibn al-Bawwab',
+            'binding_desc' => 'Leather binding with blind-tooled decoration.',
             'patrons' => 'Sultan al-Nasir Muhammad',
             'architects' => 'Unknown',
             'catalogue_references' => 'Ifriqiya, pp. 174-176',
@@ -133,6 +134,7 @@ class ItemTranslationTest extends TestCase
             ->assertJsonPath('data.translation_copy_editor_credit', $texts['translation_copy_editor_credit'])
             ->assertJsonPath('data.keywords', $texts['keywords'])
             ->assertJsonPath('data.artist', $texts['artist'])
+            ->assertJsonPath('data.binding_desc', $texts['binding_desc'])
             ->assertJsonPath('data.artist_death_place', $texts['artist_death_place'])
             ->assertJsonPath('data.architects', $texts['architects'])
             ->assertJsonPath('data.catalogue_references', $texts['catalogue_references'])

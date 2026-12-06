@@ -25,6 +25,8 @@ class ItemItemLinkResource extends JsonResource
             'target_id' => $this->target_id,
             // The context ID (the context in which the link exists)
             'context_id' => $this->context_id,
+            // The link's place among the source item's related items in its context (from 1; 0: not ordered)
+            'display_order' => $this->display_order,
             // The source item (ItemResource)
             'source' => new ItemResource($this->whenLoaded('source')),
             // The target item (ItemResource)

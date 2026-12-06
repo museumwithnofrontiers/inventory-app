@@ -36,6 +36,7 @@ class CollectionTranslationFactory extends Factory
             'description' => $this->faker->paragraph(3),
             'introduction' => $this->faker->optional(0.3)->paragraph(),
             'quote' => $this->faker->optional(0.3)->sentence(),
+            'bibliography' => $this->faker->optional(0.2)->paragraph(),
             'duration' => $this->faker->optional(0.2)->randomElement(['One day', 'Two days']),
             'url' => $this->faker->optional(0.3)->url(),
             'backward_compatibility' => $this->faker->optional()->uuid(),
