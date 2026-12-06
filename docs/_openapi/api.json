@@ -31348,6 +31348,13 @@
                         ],
                         "description": "The quote/introduction of the collection translation (optional)"
                     },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The bibliography, as written: its entries in order, a blank line between two (optional, Markdown)"
+                    },
                     "duration": {
                         "type": [
                             "string",
@@ -31422,6 +31429,7 @@
                     "description",
                     "introduction",
                     "quote",
+                    "bibliography",
                     "duration",
                     "cover_caption",
                     "url",
@@ -32714,6 +32722,10 @@
                         "type": "string",
                         "description": "The context ID (the context in which the link exists)"
                     },
+                    "display_order": {
+                        "type": "integer",
+                        "description": "The link's place among the source item's related items in its context (from 1; 0: not ordered)"
+                    },
                     "source": {
                         "description": "The source item (ItemResource)",
                         "$ref": "#/components/schemas/ItemResource"
@@ -32755,6 +32767,7 @@
                     "source_id",
                     "target_id",
                     "context_id",
+                    "display_order",
                     "created_at",
                     "updated_at"
                 ],
@@ -33142,6 +33155,13 @@
                         ],
                         "description": "The dimensions of the item"
                     },
+                    "binding_desc": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "An object's binding description, as written (legacy binding_desc)"
+                    },
                     "materials": {
                         "type": [
                             "string",
@@ -33508,6 +33528,7 @@
                     "location",
                     "region",
                     "dimensions",
+                    "binding_desc",
                     "materials",
                     "dynasty",
                     "place_of_production",
@@ -36084,6 +36105,12 @@
                             "null"
                         ]
                     },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "duration": {
                         "type": [
                             "string",
@@ -36809,6 +36836,10 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "display_order": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "created_at": {
                         "type": "string"
                     },
@@ -37064,6 +37095,12 @@
                         ]
                     },
                     "dimensions": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "binding_desc": {
                         "type": [
                             "string",
                             "null"
@@ -39884,6 +39921,12 @@
                             "null"
                         ]
                     },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
                     "duration": {
                         "type": [
                             "string",
@@ -40570,6 +40613,10 @@
                         "type": "string",
                         "format": "uuid"
                     },
+                    "display_order": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "created_at": {
                         "type": "string"
                     },
@@ -40818,6 +40865,12 @@
                         ]
                     },
                     "dimensions": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "binding_desc": {
                         "type": [
                             "string",
                             "null"
