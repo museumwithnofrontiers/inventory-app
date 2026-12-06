@@ -558,6 +558,8 @@ It is off by default. viewer-core (2.23.0 or later) builds the link, and viewer-
 the header, with the texts `layout.globalSearch.*` of viewer-i18n 6.18.0. A site that draws its own header places
 viewer-layout's `GlobalSearchBox` where legacy's link was. The box opens `museumwithnofrontiers.github.io/search` with
 the site's slug as `from`, so the search site offers "Back to <site>". M15 itself turned it on for no site.
+With `globalSearch: { site: true }` (viewer-core 2.35.0 or later) the link also carries the slug as `site`, so the search
+starts on the site's own items, as legacy's Database search did (Baroque Art S24); the visitor widens it there.
 
 ## Known legacy quirks and decided differences
 
