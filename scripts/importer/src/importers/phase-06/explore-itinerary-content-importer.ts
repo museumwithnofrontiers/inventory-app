@@ -33,7 +33,7 @@ interface LegacyItineraryLang {
   et_introduction: string | null;
 }
 
-interface LegacyItineraryMonument {
+export interface LegacyItineraryMonument {
   itineraries_id: number;
   monumentId: number;
   locationId: number | null;
@@ -42,6 +42,34 @@ interface LegacyItineraryMonument {
   explore_mn_desc: string | null;
   tr_mn_desc: string | null;
   vm_mn_desc: string | null;
+}
+
+/**
+ * Each link's rank in its itinerary (Explore pass 8, D8): legacy's `mn_order`,
+ * which counts within a location. Where two monuments of one location share a
+ * rank, legacy lists them by monument id (its pages `ORDER BY mn_order`,
+ * MySQL giving the rows in key order; the live API agrees). The model holds an
+ * order, not a tie: that location's links are numbered 1, 2, … in legacy's
+ * order (rank, then monument id). Every other location keeps legacy's ranks
+ * as written. Keyed by `itineraries_id:monumentId`.
+ */
+export function distinctStopRanks(links: LegacyItineraryMonument[]): Map<string, number | null> {
+  const ranks = new Map<string, number | null>();
+  const groups = new Map<string, LegacyItineraryMonument[]>();
+  for (const link of links) {
+    ranks.set(`${link.itineraries_id}:${link.monumentId}`, link.mn_order);
+    const key = `${link.itineraries_id}:${link.locationId ?? ''}`;
+    groups.set(key, [...(groups.get(key) ?? []), link]);
+  }
+  for (const group of groups.values()) {
+    const orders = group.map((link) => link.mn_order).filter((order): order is number => order !== null);
+    if (new Set(orders).size === orders.length) continue;
+    const sorted = [...group].sort(
+      (a, b) => (a.mn_order ?? Number.MAX_SAFE_INTEGER) - (b.mn_order ?? Number.MAX_SAFE_INTEGER) || a.monumentId - b.monumentId
+    );
+    sorted.forEach((link, index) => ranks.set(`${link.itineraries_id}:${link.monumentId}`, index + 1));
+  }
+  return ranks;
 }
 
 interface LegacyItineraryLocation {
@@ -307,6 +335,13 @@ export class ExploreItineraryContentImporter extends BaseImporter {
        ORDER BY itineraries_id, mn_order`
     );
     this.logInfo(`Found ${links.length} itinerary-monument links`);
+    const ranks = distinctStopRanks(links);
+    const renumbered = links.filter((link) => ranks.get(`${link.itineraries_id}:${link.monumentId}`) !== link.mn_order);
+    if (renumbered.length > 0) {
+      this.logInfo(
+        `Tied ranks within a location numbered in legacy's order: ${renumbered.map((l) => `${l.itineraries_id}/${l.locationId}/${l.monumentId}`).join(', ')}`
+      );
+    }
 
     for (const link of links) {
       try {
@@ -344,7 +379,7 @@ export class ExploreItineraryContentImporter extends BaseImporter {
         };
         if (link.locationId) extra.location_id = link.locationId;
         // mn_order is the membership's display_order, nothing more (M16 I2,
-        // #2658): the Explore exporter writes it back into the package.
+        // #2658); a tie within a location is numbered (D8, distinctStopRanks).
         if (link.desc_types) extra.desc_types = link.desc_types;
         if (link.explore_mn_desc) extra.explore_mn_desc = link.explore_mn_desc;
         if (link.tr_mn_desc) extra.tr_mn_desc = link.tr_mn_desc;
@@ -355,7 +390,7 @@ export class ExploreItineraryContentImporter extends BaseImporter {
           collection_id: collectionId,
           item_id: memberId,
           backward_compatibility: linkBC,
-          display_order: link.mn_order,
+          display_order: ranks.get(`${link.itineraries_id}:${link.monumentId}`) ?? link.mn_order,
           extra: Object.keys(extra).length > 0 ? extra : null,
         });
 
