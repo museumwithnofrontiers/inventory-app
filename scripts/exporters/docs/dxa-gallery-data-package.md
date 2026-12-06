@@ -120,8 +120,6 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
   "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:4",
   "kind": "gallery",
   "slug": "amulets_and_talismans",        // thg_gallery.link — NOT the folder name
-  "legacy_host": "https://amulets.museumwnf.org",
-  "mwnf3_project_id": "AMU",
   "site": "amulets",                      // the website's slug, from its instance file
   "url": "https://museumwithnofrontiers.github.io/amulets/#/",  // its home page
   "languages": ["ar", "en", "es", "fr"],  // thg_gallery_lang
@@ -131,21 +129,16 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
   "image_path": "thematic_gallery/thg_galleries/4/1.jpg",       // legacy media path
   "banner_image_path": "thematic_gallery/thg_galleries/4/banner.jpg",
   "homepage_image_path": null,
-  "has_timeline": false,                   // THG-local timeline (galleries: false)
-  "has_country_timeline": false,
-  "featured": false,                       // thg_gallery.featured = 'H'; see below
   "hidden": false,                         // false: an instance file names it
-  "live_date": "2022-12-01T00:00:00Z",
   "sibling_galleries": [                   // the featured-galleries strip
     { "id": "<collection uuid>",
       "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:18",
       "slug": "…",                         // thg_gallery.link
       "site": "ceramics",                  // the sibling website's slug (instance file)
       "url": "https://museumwithnofrontiers.github.io/ceramics/#/",  // ready to link
-      "legacy_host": "https://…|null",     // thg_gallery_url — metadata, not a resolved link
       "names": { "en": "…" },
       "image_path": "…",
-      "featured": true, "hidden": false, "live_date": "…" }
+      "hidden": false }
   ]
 }
 ```
@@ -157,7 +150,10 @@ API while building the amulets exporter:
   `thg_gallery.link` is `amulets_and_talismans`, while the site, its package
   and its exporter directory are all `amulets` (decision Q4, the public
   subdomain). Only gallery 9 happens to have both the same (`carpets`).
-- **`hidden` means "has no website"; `featured` is legacy's portal flag.**
+- **`hidden` means "has no website".** Legacy's portal settings (`featured`,
+  `live_date`, `has_timeline`, `has_country_timeline`), its host and its
+  mwnf3 project code no longer ship (pass 8): the sites pick featured
+  galleries at random and link a sibling by its `url`.
   - A gallery or exhibition is hidden when no instance file in
     `scripts/exporters/instances/` names its collection.
   - That holds for the package's own `hidden`, which is always `false` because
@@ -195,8 +191,7 @@ legacy — the exporter ships the full active-gallery roster; the viewer picks).
 The siblings are the other galleries under the galleries root (purpose
 `galleries-root`), in that root's Display order, then by id; before pass 1
 they came in legacy-key order, which no page showed (the viewer shuffles).
-Each carries the identity and imported metadata (slug, legacy host) of
-decision Q3 plus, since pass 1, `site` and `url`: the sibling's website and
+Each carries its identity and slug plus, since pass 1, `site` and `url`: the sibling's website and
 its home page, from the instance files (`origin`, else the GitHub Pages
 address). The viewer links `url` and falls back to the legacy host for an
 older package (viewer-core 2.25.0).
@@ -264,7 +259,7 @@ gallery deltas:
   key is read.
 - **`gallery_references`** replaces the legacy `galleries` array of
   constructed URLs: the thematic galleries and exhibitions featuring this
-  item, as `{id, backward_compatibility, kind, slug, legacy_host, site, url, item_url, name, names}`
+  item, as `{id, backward_compatibility, kind, slug, site, url, item_url, name, names}` (no `legacy_host` since pass 8)
   (`site`: the website's own slug, from its instance file; `url`: that
   site's home page, the same field the galleries hub package ships;
   `item_url`: the item's page on that site, which the sheet links; both
@@ -288,7 +283,7 @@ gallery deltas:
 - **`exhibition_references`**: the exhibition pages that show the item, as
   legacy's "On display in → Exhibition(s)" listed them (dxa-api's
   `exhibitions`, `sharingHistoryExhibitions` and `x_all_exhibitions`), each
-  `{list, site, path, project, exhibition, theme, subtheme, legacy_order, order}`:
+  `{list, site, path, project, exhibition, theme, subtheme, order}`:
   `list` says which legacy list (`virtual`: a Discover Islamic Art or Baroque
   Art mini-site, once per exhibition, on the first page placing the item;
   `sharing_history`: a Sharing History mini-site, every theme and subtheme
@@ -297,7 +292,7 @@ gallery deltas:
   `site` and `path` are the page on our site (a sibling of the gallery's
   address); `project` is a mini-site's project `{id, name}`; `exhibition`,
   `theme` and `subtheme` are `{id, titles}` with a title per language;
-  `legacy_order` is legacy's order inside its list; `order` (pass 3, V12)
+  `order` (pass 3, V12; `legacy_order`, read off legacy keys, no longer ships since pass 8)
   is the line's place among the item's references, from 1: by list
   (virtual, sharing_history, exhibition), then the exhibition's Display
   order, then its theme's, sub-theme's and placement's — the galleries hub
@@ -324,23 +319,31 @@ gallery deltas:
 - Translations also carry **`materials[]`**, the sheet's Material(s) /
   Technique(s) line (#2233 C23).
   - It is the record's own column in that language
-    (`item_translations.extra.materials`, mwnf3 and Sharing History records
-    alike), as one entry.
+    (`item_translations.materials`, read with the shared `itemColumnFields`
+    helper since pass 8; mwnf3 and Sharing History records alike), as one entry.
   - Legacy prints the column as written. One entry keeps the language's own
     spelling, its separators ("؛" in Arabic) and its final period; the viewer
     joins entries with "; ".
   - No tag is made from this line since the pass 6 re-import (M4d): legacy
     printed and searched it as text. The website's text search reads it.
 - And **`keywords[]`**, the same way:
-  - the record's own column, as one entry: `extra.keywords`, for mwnf3 and
+  - the record's own column, as one entry: `item_translations.keywords`, for mwnf3 and
     Sharing History records alike.
   - Legacy prints no keyword line; the viewers search the keywords.
   - The mwnf3 keyword tags (category `keyword`) are not read, and must
     never be mixed into `tags.json`.
 - A **Sharing History** record keeps each field legacy prints under its own
-  heading apart: `description`, `alternate_name` (its "also known as"),
-  `short_description` (its second description, `extra.description2`),
-  `history` (`extra.history`), and `dimensions` and `artist` from `extra`.
+  heading apart: `description`, `alternate_name` (its "also known as",
+  `extra.name2`; the column holds its second name), `short_description`
+  (its second description), `history` and `artist` (the text's own
+  columns, pass 8), and `dimensions`.
+- Every other sheet field comes from the text's own columns through the
+  shared `itemColumnFields` helper (pass 8, W10), under the names the sheet
+  reads: `scriber` (`scribe`), `copyright` (`image_rights`),
+  `linkcatalogs` (`catalogue_references`), `catalogue_holding_link`
+  (`catalogue_link`), `province` (`region`), `artist_birthdate` etc.
+  (`artist_birth_date` …), as dxa-exhibition does. No legacy-shaped `extra`
+  is rebuilt. A picture's photographer and credit come from `pictureCredits`.
   A Sharing History record is one whose project is among the projects the
   Sharing History site is home to (`instances/sharinghistory.json`'s
   `project_ids`), not one with a legacy key prefix (pass 1; the same 2,636
@@ -390,10 +393,8 @@ Existing partner shape (contacts, images, logos, lat/long/zoom). Scope: partners
 holding ≥1 member item, **plus** museums created in the gallery's own project
 even when they hold nothing (legacy MWNF-384, below). Additions:
 
-- **`featured`**: from `partner_translations.extra.portal_display` — legacy's
-  `showOnPortal` (`museums.portal_display = 'y'`), verified against
-  `/mwnf3/partners/at/Mus22/en` on the live amulets instance. It is not what
-  the home's carousel draws from: legacy's `/partners/featured` takes up to
+- **No `featured`** (pass 8): legacy's `showOnPortal` no longer ships. It was
+  not what the home's carousel draws from: legacy's `/partners/featured` takes up to
   `DXA_NUMBER_OF_FEATURED_PARTNERS` (3) at random from *every* partner of the
   gallery, whatever this flag (`ApiV2Controller::partnersFeatured`; checked live
   on cars.museumwnf.org, 2026-11-06). The viewer does that picking over the whole
@@ -418,10 +419,9 @@ even when they hold nothing (legacy MWNF-384, below). Additions:
   dxa-api lists them: every language a mwnf3 museum has a translation in, but
   only those where a Sharing History partner's translation has a description.
   `[]` for a partner with no translation.
-- **`contact_persons`**: the legacy `cp1_*`/`cp2_*` contacts as a list in
-  legacy order (person 1 first), leaving out the ones the partner doesn't
-  have. This is how DXA's API builds `contactPerson`, and it keeps the order
-  visible once one of the two is missing. It replaced the two keys
+- **`contact_persons`**: the partner's contacts (`partner_contacts`) in
+  display order, each with the fields it has (`name`, `title`, `email`,
+  `phone`, `fax`), from the shared `partnerContacts` helper (pass 8). It replaced the two keys
   `contact_person_1`/`contact_person_2` (#1959), removed once every viewer
   and site read the list (#2007).
 
@@ -435,7 +435,7 @@ above); no partner has one yet, and no viewer reads them.
 
 One shape across every dataset (decision D4, museumwithnofrontiers/inventory-app#1699):
 every `partners.json` row carries `level`, `parent_id`, `project_uuids`,
-`item_count`, `featured` and `languages`, so the derivation in viewer-core
+`item_count` and `languages` (`featured` dropped in pass 8, as no viewer read it), so the derivation in viewer-core
 can read one shape regardless of which family exported the package.
 
 Legacy's list (`app/MWNF/SQL/mwnf3/Partners.blade.php`) is a three-branch union,
@@ -508,11 +508,14 @@ home is the Sharing History site, `mwnf3` otherwise) so a viewer can present
 one merged list per country the way legacy did; a Sharing History event ships
 its years only, without date texts, as dxa-api served it.
 
-Every gallery package carries the same set regardless of the gallery's
-`has_timeline` / `has_country_timeline` flags, because legacy does: both amulets
-and carpets report both flags false and still answer `/events/countries` with
-the worldwide list. The flags ride along on `gallery.json` for the viewer to
-interpret. `timeline_event_item` links are filtered to member items — an event
+Sharing History's exhibition 2 is a draft collection whose timelines legacy
+showed (dxa-api `SQL/sh/Events.blade.php` hard-codes `exhibition_id = 2`).
+By the drafts rule (a draft whose content legacy shows ships unpublished,
+2026-12-05), its 19 timelines ship with `published: false`; every other
+timeline has `published: true`. The sites keep showing them, as legacy did.
+
+Every gallery package carries the same set, because legacy does: every
+gallery answered `/events/countries` with the worldwide list. `timeline_event_item` links are filtered to member items — an event
 may name items from any project, but the site can only open the ones it ships.
 The timeline-gallery page joins events to member items by country + year range
 client-side.

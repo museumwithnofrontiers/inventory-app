@@ -25,8 +25,6 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
     slug: 'carpets',
-    host: 'https://carpets.museumwnf.org',
-    mwnf3ProjectId: 'DCA',
     projectId: 'dca-project-uuid',
     anchor: {},
     chrome: {},

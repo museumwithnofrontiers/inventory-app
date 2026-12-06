@@ -18,8 +18,6 @@ const gallery: Gallery = {
   id: 'self-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
   slug: 'carpets',
-  host: 'https://carpets.museumwnf.org',
-  mwnf3ProjectId: 'DCA',
   projectId: 'dca-project-uuid',
   anchor: {},
   chrome: {},
@@ -43,7 +41,7 @@ const itemRow = (id: string, backwardCompatibility: string) => ({
   longitude: null,
 })
 
-const translationRow = (itemId: string, languageId: string, extra: Record<string, unknown> | null) => ({
+const translationRow = (itemId: string, languageId: string, columns: Record<string, unknown> | null) => ({
   item_id: itemId,
   language_id: languageId,
   context_id: 'own-context-uuid',
@@ -63,7 +61,8 @@ const translationRow = (itemId: string, languageId: string, extra: Record<string
   provenance: null,
   obtention: null,
   bibliography: null,
-  extra,
+  extra: null,
+  ...(columns ?? {}),
   author_name: null,
   copy_editor_name: null,
   translator_name: null,
