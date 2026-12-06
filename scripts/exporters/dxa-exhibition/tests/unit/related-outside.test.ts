@@ -21,13 +21,7 @@ describe('ItemExporter — related items outside the exhibition', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'water_in_islam',
-    host: 'https://water-in-islam.museumwnf.org',
-    mwnf3ProjectId: 'EXHWATER',
     projectId: 'exhwater-project-uuid',
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const itemRow = (id: string) => ({
@@ -113,6 +107,8 @@ describe('ItemExporter — related items outside the exhibition', () => {
     baseUrl: 'https://example.test',
     logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
     siteKey: 'water-in-islam',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   const related = (): Array<Record<string, unknown>> => {

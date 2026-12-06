@@ -35,16 +35,7 @@ function contextWith(rows: Record<string, unknown[]>, siteKey = 'water-in-islam'
     exhibition: {
       id: 'exhibition-uuid',
       backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:56',
-      slug: 'water_in_islam',
-      host: 'https://exhibitions.museumwnf.org',
-      mwnf3ProjectId: 'GalEx6',
       projectId: null,
-      anchor: {},
-      chrome: {},
-      i18n: new Map([
-        ['eng', { enabled: 'Y' }],
-        ['deu', { enabled: 'N' }],
-      ]),
     },
     themes: [],
     memberItemIds: ['a'],
@@ -55,6 +46,8 @@ function contextWith(rows: Record<string, unknown[]>, siteKey = 'water-in-islam'
     baseUrl: 'https://example.org',
     logger: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn() } as unknown as ExportContext['logger'],
     siteKey,
+    // The instance file's languages (pass 8, E2a): English, where the fixture has it.
+    languagesEnabled: (rows['languages'] as { backward_compatibility: string }[] | undefined)?.some(l => l.backward_compatibility === 'en') ? ['en'] : [],
   } as unknown as ExportContext
 }
 
@@ -252,7 +245,7 @@ describe('ManifestExporter', () => {
   // Epic #1727 phase 2 follow-up: manifest.exhibition carried only the legacy
   // mwnf3_project_id; consumers resolving projects by UUID (manifest.projects)
   // need the exhibition's own project_id right there too.
-  it('carries the exhibition own project_id (UUID) alongside the legacy mwnf3_project_id', async () => {
+  it('carries the exhibition own project_id (UUID), and no legacy slug or project code', async () => {
     const context = contextWith({ languages: [], translations: [], labels: [] })
     context.exhibition.projectId = 'exhcolour-uuid'
     const exporter = new ManifestExporter(context)
@@ -265,13 +258,10 @@ describe('ManifestExporter', () => {
 
     await exporter.export()
 
-    const manifest = written[0] as { exhibition: { mwnf3_project_id: string | null; project_id: string | null } }
-    // Fixture note: contextWith's default exhibition literals (slug, host,
-    // mwnf3ProjectId) are water-in-islam's own, unrelated to this change —
-    // this only pins the new project_id field alongside whatever legacy id
-    // the fixture already carries.
-    expect(manifest.exhibition.mwnf3_project_id).toBe('GalEx6')
+    const manifest = written[0] as { exhibition: Record<string, unknown> }
     expect(manifest.exhibition.project_id).toBe('exhcolour-uuid')
+    expect(manifest.exhibition).not.toHaveProperty('mwnf3_project_id')
+    expect(manifest.exhibition).not.toHaveProperty('slug')
   })
 
   it('reports an empty projects section when the exhibition has no native project and no members', async () => {
@@ -291,10 +281,9 @@ describe('ManifestExporter', () => {
     expect(manifest.projects).toEqual({})
   })
 
-  // Story #1943: an instance's languagesEnabled override is authoritative
-  // over exhibition_i18n.enabled when set, for a site whose legacy record
-  // enables the wrong (or no) languages.
-  it('builds site.languages from the languagesEnabled override, ignoring exhibition_i18n.enabled', async () => {
+  // Story #1943, pass 8 (E2a): site.languages is the instance file's
+  // languages_enabled; legacy's per-language enabled flag is not read.
+  it("builds site.languages from the instance file's languages_enabled", async () => {
     const context = contextWith({
       languages: [
         { id: 'eng', backward_compatibility: 'en' },
@@ -304,8 +293,6 @@ describe('ManifestExporter', () => {
         { language_id: 'eng', title: 'Water in Islam' },
         { language_id: 'deu', title: 'Wasser im Islam' },
       ],
-      // Legacy enables 'eng' (see contextWith's fixture i18n), not 'deu' —
-      // the override below still ships 'de' alone.
       labels: [{ language_id: 'deu', name: 'Deutsch' }],
     })
     context.languagesEnabled = ['de']

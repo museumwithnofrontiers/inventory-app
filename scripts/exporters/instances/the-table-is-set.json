@@ -8,6 +8,27 @@
   "text_context_ids": [
     "868958cb-3f0e-5d10-bd60-c24f6a4ba972"
   ],
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
+  "languages_enabled": [
+    "en"
+  ],
+  "hidden_partner_ids": [],
+  "has_timeline": false,
+  "has_country_timeline": false,
+  "banner_image_path": "thematic_gallery/thg_galleries/52/banner.jpg",
+  "homepage_image_path": "thematic_gallery/thg_galleries/52/home_image.jpg",
+  "popup": {
+    "en": {
+      "text": "**Welcome to the MWNF online exhibition platform!**\n\nFor more than 30 years, Museum With No Frontiers has promoted mutual understanding through the knowledge of cultural heritage and history.\n\nAll MWNF projects are transnational collaborations and are based on a multilateral approach to the topic, combining the different perspectives to a joint narrative.\n\n**If you believe that what we do is important, please consider making a donation via PayPal or a bank transfer.** Contact us at this [email](<mailto: management@museumwnf.net>) for further details.\n\n**Thank you**\n\n**The MWNF Team**",
+      "show": true
+    }
+  },
   "collections": {
     "e7ab71b7-4e32-5d7e-88bc-6dbffbaa4bb2": {
       "extra": {
@@ -82,7 +103,5 @@
         }
       }
     }
-  },
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"]
+  }
 }

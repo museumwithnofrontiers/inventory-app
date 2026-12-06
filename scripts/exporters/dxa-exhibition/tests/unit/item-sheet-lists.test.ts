@@ -18,13 +18,7 @@ const exhibition: Exhibition = {
   id: 'self-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
   contextId: null,
-  slug: 'the_use_of_colours_in_art',
-  host: 'https://exhibitions.museumwnf.org',
-  mwnf3ProjectId: 'EXHCOLOUR',
   projectId: 'exhcolour-project-uuid',
-  anchor: {},
-  chrome: {},
-  i18n: new Map(),
 }
 
 const itemRow = (id: string, backwardCompatibility: string) => ({
@@ -106,6 +100,8 @@ describe('ItemExporter — materials and keywords as the record writes them', ()
     db,
     outputDir,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
     exhibition,
     themes: [],
     memberItemIds,
