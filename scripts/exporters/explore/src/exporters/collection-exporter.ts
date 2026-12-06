@@ -7,7 +7,6 @@ import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../share
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { legacyMediaUrl } from '../../../shared/legacy-media.mjs'
 import {
   type LegacyPaths,
   legacyPaths,
@@ -71,59 +70,33 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /**
- * The root's `extra` with the travel layer ready to show (pass 3):
- * - B3: each picture still on the legacy media server also as an address,
- *   so the site needs no media host: a Travel Book's cover per language
- *   (`texts.<language>.cover_url`, the small size the book lists show), a
- *   tour's and an accommodation's picture (`image_url`, full size);
- * - S12: each accommodation's category named in every language it has
- *   (`category_names`, from `accommodation_categories`).
- * The paths and the category code stay. Exported for unit tests.
+ * The root's `extra` with the travel layer ready to show: each
+ * accommodation's category named in every language it has (`category_names`,
+ * from `accommodation_categories`; pass 3, S12). The pictures ship as their
+ * paths only: the site keeps its own copy of each (pass 8, D4), so no address
+ * on the legacy media server ships. Exported for unit tests.
  */
 export function withTravelDisplay(extra: unknown): unknown {
   if (!isRecord(extra) || !isRecord(extra['explore_travel'])) return extra
   const travel = extra['explore_travel']
-  const list = (key: string): unknown[] | null => (Array.isArray(travel[key]) ? (travel[key] as unknown[]) : null)
+  const accommodations = Array.isArray(travel['accommodations']) ? (travel['accommodations'] as unknown[]) : null
+  if (!accommodations) return extra
   const categories = new Map(
-    (list('accommodation_categories') ?? [])
+    (Array.isArray(travel['accommodation_categories']) ? (travel['accommodation_categories'] as unknown[]) : [])
       .filter(isRecord)
       .map(category => [String(category['code']), category['names'] ?? null] as const)
   )
-  const withImage = (record: unknown): unknown =>
-    isRecord(record) && legacyMediaUrl(record['image']) !== null
-      ? { ...record, image_url: legacyMediaUrl(record['image']) }
-      : record
-  const out: Record<string, unknown> = { ...travel }
-  const books = list('books')
-  if (books) {
-    out['books'] = books.map(book =>
-      isRecord(book) && isRecord(book['texts'])
-        ? {
-            ...book,
-            texts: Object.fromEntries(
-              Object.entries(book['texts']).map(([language, texts]) => [
-                language,
-                isRecord(texts) && legacyMediaUrl(texts['cover']) !== null
-                  ? { ...texts, cover_url: legacyMediaUrl(texts['cover'], 'small') }
-                  : texts,
-              ])
-            ),
-          }
-        : book
-    )
+  return {
+    ...extra,
+    explore_travel: {
+      ...travel,
+      accommodations: accommodations.map(record => {
+        if (!isRecord(record) || record['category'] == null) return record
+        const names = categories.get(String(record['category']))
+        return names ? { ...record, category_names: names } : record
+      }),
+    },
   }
-  const tours = list('tours')
-  if (tours) out['tours'] = tours.map(withImage)
-  const accommodations = list('accommodations')
-  if (accommodations) {
-    out['accommodations'] = accommodations.map(record => {
-      const shown = withImage(record)
-      if (!isRecord(shown) || shown['category'] == null) return shown
-      const names = categories.get(String(shown['category']))
-      return names ? { ...shown, category_names: names } : shown
-    })
-  }
-  return { ...extra, explore_travel: out }
 }
 
 interface CollectionRow {
