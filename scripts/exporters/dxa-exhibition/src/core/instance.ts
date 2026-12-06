@@ -45,6 +45,11 @@ export interface Instance {
    * decision C). Empty when the file names none.
    */
   textContextIds: string[]
+  /**
+   * The item the home page banner links to, when it is not the exhibition's
+   * cover item (`homepage_item_id`, an item UUID; pass 6). Absent: the cover item.
+   */
+  homepageItemId?: string
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -63,6 +68,7 @@ const KNOWN_FIELDS = new Set([
   'notice_project_ids',
   'timeline_collection_ids',
   'text_context_ids',
+  'homepage_item_id',
   'collections',
 ])
 
@@ -338,6 +344,11 @@ export function loadInstance(ref: string): Instance {
     throw new Error(`Instance file 'text_context_ids' must be an array of lowercase UUIDs: ${path}`)
   }
 
+  const homepageItemId = data['homepage_item_id']
+  if (homepageItemId !== undefined && (typeof homepageItemId !== 'string' || !UUID_PATTERN.test(homepageItemId))) {
+    throw new Error(`Instance file 'homepage_item_id' must be a lowercase UUID (got ${JSON.stringify(homepageItemId)}): ${path}`)
+  }
+
   let timelineCollectionIds: string[] | undefined
   if ('timeline_collection_ids' in data) {
     const raw = data['timeline_collection_ids']
@@ -357,5 +368,6 @@ export function loadInstance(ref: string): Instance {
     noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
     ...(timelineCollectionIds ? { timelineCollectionIds } : {}),
     textContextIds: [...new Set(textContextIds as string[])],
+    ...(homepageItemId ? { homepageItemId: homepageItemId as string } : {}),
   }
 }
