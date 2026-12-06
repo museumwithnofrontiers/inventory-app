@@ -4,6 +4,7 @@
   "name": "Jewellery",
   "collection_id": "38175ebd-bd2d-5a5f-896d-b9e98d0b6af2",
   "package_name": "@museumwnf/jewellery-data",
+  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"],
   "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
   "collections": {
     "38175ebd-bd2d-5a5f-896d-b9e98d0b6af2": {

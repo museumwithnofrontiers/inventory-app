@@ -104,6 +104,13 @@ specification doc. It is prose for humans, read by nothing at export time.
   projects whose items carry legacy's notice under the sheet (`items.json`
   `notice`): Exhibitions on the Map in every gallery but Wall Paintings.
   Absent, no item does.
+- `timeline_collection_ids` — `kind: "gallery"` and `kind: "exhibition"`,
+  optional: the collections whose timelines are the worldwide country
+  timeline the site shows (pass 6, M5). The galleries name Discover Islamic
+  Art's top collection (`0227731c-df1e-5f3e-8a97-45ca3e10bf2a`, its 18 country
+  timelines) and Sharing History's exhibition 2
+  (`800eafca-271f-5e32-b26c-35205b5d53db`, 19 timelines), the two chronologies
+  legacy merged. Absent, a gallery ships no worldwide timeline.
 - `text_context_ids` — `kind: "exhibition"` only, optional: an ordered list of
   context UUIDs an item's text may come from after the exhibition's context
   and its project's. The item takes all its texts from the first of those
@@ -122,16 +129,12 @@ specification doc. It is prose for humans, read by nothing at export time.
   `islamicart` exporter reads in place of legacy keys (see
   [`../islamicart/README.md`](../islamicart/README.md)). The other readers of
   a standalone file ignore them.
-- `languages`, `short_description_context_id` — `baroqueart.json` and its
-  mini-site files: `languages` (every Baroque file, required) lists the
+- `languages` — `baroqueart.json` and its
+  mini-site files (every Baroque file, required): it lists the
   languages the site offers its interface in, as ISO 639-3 ids, from legacy's
   own list (`Extras::getglobalLanguages` and each exhibition's `$LNGLIST`:
-  English, plus Italian on Reformation). `short_description_context_id`
-  (`baroqueart.json` only, optional) names the context whose item texts give
-  a record its short description where its own text has none, until the
-  re-import moves every `description2` to the own text's
-  `short_description`. The `baroqueart` exporter reads both in place of a
-  legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
+  English, plus Italian on Reformation). The `baroqueart` exporter reads it
+  in place of a legacy key (see [`../baroqueart/README.md`](../baroqueart/README.md)).
 - `item_scope` — `kind: "standalone"` only, optional, never with
   `project_ids`: the items of a site that is a collection tree (Explore,
   Travels), for the shared rule below. `root_purpose` is the purpose of the
@@ -185,7 +188,8 @@ Publications) shows no item.
   unrecognised code fails the export rather than silently shipping nothing.
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
-`name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`;
+`name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`,
+`timeline_collection_ids`, `collections`;
 `dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is

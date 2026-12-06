@@ -12,46 +12,29 @@ const write = (data: unknown): string => {
   return file
 }
 const PROJECT = '76eaf6c2-8025-53bc-9e39-106803a3917e'
-const CONTEXT = 'bba8dd42-7f53-5c86-84af-381717b9508b'
 
 describe('site settings from the instance file (pass 6)', () => {
-  it('reads the languages and the short-description context, never a legacy key', () => {
+  it('reads the languages, never a legacy key', () => {
     const site = loadSiteInstance(
       write({
         name: 'Discover Baroque Art',
         project_ids: [PROJECT],
         languages: ['eng'],
-        short_description_context_id: CONTEXT,
       })
     )
     expect(site).toEqual({
       name: 'Discover Baroque Art',
       projectIds: [PROJECT],
       languages: ['eng'],
-      shortDescriptionContextId: CONTEXT,
     })
   })
 
-  it('needs ISO 639-3 languages and a context UUID', () => {
+  it('needs ISO 639-3 languages', () => {
     expect(parseLanguages(['en'])).toMatch(/ISO 639-3/)
     expect(parseLanguages([])).toMatch(/ISO 639-3/)
     expect(() => loadSiteInstance(write({ name: 'X', project_ids: [PROJECT] }))).toThrow(
       '"languages"'
     )
-    expect(() =>
-      loadSiteInstance(
-        write({
-          name: 'X',
-          project_ids: [PROJECT],
-          languages: ['eng'],
-          short_description_context_id: 'mwnf3:projects:EPM',
-        })
-      )
-    ).toThrow('context UUID')
-    expect(
-      loadSiteInstance(write({ name: 'X', project_ids: [PROJECT], languages: ['eng'] }))
-        .shortDescriptionContextId
-    ).toBeNull()
   })
 })
 

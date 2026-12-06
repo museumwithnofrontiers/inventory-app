@@ -77,7 +77,6 @@ describe('ItemExporter — monument detail artist line', () => {
     rootCollectionId: 'root',
     siteName: 'Discover Baroque Art',
     siteLanguages: ['eng'],
-    shortDescriptionContextId: null,
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
