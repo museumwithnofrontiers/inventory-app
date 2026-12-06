@@ -119,13 +119,14 @@ In the panel, on the exhibition collection:
 - per language, its **Subtitle**, its **Quote** (the home page headline under the title), its **Introduction** (the About text) and its **Cover caption** (the banner picture's caption);
 - its **Cover item**: the object the banner picture belongs to.
 
-In the exhibition's instance file, which came from the legacy databases:
+In the exhibition's instance file, written once from the legacy databases and kept since by the development team (a re-import doesn't change them):
 
-- per language: the pop-up logo text and whether it shows, and whether the language is **enabled**. They are used only for the languages in which the exhibition collection has a translation;
+- the **languages the site offers**. A language is offered only when the exhibition collection also has a translation in it;
+- per language, the pop-up text and whether it shows;
 - the partners hidden from the lists;
 - the banner and home page image, and the home page object when it is not the cover item;
+- whether the site has its own timeline, or a country timeline;
 - the timelines shown beside the exhibition's own: Discover Islamic Art's country chronologies and Sharing History's "Political Context";
-- the project whose objects carry the Explore-partner notice under the sheet: Explore Islamic Art Collections;
-- optionally, the list of languages the site offers.
+- the project whose objects carry the Explore-partner notice under the sheet: Explore Islamic Art Collections.
 
 In the website repository: the **logos** of the footer and their links, the labels, the menus, the layout. The development team changes them on request.
