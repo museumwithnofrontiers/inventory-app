@@ -46,6 +46,30 @@ class SyncSpellingToItemTranslationsTest extends TestCase
     }
 
     /**
+     * Test job links a spelling found only in a translation's short description.
+     */
+    public function test_syncs_spelling_found_in_short_description()
+    {
+        $language = Language::factory()->create();
+        $spelling = GlossarySpelling::factory()->create([
+            'language_id' => $language->id,
+            'spelling' => 'mihrab',
+        ]);
+
+        $translation = ItemTranslation::factory()->create([
+            'language_id' => $language->id,
+            'name' => 'Prayer niche',
+            'description' => null,
+            'short_description' => 'A carved mihrab in stucco',
+        ]);
+
+        $job = new SyncSpellingToItemTranslations($spelling->id);
+        $job->handle();
+
+        $this->assertTrue($translation->fresh()->spellings->contains($spelling));
+    }
+
+    /**
      * Test job removes spelling from non-matching translations.
      */
     public function test_removes_spelling_from_non_matching_translations()
