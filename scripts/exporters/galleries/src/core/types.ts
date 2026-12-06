@@ -48,20 +48,15 @@ export interface ExportContext {
   pageUrlOf: (site: string, path: string) => string
   /** The object the hub's banner shows (gallery.json `banner_item_id`), by UUID; null for none. */
   bannerItemId: string | null
-  /**
-   * The context whose item texts are the objects' short descriptions (the EPM
-   * project's: legacy `objects.description2`), by UUID; null for none.
-   */
-  shortDescriptionContextId: string | null
   /** Project UUID → the slug of its home site (`core/project-homes.ts` `homeSiteByProject`). */
   projectHomes: ReadonlyMap<string, string>
   /** The projects whose sheets carry the Explore-partner notice (hub instance file `notice_project_ids`). */
   noticeProjectIds: readonly string[]
   /**
    * The collections whose timelines the hub shows (instance file
-   * `timeline_collections`, M5); null while it names none.
+   * `timeline_collections`, M5); empty when it names none.
    */
-  timelineCollections: readonly { collection_id: string; source: 'mwnf3' | 'sharing_history' }[] | null
+  timelineCollections: readonly { collection_id: string; source: 'mwnf3' | 'sharing_history' }[]
   baseUrl: string
   logger: Logger
 }

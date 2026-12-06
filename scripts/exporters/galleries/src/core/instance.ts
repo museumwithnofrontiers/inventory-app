@@ -62,18 +62,17 @@ export interface TimelineCollection {
 
 /**
  * The hub's `timeline_collections` (its instance file, `<slug>.json`): the
- * collections whose timelines it shows (pass 5/6, M5). `null` when the file
- * names none: the exporter then keeps its pre-pass-6 selection until the
- * instance file names them.
+ * collections whose timelines it shows (pass 6, M5). Empty when the file
+ * names none: the hub then ships no timeline.
  */
 export function loadTimelineCollections(
   slug: string,
   dir: string = resolve(process.cwd(), '..', 'instances')
-): TimelineCollection[] | null {
+): TimelineCollection[] {
   const path = resolve(dir, `${slug}.json`)
   const data = JSON.parse(readFileSync(path, 'utf-8')) as Record<string, unknown>
   const list = data['timeline_collections']
-  if (list === undefined) return null
+  if (list === undefined) return []
   const valid =
     Array.isArray(list) &&
     list.every(
