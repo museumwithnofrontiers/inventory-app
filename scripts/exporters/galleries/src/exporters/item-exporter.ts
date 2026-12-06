@@ -5,6 +5,7 @@ import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnFields, itemColumnFieldsSelect, pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { FACET_CATEGORIES } from './tag-exporter.js'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { ownLinkContext } from '../../../shared/link-context.mjs'
 
 // The credit roles: item_translation_author's role → the package's key.
 const CREDIT_ROLES = {
@@ -213,6 +214,9 @@ export class ItemExporter extends BaseExporter {
       this.memberItemIds
     )
 
+    // The hub's own contexts: its members' projects' contexts.
+    const linkContext = ownLinkContext('iil.context_id', [...new Set(this.context.itemOwnContextIds.values())].sort())
+
     const [
       translations,
       pictureItems,
@@ -318,8 +322,13 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemShipped('tgt')}
+           -- The link-context rule (pass 8, shared/link-context.mjs): a link
+           -- made in the hub's own project context, the default context or
+           -- none. Another family's links (an online exhibition's related
+           -- items) are not the hub's.
+           AND ${linkContext.sql}
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        this.memberItemIds
+        [...this.memberItemIds, ...linkContext.params]
       ),
       // "Also on display in" — the other thematic galleries and exhibitions that
       // feature this item. Legacy renders each as a link to that gallery's own
