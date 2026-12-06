@@ -44,7 +44,7 @@ The museum appears in the directory, as "Affiliate", the next time the hub's dat
 
 ### Change a museum's level in the directory
 
-The level comes from the partner's visible participation in the *MWNF Galleries* project: *Partner* shows as "Partner"; no level, or a participation that is not visible, shows as "Affiliate". You can see it on the partner's **Collection participations** tab (type **Project**), but a project participation came with the import and can't be edited in the panel. Ask the team, and say which museum and which level.
+The level comes from the partner's visible participation in the *MWNF Galleries* project: *Partner* shows as "Partner"; no level, or a participation that is not visible, shows as "Affiliate". You change it on the **Partners** tab of the *MWNF Galleries* collection, or on the partner's **Collection participations** tab.
 
 ## What makes up the site
 

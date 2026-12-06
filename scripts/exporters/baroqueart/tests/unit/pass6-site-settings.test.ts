@@ -51,10 +51,10 @@ describe('mini-site collection texts (A12)', () => {
 })
 
 describe('readiness report (M6)', () => {
-  it('counts the details with no parent and the pictures with no project', async () => {
+  it('counts the details with no parent', async () => {
     const query = vi.fn(async (sql: string) => [{ n: sql.includes("type = 'detail'") ? 325 : 24 }])
     const lines = await readinessReport(query as never, [PROJECT])
-    expect(lines.map(l => l.count)).toEqual([325, 24])
+    expect(lines.map(l => l.count)).toEqual([325])
     expect(query.mock.calls.every(([sql]) => !String(sql).includes('backward_compatibility'))).toBe(
       true
     )

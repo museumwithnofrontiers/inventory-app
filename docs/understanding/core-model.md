@@ -168,7 +168,7 @@ On Explore, a placement can also stand for one or more **Explore monuments** (`C
 
 A Partner participates in a Collection through a `collection_partner` record. It holds:
 
-- `collection_type`: the kind of link, `collection`, `project`, `gallery` or `exhibition`; a Partner can be linked to the same Collection in more than one way;
+- `collection_type`: the kind of link, `collection`, `gallery` or `exhibition`; a Partner can be linked to the same Collection in more than one way. A project's partners are the `collection` rows on its root collection, the collection of the project's context that has no parent, and the panel edits them. `project`, the importer's former link to a project's root, is no longer written (pass 10);
 - `level`: `partner`, `associated_partner`, `minor_contributor` (a project's three tiers) or `material_provider` (a thematic gallery's "other contributor");
 - `visible`: whether the collection's partner lists show this partner;
 - `parent_partner_id`: the partner that an associated museum or institution belongs to.

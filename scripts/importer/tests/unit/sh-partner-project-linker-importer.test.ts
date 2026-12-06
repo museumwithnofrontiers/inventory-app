@@ -92,19 +92,19 @@ describe('ShPartnerProjectLinkerImporter', () => {
     expect(attachMock).toHaveBeenCalledWith(
       'awe-collection-uuid',
       'at01-uuid',
-      'project',
+      'collection',
       'partner'
     );
     expect(attachMock).toHaveBeenCalledWith(
       'awe-collection-uuid',
       'at01a-uuid',
-      'project',
+      'collection',
       'associated_partner'
     );
     expect(attachMock).toHaveBeenCalledWith(
       'awe-collection-uuid',
       'us01b-uuid',
-      'project',
+      'collection',
       'associated_partner'
     );
     expect(result.imported).toBe(3);
@@ -126,7 +126,7 @@ describe('ShPartnerProjectLinkerImporter', () => {
     expect(attachMock).toHaveBeenCalledWith(
       'awe-collection-uuid',
       'at01-uuid',
-      'project',
+      'collection',
       'minor_contributor'
     );
   });
@@ -158,7 +158,7 @@ describe('ShPartnerProjectLinkerImporter', () => {
     expect(attachMock).toHaveBeenCalledWith(
       'awe-collection-uuid',
       'at01-uuid',
-      'project',
+      'collection',
       'partner'
     );
   });

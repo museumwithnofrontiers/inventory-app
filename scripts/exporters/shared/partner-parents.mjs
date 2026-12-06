@@ -3,7 +3,7 @@
  * The partner each project partner belongs to (M16 J2, inventory-app#2709):
  * legacy's associated (and further associated) museums and institutions
  * under a tier-1 partner of the same project. The importer writes it on the
- * member's project-tier `collection_partner` row as `parent_partner_id`; it
+ * member's `collection_partner` row on the project's root collection as `parent_partner_id`; it
  * used to be one `partner_group:*` collection per tier-1 partner.
  *
  * A member gets a parent only when both it and its parent are among the
@@ -11,6 +11,8 @@
  *
  * Types are in `partner-parents.d.mts`.
  */
+
+import { projectPartnerRow } from './project-roots.mjs'
 
 /** @param {unknown[]} values */
 const marks = values => values.map(() => '?').join(', ')
@@ -33,7 +35,7 @@ export async function partnerParents(query, projectIds, partnerIds) {
        FROM collection_partner cp
        JOIN collections c ON c.id = cp.collection_id
        JOIN projects proj ON proj.context_id = c.context_id
-       WHERE cp.collection_type = 'project'
+       WHERE ${projectPartnerRow()}
          AND cp.parent_partner_id IS NOT NULL
          AND proj.id IN (${marks(projects)})
          AND cp.partner_id IN (${marks(partners)})

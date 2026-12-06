@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * A subclass may override:
  * - {@see self::hasManyChildCreateExtra()} to add its own header `Create`
- *   pre-fill on top of `partner_id` (e.g. A1.3's `type => picture`) — call
+ *   pre-fill on top of `partner_id` and `project_id` (e.g. A1.3's `type => picture`) — call
  *   `parent::hasManyChildCreateExtra()` and merge in.
  * - {@see self::hasManyChildAssociateScope()} to narrow `Attach existing`
  *   further on top of the cycle guard (e.g. A1.3 limiting candidates to
@@ -63,9 +63,9 @@ abstract class BaseChildItemsRelationManager extends RelationManager
     }
 
     /**
-     * A1.2: the header `Create` action also pre-fills `partner_id` from the
-     * parent item's own partner, when it has one — a child item defaults to
-     * the same partner as its parent.
+     * A1.2: the header `Create` action also pre-fills `partner_id` and
+     * `project_id` from the parent item's own, when it has them — a child
+     * item defaults to the same partner and project as its parent (pass 10).
      *
      * @return array<string, scalar>
      */
@@ -74,9 +74,10 @@ abstract class BaseChildItemsRelationManager extends RelationManager
         /** @var Item $owner */
         $owner = $this->getOwnerRecord();
 
-        return $owner->partner_id !== null
-            ? ['partner_id' => $owner->partner_id]
-            : [];
+        return array_filter([
+            'partner_id' => $owner->partner_id,
+            'project_id' => $owner->project_id,
+        ], fn (?string $value): bool => $value !== null);
     }
 
     /**

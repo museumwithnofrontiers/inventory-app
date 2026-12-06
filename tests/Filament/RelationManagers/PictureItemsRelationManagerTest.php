@@ -7,6 +7,7 @@ use App\Filament\Resources\ItemResource\RelationManagers\BaseChildItemsRelationM
 use App\Filament\Resources\ItemResource\RelationManagers\PictureItemsRelationManager;
 use App\Models\Item;
 use App\Models\Partner;
+use App\Models\Project;
 use Filament\Actions\Action;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportTesting\Testable;
@@ -68,6 +69,25 @@ class PictureItemsRelationManagerTest extends TestCase
         $this->assertStringContainsString("parent_id={$item->id}", (string) $create->getUrl());
         $this->assertStringContainsString('type=picture', (string) $create->getUrl());
         $this->assertStringContainsString("partner_id={$partner->id}", (string) $create->getUrl());
+    }
+
+    public function test_create_action_url_also_carries_the_parents_own_project_id(): void
+    {
+        $user = $this->createCrudUser();
+        $project = Project::factory()->create();
+        $item = Item::factory()->Object()->create(['internal_name' => 'Parent item', 'project_id' => $project->id]);
+
+        $this->setCurrentPanel();
+
+        $component = Livewire::actingAs($user)->test(PictureItemsRelationManager::class, [
+            'ownerRecord' => $item,
+            'pageClass' => ViewItem::class,
+        ]);
+
+        $create = $this->headerAction($component, 'create');
+
+        $this->assertStringContainsString("project_id={$project->id}", (string) $create->getUrl());
+        $this->assertStringContainsString('type=picture', (string) $create->getUrl());
     }
 
     // ── Header: Attach existing (type scope + cycle guard) ──────────────────

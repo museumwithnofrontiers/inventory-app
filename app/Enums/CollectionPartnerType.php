@@ -9,9 +9,16 @@ namespace App\Enums;
  */
 enum CollectionPartnerType: string
 {
-    /** The partner takes part in the collection; the panel manages these. */
+    /**
+     * The partner takes part in the collection; the panel manages these. A
+     * project's partners are these rows on its root collection (pass 10).
+     */
     case COLLECTION = 'collection';
-    /** The importer's link from a partner to a project's root collection, with its tier as the level. */
+    /**
+     * The importer's former link from a partner to a project's root collection.
+     * Nothing writes or reads it since pass 10, when these rows became
+     * `collection` rows; the value stays so an older row still loads.
+     */
     case PROJECT = 'project';
     /** A thematic gallery's exhibition partner, on a gallery. */
     case GALLERY = 'gallery';

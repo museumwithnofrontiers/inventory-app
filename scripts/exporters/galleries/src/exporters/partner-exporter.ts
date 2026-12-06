@@ -12,6 +12,7 @@ import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
 import { mysqlJsonOrder } from '../../../shared/credits.mjs'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
+import { projectPartnerRow } from '../../../shared/project-roots.mjs'
 
 interface PartnerRow {
   id: string
@@ -149,7 +150,7 @@ export class PartnerExporter extends BaseExporter {
          FROM collection_partner cp
          JOIN collections c ON c.id = cp.collection_id
          JOIN projects proj ON proj.context_id = c.context_id
-         WHERE cp.collection_type = 'project'
+         WHERE ${projectPartnerRow()}
            AND cp.visible = true
            AND proj.id = ?
            AND cp.partner_id IN (${partnerPh})
@@ -157,7 +158,7 @@ export class PartnerExporter extends BaseExporter {
         [this.partnerProjectId, ...partnerIds]
       ),
       // The partner each member belongs to (legacy's associated partners): the
-      // project-tier row's parent_partner_id (M16 J2).
+      // root-collection row's parent_partner_id (M16 J2).
       partnerParents((sql, params) => this.db.query(sql, params), [this.partnerProjectId], partnerIds),
       // The hub's objects each partner holds.
       this.memberItemIds.length > 0

@@ -220,7 +220,7 @@ collection of the project's context that has no parent.
 partner has.
 
 The fields the hub needs:
-- **`level`**, from `collection_partner` rows of `collection_type = 'project'`
+- **`level`**, from the `collection` rows of `collection_partner` on the root collection
   in the `GALLERIES` project's context:
   - `partner` is legacy's "Partner";
   - NULL is legacy's "Affiliate".
