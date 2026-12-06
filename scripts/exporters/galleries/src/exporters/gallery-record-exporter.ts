@@ -1,14 +1,13 @@
-import { parseJson } from '../core/database.js'
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 /**
  * `gallery.json` — the hub's own record in the shape of a gallery package's
  * (dxa-gallery's `GalleryExporter`): legacy's hub is DXA gallery 45, and the
  * gallery family's shell and pages read this file — its names and the object
- * the banner shows, whose sheet captions it (#2425). The banner picture is the
+ * the banner shows, whose sheet captions it (#2425): the hub collection's Cover
+ * item (`collections.cover_item_id`, pass 8, N9), as dxa-gallery reads it. The banner picture is the
  * website's own file (pass 6, N4), so the package names none. The hub lists its galleries in `galleries.json`, so it names no
  * siblings here, and it has no timeline of its own.
  */
@@ -22,7 +21,7 @@ export class GalleryRecordExporter extends BaseExporter {
 
     const langCodeMap = await this.buildLangCodeMap()
     const [collections, translations] = await Promise.all([
-      this.db.query<{ extra: unknown }>(`SELECT extra FROM collections WHERE id = ?`, [this.hub.id]),
+      this.db.query<{ cover_item_id: string | null }>(`SELECT cover_item_id FROM collections WHERE id = ?`, [this.hub.id]),
       this.db
         .query<{ collection_id: string; language_id: string; title: string | null }>(
           `SELECT collection_id, language_id, title FROM collection_translations WHERE collection_id = ? ORDER BY language_id`,
@@ -35,19 +34,12 @@ export class GalleryRecordExporter extends BaseExporter {
       const code = langCodeMap.get(row.language_id)
       if (code && row.title) names[code] = row.title
     }
-    const anchor =
-      parseJson<{ thg_gallery?: { slug?: string; host?: string } }>(withSiteCollectionExtra(collections[0]?.extra, this.hub.id))
-        ?.thg_gallery ?? {}
-
-    const bannerItemId = await this.resolveBannerItem(this.context.bannerItemId)
+    const bannerItemId = await this.resolveBannerItem(collections[0]?.cover_item_id ?? null)
 
     const output = {
       id: this.hub.id,
       backward_compatibility: this.hub.backwardCompatibility,
       kind: 'gallery',
-      slug: anchor.slug ?? null,
-      legacy_host: anchor.host ?? null,
-      mwnf3_project_id: null,
       project_id: this.partnerProjectId,
       languages: Object.keys(names).sort(),
       names,
@@ -61,13 +53,12 @@ export class GalleryRecordExporter extends BaseExporter {
     }
 
     await this.writeJson('gallery.json', output)
-    this.logger.success(`gallery.json (${output.slug ?? output.backward_compatibility}, banner object ${bannerItemId ?? 'none'})`)
+    this.logger.success(`gallery.json (${output.id}, banner object ${bannerItemId ?? 'none'})`)
     return { file: 'gallery.json', count: 1 }
   }
 
   /**
-   * The configured banner object (pass 3: by UUID, no longer by the legacy
-   * reference `thg_gallery.banner_item`), if it exists and ships.
+   * The hub collection's Cover item, if it exists and ships.
    */
   private async resolveBannerItem(id: string | null): Promise<string | null> {
     if (!id) return null

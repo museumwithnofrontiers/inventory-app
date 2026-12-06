@@ -57,6 +57,12 @@ type TimelineCollections = ExportContext['timelineCollections']
  * second to Sharing History exhibition 2. The hub's instance file names those
  * collections (`timeline_collections`), and the hub ships the timelines
  * attached to them. No legacy key is read. A file that names none ships none.
+ *
+ * Sharing History exhibition 2 is a draft collection. Its timelines still ship
+ * (rule of 2026-12-05: a draft whose content legacy shows ships): legacy's
+ * `/v2/events` read exhibition 2's chronologies whatever the exhibition's
+ * `show` flag said (dxa-api `SQL/sh/Events.blade.php`, `exhibition_id = 2`).
+ * The hub ships the timelines only, never the exhibition record.
  */
 export function hubTimelineScope(collections: TimelineCollections): { where: string; params: string[] } {
   if (collections.length === 0) return { where: '1 = 0', params: [] }

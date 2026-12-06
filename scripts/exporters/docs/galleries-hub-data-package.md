@@ -137,8 +137,6 @@ Every gallery under the galleries root that legacy shows, as an array:
   {
     "id": "<collection uuid>",
     "backward_compatibility": "mwnf3_thematic_gallery:thg_gallery:4",
-    "slug": "amulets_and_talismans",          // legacy key, verbatim
-    "legacy_host": "https://amulets.museumwnf.org",
     "url": "https://museumwithnofrontiers.github.io/amulets/#/",
     "names": { "en": "Amulets and Talismans", "ar": "…" },
     "languages": ["ar", "en", "es", "fr"]      // the gallery's UI languages
@@ -157,8 +155,11 @@ Every gallery under the galleries root that legacy shows, as an array:
 - Exhibitions sit under their own root and are not listed, as on legacy.
 
 **Fields:**
-- the anchor from the gallery's instance file: `slug`, `host` (old fields, removed at cutover);
+- `url`, the gallery's website, from the instance files (see "Links");
 - names from `collection_translations.title`.
+
+From 1.0.25 (pass 8) `slug` and `legacy_host` are gone: they were copies of
+legacy's `thg_gallery` row, and the website links a gallery by `url`.
 
 From 1.0.23 (pass 6) the package no longer ships `image_path`, `featured`
 or `live_date`. They were copies of legacy's `thg_gallery` chrome, which is
@@ -183,8 +184,7 @@ package's `gallery.json`.
 instance file's `origin`, else its GitHub Pages address, in the hash-route
 form `<origin>/#/` (`shared/sites.mjs`), the same `url` the dxa-gallery
 packages ship. The website links it as it comes, with no knowledge
-of hosts. `legacy_host` is legacy's host, kept until the website no longer
-reads it (pass 1: additive first, removed in a later release).
+of hosts.
 
 Each item's `gallery_references[]` carries the same `url` beside `site`,
 and `item_url`, the item's own page on that website (the instance file's
@@ -264,8 +264,9 @@ The shared viewer names a timeline's country, and puts its code in the
 timeline's address, from this file, instead of reading it out of the
 timeline's legacy key. The shape is `dxa-gallery`'s `countries.json`. Each country carries
 `iso_code`, its lower-case ISO 3166-1 alpha-2 code derived from the ISO-3
-`id` (`shared/iso-codes.mjs`), beside the legacy `code`, which stays until
-the shared viewer no longer reads it.
+`id` (`shared/iso-codes.mjs`), and `backward_compatibility`, the imported key, for comparison only (until
+1.0.24 it shipped as `code`, the shared viewer's fallback when a country had
+no `iso_code`; every country the hub ships has one).
 
 ## Pass 3 (2026-12-05): no legacy key in the exporter's logic
 
@@ -288,8 +289,9 @@ everywhere, for comparison; no logic reads it.
   and an online exhibition's About theme is its first theme by Display order.
   Staging: the same 9 references in the same order as 1.0.20.
 - **`gallery.json` `banner_item_id`**: the banner object is named by its
-  UUID in `src/cli/export.ts` (`HUB_BANNER_ITEM_ID`, the Document chest),
-  no longer by the legacy reference `thg_gallery.banner_item`. A draft or
+  UUID, no longer by the legacy reference `thg_gallery.banner_item`. From
+  1.0.25 (pass 8) it is the hub collection's Cover item
+  (`collections.cover_item_id`, the Document chest), as dxa-gallery reads it. A draft or
   missing object gives `null`. `homepage_item_id` is `null`: the hub has
   none.
 - **Short descriptions**: the own text's `short_description` (legacy
@@ -309,6 +311,19 @@ From 1.0.24 (after the pass-6 re-import, 2026-12-06), the exporter's logic reads
 - **Short descriptions (decision A1):** `items.json` `description` and `short_description` are the own text's columns; the EPM-context lookup (`SHORT_DESCRIPTION_CONTEXT_ID`) is gone, since the re-import made no EPM-context copies. Staging: `items.json` identical.
 - **Facets by category (A7):** `tags.json` and each item's `tag_ids` hold the members' tags of the five facet categories (`artist`, `dynasty`, `material`, `subject`, `type`), chosen by category alone, no longer by the `thg:tags:` key. Since the re-import of M4d the objects carry no mwnf3 material tag, and the mwnf3 subject tags tag no object, so these are the THG tags. Staging: the same 211 tags.
 - **`tags.json` drops `legacy_tag_id` (N6):** the shared viewer keys a facet by the tag's `id` from viewer-core 2.32.0, which the hub runs from galleries#125. Legacy's hub addresses carry no tag value, so the hub needs no tag redirect list.
+
+## Pass 8 (2026-12-06): no legacy setting either
+
+From 1.0.25 (inventory-app pass 8, galleries hub):
+- **Old fields gone (E4, A4):** `galleries.json` and `items.json` `gallery_references[]` drop `slug` and `legacy_host`; `gallery.json` drops `slug`, `legacy_host` and `mwnf3_project_id` (always null). They came from legacy's `thg_gallery` row, kept in instance files. The website links by `url`, `site` and `item_url`, which every entry carries (244 of 244 references on staging). The shared viewer reads `legacy_host` only when these are missing.
+- **`countries.json` `code` becomes `backward_compatibility` (W1r):** the same value, under the name every other record uses, for comparison only. The shared viewer's `code` fallback never fires on the hub: all 29 countries have `iso_code`.
+- **Banner object (N9):** the hub collection's Cover item, no longer a constant in the exporter.
+- **Texts read by the model's column names (W10, H1):** the exporter selects the text columns with the shared `itemColumnFieldsSelect` / `itemColumnFields` and the picture credits with `pictureCreditsSelect` / `pictureCredits`, no longer `restoreItemColumns`, which selected the text's legacy key. The package keeps the field names the shared gallery sheet reads (`province` = Region, `scriber` = Scribe, `linkcatalogs` = Catalogue references, `catalogue_holding_link` = the catalogue link, `copyright` = Image rights, `artist_birthdate` …). Staging: every object text and picture credit identical.
+- **Dead reads gone (N8):** the "Also on display in" query no longer filters on `collection_item.extra.membership`, which no row holds.
+- **Sharing History exhibition 2's timelines (S1):** still shipped. The collection is a draft, but legacy's `/v2/events` showed its chronologies whatever its `show` flag (rule of 2026-12-05: a draft whose content legacy shows ships). The hub ships the timelines, never the exhibition.
+- The exporter no longer reads the instance files' `collections` block (`thg_gallery` copies). The block in `instances/galleries.json` stays for now: the dxa-gallery and dxa-exhibition exporters still read it for their siblings' `slug` and `legacy_host`.
+
+Staging, 1.0.24 → 1.0.25: only these fields change; every other file is identical apart from `generatedAt`.
 
 ## languages.json
 

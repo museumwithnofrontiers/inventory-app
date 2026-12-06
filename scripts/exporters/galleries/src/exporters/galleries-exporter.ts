@@ -1,7 +1,5 @@
-import type { ExportResult, GalleryAnchor } from '../core/types.js'
-import { parseJson } from '../core/database.js'
+import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 
 /** The purpose that marks the root every gallery hangs under (importer phase 10). */
@@ -10,7 +8,6 @@ export const GALLERIES_ROOT_PURPOSE = 'galleries-root'
 interface GalleryRow {
   id: string
   backward_compatibility: string
-  extra: unknown
 }
 
 interface TranslationRow {
@@ -22,8 +19,6 @@ interface TranslationRow {
 export interface HubGallery {
   id: string
   backward_compatibility: string
-  slug: string | null
-  legacy_host: string | null
   /** The gallery's website, ready to link (pass 1, I9); null when it has none. */
   url: string | null
   names: Record<string, string>
@@ -43,8 +38,9 @@ export interface HubGallery {
  * (pass 6, N1/N4): the website keeps its pictures by the gallery's id and
  * draws its featured galleries at random.
  *
- * `legacy_host` is a reference, never a built URL (decision Q3): the website
- * links a gallery the way the gallery sites link their siblings.
+ * No legacy setting is read (pass 8, E2/E4): the old `slug` and `legacy_host`
+ * came from legacy's `thg_gallery` row, and the website links a gallery by
+ * its `url`.
  */
 export class GalleriesExporter extends BaseExporter {
   getName(): string {
@@ -55,7 +51,7 @@ export class GalleriesExporter extends BaseExporter {
     this.logger.info('Exporting galleries.json...')
 
     const allGalleries = await this.db.query<GalleryRow>(
-      `SELECT g.id, g.backward_compatibility, g.extra
+      `SELECT g.id, g.backward_compatibility
        FROM collections g
        JOIN collections root ON root.id = g.parent_id
        WHERE root.purpose = ?
@@ -97,14 +93,11 @@ export class GalleriesExporter extends BaseExporter {
 
     const output = listedGalleries(
       galleries.map(gallery => {
-        const anchor = parseJson<{ thg_gallery?: GalleryAnchor }>(withSiteCollectionExtra(gallery.extra, gallery.id))?.thg_gallery ?? {}
         const names = namesById.get(gallery.id) ?? {}
         return {
           gallery: {
             id: gallery.id,
             backward_compatibility: gallery.backward_compatibility,
-            slug: anchor.slug ?? null,
-            legacy_host: anchor.host ?? null,
             url: this.context.siteUrlByCollection.get(gallery.id) ?? null,
             names,
             languages: Object.keys(names).sort(),

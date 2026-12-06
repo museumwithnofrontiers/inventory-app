@@ -11,8 +11,6 @@ import { LANGUAGES, context, fakeDb, tempDir, type Route } from './support.js'
 const gallery = (id: string, names: Record<string, string>): HubGallery => ({
   id,
   backward_compatibility: `mwnf3_thematic_gallery:thg_gallery:${id}`,
-  slug: null,
-  legacy_host: null,
   url: null,
   names,
   languages: Object.keys(names).sort(),
@@ -112,8 +110,6 @@ describe('GalleriesExporter', () => {
       {
         id: 'amulets',
         backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:4',
-        slug: 'amulets_and_talismans',
-        legacy_host: 'https://amulets.museumwnf.org',
         // No website address known for it in this test's instance files.
         url: null,
         names: { en: 'Amulets and Talismans' },
@@ -122,8 +118,6 @@ describe('GalleriesExporter', () => {
       {
         id: 'carpets',
         backward_compatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
-        slug: 'carpets',
-        legacy_host: 'https://carpets.museumwnf.org',
         url: 'https://example.test/carpets/#/',
         names: { en: 'Carpets', fr: 'Tapis' },
         languages: ['en', 'fr'],
