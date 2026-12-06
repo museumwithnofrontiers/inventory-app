@@ -39,15 +39,16 @@ The package is shaped by what the Sharing History dataset actually contains:
   (`collections.draft`: exhibition 2 "Political Context", which legacy kept
   unpublished) are exported with `collection_id: null` — they are the project-level
   "Permanent Collection timeline" of the legacy site. `timelines.json`
-  entries also carry `extra` (per-language bibliography), and
-  `timeline_events.json` entries can carry `item_extras` (legacy per-item
-  caption texts from `sh_hcr_image_texts`).
+  entries also carry `extra.bibliography` (per language). Only the `extra`
+  keys the site reads are exported (pass 8, N11): an event's own `extra`
+  (`ongoing`) and an event item link's `extra` (legacy's `sh_hcr_image_texts`
+  captions, which no legacy page showed) are not.
 - **Project chronology** — legacy's Chronology (the MWNF activity tree
   `act_activities` 351) is the timeline bound to the project's root
-  collection (no parent): its `extra` carries the root activity's own
-  fields, its events their EU funding columns in `extra`, and their
-  translations the other legacy columns (subtitle, place, organisers,
-  sponsors, remarks) in `extra`, each its own field.
+  collection (no parent): its `extra` carries the root activity's `title`
+  and `subtitle`, and its events' translations the other legacy columns
+  (`subtitle`, `organisers`, `coorganisers`, `sponsors`, `remarks`,
+  `rea_cities`, `rea_countries`) in `extra`, each its own field.
 - **Historical Background / National Context** — exported as regular
   collections (children of the project collection); consumers resolve them
   via the `purpose` field (`historical-background-root` / `topics-root` /
@@ -191,6 +192,21 @@ The exporter reads model fields, not legacy keys or legacy-shaped values:
   history pages' `image_captions` and the profiles' `map_descriptions`, which
   the shared helper rebuilt by legacy key, are each image's `texts`; and no
   `legacy_exhibition.show` flag (a draft is `published: false`).
+
+### Pass 8: own links only, read keys only
+
+- **Related items follow the link-context rule (N10):** `items.json`
+  `related_items` holds only the links made in Sharing History's own
+  contexts, in the default context, or with no context
+  (`shared/link-context.mjs`). Explore's and the thematic galleries' links on
+  the same records are theirs; legacy's own tables of related records
+  (`rel_object_objects`, `rel_object_monuments`) are empty, so today no
+  Sharing History item has a related item.
+- **Partner texts** are read in Sharing History's contexts or the default
+  context, an own-context text replacing the default one in its language.
+- **Timeline `extra` (N11):** see "Permanent Collection timelines" and
+  "Project chronology" above (`TIMELINE_EXTRA_KEYS`,
+  `EVENT_TEXT_EXTRA_KEYS` in `timeline-exporter.ts`).
 
 ### Ready-made fields (pass 3)
 

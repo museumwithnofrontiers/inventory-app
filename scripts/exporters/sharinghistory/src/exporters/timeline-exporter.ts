@@ -23,7 +23,6 @@ interface TimelineEventRow {
   date_from: string | null
   date_to: string | null
   display_order: number
-  extra: unknown
 }
 
 interface TimelineEventTranslationRow {
@@ -48,8 +47,18 @@ interface TimelineEventItemRow {
   timeline_event_id: string
   item_id: string
   display_order: number
-  extra: unknown
 }
+
+/**
+ * The `extra` keys the site reads (N11). A timeline's: the chronology's own
+ * title and subtitle, and every timeline's bibliography. An event text's: the
+ * chronology activity's other legacy columns. Nothing else in `extra` reaches
+ * the package: the chronology root's other columns, a disabled legacy
+ * bibliography (a draft), an event's `ongoing` and an event picture's caption
+ * texts are read by neither the site nor legacy's pages.
+ */
+export const TIMELINE_EXTRA_KEYS = ['title', 'subtitle', 'bibliography'] as const
+export const EVENT_TEXT_EXTRA_KEYS = ['subtitle', 'organisers', 'coorganisers', 'sponsors', 'remarks', 'rea_cities', 'rea_countries'] as const
 
 export class TimelineExporter extends BaseExporter {
   getName(): string {
@@ -70,7 +79,8 @@ export class TimelineExporter extends BaseExporter {
     // with collection_id: null, so it never dangles on a collection that
     // collections.json does not ship whole.
     //
-    // t.extra carries the per-language timeline bibliography and is exported verbatim.
+    // t.extra carries the per-language timeline bibliography (and the
+    // chronology's title); only the keys the site reads are exported.
     const timelines = await this.db.query<TimelineRow>(
       `SELECT t.id, t.internal_name, t.country_id, t.collection_id, t.extra,
               (SELECT c2.draft FROM collections c2 WHERE c2.id = t.collection_id) AS collection_draft
@@ -98,7 +108,7 @@ export class TimelineExporter extends BaseExporter {
 
     const events = await this.db.query<TimelineEventRow>(
       `SELECT id, timeline_id, year_from, year_to, year_from_ah, year_to_ah,
-              date_from, date_to, display_order, extra
+              date_from, date_to, display_order
        FROM timeline_events
        WHERE timeline_id IN (${timelinePh})
        ORDER BY timeline_id, display_order`,
@@ -135,10 +145,10 @@ export class TimelineExporter extends BaseExporter {
         eventIds
       ),
       // Items linked to these events, restricted to non-picture items from
-      // the project. The pivot's extra carries legacy per-language caption
-      // texts (sh_hcr_image_texts → extra.texts, keyed by ISO-3 language).
+      // the project. The pivot's extra (legacy's sh_hcr_image_texts captions)
+      // is not exported: legacy's pages never showed it, nor does the site.
       this.db.query<TimelineEventItemRow>(
-        `SELECT tei.timeline_event_id, tei.item_id, tei.display_order, tei.extra
+        `SELECT tei.timeline_event_id, tei.item_id, tei.display_order
          FROM timeline_event_item tei
          JOIN items i ON i.id = tei.item_id
          WHERE tei.timeline_event_id IN (${eventPh})
@@ -162,7 +172,7 @@ export class TimelineExporter extends BaseExporter {
         date_from_description: t.date_from_description,
         date_to_description: t.date_to_description,
         date_from_ah_description: t.date_from_ah_description,
-        extra: nonEmpty(parseJson(t.extra)),
+        extra: pickKeys(parseJson(t.extra), EVENT_TEXT_EXTRA_KEYS),
       }
     }
 
@@ -187,18 +197,11 @@ export class TimelineExporter extends BaseExporter {
       })
     }
 
-    // event_id -> item_ids[] plus per-item legacy caption texts (from the
-    // pivot's extra.texts) for the links that carry them.
+    // event_id -> item_ids[]
     const itemMap = new Map<string, string[]>()
-    const itemExtraMap = new Map<string, Record<string, unknown>>()
     for (const link of itemLinks) {
       if (!itemMap.has(link.timeline_event_id)) itemMap.set(link.timeline_event_id, [])
       itemMap.get(link.timeline_event_id)!.push(link.item_id)
-      const extra = parseJson(link.extra) as Record<string, unknown> | null
-      if (extra && Object.keys(extra).length > 0) {
-        if (!itemExtraMap.has(link.timeline_event_id)) itemExtraMap.set(link.timeline_event_id, {})
-        itemExtraMap.get(link.timeline_event_id)![link.item_id] = extra
-      }
     }
 
     const eventOutput = events.map(e => ({
@@ -214,8 +217,6 @@ export class TimelineExporter extends BaseExporter {
       display_order: e.display_order,
       images: imageMap.get(e.id) ?? [],
       item_ids: itemMap.get(e.id) ?? [],
-      ...(nonEmpty(parseJson(e.extra)) ? { extra: parseJson(e.extra) } : {}),
-      ...(itemExtraMap.has(e.id) ? { item_extras: itemExtraMap.get(e.id) } : {}),
     }))
 
     await this.writeJson('timelines.json', this.buildTimelineOutput(timelines, languageKeyer(langCodeMap)))
@@ -262,16 +263,27 @@ function parseJson(raw: unknown): unknown | null {
   }
 }
 
-/** An `extra` object worth exporting: one with at least one key, else null. */
-function nonEmpty(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && Object.keys(value).length > 0 ? (value as Record<string, unknown>) : null
+/**
+ * The given keys of an `extra` object, in that order, when present and not
+ * null; null when none is.
+ */
+export function pickKeys(value: unknown, keys: readonly string[]): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const source = value as Record<string, unknown>
+  const picked: Record<string, unknown> = {}
+  for (const key of keys) {
+    if (key in source && source[key] != null) picked[key] = source[key]
+  }
+  return Object.keys(picked).length > 0 ? picked : null
 }
 
 /**
- * A timeline's `extra` with its bibliography keyed by language code, as the
- * package keys an item's and a collection's (pass 3, W24).
+ * A timeline's `extra`, the keys the site reads only, with its bibliography
+ * keyed by language code, as the package keys an item's and a collection's
+ * (pass 3, W24).
  */
 export function timelineExtra(extra: Record<string, unknown> | null, languageKey: LanguageKey): Record<string, unknown> | null {
-  if (!extra || !('bibliography' in extra)) return extra
-  return { ...extra, bibliography: rekeyIfMap(extra['bibliography'], languageKey) }
+  const picked = pickKeys(extra, TIMELINE_EXTRA_KEYS)
+  if (!picked || !('bibliography' in picked)) return picked
+  return { ...picked, bibliography: rekeyIfMap(picked['bibliography'], languageKey) }
 }
