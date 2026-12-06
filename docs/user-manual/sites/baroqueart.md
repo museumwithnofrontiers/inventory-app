@@ -87,7 +87,7 @@ Open the exhibition collection, **Edit**, **Publishing**, turn **Draft** on, **S
 | On the site | In the panel |
 |---|---|
 | The item sheet | The item's translation in the *Discover Baroque Art* context ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)). |
-| The short text on the item sheet and in search | The translation's **Short description**. Until the next re-import, records imported before still hold theirs in a second translation in the *Explore Islamic Art Collections* context, used when **Short description** is empty. |
+| The short text on the item sheet and in search | The translation's **Short description**, as written. No other context's text is used. |
 | A monument's special features | Its **detail** items, with their translations and pictures. |
 | An exhibition's or a theme's texts | The collection's **Translations**; its visible **Contributors** as credits. |
 | The objects of an exhibition page, in order | The theme's **Items** tab (placements). |

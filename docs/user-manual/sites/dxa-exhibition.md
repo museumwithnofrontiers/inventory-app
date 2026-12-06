@@ -114,11 +114,18 @@ The partner strip lists the exhibition's partner links, each with its level and 
 
 ## Settings outside the panel
 
+In the panel, on the exhibition collection:
+
+- per language, its **Subtitle**, its **Quote** (the home page headline under the title), its **Introduction** (the About text) and its **Cover caption** (the banner picture's caption);
+- its **Cover item**: the object the banner picture belongs to.
+
 In the exhibition's instance file, which came from the legacy databases:
 
-- per language: the **subtitle**, the banner heading, the **About** text, the pop-up logo text and whether it shows, the banner caption, and whether the language is **enabled**. They are used only for the languages in which the exhibition collection has a translation;
+- per language: the pop-up logo text and whether it shows, and whether the language is **enabled**. They are used only for the languages in which the exhibition collection has a translation;
 - the partners hidden from the lists;
-- the banner and home page object and image;
+- the banner and home page image, and the home page object when it is not the cover item;
+- the timelines shown beside the exhibition's own: Discover Islamic Art's country chronologies and Sharing History's "Political Context";
+- the project whose objects carry the Explore-partner notice under the sheet: Explore Islamic Art Collections;
 - optionally, the list of languages the site offers.
 
 In the website repository: the **logos** of the footer and their links, the labels, the menus, the layout. The development team changes them on request.

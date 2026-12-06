@@ -55,13 +55,16 @@ describe('ItemExporter — related records in inventory order', () => {
     { id: 'p-amman', internal_name: 'Department of Antiquities' },
   ]
 
+  let linkQuery: { sql: string; params: unknown[] } | null = null
+
   const stubDb = (): Database =>
     ({
-      query: async (sql: string) => {
+      query: async (sql: string, params: unknown[] = []) => {
         if (sql.includes('FROM languages')) return [{ id: 'eng' }]
         if (sql.includes('ORDER BY type, display_order, internal_name')) return items
         if (sql.includes('FROM partners WHERE id IN')) return partners
         if (sql.includes('FROM item_item_links')) {
+          linkQuery = { sql, params }
           return items
             .filter(target => target.id !== 'a-source')
             .map(target => ({
@@ -114,6 +117,15 @@ describe('ItemExporter — related records in inventory order', () => {
       'c-object-tun-bardo-bowl',
       'b-object-tun-zitouna',
     ])
+  })
+
+  it("takes only the site's own links: its contexts, the default context or none", async () => {
+    await new ItemExporter(context(stubDb())).export()
+
+    expect(linkQuery!.sql).toMatch(/iil\.context_id IS NULL/)
+    expect(linkQuery!.sql).toMatch(/iil\.context_id IN \(\?\)/)
+    expect(linkQuery!.sql).toMatch(/FROM contexts WHERE is_default = 1/)
+    expect(linkQuery!.params.at(-1)).toBe('isl-context-uuid')
   })
 
   it('compares names case-insensitively, and breaks a full tie by id', () => {

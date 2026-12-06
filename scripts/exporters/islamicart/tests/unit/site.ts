@@ -10,6 +10,5 @@ export const TEST_SITE: SiteSettings = {
   languages: ['ara', 'deu', 'ell', 'eng', 'spa', 'fra', 'ita', 'por', 'swe', 'tur'],
   thematicGalleryRootIds: ['galleries-root'],
   travelBooksProjectId: null,
-  unlinkedTimelines: true,
   dynastyGlossary: true,
 }

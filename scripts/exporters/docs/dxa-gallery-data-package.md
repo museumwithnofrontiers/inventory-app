@@ -36,7 +36,7 @@ countries.json
 languages.json
 glossary.json
 dynasties.json             ← only if member items reference dynasties
-timelines.json             ← the 18 global country timelines
+timelines.json             ← the 37 worldwide country timelines (instance `timeline_collection_ids`)
 timeline_events.json
 translations/
   items.<lang>.json
@@ -126,8 +126,8 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
   "url": "https://museumwithnofrontiers.github.io/amulets/#/",  // its home page
   "languages": ["ar", "en", "es", "fr"],  // thg_gallery_lang
   "names": { "en": "Amulets and Talismans", "ar": "…", "es": "…", "fr": "…" },
-  "banner_item_id": "<item uuid|null>",   // resolved from the banner_item composite key
-  "homepage_item_id": "<item uuid|null>",
+  "banner_item_id": "<item uuid|null>",   // the collection's cover_item_id (legacy banner_item, pass 6 D1)
+  "homepage_item_id": null,                // no gallery had a home-page item
   "image_path": "thematic_gallery/thg_galleries/4/1.jpg",       // legacy media path
   "banner_image_path": "thematic_gallery/thg_galleries/4/banner.jpg",
   "homepage_image_path": null,
@@ -229,10 +229,10 @@ gallery deltas:
   into a link, and the viewer omits the link until then.
 - **`sort_key`** (pass 3, V3): the member's rank from 0 in the gallery's
   default order, legacy's: English country name, then English partner name
-  (case aside), then legacy's own tiebreak, the record's legacy key (numbers
-  as numbers), cut at export (after the re-import: the placements' Display
-  order, pass 6 ORD); a record with no key
-  comes after, by Display order, internal name and id. The website sorts by
+  (case aside), then legacy's own tiebreak, which the importer keeps as the
+  gallery placements' Display order (pass 6 ORD; no legacy key is read); a
+  record with no placement order comes after, by Display order, internal name
+  and id. The website sorts by
   the names in the visitor's language first and breaks ties by `sort_key`,
   where it used to compare legacy keys itself.
 - **`notice`** (pass 3, V9): true when the member's project is one of the
@@ -318,10 +318,9 @@ gallery deltas:
   rule established for islamicart/baroqueart), then the first row (pass 1; no
   gallery has a text of its own today, so a borrowed EPM item still shows its
   EPM texts exactly as legacy does). **The short description** is the own text's
-  `short_description` (legacy `objects.description2`, decision A1, 2026-12-05).
-  For data imported before, the importer filed it as an EPM-context
-  translation, and the EPM row is read when the own text has none; an
-  EPM-native item's long description is then empty.
+  `short_description` (legacy `objects.description2`, decision A1, 2026-12-05):
+  one text per legacy row, in the item's own context. No EPM-context text is
+  read. An EPM item has a short description and no long one, as in legacy.
 - Translations also carry **`materials[]`**, the sheet's Material(s) /
   Technique(s) line (#2233 C23).
   - It is the record's own column in that language
@@ -330,15 +329,14 @@ gallery deltas:
   - Legacy prints the column as written. One entry keeps the language's own
     spelling, its separators ("؛" in Arabic) and its final period; the viewer
     joins entries with "; ".
-  - The material tags are shared across records, so they are not read.
+  - No tag is made from this line since the pass 6 re-import (M4d): legacy
+    printed and searched it as text. The website's text search reads it.
 - And **`keywords[]`**, the same way:
   - the record's own column, as one entry: `extra.keywords`, for mwnf3 and
     Sharing History records alike.
   - Legacy prints no keyword line; the viewers search the keywords.
-  - The mwnf3 keyword and material tags (`mwnf3:tags:{keyword,material}:…`)
-    are not read, and must never be mixed into `tags.json`: on amulets alone
-    that would add 441 keyword and 188 unfaceted material links to the search
-    dropdowns.
+  - The mwnf3 keyword tags (category `keyword`) are not read, and must
+    never be mixed into `tags.json`.
 - A **Sharing History** record keeps each field legacy prints under its own
   heading apart: `description`, `alternate_name` (its "also known as"),
   `short_description` (its second description, `extra.description2`),
@@ -366,7 +364,6 @@ gallery deltas:
 
 ```jsonc
 [{ "id": "<uuid>", "backward_compatibility": "thg:tags:material_22c4",
-   "legacy_tag_id": "material_22c4",     // what legacy search URLs carry
    "category": "material", "label": "Wool" }]
 ```
 
@@ -378,10 +375,12 @@ Two scoping rules make this file correct, and getting either wrong shows up
 immediately in the facet counts (amulets: artist 1, dynasty 13, material 53,
 subject 4, type 44 — 115 total, matching `/items/tags` exactly):
 
-- **THG tags only.** Filter on `backward_compatibility LIKE '%thg:tags:%'`, and
-  note the `LIKE`: a THG tag that matched an existing mwnf3 tag was
-  deduplicated by the importer, which appends the THG key to the one already
-  there (`mwnf3:tags:material:eng:carnelian;thg:tags:material_1ce4`).
+- **The five facet categories only.** The category says which tags are facets;
+  no legacy key is read. Since the pass 6 re-import (M4d) the importer makes no
+  material tag from a record's Material(s) line, so every `material` tag is
+  one of the galleries' own labels. `legacy_tag_id` is gone (pass 6): an old
+  search address's tag value (`?material=material_2463`) is mapped to the tag
+  id by the site's own `src/legacyPaths.js` (`tags`, viewer-core >= 2.32.0).
 - **Members only.** Tags reached through `item_tag` from the gallery's member
   items, never the whole `thg_tags` table.
 
@@ -488,33 +487,26 @@ word-boundary variant).
 
 ## timelines.json / timeline_events.json
 
-The global country timeline is a **merge of two chronologies**, and both are
-required (corrected 2026-08-27 while building the carpets exporter — the rule
-below originally named only the first, which is why the amulets package ships
-18 timelines where the live API serves 26 countries). `/v2/events` is served by
-`App\MWNF\DAO\v2\Events`, which queries both and sorts the union by year:
+The worldwide country timeline is a **merge of two chronologies**, as legacy's
+`/v2/events` (`AppMWNFDAO2Events`) served it, sorted by year:
 
-| Source | Legacy SQL | Keyspace to match | Timelines | Events |
+| Source | Legacy SQL | Collection (since the pass 6 re-import) | Timelines | Events |
 |---|---|---|---|---|
-| Discover Islamic Art country chronologies | `app/MWNF/SQL/mwnf3/Events.blade.php` | `mwnf3:hcr:country:%` | 18 | 1,075 |
-| Sharing History, **exhibition 2 only** | `app/MWNF/SQL/sh/Events.blade.php` | `mwnf3\_sharing\_history:sh\_hcr:country:%:exhibition:2` | 19 | 315 |
+| Discover Islamic Art country chronologies | `app/MWNF/SQL/mwnf3/Events.blade.php` | Discover Islamic Art `0227731c-df1e-5f3e-8a97-45ca3e10bf2a` | 18 | 1,075 |
+| Sharing History, **exhibition 2 only** ("Political Context") | `app/MWNF/SQL/sh/Events.blade.php` | Sharing History exhibition 2 `800eafca-271f-5e32-b26c-35205b5d53db` | 19 | 315 |
 
-Total: **37 timelines over 26 countries, 1,390 events** — still small. The
-Sharing History half is pinned to `exhibition_id = 2` ("Political Context") by a
-`WHERE` clause the legacy source labels a HARDCODED BUSINESS DECISION; the other
-142 SH chronologies (exhibitions 1, 3–11) are not part of the DXA timeline, and
-North Macedonia drops out with them — it has exhibitions 4/5/8/9 and no
-exhibition 2, which is why the live `/events/count?ic[]=mc` answers 0.
+Total: **37 timelines over 26 countries, 1,390 events**. The other Sharing
+History chronologies and the Baroque Art one are not part of the gallery
+timeline, as in legacy.
 
-Two exact families, no wildcard in the middle: a bare `mwnf3:hcr:%` would also
-catch the separate Baroque Art chronology (`mwnf3:hcr:bar:country:*`), and the
-underscores in the Sharing History key must be escaped (`\_`) or LIKE treats
-them as single-character wildcards. Reference implementation:
-`GLOBAL_TIMELINE_LIKE_PATTERNS` in
-[`../carpets/src/exporters/timeline-exporter.ts`](../carpets/src/exporters/timeline-exporter.ts),
-pinned by `tests/unit/timeline-scope.test.ts`. Each exported timeline carries a
-`source` (`mwnf3` | `sharing_history`) so a viewer can present one merged list
-per country the way legacy did.
+Each gallery's instance file names the two collections
+(`timeline_collection_ids`, pass 6 M5, the name dxa-exhibition uses too), and
+the exporter ships their timelines; no legacy key is read. A file that names
+none ships no timeline. Each exported timeline carries a `source`
+(`sharing_history` when its collection is in the context of a project whose
+home is the Sharing History site, `mwnf3` otherwise) so a viewer can present
+one merged list per country the way legacy did; a Sharing History event ships
+its years only, without date texts, as dxa-api served it.
 
 Every gallery package carries the same set regardless of the gallery's
 `has_timeline` / `has_country_timeline` flags, because legacy does: both amulets

@@ -4,6 +4,7 @@
   "name": "Wall Paintings and Frescoes",
   "collection_id": "728038a5-a956-5e3c-8b81-1647e31437fd",
   "package_name": "@museumwnf/wallpaintings-data",
+  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"],
   "collections": {
     "728038a5-a956-5e3c-8b81-1647e31437fd": {
       "extra": {

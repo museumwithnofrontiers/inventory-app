@@ -1,7 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { isoCountryCode } from '../../../shared/iso-codes.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { GLOBAL_TIMELINE_LIKE_PATTERNS } from './timeline-exporter.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface CountryRow {
@@ -46,10 +45,13 @@ export class CountryExporter extends BaseExporter {
   async export(): Promise<ExportResult> {
     this.logger.info('Exporting countries.json...')
 
+    // The worldwide timeline's countries: the timelines of the collections the
+    // instance file names (`timeline_collection_ids`, see timeline-exporter.ts).
+    const timelineCollectionIds = [...(this.context.timelineCollectionIds ?? [])]
     const timelineBranch = `SELECT DISTINCT t.country_id
        FROM timelines t
        WHERE t.country_id IS NOT NULL
-         AND (${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 't.backward_compatibility LIKE ?').join(' OR ')})`
+         AND ${timelineCollectionIds.length > 0 ? `t.collection_id IN (${this.placeholders(timelineCollectionIds.length)})` : 'FALSE'}`
 
     let used: { country_id: string }[]
 
@@ -57,9 +59,7 @@ export class CountryExporter extends BaseExporter {
       // A gallery with no members still shows the worldwide timeline, so the
       // country names it needs are not conditional on membership.
       this.logger.warning('countries.json: gallery has no member items — timeline countries only')
-      used = await this.db.query<{ country_id: string }>(timelineBranch, [
-        ...GLOBAL_TIMELINE_LIKE_PATTERNS,
-      ])
+      used = await this.db.query<{ country_id: string }>(timelineBranch, timelineCollectionIds)
     } else {
       const itemPh = this.placeholders(this.memberItemIds.length)
       used = await this.db.query<{ country_id: string }>(
@@ -90,7 +90,7 @@ export class CountryExporter extends BaseExporter {
           ...this.memberItemIds,
           ...this.memberItemIds,
           ...this.memberItemIds,
-          ...GLOBAL_TIMELINE_LIKE_PATTERNS,
+          ...timelineCollectionIds,
         ]
       )
     }

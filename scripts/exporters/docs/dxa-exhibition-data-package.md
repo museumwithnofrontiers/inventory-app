@@ -50,11 +50,14 @@ translations/
   "mwnf3_project_id": "EXHCOLOUR",
   "kind": "exhibition",
   "languages": ["de", "en"],              // thg_gallery_lang — the UI roster
-  "languages_enabled": ["en"],            // exhibition_i18n.enabled = 'Y' only
-  "titles":    { "de": "…", "en": "…" },  // exhibition_i18n.title
-  "subtitles": { "de": "…", "en": "…" },
-  "headlines": { "de": "…", "en": "…" },  // banner heading
-  "abouts":    { "de": "…", "en": "…" },  // about page body (curated, data — unlike galleryAbout)
+  "languages_enabled": ["en"],            // the instance's enabled flags (site configuration)
+  "titles":    { "de": "…", "en": "…" },  // the collection's title
+  "subtitles": { "de": "…", "en": "…" },  // its subtitle
+  "headlines": { "de": "…", "en": "…" },  // its quote: the home page headline
+  "abouts":    { "de": "…", "en": "…" },  // its introduction (legacy about: empty everywhere)
+  "banner_captions": { "en": "…" },       // its cover caption
+  "banner_item_id": "<uuid>",             // its cover item
+  "homepage_item_id": "<uuid>",           // the instance's homepage_item_id, else the cover item
   "popup_logo": { "show": true, "image_url": "…" },
   "banner_image_url": "…",
   "has_timeline": true,
@@ -65,10 +68,17 @@ translations/
 }
 ```
 
-Note the split: `abouts` (exhibition_i18n, curated per-exhibition **data**)
-lives in the package, while gallery About pages (i18n-group editorial) do not.
-Both exist for exhibitions — the exhibition About page renders
-`exhibition_i18n.about`; UI labels still come from site-i18n.
+Since the pass 6 re-import (2026-12-06) the texts are the exhibition
+collection's own columns, written by the importer (#2917): `subtitle`,
+`quote` (legacy exhibition_i18n heading), `introduction` (legacy `about`)
+and `cover_caption` (legacy exh_img_caption). Of the instance file's
+per-language `exhibition_i18n` (written by the importer's `site-config`
+command) the exporter reads only the site's own chrome: `enabled`,
+`popup_logo` and `popup_logo_show`; the legacy texts it still holds are not
+read. The banner's item is the collection's cover item
+(`cover_item_id`, dxa-gallery D1 importer); the home page's is the instance
+file's `homepage_item_id` when it differs (water-in-islam), else the same.
+The legacy item references (`banner_item`, `homepage_item`) are not read.
 
 Two things about the language fields, both learned from Colours:
 
@@ -79,14 +89,6 @@ Two things about the language fields, both learned from Colours:
   `items/count: 5`, `events/count: 0`. Per decision Q2 `languages_enabled`
   decides which per-language builds ship; `languages` only says what text the
   package carries. Do not derive one from the other.
-- **`subtitles` / `headlines` / `abouts` need an importer fix to exist.**
-  `ThgGalleryTranslationImporter` originally joined all three legacy columns into
-  `collection_translations.description` with blank lines between them, which
-  cannot be undone (`about` contains blank lines itself). They are preserved
-  individually in `extra.exhibition_i18n` as of #1546, with an
-  `exhibition-i18n-text-backfill` step for older databases. An exporter running
-  against a database that predates it should log the shortfall by name rather
-  than silently shipping an exhibition with no sub-title.
 
 The sponsors' logos (`exhibition_logo`) are not in the package. Each website
 keeps the logos it shows in its own assets: the files, and each one's caption,
@@ -288,11 +290,13 @@ not of a place — so it contributes nothing to `countries.json` and a viewer mu
 not fold it into the per-country merge. That is what the `source` field is for.
 Reference implementation: `selectTimelines` and `orderTimelines` in
 [`../dxa-exhibition/src/exporters/timeline-exporter.ts`](../dxa-exhibition/src/exporters/timeline-exporter.ts),
-pinned by `tests/unit/timeline-scope.test.ts`. Since pass 6 the local
+pinned by `tests/unit/pass6-legacy-free.test.ts`. Since pass 6 the local
 timeline is the one whose `collection_id` is the exhibition (no key pattern);
-the worldwide ones are the instance's `timeline_collection_ids` when it sets
-them, else still the legacy worldwide key patterns (the Discover Islamic Art
-timelines have no `collection_id` to select them by). `source` is
+the worldwide ones are the timelines of the collections the instance names in
+`timeline_collection_ids`: Discover Islamic Art (`0227731c-…`, the 18 HCR
+country chronologies, #2923) and Sharing History exhibition 2 (`800eafca-…`,
+19), legacy dxa-api's two sources. An instance that names none ships no
+worldwide timeline. `source` is
 `sharing_history` when the timeline's collection belongs to a project homed at
 Sharing History, else `mwnf3`. Order: no country first, then country, then
 source (`thg_local`, `mwnf3`, `sharing_history`), internal name, id.
@@ -313,7 +317,7 @@ old fields keep shipping. New and changed fields, by file:
 | `exhibition.json` | `hidden_partner_ids` | Read in the collection's order, each once, checked against `partners` |
 | `manifest.json` | `projects.<id>.tone` | The project's tone (`exh` for an exhibition's, else its home site's: `isl`, `awe`, …; null when the site has no tone); names now from `project_translations` |
 | `items.json` | `sort_key` | The exhibition's default order as a rank from 0: by English country name, English partner name, the item's placement Display order in the exhibition, internal name, id |
-| `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none) |
+| `items.json` | `notice` | Legacy's notice under the sheet: whether the item's project is one of the instance's `notice_project_ids` (false when the file names none). The six online exhibitions name Explore Islamic Art Collections (`928f5e0d-53e3-5f53-b9c2-5af389c30dd4`), the project the sites listed as `noticeProjects` |
 | `items.json` | `source_url` | The item's page on its project's home site; null when this site is that home or the project has none |
 | `items.json` | `details` | A monument's details, each with its name per language and Display order, as the Gallery package |
 | `items.json` | `artist_names_by_language` | The artist line per language: a Sharing History record's own spelling in each language that has one, else the record's artist entities in every language its text has (dxa-exhibition only; `artist_names` stays, a Sharing History record's in English only) |
@@ -333,11 +337,10 @@ project's context (an item with no project: the one context it has text in,
 none when several), then the instance's `text_context_ids` in order, that holds
 any text of the item; never fields or languages of two contexts. The export logs
 each item whose text came from a `text_context_ids` context. A language with no
-row in that context but an EPM short description ships the `short_description`
-alone; with neither, the language is not the item's. `short_description` is the
-text's own `short_description` column; the EPM-context row is read only for data
-imported before decision A1 (2026-12-05), when the importer filed legacy
-`description2` there.
+row in that context is not the item's. `short_description` is the text's own
+`short_description` column (legacy `description2`, decision A1): one text per
+legacy row, in the item's own context; a record with no long text shows it in
+its place. No EPM context is read.
 
 The text's fields are read from the model's columns (shared
 `itemColumnFieldsSelect` / `itemColumnFields`, `visitInformationFields`,
@@ -346,11 +349,25 @@ its field names (`province` from `region`, `period_activity` from
 `artist_period_of_activity`, `scriber` from `scribe`, `linkcatalogs` from
 `catalogue_references`, `catalogue_holding_link` from the catalogue link,
 `copyright` from `image_rights`, `institution` from the visit information).
-The credits as written are the four `*_credit` columns on every text, so an
-Explore or Travels text's `author_credit` (legacy `prepared_by`) is now its
-`author` when the credit table names nobody. A Sharing History text's
+The credits are the text's linked Author records only, as legacy's
+exhibitions-client printed them from dxa-api's authors table (#2932, N6): no
+as-written `*_credit` column fills in, so an Explore or Travels text shows no
+author line, as in legacy. A Sharing History text's
 `alternate_name` is its "Also known as", kept in its `extra` (`name2`); the
 column holds its second name.
+
+### After the re-import (2026-12-06)
+
+The items pass 6 left for the re-import, done: no logic reads a legacy key.
+
+| File | Field | Change |
+|---|---|---|
+| `exhibition.json` | `subtitles`, `headlines`, `abouts`, `banner_captions` | The collection's own `subtitle`, `quote`, `introduction` and `cover_caption` (X17); of the instance's `exhibition_i18n` only `enabled` and the popup are read |
+| `exhibition.json` | `banner_item_id`, `homepage_item_id` | The collection's `cover_item_id`; the home page's, the instance's `homepage_item_id`, else the cover item. No legacy item reference |
+| `items.json` (translations) | `short_description` | The own text's column only (X18, decision A1); no EPM context |
+| `items.json` | `tag_ids` | The tags of the five facet categories, by category |
+| `tags.json` | `legacy_tag_id` | **Removed.** The tags are chosen by category (artist, dynasty, material, subject, type), not by a `thg:tags:` key. A facet value is the tag id; an old link's legacy facet value is the site's to map, in its own `legacyPaths.tags` (viewer-core 2.33.0 or later), as the galleries' (N6) |
+| `timelines.json` | — | The worldwide timelines are the instance's `timeline_collection_ids` (X7), no key pattern |
 
 ## Sizing expectation
 
@@ -553,7 +570,10 @@ otherwise, so the legacy packages render as before.
 The country facet needs no change: it keys on `countries.code`, which is now
 the ISO alpha-2 code, and `countryCodes.js` already reads that code as ISO.
 
-### Open: the worldwide country timeline
+### Resolved: the worldwide country timeline (pass 6, after the re-import)
+
+The two collections are named in each instance's `timeline_collection_ids`
+(see the timelines section above). The paragraph below is the history.
 
 The legacy producers pick the worldwide chronology (37 timelines, 26
 countries) by keyspace: `mwnf3:hcr:country:%` and the Sharing History rows
