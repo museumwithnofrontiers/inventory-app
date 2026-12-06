@@ -158,7 +158,7 @@ program
         logger.info(`Resolving gallery ${instance.collectionId}...`)
         const gallery = await db.resolveGallery(instance.collectionId)
         console.log(
-          chalk.green(`  ✓ Gallery: ${gallery.slug ?? gallery.id} (project ${gallery.mwnf3ProjectId ?? '—'})`)
+          chalk.green(`  ✓ Gallery: ${gallery.slug ?? gallery.id} (project ${gallery.projectId ?? '—'})`)
         )
 
         logger.info('Resolving the membership union...')

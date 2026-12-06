@@ -10,7 +10,7 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
+import { dropPartnerContacts, partnerContacts, partnerContactsSelect } from '../../../shared/partner-columns.mjs'
 import { siteProjectId } from '../../../shared/site-configuration.mjs'
 import { homeSiteByProject, projectTone } from '../core/site-urls.js'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
@@ -46,11 +46,7 @@ interface PartnerTranslationRow {
 }
 
 interface PartnerExtraFields {
-  contact_person_1?: PartnerContactPerson
-  contact_person_2?: PartnerContactPerson
   urls?: PartnerUrl[]
-  /** Legacy `museums.portal_display` ('y'): its `showOnPortal`, shipped as `featured`. */
-  portal_display?: string
   opening_hours?: string
   how_to_reach?: string
 }
@@ -132,9 +128,9 @@ interface OwnProjectRow {
  * ISL schools — a gallery whose native project were ISL would otherwise list
  * schools legacy never shows.
  *
- * The project is `gallery.projectId`, resolved from the gallery's own
- * `extra.thg_gallery.mwnf3_project_id` anchor, never a hardcoded project code.
- * When a gallery has no mwnf3 project, it is null, `project_id = NULL` is
+ * The project is `gallery.projectId`, the `project_id` the gallery's
+ * instance file names (shared/site-configuration.mjs `siteProjectId`), never
+ * a hardcoded project or a legacy code. When the file names none, it is null, `project_id = NULL` is
  * never true, and the branch contributes nothing.
  *
  * Legacy's other two filters were checked against the reference galleries this
@@ -219,7 +215,7 @@ export class PartnerExporter extends BaseExporter {
         `SELECT partner_id, language_id, name, description, city_display, address_notes,
                 address_line_1, address_line_2, postal_code,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
-                ${partnerColumnsSelect('partner_translations')}
+                ${partnerContactsSelect('partner_translations')}
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -277,9 +273,8 @@ export class PartnerExporter extends BaseExporter {
       // Art institutions) the project whose collection lists it, an exhibition's
       // only when no other project lists it: a partner that lends to an
       // exhibition still belongs to its own project, as legacy's chip shows. Its tier is its level in that project's
-      // collection. `exhibition`: an exhibition's collection anchors the
-      // project (`extra.thg_gallery.mwnf3_project_id`), which is what legacy's
-      // projectSourceIsExhibition says.
+      // collection. `exhibition`: an exhibition site's instance file names the
+      // project (`project_id`), which is what legacy's projectSourceIsExhibition says.
       this.db.query<OwnProjectRow>(
         `SELECT p.id AS partner_id, proj.id AS own_project_id, proj.internal_name AS name,
                 proj.backward_compatibility,
@@ -308,7 +303,13 @@ export class PartnerExporter extends BaseExporter {
         [...exhibitionProjects, ...exhibitionProjects, ...partnerIds]
       ),
     ])
-    const translations = restorePartnerColumns(partnerTranslations)
+    // The partner's contacts, every one in display order (shared
+    // partnerContacts, pass 8: no legacy `contact_person_<n>` keys rebuilt).
+    const contactsMap = new Map<string, PartnerContactPerson[]>()
+    for (const row of partnerTranslations) {
+      if (!contactsMap.has(row.partner_id)) contactsMap.set(row.partner_id, partnerContacts(row as unknown as Record<string, unknown>))
+    }
+    const translations = dropPartnerContacts(partnerTranslations)
 
     const translationMap = new Map<string, Record<string, Record<string, string | null>>>()
     // Contact details, opening hours and the portal flag are properties of the
@@ -448,15 +449,12 @@ export class PartnerExporter extends BaseExporter {
         // Member items held here — the count the partners list prints, and the
         // reason a partner appears at all.
         item_count: itemCount,
-        // Legacy `showOnPortal`. Not what the home's carousel draws from: legacy
-        // drew three of every partner of the gallery at random, whatever this flag.
-        featured: extra?.portal_display?.toLowerCase() === 'y',
         // The languages the partner's page offers, as dxa-api lists them.
         languages: partnerLanguages(
           sharingHistoryProjects.has(ownProjectMap.get(partner.id)?.id ?? ''),
           translationMap.get(partner.id) ?? {}
         ),
-        contact_persons: contactPersons(extra),
+        contact_persons: contactsMap.get(partner.id) ?? [],
         additional_urls: websites.get(partner.id) ?? extra?.urls ?? [],
         images: imageMap.get(partner.id) ?? [],
         logos: logoMap.get(partner.id) ?? [],
@@ -469,7 +467,7 @@ export class PartnerExporter extends BaseExporter {
     // owns museums, the museum→project link is missing from the database.
     const withoutItems = output.filter(p => p.item_count === 0).length
     this.logger.success(
-      `partners.json (${output.length} partners, ${output.filter(p => p.featured).length} featured, ` +
+      `partners.json (${output.length} partners, ` +
         `${withoutItems} holding no member item)`
     )
 
@@ -505,17 +503,6 @@ function parseJson<T>(raw: unknown): T | null {
   }
 }
 
-/**
- * The partner's contact persons in legacy order (person 1 first), leaving
- * out the ones it doesn't have - the way DXA's API builds `contactPerson`.
- * A list keeps that order visible once one of the two is missing, which two
- * nullable keys can't.
- */
-function contactPersons(extra: PartnerExtraFields | undefined): PartnerContactPerson[] {
-  return [extra?.contact_person_1, extra?.contact_person_2].filter(
-    (person): person is PartnerContactPerson => person != null
-  )
-}
 
 /**
  * A partner picture's copyright as legacy wrote it: the image row's column

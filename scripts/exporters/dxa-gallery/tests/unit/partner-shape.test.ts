@@ -26,8 +26,6 @@ describe('PartnerExporter — shared partner shape', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
     slug: 'carpets',
-    host: 'https://carpets.museumwnf.org',
-    mwnf3ProjectId: projectId === null ? null : 'DCA',
     projectId,
     anchor: {},
     chrome: {},
@@ -161,8 +159,8 @@ describe('PartnerExporter — shared partner shape', () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 1), partnerRow('partner-b', 1)],
       translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+        { ...translationRow('partner-a'), partner_columns_contacts: [{ name: 'First', order: 1 }, { name: 'Second', order: 2 }] },
+        { ...translationRow('partner-b'), partner_columns_contacts: [{ name: 'Only the second', order: 2 }] },
       ],
     })
     await new PartnerExporter(context(db, null)).export()
