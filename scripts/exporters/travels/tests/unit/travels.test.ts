@@ -135,7 +135,7 @@ describe('the Travels exporters', () => {
     })
   })
 
-  it("lists a location's monuments by their legacy number, as legacy's itinerary gallery did", async () => {
+  it("lists a location's monuments in display order, with no legacy key", async () => {
     const asked: string[] = []
     const db = fakeDb(sql => {
       asked.push(sql)
@@ -144,9 +144,10 @@ describe('the Travels exporters', () => {
     })
     const scope = scopeWith({ collectionIds: ['location'], itemIds: ['monument-b', 'monument-a'] })
     await new CollectionExporter(contextWith(db, outputDir, scope)).export()
-    // tr_monuments ORDER BY number: the number ends the monument's legacy key.
+    // The display order holds legacy's order (tr_monuments ORDER BY number); the id only breaks ties.
     const members = asked.find(sql => sql.includes('JOIN items i ON i.id = ci.item_id')) ?? ''
-    expect(members).toMatch(/ORDER BY ci\.collection_id, ci\.display_order IS NULL, ci\.display_order, i\.backward_compatibility, ci\.item_id/)
+    expect(members).toMatch(/ORDER BY ci\.collection_id, ci\.display_order IS NULL, ci\.display_order, ci\.item_id/)
+    expect(members).not.toMatch(/backward_compatibility/)
   })
   it("reads a monument's texts from its Travels row, whatever its project", async () => {
     const translation = (context_id: string, name: string) => ({
