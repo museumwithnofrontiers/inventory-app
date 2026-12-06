@@ -62,8 +62,6 @@ export class GalleryExporter extends BaseExporter {
       // The legacy slug is load-bearing identity, kept verbatim (underscores and
       // all) even though the package/folder name is its kebab-cased short form.
       slug: this.gallery.slug,
-      legacy_host: this.gallery.host,
-      mwnf3_project_id: this.gallery.mwnf3ProjectId,
       project_id: this.gallery.projectId,
       // The site's own slug and home page, from its instance file (pass 1):
       // what a page links to instead of the legacy host.
@@ -82,11 +80,7 @@ export class GalleryExporter extends BaseExporter {
       image_path: chrome.image ?? null,
       banner_image_path: chrome.banner_image ?? null,
       homepage_image_path: chrome.homepage_image ?? null,
-      has_timeline: bitToBoolean(chrome.has_timeline),
-      has_country_timeline: bitToBoolean(chrome.has_country_timeline),
-      featured: isFeatured(chrome.featured),
       hidden: isHidden(this.gallery.id, this.context.siteCollectionIds),
-      live_date: chrome.live_date ?? null,
       sibling_galleries: await this.exportSiblings(langCodeMap),
     }
 
@@ -125,9 +119,8 @@ export class GalleryExporter extends BaseExporter {
    * random per request). The exporter ships the whole live roster and lets the
    * viewer choose, so the strip stays random without a server.
    *
-   * Per decision Q3 each entry is a REFERENCE, not a link: the exporter records
-   * identity plus whatever metadata the import carried (slug, legacy host) and
-   * never constructs a target URL. Resolution is a later, separate mechanism.
+   * Each entry carries the sibling's own site and home page (pass 1), so the
+   * viewer links it without reading any legacy host (pass 8).
    */
   private async exportSiblings(langCodeMap: Map<string, string>): Promise<unknown[]> {
     // The other galleries under the galleries root, as the hub lists them, in
@@ -200,39 +193,13 @@ export class GalleryExporter extends BaseExporter {
           // The sibling's own site and home page, ready to link (pass 1).
           site,
           url: siteHomeUrl(site),
-          // Imported metadata, NOT a resolved link (decision Q3).
-          legacy_host: (anchor['host'] as string | undefined) ?? null,
           names: namesById.get(sibling.id) ?? {},
           image_path: (chrome['image'] as string | undefined) ?? null,
-          featured: isFeatured(chrome['featured'] as string | undefined),
           hidden: isHidden(sibling.id, this.context.siteCollectionIds),
-          live_date: (chrome['live_date'] as string | undefined) ?? null,
         }
       })
       .filter(sibling => !sibling.hidden)
   }
-}
-
-/**
- * `featured`: A = highlighted in the portal's "featured galleries" strip,
- * H = not highlighted. Default 'H'. It shares the enum('A','H') with legacy's
- * `status`, which is a different flag (see isHidden) and is not imported. Both
- * meanings are spelled out in the column comments of
- * `.legacy-database/ddl/creation/mwnf3_thematic_gallery_thg_gallery.sql`.
- *
- * dxa-api gets `featured` WRONG: `WithTHGTemporaryTables.php` copies the
- * `hidden` projection — `CASE WHEN featured = 'A' THEN 0 ELSE 1 END` — without
- * flipping the polarity, so its JSON reports the inverse of the truth in both
- * directions: a hand-picked gallery (featured='A') answers `featured: false`,
- * and a non-featured one (featured='H') answers `featured: true`.
- * The defect is invisible on the legacy sites: `/thg/galleries/featured` picks
- * random non-exhibition galleries and ignores the flag, the `bf` query filter
- * compares the derived integer against 'A' (which MySQL casts to 0, inverting
- * it a second time), and dxa-client never reads the field. So this exporter
- * ships the documented meaning rather than propagating the bug.
- */
-export function isFeatured(flag: string | undefined | null): boolean {
-  return flag === 'A'
 }
 
 /**
@@ -242,23 +209,6 @@ export function isFeatured(flag: string | undefined | null): boolean {
  */
 export function isHidden(collectionId: string, siteCollectionIds: ReadonlySet<string>): boolean {
   return !siteCollectionIds.has(collectionId)
-}
-
-/**
- * `has_timeline` / `has_country_timeline` are MySQL bit(1) columns. The importer
- * normalizes them to JSON booleans, but rows written before that fix still hold
- * the raw mysql2 Buffer shape (`{"type":"Buffer","data":[1]}`), so both forms
- * are accepted here rather than silently reading a truthy object as `true`.
- */
-export function bitToBoolean(value: unknown): boolean {
-  if (typeof value === 'boolean') return value
-  if (typeof value === 'number') return value !== 0
-  if (typeof value === 'string') return value === '1' || value.toLowerCase() === 'true'
-  if (value && typeof value === 'object') {
-    const data = (value as { data?: unknown }).data
-    if (Array.isArray(data)) return data[0] === 1
-  }
-  return false
 }
 
 function parseJson<T>(raw: unknown): T | null {

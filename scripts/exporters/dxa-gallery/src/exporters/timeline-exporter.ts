@@ -2,6 +2,7 @@ import type { ExportResult } from '../core/types.js'
 import type { Database } from '../core/database.js'
 import type { HomeSites } from '../core/instance.js'
 import { BaseExporter } from './base-exporter.js'
+import { loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 
 export interface TimelineRow {
   id: string
@@ -64,6 +65,13 @@ interface TimelineEventItemRow {
  * Sharing History's exhibition 2. The instance file names those collections
  * (`timeline_collection_ids`, M5), and this exporter ships their timelines. It
  * reads no legacy key.
+ *
+ * Sharing History's exhibition 2 is a draft collection. A draft whose content
+ * legacy shows ships unpublished (the 2026-12-05 rule): legacy's gallery
+ * timeline listed exhibition 2's events (dxa-api `SQL/sh/Events.blade.php`
+ * hard-codes `exhibition_id = 2`), so its timelines ship with
+ * `published: false` and the sites keep showing them, as legacy did. A
+ * timeline whose collection is not a draft ships `published: true`.
  */
 export async function selectWorldwideTimelines(
   db: Pick<Database, 'query'>,
@@ -137,6 +145,7 @@ export class TimelineExporter extends BaseExporter {
       return { file: 'timelines.json', count: 0 }
     }
     const sourceOfTimeline = await timelineSources(this.db, timelines, this.context.homeSites)
+    const drafts = await loadDraftCollectionIds((sql, params) => this.db.query(sql, params))
 
     const timelineIds = timelines.map(t => t.id)
     const events = await this.db.query<TimelineEventRow>(
@@ -157,6 +166,8 @@ export class TimelineExporter extends BaseExporter {
       internal_name: timeline.internal_name,
       country_id: timeline.country_id,
       source: sourceOfTimeline.get(timeline.id) ?? 'mwnf3',
+      // False for a timeline of a draft collection legacy showed (above).
+      published: !(timeline.collection_id && drafts.has(timeline.collection_id)),
     }))
 
     const countryCount = new Set(timelines.map(t => t.country_id).filter(Boolean)).size

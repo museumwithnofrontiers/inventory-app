@@ -57,9 +57,9 @@ describe('Database.resolveGallery', () => {
     // The DB slug still comes from the data, never from the instance file's
     // own (site-facing) slug.
     expect(gallery.slug).toBe('carpets')
-    expect(gallery.host).toBe('https://carpets.museumwnf.org')
-    expect(gallery.mwnf3ProjectId).toBe('DCA')
-    expect(gallery.chrome.featured).toBe('A')
+    // The legacy host and project code are no longer read (pass 8).
+    expect(gallery).not.toHaveProperty('host')
+    expect(gallery).not.toHaveProperty('mwnf3ProjectId')
 
     // The project UUID is the instance file's project_id: no lookup by the
     // legacy code, so the gallery row and the chrome are the only queries.
@@ -74,8 +74,6 @@ describe('Database.resolveGallery', () => {
 
     const gallery = await db.resolveGallery(collectionId)
 
-    // The legacy code still ships, but no longer decides the project.
-    expect(gallery.mwnf3ProjectId).toBe('DCA')
     expect(gallery.projectId).toBeNull()
   })
 
