@@ -23,7 +23,6 @@ export interface SiteSettings {
   /** The project whose works are the MWNF Travel Books an item sheet links to, or null for none. */
   travelBooksProjectId: string | null
   /** Ship the country timelines that belong to no collection (they are this site's). */
-  unlinkedTimelines: boolean
   /** Ship the glossary terms the dynasty texts link (the dynasties are this site's). */
   dynastyGlossary: boolean
 }
@@ -81,7 +80,6 @@ export function parseSiteSettings(data: Record<string, unknown>, path = 'islamic
   if (travelBooks !== null && (typeof travelBooks !== 'string' || !UUID_PATTERN.test(travelBooks))) {
     errors.push('"travel_books_project_id" must be a lowercase UUID or null')
   }
-  const unlinkedTimelines = flag('unlinked_timelines')
   const dynastyGlossary = flag('dynasty_glossary')
   if (errors.length > 0) throw new Error(`Invalid instance file ${path}:\n  - ${errors.join('\n  - ')}`)
   return {
@@ -93,7 +91,6 @@ export function parseSiteSettings(data: Record<string, unknown>, path = 'islamic
     languages: languages as string[],
     thematicGalleryRootIds,
     travelBooksProjectId: travelBooks as string | null,
-    unlinkedTimelines,
     dynastyGlossary,
   }
 }

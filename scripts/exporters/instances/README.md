@@ -111,7 +111,7 @@ specification doc. It is prose for humans, read by nothing at export time.
   in Dialogue name the Travels context: legacy read a placed travel
   monument's text from Travels. Absent, `[]`.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
-  `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
+  `travel_books_project_id`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
   `islamicart` exporter reads in place of legacy keys (see
   [`../islamicart/README.md`](../islamicart/README.md)). The other readers of

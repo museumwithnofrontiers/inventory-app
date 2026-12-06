@@ -36,14 +36,13 @@ describe('site settings (instance file)', () => {
       languages: ['eng', 'fra'],
       thematicGalleryRootIds: [],
       travelBooksProjectId: null,
-      unlinkedTimelines: false,
       dynastyGlossary: false,
     })
   })
 
   it('names every problem: a legacy key, a two-letter language, a non-boolean flag', () => {
-    const bad = { ...valid, project_ids: ['ISL'], languages: ['en'], unlinked_timelines: 'yes' }
-    expect(() => parseSiteSettings(bad)).toThrow(/project_ids[\s\S]*languages[\s\S]*unlinked_timelines/)
+    const bad = { ...valid, project_ids: ['ISL'], languages: ['en'], dynasty_glossary: 'yes' }
+    expect(() => parseSiteSettings(bad)).toThrow(/project_ids[\s\S]*languages[\s\S]*dynasty_glossary/)
   })
 
   it('accepts the checked-in islamicart.json', () => {

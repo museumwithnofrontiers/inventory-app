@@ -41,7 +41,7 @@ legacy-free exporter):
 | `languages` | the ISO 639-3 ids the language switcher may offer (`manifest.site.languages`), where the items carry them |
 | `thematic_gallery_root_ids` | an item sheet's Thematic Galleries: the children of these collections that place the item |
 | `travel_books_project_id` | the project whose publications are the "Related MWNF Travel Book" |
-| `unlinked_timelines`, `dynasty_glossary` | ship the country timelines that belong to no collection, and the glossary terms the dynasty texts link |
+| `dynasty_glossary` | ship the glossary terms the dynasty texts link |
 
 The exporter computes on ISO 639-3 / ISO 3166-1 alpha-3 ids; the two-letter
 codes in the package (`code` of a country, the language keys) are derived
@@ -70,7 +70,7 @@ files, written to `output/islamicart/`:
 | `items.json` | `ItemExporter` | Items (objects/monuments/details), with images, dynasty/tag links, related-item links, and legacy's "Related MWNF Travel Book": `travel_book`, the first IAM publication of the item's country with its page on the Publications site (`src/core/travel-books.ts`, D-P10; not in a mini-site package). Also `sort_key` (the item's position in the catalogue order: start date, none first, then project, country, holder and name; `src/core/order.ts`), `thg_galleries` (`[{ id, name, names }]`: the THG galleries placing the item, `name` its English name, `names` its name in each language it has, pass 6) and `export_filename` (the Word export's base name: type and id; `src/core/site-rules.ts`). Added last by `SiteFieldsExporter` (main package only, `src/core/site-fields.ts`): `holder_partner_id` (the partner an object's holder links to; null for an associated partner and on a monument) and `on_display_in` (`[{ exhibition_id, theme_id, url }]`: each exhibition page placing the item, once per exhibition and theme, `shared/minisite-links.mjs`) |
 | `collections.json` | `CollectionExporter` | Collections (exhibitions/themes/galleries), with images and item membership Pass 3: `url`, an exhibition's, theme's or page's address on its mini-site (and the Artistic Introduction's), from the mini-site instance files (`shared/minisite-links.mjs`); null elsewhere |
 | `glossary.json` | `GlossaryExporter` | Glossary terms + translations |
-| `translations/items.<lang>.json` | `ItemExporter` | Per-language item translation fields, lazy-loadable separately from `items.json`; `credit_ids` lists the credited people's ids per role, in the order their names print Pass 3: `dynasty_line` (the sheet's Period / Dynasty line: the free text without its ending point, else the linked dynasties' names in that language) and, on a monument, `patrons_line` (patrons, else original owner) |
+| `translations/items.<lang>.json` | `ItemExporter` | Per-language item translation fields, lazy-loadable separately from `items.json`; `credit_ids` lists the credited people's ids per role, in the order their names print Pass 3: `dynasty_line` (the sheet's Period / Dynasty line: the free text without its ending point, else the linked dynasties' names in that language) and, on a monument, `patrons_line` (patrons, else original owner). `description` and `short_description` are the item's own translation's columns, as written (decision A1: legacy description2 is `short_description`; no other context's text is read). A language with only the short text has no `description`; the site then shows the short text as the Description |
 | `authors.json` | `ItemExporter` | The credited people: id, name, first and last name, Arabic spelling (not in a mini-site's package). Pass 6 (N6): the sheet credits the linked Author records, as legacy Discover Islamic Art printed them (`database_item.php`: the authors table's names, the original-script name on Arabic pages, the CV beside the name). That shows a curatorial record, so it is not display text rebuilt from links (ADR 006 rule 2). The as-written credit columns are not shipped as a fallback. The name's casing (Firstname LASTNAME) is the site's presentation |
 | `translations/authors.<lang>.json` | `ItemExporter` | Each such person's biography (`curriculum`) in each language it has one, shown beside the credited name |
 | `translations/collections.<lang>.json` | `CollectionExporter` | Per-language collection translation fields: `introduction`, `subtitle` and `exhibition_credits` under their inventory names (pass 6: `extra` no longer repeats the introduction and subtitle; the credits copy in `extra` stays). A placement's `caption` per language is built from its texts (`collection_item_translations`), with the description as `justification`. A mini-site's `manifest.site.parent` carries `url`, the parent site's address from its instance file |
@@ -81,11 +81,11 @@ below) but are there for CDN/static-hosting use.
 
 ### Project scoping
 
-The export is scoped to the hardcoded project keys `ISL` and `EPM`, resolved
-against `projects.backward_compatibility` (`mwnf3:projects:{KEY}`) — nothing
-else in the database is exported. The same keys resolve a matching set of
-context IDs, used internally to exclude explore-context translations from
-overwriting the canonical project translations for items/collections.
+The export is scoped by inventory ids from the instance file (`project_ids`,
+`root_collection_ids`; see above), never by legacy keys. The projects' contexts
+select the item translations read: each item has one translation per language
+in its own project's context, holding both its `description` and its
+`short_description` (legacy description2, decision A1).
 
 ## Configure
 

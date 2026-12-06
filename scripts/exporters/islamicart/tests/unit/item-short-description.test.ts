@@ -10,11 +10,12 @@ import type { Logger } from '../../src/core/logger.js'
 import { TEST_SITE } from './site.js'
 
 /**
- * Legacy keeps an ISL record's two texts on one row: `description` (ISL, the
- * long one) and `description2` (EPM, the short one). The importer splits them
- * into an ISL-context and an EPM-context translation. Where a language has
- * only the EPM text (ISL;es;Mus01;26 in Arabic), legacy prints it as the short
- * description with no long one, so the package must too.
+ * Legacy keeps a record's two texts on one row: `description` (the long one)
+ * and `description2` (the short one). The importer keeps that row as one
+ * translation in the item's own context, with `description2` in
+ * `short_description` (decision A1). The package ships both columns as they
+ * are; a language with only the short text (ISL;es;Mus01;26 in Arabic) has no
+ * long description, and the site shows the short one in its place.
  */
 describe('ItemExporter — short description', () => {
   let outputDir: string
@@ -38,13 +39,19 @@ describe('ItemExporter — short description', () => {
     longitude: null,
   }
 
-  const translationRow = (languageId: string, contextId: string, description: string) => ({
+  const translationRow = (
+    languageId: string,
+    contextId: string,
+    description: string | null,
+    shortDescription: string | null
+  ) => ({
     item_id: 'item-a',
     language_id: languageId,
     context_id: contextId,
     name: 'Chest.',
     alternate_name: null,
     description,
+    short_description: shortDescription,
     type: null,
     holder: 'National Archaeological Museum.',
     owner: null,
@@ -87,7 +94,7 @@ describe('ItemExporter — short description', () => {
     db,
     outputDir,
     projectIds: ['isl-project-uuid'],
-    contextIds: ['isl-context-uuid', 'epm-context-uuid'],
+    contextIds: ['isl-context-uuid'],
     site: TEST_SITE,
     siteCollectionIds: [],
     baseUrl: 'https://example.test',
@@ -114,10 +121,9 @@ describe('ItemExporter — short description', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('takes the long description from the own context and the short one from EPM', async () => {
+  it("ships the own translation's description and short description", async () => {
     const db = stubDb([
-      translationRow('eng', 'isl-context-uuid', 'Silver prismatic chest.'),
-      translationRow('eng', 'epm-context-uuid', 'An unusual Andalusian chest.'),
+      translationRow('eng', 'isl-context-uuid', 'Silver prismatic chest.', 'An unusual Andalusian chest.'),
     ])
     await new ItemExporter(context(db)).export()
 
@@ -125,12 +131,23 @@ describe('ItemExporter — short description', () => {
     expect(read('en').short_description).toBe('An unusual Andalusian chest.')
   })
 
-  it('prints an EPM-only language as the short description, with no long one', async () => {
-    const db = stubDb([translationRow('ara', 'epm-context-uuid', 'صُنعت هذه القطعة من الفضة')])
+  it('ships a language with only the short text with no long description', async () => {
+    const db = stubDb([translationRow('ara', 'isl-context-uuid', null, 'صُنعت هذه القطعة من الفضة')])
     await new ItemExporter(context(db)).export()
 
     expect(read('ar')).not.toHaveProperty('description')
     expect(read('ar').short_description).toBe('صُنعت هذه القطعة من الفضة')
     expect(read('ar').holder).toBe('National Archaeological Museum.')
+  })
+
+  it("never reads another context's description as the short one", async () => {
+    const db = stubDb([
+      translationRow('eng', 'isl-context-uuid', 'Silver prismatic chest.', null),
+      translationRow('eng', 'other-context-uuid', 'Another context text.', null),
+    ])
+    await new ItemExporter(context(db)).export()
+
+    expect(read('en').description).toBe('Silver prismatic chest.')
+    expect(read('en')).not.toHaveProperty('short_description')
   })
 })
