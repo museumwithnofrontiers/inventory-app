@@ -547,11 +547,12 @@ the rest):
 On carpets the three sets are 26 / 26 / 26 and their union is 34: fr, lb, ma,
 pa, sa, sy, tn and ua reach the package only through the timeline.
 
-Each country carries, beside the legacy `code`, **`iso_code`** (pass 1): its
-ISO 3166-1 alpha-2 code in lower case, derived from the inventory's ISO-3 id
-(`shared/iso-codes.mjs`), or null where none exists. A site puts `iso_code`
-in its URLs (`?country=gb`) and still accepts the legacy `code` (`uk`) a
-shared link carries (viewer-core 2.25.0, `countryUrlCode`).
+Each country carries **`iso_code`** (pass 1): its ISO 3166-1 alpha-2 code in
+lower case, derived from the inventory's ISO-3 id (`shared/iso-codes.mjs`), or
+null where none exists. A site puts `iso_code` in its URLs (`?country=gb`).
+The legacy `code` is no longer shipped (pass 8, W1r): an old link's legacy
+code that is not the ISO one (`uk`, `ua`…) resolves through the site's own
+fixed list, `legacyPaths.countries` (viewer-core 2.37.0).
 
 Dynasties only where members actually link them — unlike the islamicart package,
 which ships the whole table because the Discover Islamic Art site has a dynasty
