@@ -40,6 +40,7 @@ class DatabaseSeeder extends Seeder
             ArtistSeeder::class,
             DynastySeeder::class,
             MapTagSeeder::class,
+            TimelineTranslationSeeder::class,
         ]);
     }
 }

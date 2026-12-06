@@ -223,7 +223,7 @@ The translated entities and their dimensions:
 | Translation | Language | Context |
 |---|---|---|
 | Item, Partner, Collection, Contributor, Publication, Author | yes | yes |
-| Collection placement, Item Link, Timeline Event, Glossary, Dynasty, Project, Image | yes | no |
+| Collection placement, Item Link, Timeline, Timeline Event, Publication Edition, Glossary, Dynasty, Project, Image | yes | no |
 | Language, Country | yes | no |
 
 A record can have one translation per language (and context, where it applies). For example, an Item can have an English text in the default context, an English text in the Explore context and a French text in the default context.
@@ -235,8 +235,9 @@ A Publication is a work MWNF or a partner published: an exhibition-trail guide, 
 - `category`: `exhibition-trail`, `virtual-museum`, `educational`, `gallery` or `other`.
 - `status`: `published` or `in-preparation`.
 - `project_id`, `country_id` (the country it is about), `language_id` (its main language), `backward_compatibility` (`mwnf3:bookbase:{id}`).
-- **Translations**, per language and context: `title`, `subtitle`, `description`, `introduction`, and the credit lines as printed (`author_credit`, `photography_credit`, `coordination_credit`). Credits are text, not Author records.
+- **Translations**, per language and context: `title`, `subtitle`, `description`, `introduction`, the credit lines as printed (`author_credit`, `photography_credit`, `coordination_credit`) and a `note`. Credits are text, not Author records.
 - **Editions**: each published version in one language, with `format` (`print`, `print-on-demand`, `ebook`), `edition`, `publish_year`, `isbn`, `publisher` (text, not a Partner), page, image and plan counts, `dimensions`, `binding` and `visible`. An edition's shop links are Links.
+- **Edition texts**: an edition whose page prints texts of its own, not its publication's, has its own translation in its language (Publication Edition Translation), with the fields of a publication translation, `note` included, as written; a field it leaves empty is empty on that edition's page. The panel edits them in the edition's Texts tab.
 - **Images**: covers and sample pages; a cover can name its edition.
 - **Documents**: an edition's `sample` and `credits` PDFs, served publicly at `/doc/{uuid}.pdf`.
 - **Relations**: the Collections it accompanies, the Items it cites outside those collections (an Item reached through a linked collection is not stored twice), and Tags for its subjects, themes and target readers.
@@ -278,7 +279,7 @@ A Glossary entry is a specialised term. It has definitions per language (Glossar
 
 ## Timeline
 
-A Timeline groups Timeline Events, for a country and optionally a Collection. A Timeline Event holds its years (AD and AH), dates and order, translations (name, description, date texts), images, and links to the Items that illustrate it.
+A Timeline groups Timeline Events, for a country and optionally a Collection. Its translations (Timeline Translations, per language, no context) hold its display `title` and `subtitle` where it has them, and its `bibliography` as written, one entry after the other with a blank line between two. A Timeline Event holds its years (AD and AH), dates and order, translations (name, description, date texts), images, and links to the Items that illustrate it.
 
 ## Author, Artist, Dynasty
 

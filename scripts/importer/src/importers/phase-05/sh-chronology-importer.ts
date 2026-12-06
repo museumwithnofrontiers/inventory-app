@@ -8,8 +8,9 @@
  * its text, its organisers and sponsors, and its photographs.
  *
  * It becomes one Timeline bound to the Sharing History project's root
- * collection, the root activity's own fields in the timeline's `extra`, and
- * one Timeline Event per sub-activity:
+ * collection, the root activity's title and subtitle as its English text
+ * (B5, pass 10), its other fields in the timeline's `extra`, and one Timeline
+ * Event per sub-activity:
  * - its years and, when legacy has the day, its dates;
  * - its title and text as its English translation (legacy's activities are
  *   English only), every other legacy column in the translation's `extra`,
@@ -174,8 +175,6 @@ export class ShChronologyImporter extends BaseImporter {
             fields(
               root,
               [
-                'title',
-                'subtitle',
                 'rea_from_year',
                 'rea_to_year',
                 'rea_countries',
@@ -189,6 +188,16 @@ export class ShChronologyImporter extends BaseImporter {
           ),
         });
         this.registerEntity(timelineId, timelineBC, 'timeline');
+        const title = text(root.title) || null;
+        const subtitle = text(root.subtitle) || null;
+        if (title || subtitle) {
+          await this.context.strategy.writeTimelineTranslation({
+            timeline_id: timelineId,
+            language_id: languageId,
+            title,
+            subtitle,
+          });
+        }
         result.imported++;
       } else {
         result.skipped++;

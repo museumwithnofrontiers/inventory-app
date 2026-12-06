@@ -59,6 +59,16 @@ class Timeline extends Model
     }
 
     /**
+     * The timeline's texts, one per language (B5, pass 10).
+     *
+     * @return HasMany<TimelineTranslation, $this>
+     */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(TimelineTranslation::class);
+    }
+
+    /**
      * Get the events for this timeline.
      *
      * @return HasMany<TimelineEvent, $this>

@@ -26,6 +26,8 @@ class TimelineResource extends JsonResource
             'country' => new CountryResource($this->whenLoaded('country')),
             'collection' => new CollectionResource($this->whenLoaded('collection')),
             'events' => TimelineEventResource::collection($this->whenLoaded('events')),
+            // The timeline's texts, one per language (TimelineTranslationResource[])
+            'translations' => TimelineTranslationResource::collection($this->whenLoaded('translations')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

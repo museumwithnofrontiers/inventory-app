@@ -131,9 +131,9 @@ which ship every attached image row.
 
 ## translations/publications.\<lang\>.json
 
-Per publication: `title`, `subtitle`, `description`, `introduction` and the
+Per publication: `title`, `subtitle`, `description`, `introduction`, the
 three credit lines as printed, `author_credit`, `photography_credit`,
-`coordination_credit`. The text is the publication's project's context, the
+`coordination_credit`, and its `note` (pass 10, M6). The text is the publication's project's context, the
 default context for a work without a project (D-P7).
 
 *display*: every publication also carries `country` and `project`, its
@@ -153,14 +153,16 @@ comparison only), `language`, `format`
 `publisher` (text, D-P4), `page_count`, `image_count`, `plan_count`,
 `dimensions`, `binding`, `display_order`, `cover` (its cover rendition, or
 null) and `documents` (its sample and credits PDFs). The edition's own texts,
-where they differ from the publication's (`extra.legacy_texts`, D-P9), are
-folded into its `display`: `''` where the edition has none of a text the
-publication has, and a count legacy wrote as more than a number
-(`count_images`: "868 + a DVD with 55,000 supplementary digital images")
-whole.
+where its page prints texts that are not the publication's (its translation
+in its language, pass 10, M6), are folded into its `display`: `''` where the
+edition has none of a text the publication has. The counts are the edition's
+numbers; a count legacy wrote as more than a number ("868 + a DVD with 55,000
+supplementary digital images", 3 versions) is the number in `image_count`
+and its text as written in `display.images` (a one-off pending a decision).
 
-*display*: `display`, the texts the version's page prints, its own first and
-its book's in its language otherwise: `{ title, subtitle, about, more_about,
+*display*: `display`, the texts the version's page prints: its own where it
+has texts of its own, its book's in its language otherwise (the book's `note`
+included, since pass 10): `{ title, subtitle, about, more_about,
 note, authors, photographers, editors, pages, images, plans }`; `sample_url`
 and `credits_url`, its sample and credits PDFs, or null.
 

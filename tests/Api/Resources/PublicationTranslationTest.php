@@ -81,10 +81,12 @@ class PublicationTranslationTest extends TestCase
             'author_credit' => 'Ed. by A. Author; texts by B. Writer',
             'photography_credit' => 'C. Photographer',
             'coordination_credit' => 'D. Coordinator',
+            'note' => "Translation into Farsi:  \nDr Ali Mohammad Tarafdari",
         ])->assertCreated()
             ->assertJsonPath('data.author_credit', 'Ed. by A. Author; texts by B. Writer')
             ->assertJsonPath('data.photography_credit', 'C. Photographer')
-            ->assertJsonPath('data.coordination_credit', 'D. Coordinator');
+            ->assertJsonPath('data.coordination_credit', 'D. Coordinator')
+            ->assertJsonPath('data.note', "Translation into Farsi:  \nDr Ali Mohammad Tarafdari");
     }
 
     public function test_index_filters_by_publication_and_includes_it(): void

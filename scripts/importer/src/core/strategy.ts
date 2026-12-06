@@ -43,6 +43,7 @@ import type {
   DynastyTranslationData,
   ItemDynastyData,
   TimelineData,
+  TimelineTranslationData,
   TimelineEventData,
   TimelineEventTranslationData,
   TimelineEventItemData,
@@ -53,6 +54,7 @@ import type {
   PublicationData,
   PublicationTranslationData,
   PublicationEditionData,
+  PublicationEditionTranslationData,
   PublicationImageData,
   PublicationRelationData,
   PublicationRelationTable,
@@ -439,6 +441,12 @@ export interface IWriteStrategy {
   writeTimeline(data: TimelineData): Promise<string>;
 
   /**
+   * Write a timeline's texts in one language (B5, pass 10); a field given
+   * as null keeps the row's value
+   */
+  writeTimelineTranslation(data: TimelineTranslationData): Promise<void>;
+
+  /**
    * Write a timeline event record
    * @returns The timeline event UUID
    */
@@ -501,6 +509,9 @@ export interface IWriteStrategy {
 
   /** Write a publication edition; returns its UUID */
   writePublicationEdition(data: PublicationEditionData): Promise<string>;
+
+  /** Write a publication edition's own texts (M6, pass 10) */
+  writePublicationEditionTranslation(data: PublicationEditionTranslationData): Promise<void>;
 
   /** Write a publication image; returns its UUID */
   writePublicationImage(data: PublicationImageData): Promise<string>;

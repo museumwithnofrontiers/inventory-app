@@ -26,6 +26,7 @@ interface TranslationRow {
   author_credit: string | null
   photography_credit: string | null
   coordination_credit: string | null
+  note: string | null
 }
 
 export interface ImageRow {
@@ -122,7 +123,7 @@ export class PublicationExporter extends BaseExporter {
       this.db.query<TranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT publication_id, language_id, context_id, title, subtitle, description, introduction,
-                author_credit, photography_credit, coordination_credit
+                author_credit, photography_credit, coordination_credit, note
          FROM publication_translations
          WHERE publication_id IN (${ph})
          ORDER BY publication_id, language_id, context_id`,
@@ -186,6 +187,7 @@ export class PublicationExporter extends BaseExporter {
         author_credit: t.author_credit,
         photography_credit: t.photography_credit,
         coordination_credit: t.coordination_credit,
+        note: t.note,
       })
       languagesOf.set(t.publication_id, [...(languagesOf.get(t.publication_id) ?? []), code])
     }

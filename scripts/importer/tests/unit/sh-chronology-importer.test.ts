@@ -116,6 +116,7 @@ describe('ShChronologyImporter', () => {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
       imageExists: vi.fn().mockResolvedValue(null),
       writeTimeline: vi.fn().mockResolvedValue('timeline-uuid'),
+      writeTimelineTranslation: vi.fn().mockResolvedValue(undefined),
       writeTimelineEvent: vi.fn().mockResolvedValue('event-uuid'),
       writeTimelineEventTranslation: vi.fn().mockResolvedValue(undefined),
       writeTimelineEventImage: vi.fn().mockResolvedValue('image-uuid'),
@@ -145,12 +146,19 @@ describe('ShChronologyImporter', () => {
       backward_compatibility: 'mwnf3:act_activities:351',
     });
     expect(JSON.parse(timeline.extra)).toEqual({
-      title: 'SHARING HISTORY VIRTUAL EXHIBITIONS',
       rea_from_year: '2012',
       rea_to_year: '2015',
       rea_countries: 'Different venues',
       organisers: 'Museum With No Frontiers (MWNF)',
       description: 'The *Sharing History* Virtual Museum',
+    });
+    // B5 (pass 10): the chronology's title is its English text, not extra.
+    expect(strategy.writeTimelineTranslation).toHaveBeenCalledTimes(1);
+    expect(strategy.writeTimelineTranslation!.mock.calls[0]![0]).toEqual({
+      timeline_id: 'timeline-uuid',
+      language_id: 'eng',
+      title: 'SHARING HISTORY VIRTUAL EXHIBITIONS',
+      subtitle: null,
     });
   });
 

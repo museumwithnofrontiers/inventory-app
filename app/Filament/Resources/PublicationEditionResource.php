@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Enums\PublicationFormat;
 use App\Filament\Resources\PublicationEditionResource\Pages\ViewPublicationEdition;
+use App\Filament\Resources\PublicationEditionResource\RelationManagers\TranslationsRelationManager;
 use App\Filament\Resources\RelationManagers\LinksRelationManager;
 use App\Filament\Support\MarkdownState;
 use App\Models\PublicationEdition;
@@ -17,8 +18,8 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * A publication edition's own page (M16 F3), reached from the publication's
- * Editions manager. It exists to host the edition's Links (its shop links);
- * the edition itself is edited in that manager. An edition has no policy of
+ * Editions manager. It hosts the edition's own Texts (M6, pass 10) and its
+ * Links (its shop links); the edition itself is edited in that manager. An edition has no policy of
  * its own: it is governed by its publication's.
  */
 class PublicationEditionResource extends Resource
@@ -100,6 +101,7 @@ class PublicationEditionResource extends Resource
     public static function getRelations(): array
     {
         return [
+            TranslationsRelationManager::class,
             LinksRelationManager::class,
         ];
     }

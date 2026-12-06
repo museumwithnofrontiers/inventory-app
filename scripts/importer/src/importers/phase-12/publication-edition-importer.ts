@@ -7,10 +7,11 @@
  *   project's context (the default context for a work without a project: D-P7).
  *   Its texts come from the reference edition (pickReferenceEdition).
  * - PublicationEditionImporter: one edition per books row, all 202 of them; the 7
- *   versions legacy hides keep visible = false (D-P2). Each edition's texts that
- *   differ from the reference edition go to extra.legacy_texts (D-P9), and its
- *   shop links to extra.shop_links (D-P8). Prices, discounts, distributors and
- *   availability are not imported.
+ *   versions legacy hides keep visible = false (D-P2). An edition whose texts
+ *   are not its reference edition's gets its own translation, its texts as its
+ *   row has them (M6, pass 10); a count legacy wrote as more than a number is
+ *   kept whole in its extra, and its shop links go to extra.shop_links (D-P8).
+ *   Prices, discounts, distributors and availability are not imported.
  *
  * Dependencies: publication
  */
@@ -19,8 +20,9 @@ import { BaseImporter, type ILegacyDatabase } from '../../core/base-importer.js'
 import type { ImportResult } from '../../core/types.js';
 import {
   FORMAT_BY_LEGACY_TYPE,
+  countsAsWritten,
   editionBackwardCompat,
-  legacyTexts,
+  editionTexts,
   pickReferenceEdition,
   shopLinks,
   toInt,
@@ -119,6 +121,7 @@ export class PublicationTranslationImporter extends BaseImporter {
             author_credit: texts.author_credit,
             photography_credit: texts.photography_credit,
             coordination_credit: texts.coordination_credit,
+            note: texts.note,
             extra: extra ? JSON.stringify(extra) : null,
           });
           result.imported++;
@@ -173,8 +176,8 @@ export class PublicationEditionImporter extends BaseImporter {
             if (!format) throw new Error(`unknown format '${row.type}'`);
 
             const extra: Record<string, unknown> = {};
-            const texts = legacyTexts(row, reference);
-            if (texts) extra.legacy_texts = texts;
+            const counts = countsAsWritten(row);
+            if (counts) Object.assign(extra, counts);
             const links = shopLinks(row);
             if (links) extra.shop_links = links;
 
@@ -184,7 +187,8 @@ export class PublicationEditionImporter extends BaseImporter {
               this.showProgress();
               continue;
             }
-            await this.context.strategy.writePublicationEdition({
+            const own = editionTexts(row, reference);
+            const editionId = await this.context.strategy.writePublicationEdition({
               publication_id: publicationId,
               language_id: languageId,
               backward_compatibility: backwardCompat,
@@ -202,6 +206,22 @@ export class PublicationEditionImporter extends BaseImporter {
               display_order: order,
               extra: Object.keys(extra).length > 0 ? JSON.stringify(extra) : null,
             });
+            if (own) {
+              await this.context.strategy.writePublicationEditionTranslation({
+                publication_edition_id: editionId,
+                language_id: languageId,
+                backward_compatibility: backwardCompat,
+                title: own.texts.title ?? '',
+                subtitle: own.texts.subtitle,
+                description: own.texts.description,
+                introduction: own.texts.introduction,
+                author_credit: own.texts.author_credit,
+                photography_credit: own.texts.photography_credit,
+                coordination_credit: own.texts.coordination_credit,
+                note: own.texts.note,
+                extra: own.extra ? JSON.stringify(own.extra) : null,
+              });
+            }
             result.imported++;
             this.showProgress();
           } catch (error) {

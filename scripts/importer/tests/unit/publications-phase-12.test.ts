@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  countsAsWritten,
   editionBackwardCompat,
-  legacyTexts,
+  editionTexts,
   parseCatalogueCodes,
   pickReferenceEdition,
   publicationCategory,
@@ -119,28 +120,81 @@ describe('publication mappings', () => {
     });
   });
 
-  it("keeps an edition's differing texts, and the remarks, each under its own key", () => {
+  it("gives a version whose texts differ from its book's its own texts, whole, as its row has them", () => {
     const reference = edition({ description2: 'New', remarks1: 'r' });
     const other = edition({
       type: 'book',
       publish_year: '2001',
       description2: 'Old',
       title: 'Islamic Art in Portugal',
+      remarks2: 'Out of stock',
     });
-    // remarks1: empty on this version, so it shows none (legacy prints the version's row).
-    expect(legacyTexts(other, reference)).toEqual({ description2: 'Old', remarks1: '' });
-    expect(legacyTexts(reference, reference)).toBeNull();
-    expect(translationExtra(reference)).toEqual({ remarks_1: 'r' });
+    // Written whole, not as a difference: remarks1 is empty on this version, so
+    // its note is null (legacy prints the version's own row).
+    expect(editionTexts(other, reference)).toEqual({
+      texts: {
+        title: 'Islamic Art in Portugal',
+        subtitle: null,
+        description: 'Old',
+        introduction: null,
+        author_credit: 'An Author',
+        photography_credit: null,
+        coordination_credit: null,
+        note: null,
+      },
+      extra: { remarks_2: 'Out of stock' },
+    });
+    expect(editionTexts(reference, reference)).toBeNull();
+    expect(editionTexts(edition({ description2: 'New', remarks1: 'r', type: 'ebook' }), reference)).toBeNull();
   });
 
-  it('keeps a count legacy wrote as more than a number, whole', () => {
+  it("keeps a book's note (remarks1) in its translation, remarks2 in extra", () => {
+    const reference = edition({ remarks1: 'Translation into Farsi', remarks2: 'x' });
+    expect(translationTexts(reference)).toMatchObject({ note: 'Translation into Farsi' });
+    expect(translationExtra(reference)).toEqual({ remarks_2: 'x' });
+    expect(translationExtra(edition({ remarks1: 'r' }))).toBeNull();
+  });
+
+  it('keeps a count legacy wrote as more than a number, whole, and only that', () => {
     const reference = edition({
       count_images: '868 + a DVD with 55,000 supplementary digital images',
       count_pages: '288',
     });
-    expect(legacyTexts(reference, reference)).toEqual({
+    expect(countsAsWritten(reference)).toEqual({
       count_images: '868 + a DVD with 55,000 supplementary digital images',
     });
+    expect(countsAsWritten(edition({ count_pages: '288' }))).toBeNull();
+  });
+
+  it("writes a version's own texts as its translation, in its language", async () => {
+    const tracker = new UnifiedTracker();
+    tracker.set('pt', 'por', 'language');
+    tracker.set('mwnf3:bookbase:2', 'pub-2', 'publication');
+    const writeEdition = vi.fn().mockImplementation(async (d: { backward_compatibility: string }) => `id:${d.backward_compatibility}`);
+    const writeTranslation = vi.fn();
+    const rows = [
+      { ...edition({ book_id: 2, lang_id: 'pt', type: 'ebook', publish_year: '2010', title: 'A Arte Mudéjar: A estética' }), publisher_name: 'MWNF' },
+      { ...edition({ book_id: 2, lang_id: 'pt', publish_year: '2001', title: 'A Arte Mudéjar' }), publisher_name: 'MWNF' },
+    ];
+    const context = makeContext(tracker, () => rows, {
+      writePublicationEdition: writeEdition,
+      writePublicationEditionTranslation: writeTranslation,
+    });
+    const result = await new PublicationEditionImporter(context).import();
+    expect(result.errors).toEqual([]);
+    expect(writeEdition).toHaveBeenCalledTimes(2);
+    expect(writeTranslation).toHaveBeenCalledTimes(1);
+    expect(writeTranslation.mock.calls[0]![0]).toMatchObject({
+      publication_edition_id: 'id:mwnf3:books:2:pt:31:book:1',
+      language_id: 'por',
+      title: 'A Arte Mudéjar',
+      description: 'About it',
+      author_credit: 'An Author',
+      note: null,
+      extra: null,
+    });
+    // No difference encoding left in the edition's extra.
+    for (const call of writeEdition.mock.calls) expect(call[0].extra).toBeNull();
   });
 
   it('keeps the shop links as name and URL pairs', () => {
