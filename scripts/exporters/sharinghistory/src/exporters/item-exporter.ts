@@ -4,6 +4,7 @@ import { BaseExporter } from './base-exporter.js'
 import { visitInformationSelect, withVisitInformation } from '../../../shared/visit-information.mjs'
 import { exhibitionSiteCollectionIds } from '../core/site.js'
 import { itemIdShipped, itemShipped, loadDraftCollectionIds, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
+import { ownLinkContext } from '../../../shared/link-context.mjs'
 
 /**
  * The item texts' own columns, shipped under their own names (pass 3: no
@@ -269,6 +270,8 @@ export class ItemExporter extends BaseExporter {
 
     const contextIds = this.context.contextIds
     const contextPh = this.placeholders(contextIds.length)
+    // The links that are Sharing History's own (the link-context rule, N10).
+    const linkContext = ownLinkContext('iil.context_id', contextIds)
 
     // Each item's "own" context — resolved via its project's context_id.
     // An item can have item_translations rows in more than one context (e.g. a
@@ -465,7 +468,10 @@ export class ItemExporter extends BaseExporter {
       ),
       // Outgoing links only (source_id IN items). The legacy data model stores
       // directed links; fetching both directions and reversing doubles the list.
-      // Justification texts are joined per link per language.
+      // Justification texts are joined per link per language. Only Sharing
+      // History's own links: its contexts, the default context, or none (the
+      // link-context rule, N10); Explore's and the galleries' links on the
+      // same records are theirs.
       this.db.query<ItemItemLinkRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical — both the target order within `related_items` and the
@@ -476,8 +482,9 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
+           AND ${linkContext.sql}
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        itemIds
+        [...itemIds, ...linkContext.params]
       ),
     ])
 

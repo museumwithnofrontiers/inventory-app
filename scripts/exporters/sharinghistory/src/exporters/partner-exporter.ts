@@ -159,15 +159,20 @@ export class PartnerExporter extends BaseExporter {
 
     const [translations, contacts, images, logos, levels, itemCounts] = await Promise.all([
       this.db.query<PartnerTranslationRow>(
-        // Row order is unspecified; sorted so two exports of one database are
-        // byte-identical.
-        `SELECT partner_id, language_id, name, description, city_display,
-                address_line_1, address_line_2, postal_code, address_notes,
-                contact_website, contact_phone, contact_fax, contact_email_general
-         FROM partner_translations
-         WHERE partner_id IN (${partnerPh})
-         ORDER BY partner_id, language_id`,
-        partnerIds
+        // A partner's texts in Sharing History's own contexts or the default
+        // context, as an item's and a collection's: a text written for
+        // another family's use is not this site's (N10). Row order is
+        // unspecified; sorted so two exports of one database are
+        // byte-identical, the default context first.
+        `SELECT pt.partner_id, pt.language_id, pt.name, pt.description, pt.city_display,
+                pt.address_line_1, pt.address_line_2, pt.postal_code, pt.address_notes,
+                pt.contact_website, pt.contact_phone, pt.contact_fax, pt.contact_email_general
+         FROM partner_translations pt
+         JOIN contexts ctx ON ctx.id = pt.context_id
+         WHERE pt.partner_id IN (${partnerPh})
+           AND (ctx.is_default = 1 OR pt.context_id IN (${this.placeholders(this.context.contextIds.length)}))
+         ORDER BY pt.partner_id, pt.language_id, ctx.is_default DESC, pt.context_id`,
+        [...partnerIds, ...this.context.contextIds]
       ),
       // The partner's contact persons: the first two in display order, as
       // legacy's museum and institution rows held two.
@@ -243,6 +248,8 @@ export class PartnerExporter extends BaseExporter {
     // The partner's other websites: its links (M16 F3).
     const websites = await partnerWebsites((sql, params) => this.db.query(sql, params), partnerIds)
     const contactMap = contactPersonsByPartner(contacts)
+    // Rows come default context first, own context last: an own-context text
+    // replaces the default one for its language.
     for (const t of translations) {
       if (!translationMap.has(t.partner_id)) translationMap.set(t.partner_id, {})
       const code = langCodeMap.get(t.language_id)

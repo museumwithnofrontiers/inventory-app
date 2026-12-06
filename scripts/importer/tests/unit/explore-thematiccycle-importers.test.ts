@@ -177,4 +177,19 @@ describe('ExploreThematicCycleTranslationImporter', () => {
       'Did you know that Islam strongly influenced Christian art?'
     );
   });
+
+  it('names each country text by its ISO-3 country id (Explore pass 8, D5)', async () => {
+    const query = (sql: string) =>
+      sql.includes('FROM mwnf3_explore.thematiccycle_country_texts')
+        ? [
+            { cycleId: 1, countryId: 'at', langId: 'en', text: 'The Counter-Reformation…' },
+            { cycleId: 1, countryId: 'zz', langId: 'en', text: 'Unknown country' },
+          ]
+        : [];
+
+    await new ExploreThematicCycleTranslationImporter(contextFor(strategy, tracker, query)).import();
+
+    const written = JSON.parse(vi.mocked(strategy.setCollectionTranslationExtra).mock.calls[0]![2] as string);
+    expect(written.country_texts).toEqual([{ country_id: 'aut', langId: 'eng', text: 'The Counter-Reformation…' }]);
+  });
 });
