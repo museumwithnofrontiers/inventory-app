@@ -35,6 +35,7 @@ function input(overrides: Partial<DisplayInput> = {}): DisplayInput {
         parent_id: 'trail-tn',
         country_id: null,
         backward_compatibility: 'k:itinerary:IAM:tn:1:I',
+        display_order: 1,
       },
       {
         id: 'it-2',
@@ -42,6 +43,7 @@ function input(overrides: Partial<DisplayInput> = {}): DisplayInput {
         parent_id: 'trail-tn',
         country_id: null,
         backward_compatibility: 'k:itinerary:IAM:tn:1:II',
+        display_order: 2,
       },
       {
         id: 'loc-b',
@@ -229,6 +231,9 @@ describe('the display stage', () => {
     expect(
       itineraryNumber({ ...b, display_order: null }, [{ ...b, display_order: null }])
     ).toBeNull()
+    // No legacy key stands in for a missing display order (pass 6, D3).
+    const keyed = { ...a, display_order: null, backward_compatibility: 'mwnf3_travels:itinerary:IAM:es:1:V' }
+    expect(itineraryNumber(keyed, [keyed, b])).toBeNull()
   })
 
   it('writes Roman numbers, splits credit lines and makes slugs', () => {
