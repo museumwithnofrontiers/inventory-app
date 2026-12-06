@@ -83,7 +83,6 @@ describe('PartnerExporter — shared partner shape', () => {
     rootCollectionId: 'root',
     siteName: 'Discover Islamic Art',
     siteLanguages: ['eng'],
-    shortDescriptionContextId: null,
     baseUrl: 'https://example.test',
     logger: {
       info: () => {},
