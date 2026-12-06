@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { legacyMediaUrl } from '../../../shared/legacy-media.mjs'
 import { newSiteUrl, withNewSiteLinks } from '../../../shared/new-site-links.mjs'
-import { legacyPaths, withCountryTextIds, withItineraryCountryIds } from '../../src/core/legacy-paths.js'
+import { withCountryTextIds, withItineraryCountryIds } from '../../src/core/site-records.js'
 import { recordSource } from '../../src/core/sources.js'
 import { withTravelDisplay } from '../../src/exporters/collection-exporter.js'
 
@@ -97,24 +97,21 @@ describe('legacy media addresses (B3)', () => {
 })
 
 describe('countries by collection id (A3, A4)', () => {
-  const paths = legacyPaths([
-    { id: 'es', backward_compatibility: 'mwnf3_explore:country:es' },
-    { id: 'pt', backward_compatibility: 'mwnf3_explore:country:pt' },
-  ])
+  const countries = new Map([['esp', 'es'], ['prt', 'pt']])
 
   it("names each theme country text's country collection", () => {
     expect(
       withCountryTextIds(
-        { country_texts: [{ countryId: 'es', langId: 'en', text: 'x' }, { countryId: 'zz', langId: 'en', text: 'y' }] },
-        paths
+        { country_texts: [{ country_id: 'esp', langId: 'en', text: 'x' }, { country_id: 'zzz', langId: 'en', text: 'y' }] },
+        countries
       )
     ).toEqual({
       country_texts: [
-        { countryId: 'es', langId: 'en', text: 'x', countryCollectionId: 'es' },
-        { countryId: 'zz', langId: 'en', text: 'y', countryCollectionId: null },
+        { country_id: 'esp', langId: 'en', text: 'x', countryCollectionId: 'es' },
+        { country_id: 'zzz', langId: 'en', text: 'y', countryCollectionId: null },
       ],
     })
-    expect(withCountryTextIds({ contacts: 1 }, paths)).toEqual({ contacts: 1 })
+    expect(withCountryTextIds({ contacts: 1 }, countries)).toEqual({ contacts: 1 })
   })
 
   it("ships a thematic itinerary's own ISO-3 countries by country collection, in order, once each", () => {

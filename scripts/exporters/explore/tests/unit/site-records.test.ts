@@ -1,31 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { legacyPaths, withScopeIds } from '../../src/core/legacy-paths.js'
-
-/**
- * Pass 1 (S1, S8, S14, S19): the legacy ids the addresses and the site records
- * name resolve to shipped collection ids in the exporter.
- */
-describe('legacyPaths', () => {
-  it('maps each legacy kind to its collections, keys sorted, other keys left out', () => {
-    expect(
-      legacyPaths([
-        { id: 'loc-b', backward_compatibility: 'mwnf3_explore:location:337' },
-        { id: 'loc-a', backward_compatibility: 'mwnf3_explore:location:12' },
-        { id: 'es', backward_compatibility: 'mwnf3_explore:country:es' },
-        { id: 'root', backward_compatibility: 'mwnf3_explore:root' },
-        { id: 'travels', backward_compatibility: 'mwnf3_travels:location:IAM:jo:1:V:1' },
-        { id: 'panel', backward_compatibility: null },
-      ])
-    ).toEqual({
-      thematiccycle: {},
-      country: { es: 'es' },
-      region: {},
-      location: { '12': 'loc-a', '337': 'loc-b' },
-      itinerary: {},
-    })
-  })
-})
+import { withScopeIds } from '../../src/core/site-records.js'
 
 describe('withScopeIds', () => {
   // The instance file names the pages by collection id (pass 6, G4/G5).
