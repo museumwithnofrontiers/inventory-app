@@ -116,7 +116,8 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 | The glossary terms marked in an itinerary's text | The glossary spellings found in that translation when it is saved, in its language ([Glossary]({{ '/user-manual/master/reference-data' | relative_url }}#glossary)). |
 | Links in a text | A link to an old MWNF site page that has moved is shown as a link to the new site's page. |
 | A monument's source (Virtual Museum, Sharing History, Trails or Explore) | The sites that show its record: Trails for a record the Travels site shows, Sharing History for a record of that project, Explore for a record of no project, otherwise Virtual Museum. |
-| The travel books of the travel page | Not in the panel: the instance file (below). A book that names its publication links to the book's page on the Books site. |
+| The travel books of the travel page | Not in the panel: the instance file (below). A book that names its publication opens its page on the Publications site; another book opens its "read more" link, if it has one. |
+| The pictures of the travel page (book covers, tours, accommodation) | Not in the panel: the site keeps its own copy of each picture. A new or replaced picture needs a site change by the development team. |
 
 ## Things to know
 
