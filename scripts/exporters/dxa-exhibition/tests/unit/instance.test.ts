@@ -106,6 +106,13 @@ describe('loadInstance', () => {
     }
   })
 
+  it('names the Explore Islamic Art Collections project for the notice in all six exhibitions (N1)', () => {
+    const instancesDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'instances')
+    for (const slug of ['arts-in-dialogue', 'the-hijaz-railway', 'the-table-is-set', 'the-use-of-colours-in-art', 'water-in-islam', 'with-brush-and-qalam']) {
+      expect(loadInstance(join(instancesDir, `${slug}.json`)).noticeProjectIds).toEqual(['928f5e0d-53e3-5f53-b9c2-5af389c30dd4'])
+    }
+  })
+
   it('reads the two exhibitions whose travel monuments take their text from Travels', () => {
     const instancesDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'instances')
     for (const slug of ['the-table-is-set', 'arts-in-dialogue']) {
