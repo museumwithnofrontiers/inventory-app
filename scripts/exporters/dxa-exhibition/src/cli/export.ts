@@ -47,6 +47,9 @@ import { Logger } from '../core/logger.js'
 import { PublishManager, assertPublishableBaseUrl } from '../core/publish-manager.js'
 import { loadExhibitionSites, loadHomeSites, loadInstance, loadSiteCollectionIds } from '../core/instance.js'
 import type { ExportContext } from '../core/types.js'
+import { loadSites } from '../../../shared/sites.mjs'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 import {
   ManifestExporter,
   ExhibitionExporter,
@@ -206,6 +209,7 @@ program
         console.log(chalk.green(`  ✓ Source projects: ${breakdown || '—'}`))
         console.log('')
 
+        const sites = loadSites()
         const context: ExportContext = {
           db,
           outputDir,
@@ -225,6 +229,7 @@ program
           textContextIds: instance.textContextIds,
           timelineCollectionIds: instance.timelineCollectionIds,
           homepageItemId: instance.homepageItemId,
+          newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
         }
 
         const exporters = [

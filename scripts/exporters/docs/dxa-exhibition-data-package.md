@@ -397,6 +397,14 @@ The items pass 6 left for the re-import, done: no logic reads a legacy key.
 
 `backward_compatibility` itself still ships where it did.
 
+### Pass 10 (V5x): links on the new sites
+
+Every legacy MWNF address of a site that has a new one, in any file (the
+manifest's project addresses, the partners' `additional_urls`, links inside
+texts), ships as that site's new address, `<origin>/#<route>`, through
+`shared/new-site-links.mjs` and viewer-core's `legacy-addresses` table, as the
+Gallery and Explore packages do. Any other link ships as it is.
+
 ## Sizing expectation
 
 Both pilots **as measured** (the estimates this section first carried — 117+24
