@@ -295,7 +295,6 @@ async function main(args) {
     collection_id: deterministicUuid(`collection:mwnf3:exhibitions:${id}`),
     partner_ids: credited.filter((c) => c.partner).map((c) => c.partner),
     package_name: `@museumwnf/${slug}-data`,
-    legacy_url: legacyUrl,
   }
   const instances = resolve(option(args, '--instances') ?? join(REPO, 'scripts/exporters/instances'))
   writeFileSync(join(instances, `${slug}.json`), `${JSON.stringify(instance, null, 2)}\n`)
@@ -427,7 +426,6 @@ async function artintro(folder, name, args, family) {
     collection_id: deterministicUuid(`collection:mwnf3:artintros:${id}`),
     partner_ids: [],
     package_name: `@museumwnf/${slug}-data`,
-    legacy_url: legacyUrl,
   }
   const instances = resolve(option(args, '--instances') ?? join(REPO, 'scripts/exporters/instances'))
   writeFileSync(join(instances, `${slug}.json`), `${JSON.stringify(instance, null, 2)}\n`)

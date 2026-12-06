@@ -36,7 +36,7 @@ describe('ItemExporter — location parts', () => {
     longitude: null,
   }
 
-  const translationRow = (location: string | null, extra: Record<string, unknown> | null) => ({
+  const translationRow = (location: string | null, columns: Record<string, unknown> | null) => ({
     item_id: 'item-a',
     language_id: 'eng',
     context_id: 'bar-context-uuid',
@@ -56,7 +56,8 @@ describe('ItemExporter — location parts', () => {
     provenance: null,
     obtention: null,
     bibliography: null,
-    extra,
+    extra: null,
+    ...columns,
     author_name: null,
     copy_editor_name: null,
     translator_name: null,
@@ -108,7 +109,7 @@ describe('ItemExporter — location parts', () => {
   })
 
   it('carries the location and the province each as written', async () => {
-    await new ItemExporter(context(stubDb([translationRow('Brno.', { province: 'Moravia.' })]))).export()
+    await new ItemExporter(context(stubDb([translationRow('Brno.', { region: 'Moravia.' })]))).export()
 
     expect(read().location).toBe('Brno.')
     expect(read().province).toBe('Moravia.')

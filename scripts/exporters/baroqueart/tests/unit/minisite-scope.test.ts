@@ -131,7 +131,6 @@ describe('loadMinisiteInstance', () => {
     collection_id: ROOT,
     partner_ids: [CURATOR],
     package_name: '@museumwnf/parent-exhibition-data',
-    legacy_url: 'https://example.org/exhibitions/one/',
     languages: ['eng'],
   }
 
@@ -141,6 +140,9 @@ describe('loadMinisiteInstance', () => {
 
   it('rejects an unknown field, a non-UUID collection and a bad partner list', () => {
     expect(() => loadMinisiteInstance(write({ ...valid, colection_id: ROOT }))).toThrow('unknown field "colection_id"')
+    expect(() => loadMinisiteInstance(write({ ...valid, legacy_url: 'https://example.org/exhibitions/one/' }))).toThrow(
+      'unknown field "legacy_url"'
+    )
     expect(() => loadMinisiteInstance(write({ ...valid, collection_id: 'mwnf3:exhibitions:10' }))).toThrow('is not a UUID')
     expect(() => loadMinisiteInstance(write({ ...valid, partner_ids: ['mwnf3:museums:Mus01:jo'] }))).toThrow(
       '"partner_ids" must be a list of partner UUIDs'

@@ -35,7 +35,7 @@ describe('ItemExporter — materials', () => {
     longitude: null,
   }
 
-  const translationRow = (languageId: string, extra: Record<string, unknown> | null) => ({
+  const translationRow = (languageId: string, columns: Record<string, unknown> | null) => ({
     item_id: 'item-a',
     language_id: languageId,
     context_id: 'bar-context-uuid',
@@ -55,7 +55,8 @@ describe('ItemExporter — materials', () => {
     provenance: null,
     obtention: null,
     bibliography: null,
-    extra,
+    extra: null,
+    ...columns,
     author_name: null,
     copy_editor_name: null,
     translator_name: null,
