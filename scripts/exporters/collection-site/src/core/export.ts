@@ -660,8 +660,8 @@ export async function exportCollectionSite(
   // A link ships when its source ships and its context is one R3 reads the source's
   // texts from: the site's context, the source's Project's context, the Default Context.
   // A target outside the site ships as a reference (outside_items.json).
-  const candidateLinks = await query<Row & { id: string; source_id: string; target_id: string; context_id: string }>(
-    `SELECT l.id, l.source_id, l.target_id, l.context_id FROM item_item_links l JOIN items t ON t.id = l.target_id
+  const candidateLinks = await query<Row & { id: string; source_id: string; target_id: string; context_id: string; display_order: number }>(
+    `SELECT l.id, l.source_id, l.target_id, l.context_id, l.display_order FROM item_item_links l JOIN items t ON t.id = l.target_id
       WHERE l.source_id IN (${inList(itemIds)}) AND ${itemShipped('t')}
       ORDER BY l.source_id, l.target_id, l.id`,
     itemIds

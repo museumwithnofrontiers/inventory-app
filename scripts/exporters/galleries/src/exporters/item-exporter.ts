@@ -403,7 +403,6 @@ export class ItemExporter extends BaseExporter {
       const ownContextId = this.context.itemOwnContextIds.get(itemId)
       const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
 
-      const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
       // The text's own columns (ADR 006), read by their names: no legacy key
       // is selected or read (pass 8, W10; Travels' shared helper). The package
       // keeps the field names the shared gallery sheet reads.
@@ -450,7 +449,7 @@ export class ItemExporter extends BaseExporter {
         artist_deathdate: columns['artist_death_date'] ?? null,
         artist_deathplace: columns['artist_death_place'] ?? null,
         scriber: columns['scribe'] ?? null,
-        binding_desc: extra?.['binding_desc'] ?? null,
+        binding_desc: columns['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet: the text's `image_rights` column. Not
         // to be confused with the picture `copyright` read further down —
@@ -822,18 +821,3 @@ function groupBy<T, V>(rows: T[], key: (row: T) => string, value: (row: T) => V)
   return result
 }
 
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
-  }
-}

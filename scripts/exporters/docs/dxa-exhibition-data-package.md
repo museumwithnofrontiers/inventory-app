@@ -254,8 +254,11 @@ Gallery package's partners.json section):
 The exhibition collection's links that carry a reading-list `category`,
 read as they are (pass 6, decision D3): one entry per link, never paired or
 deduplicated on a legacy id — the importer writes each legacy entry once
-(inventory-app#2924). Plus the bibliography-only blocks from the collection's
-`extra.further_readings` (`kind: "text"`).
+(inventory-app#2924). Plus the bibliography-only blocks (`kind: "text"`): the
+exhibition's bibliography, its texts' `bibliography` column split into its
+entries (M3, pass 10), block n with Display order n, category 1 and
+`texts` by language, and no `legacy_id`; an entry the importer could not
+file there still comes from the collection's `extra.further_readings`.
 
 ```jsonc
 [{
@@ -616,8 +619,8 @@ README's *Writer stage* section. Choices the table above leaves open:
   column, else its credit text. The model's `region` is written as
   `province`. `gallery_references` and `exhibition_references` are `[]`.
 - **Related records** follow item links whose source is the member or one of
-  its pictures, one entry per target, in a stable order (target type, then
-  English name) until #2791 orders links.
+  its pictures, one entry per target, in the links' display order (M1,
+  pass 10), then a stable order (target type, then English name).
 - **Media.** Audio and video links are the `media` of their item, theme or
   root, not related content.
 - **Partners.** `level` and `parent_id` come from the root's partner link

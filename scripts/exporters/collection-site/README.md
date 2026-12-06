@@ -107,8 +107,8 @@ viewer reads, as specified in
 - **Links.** Audio and video links become `media` (of the item, theme or
   root); the root's other links become `related_content.json`, with
   `category` the link type. Item links become `related_items` and the related
-  pictures of each placement, in a stable order (type, then English name)
-  until links have an order (#2791).
+  pictures of each placement, in the links' display order (M1, pass 10),
+  then in a stable order (related items: type, then English name).
 - **Left out:** every `backward_compatibility`, and the site's runtime
   (banner and home picture, popup, timeline pages, hidden partners, sibling
   sites), which the site sets in its `exhibitionConfig`.

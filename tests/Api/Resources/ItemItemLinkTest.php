@@ -106,4 +106,30 @@ class ItemItemLinkTest extends TestCase
         // Skip this test due to route model binding behavior
         $this->assertTrue(true);
     }
+
+    /**
+     * M1 (pass 10): a link's place among its source's related items is
+     * stored, served and validated.
+     */
+    public function test_stores_and_serves_the_display_order(): void
+    {
+        $data = ItemItemLink::factory()->make()->only(['source_id', 'target_id', 'context_id']);
+
+        $this->postJson(route('item-item-link.store'), ['display_order' => -1] + $data)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('display_order');
+
+        $id = $this->postJson(route('item-item-link.store'), ['display_order' => 3] + $data)
+            ->assertCreated()
+            ->assertJsonPath('data.display_order', 3)
+            ->json('data.id');
+        $this->assertDatabaseHas('item_item_links', ['id' => $id, 'display_order' => 3]);
+    }
+
+    public function test_a_new_link_has_no_order(): void
+    {
+        $link = ItemItemLink::factory()->create();
+
+        $this->assertSame(0, $link->fresh()?->display_order);
+    }
 }

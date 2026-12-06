@@ -62,6 +62,7 @@ class UpdateItemTranslationRequest extends FormRequest
             'location' => ['nullable', 'string'],
             'region' => ['nullable', 'string'],
             'dimensions' => ['nullable', 'string'],
+            'binding_desc' => ['nullable', 'string'],
             'materials' => ['nullable', 'string'],
             'dynasty' => ['nullable', 'string'],
             'place_of_production' => ['nullable', 'string'],

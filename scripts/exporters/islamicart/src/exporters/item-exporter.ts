@@ -124,6 +124,7 @@ interface ItemTranslationRow {
   artist_death_date: string | null
   artist_death_place: string | null
   scribe: string | null
+  binding_desc: string | null
   image_rights: string | null
   keywords: string | null
   materials: string | null
@@ -163,6 +164,8 @@ interface ItemDynastyRow {
 interface ItemItemLinkRow {
   source_id: string
   target_id: string
+  /** The link's place among the source's related items (M1, pass 10); 0: none. */
+  display_order: number
   language_id: string
   justification: string | null
 }
@@ -295,7 +298,7 @@ export class ItemExporter extends BaseExporter {
               it.provenance, it.obtention, it.bibliography, it.extra,
               it.short_description, it.region, it.history, it.patrons, it.architects, it.workshop,
               it.artist, it.dynasty, it.artist_birth_date, it.artist_birth_place, it.artist_death_date,
-              it.artist_death_place, it.scribe, it.image_rights, it.keywords, it.materials,
+              it.artist_death_place, it.scribe, it.binding_desc, it.image_rights, it.keywords, it.materials,
               it.catalogue_references,
               (SELECT l.url FROM links l WHERE l.linkable_type = 'item' AND l.linkable_id = it.item_id
                 AND l.type = 'catalogue' AND l.language_id = it.language_id
@@ -448,7 +451,7 @@ export class ItemExporter extends BaseExporter {
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical — both the target order within `related_items` and the
         // language-key order within each target's `justifications`.
-        `SELECT iil.source_id, iil.target_id,
+        `SELECT iil.source_id, iil.target_id, iil.display_order,
                 iilt.language_id, iilt.description AS justification
          FROM item_item_links iil
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
@@ -564,7 +567,7 @@ export class ItemExporter extends BaseExporter {
         artist_deathdate: text('artist_death_date', 'artist_deathdate'),
         artist_deathplace: text('artist_death_place', 'artist_deathplace'),
         scriber: text('scribe', 'scriber'),
-        binding_desc: typeof extra?.binding_desc === 'string' ? extra.binding_desc : null,
+        binding_desc: text('binding_desc', 'binding_desc'),
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
@@ -723,8 +726,14 @@ export class ItemExporter extends BaseExporter {
     const itemIdSet = new Set(itemIds)
     const relatedMap = new Map<string, string[]>()
     const justificationMap = new Map<string, Map<string, Record<string, string>>>()
+    // source_id -> target_id -> the link's display order (the lowest, if two contexts link the pair)
+    const linkOrder = new Map<string, Map<string, number>>()
     for (const link of itemItemLinks) {
       if (!itemIdSet.has(link.target_id)) continue
+      if (!linkOrder.has(link.source_id)) linkOrder.set(link.source_id, new Map())
+      const orders = linkOrder.get(link.source_id)!
+      const order = Number(link.display_order ?? 0)
+      orders.set(link.target_id, Math.min(orders.get(link.target_id) ?? order, order))
       if (!relatedMap.has(link.source_id)) relatedMap.set(link.source_id, [])
       const existing = relatedMap.get(link.source_id)!
       if (!existing.includes(link.target_id)) existing.push(link.target_id)
@@ -738,9 +747,10 @@ export class ItemExporter extends BaseExporter {
       }
     }
 
-    // The links carry no order of their own yet (inventory-app#2791): the
-    // related records are ordered by type, country, holding partner and name
-    // (src/core/order.ts).
+    // The related records in their links' display order (M1, pass 10: the
+    // order legacy's sheet listed them, as the importer writes it), then, for
+    // links of equal order, by type, country, holding partner and name
+    // (src/core/order.ts). No legacy key is read.
     const relatedPartnerIds = [...new Set(items.map(item => item.partner_id).filter((id): id is string => !!id))]
     const partnerNames = new Map(
       relatedPartnerIds.length === 0
@@ -764,8 +774,13 @@ export class ItemExporter extends BaseExporter {
         },
       ])
     )
-    for (const targets of relatedMap.values()) {
-      targets.sort((a, b) => compareRelated(orderKeyById.get(a)!, orderKeyById.get(b)!))
+    for (const [sourceId, targets] of relatedMap) {
+      const orders = linkOrder.get(sourceId)
+      targets.sort(
+        (a, b) =>
+          (orders?.get(a) ?? 0) - (orders?.get(b) ?? 0) ||
+          compareRelated(orderKeyById.get(a)!, orderKeyById.get(b)!)
+      )
     }
 
     // The catalogue order (src/core/order.ts), shipped as each item's

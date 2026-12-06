@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property string $id
+ * @property int $display_order
  */
 class ItemItemLink extends Model
 {
@@ -29,7 +30,18 @@ class ItemItemLink extends Model
         'source_id',
         'target_id',
         'context_id',
+        'display_order',
     ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'display_order' => 'integer',
+        ];
+    }
 
     /**
      * Get the columns that should automatically receive a unique identifier.

@@ -42,6 +42,7 @@ class StoreCollectionTranslationRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'introduction' => ['nullable', 'string'],
             'quote' => ['nullable', 'string'],
+            'bibliography' => ['nullable', 'string'],
             'duration' => ['nullable', 'string', 'max:255'],
             'cover_caption' => ['nullable', 'string'],
             'url' => ['nullable', 'url', 'max:2048'],

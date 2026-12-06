@@ -18,7 +18,9 @@
  * - mwnf3.monuments_objects (m1_*, o1_* - monument to object links)
  *
  * New schema:
- * - item_item_links (source_id, target_id, context_id, backward_compatibility)
+ * - item_item_links (source_id, target_id, context_id, display_order, backward_compatibility).
+ *   `display_order` is the link's place among its source's related records in
+ *   the order legacy's item sheet listed them (M1, utils/legacy-related-order.ts).
  * - item_item_link_translations (item_item_link_id, language_id, description, reciprocal_description)
  *
  * Dependencies:
@@ -29,6 +31,24 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult, ItemItemLinkData } from '../../core/types.js';
+import {
+  legacyRelatedDisplayOrders,
+  type LegacyRecordKey,
+} from '../../utils/legacy-related-order.js';
+
+const objectKey = (
+  project: string,
+  country: string,
+  museum: string,
+  number: number
+): LegacyRecordKey => ({ type: 'objects', project, country, holder: museum, number });
+
+const monumentKey = (
+  project: string,
+  country: string,
+  institution: string,
+  number: number
+): LegacyRecordKey => ({ type: 'monuments', project, country, holder: institution, number });
 
 /**
  * Legacy object-object relationship
@@ -102,6 +122,9 @@ interface LegacyJustification {
 export class ItemItemLinkImporter extends BaseImporter {
   private defaultContextId!: string;
 
+  /** Link legacy key → its display order (M1), set by import(). */
+  private displayOrders = new Map<string, number>();
+
   getName(): string {
     return 'ItemItemLinkImporter';
   }
@@ -129,17 +152,47 @@ export class ItemItemLinkImporter extends BaseImporter {
       this.defaultContextId = defaultContextId;
       this.logInfo(`Found default context: ${this.defaultContextId}`);
 
+      const objectObject = await this.loadObjectObjectLinks();
+      const objectMonument = await this.loadObjectMonumentLinks();
+      const monumentMonument = await this.loadMonumentMonumentLinks();
+      const monumentObject = await this.loadMonumentObjectLinks();
+
+      // M1 (pass 10): each link's place among its source's related records,
+      // in the order legacy's item sheet listed them, over the four tables.
+      this.displayOrders = legacyRelatedDisplayOrders([
+        ...objectObject.map((l) => ({
+          id: this.getObjectObjectBackwardCompat(l),
+          source: objectKey(l.o1_project_id, l.o1_country_id, l.o1_museum_id, l.o1_number),
+          target: objectKey(l.o2_project_id, l.o2_country_id, l.o2_museum_id, l.o2_number),
+        })),
+        ...objectMonument.map((l) => ({
+          id: this.getObjectMonumentBackwardCompat(l),
+          source: objectKey(l.o1_project_id, l.o1_country_id, l.o1_museum_id, l.o1_number),
+          target: monumentKey(l.m1_project_id, l.m1_country_id, l.m1_institution_id, l.m1_number),
+        })),
+        ...monumentMonument.map((l) => ({
+          id: this.getMonumentMonumentBackwardCompat(l),
+          source: monumentKey(l.m1_project_id, l.m1_country_id, l.m1_institution_id, l.m1_number),
+          target: monumentKey(l.m2_project_id, l.m2_country_id, l.m2_institution_id, l.m2_number),
+        })),
+        ...monumentObject.map((l) => ({
+          id: this.getMonumentObjectBackwardCompat(l),
+          source: monumentKey(l.m1_project_id, l.m1_country_id, l.m1_institution_id, l.m1_number),
+          target: objectKey(l.o1_project_id, l.o1_country_id, l.o1_museum_id, l.o1_number),
+        })),
+      ]);
+
       // Import object-object links
-      await this.importObjectObjectLinks(result);
+      await this.importObjectObjectLinks(result, objectObject);
 
       // Import object-monument links
-      await this.importObjectMonumentLinks(result);
+      await this.importObjectMonumentLinks(result, objectMonument);
 
       // Import monument-monument links
-      await this.importMonumentMonumentLinks(result);
+      await this.importMonumentMonumentLinks(result, monumentMonument);
 
       // Import monument-object links (reverse direction)
-      await this.importMonumentObjectLinks(result);
+      await this.importMonumentObjectLinks(result, monumentObject);
 
       // Import justification translations for all link types
       await this.importJustifications(result);
@@ -155,15 +208,17 @@ export class ItemItemLinkImporter extends BaseImporter {
     return result;
   }
 
-  private async importObjectObjectLinks(result: ImportResult): Promise<void> {
-    this.logInfo('Importing object-object links...');
-
-    const links = await this.context.legacyDb.query<LegacyObjectObject>(
+  private loadObjectObjectLinks(): Promise<LegacyObjectObject[]> {
+    return this.context.legacyDb.query<LegacyObjectObject>(
       `SELECT id, o1_project_id, o1_country_id, o1_museum_id, o1_number,
               o2_project_id, o2_country_id, o2_museum_id, o2_number
        FROM mwnf3.objects_objects
        ORDER BY id`
     );
+  }
+
+  private async importObjectObjectLinks(result: ImportResult, links: LegacyObjectObject[]): Promise<void> {
+    this.logInfo('Importing object-object links...');
 
     this.logInfo(`Found ${links.length} object-object links`);
 
@@ -187,15 +242,17 @@ export class ItemItemLinkImporter extends BaseImporter {
     }
   }
 
-  private async importObjectMonumentLinks(result: ImportResult): Promise<void> {
-    this.logInfo('Importing object-monument links...');
-
-    const links = await this.context.legacyDb.query<LegacyObjectMonument>(
+  private loadObjectMonumentLinks(): Promise<LegacyObjectMonument[]> {
+    return this.context.legacyDb.query<LegacyObjectMonument>(
       `SELECT id, o1_project_id, o1_country_id, o1_museum_id, o1_number,
               m1_project_id, m1_country_id, m1_institution_id, m1_number
        FROM mwnf3.objects_monuments
        ORDER BY id`
     );
+  }
+
+  private async importObjectMonumentLinks(result: ImportResult, links: LegacyObjectMonument[]): Promise<void> {
+    this.logInfo('Importing object-monument links...');
 
     this.logInfo(`Found ${links.length} object-monument links`);
 
@@ -219,15 +276,17 @@ export class ItemItemLinkImporter extends BaseImporter {
     }
   }
 
-  private async importMonumentMonumentLinks(result: ImportResult): Promise<void> {
-    this.logInfo('Importing monument-monument links...');
-
-    const links = await this.context.legacyDb.query<LegacyMonumentMonument>(
+  private loadMonumentMonumentLinks(): Promise<LegacyMonumentMonument[]> {
+    return this.context.legacyDb.query<LegacyMonumentMonument>(
       `SELECT id, m1_project_id, m1_country_id, m1_institution_id, m1_number,
               m2_project_id, m2_country_id, m2_institution_id, m2_number
        FROM mwnf3.monuments_monuments
        ORDER BY id`
     );
+  }
+
+  private async importMonumentMonumentLinks(result: ImportResult, links: LegacyMonumentMonument[]): Promise<void> {
+    this.logInfo('Importing monument-monument links...');
 
     this.logInfo(`Found ${links.length} monument-monument links`);
 
@@ -333,6 +392,7 @@ export class ItemItemLinkImporter extends BaseImporter {
       source_id: sourceId,
       target_id: targetId,
       context_id: this.defaultContextId,
+      display_order: this.displayOrders.get(backwardCompat) ?? 0,
       backward_compatibility: backwardCompat,
     };
 
@@ -394,6 +454,7 @@ export class ItemItemLinkImporter extends BaseImporter {
       source_id: sourceId,
       target_id: targetId,
       context_id: this.defaultContextId,
+      display_order: this.displayOrders.get(backwardCompat) ?? 0,
       backward_compatibility: backwardCompat,
     };
 
@@ -455,6 +516,7 @@ export class ItemItemLinkImporter extends BaseImporter {
       source_id: sourceId,
       target_id: targetId,
       context_id: this.defaultContextId,
+      display_order: this.displayOrders.get(backwardCompat) ?? 0,
       backward_compatibility: backwardCompat,
     };
 
@@ -468,15 +530,17 @@ export class ItemItemLinkImporter extends BaseImporter {
   // Monument-Object Links (Story 16.4)
   // =========================================================================
 
-  private async importMonumentObjectLinks(result: ImportResult): Promise<void> {
-    this.logInfo('Importing monument-object links...');
-
-    const links = await this.context.legacyDb.query<LegacyMonumentObject>(
+  private loadMonumentObjectLinks(): Promise<LegacyMonumentObject[]> {
+    return this.context.legacyDb.query<LegacyMonumentObject>(
       `SELECT id, m1_project_id, m1_country_id, m1_institution_id, m1_number,
               o1_project_id, o1_country_id, o1_museum_id, o1_number
        FROM mwnf3.monuments_objects
        ORDER BY id`
     );
+  }
+
+  private async importMonumentObjectLinks(result: ImportResult, links: LegacyMonumentObject[]): Promise<void> {
+    this.logInfo('Importing monument-object links...');
 
     this.logInfo(`Found ${links.length} monument-object links`);
 
@@ -552,6 +616,7 @@ export class ItemItemLinkImporter extends BaseImporter {
       source_id: sourceId,
       target_id: targetId,
       context_id: this.defaultContextId,
+      display_order: this.displayOrders.get(backwardCompat) ?? 0,
       backward_compatibility: backwardCompat,
     };
 

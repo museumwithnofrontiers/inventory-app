@@ -528,10 +528,8 @@ export class ItemExporter extends BaseExporter {
       // the model's columns, no legacy key read). Each is only set for the
       // item type it applies to (history/patrons/architects: monuments;
       // workshop/scribe/catalogue references: objects), so no type gating is
-      // needed. The binding description has no column and stays in the text's
-      // `extra` (ADR 006), where the importer keeps it.
+      // needed. The binding description is its column too (M5, pass 10).
       const f = ownRow.fields
-      const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, string> | null) : null
 
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
       translationMap.get(itemId)![code] = {
@@ -578,7 +576,7 @@ export class ItemExporter extends BaseExporter {
         // The Period of activity row, per language.
         period_activity: f.artist_period_of_activity ?? null,
         scriber: f.scribe ?? null,
-        binding_desc: extra?.binding_desc ?? null,
+        binding_desc: f.binding_desc ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
@@ -883,19 +881,4 @@ interface MediaEntry {
   description: string | null
   url: string
   language: string | null
-}
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson(raw: unknown): unknown | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw
-  try {
-    return JSON.parse(raw as string) as unknown
-  } catch {
-    return null
-  }
 }

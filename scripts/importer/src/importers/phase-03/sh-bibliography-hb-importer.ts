@@ -6,10 +6,11 @@
  *
  * Bibliography:
  * - Shared resolver: sh_bibliography + sh_bibliography_langs → formatted Markdown strings
- * - Exhibition bibliography (126 rows) → inject CollectionTranslation.extra.bibliography
+ * - Exhibition bibliography (126 rows) → CollectionTranslation.bibliography, each language's
+ *   list in its own text (M3, pass 10; disabled entries: extra.disabled_bibliography)
  * - Object bibliography (109 rows) → inject ItemTranslation.extra.structured_bibliography
  * - Monument bibliography (10 rows) → inject ItemTranslation.extra.structured_bibliography
- * - HB bibliography (2 rows) → inject CollectionTranslation.extra.bibliography
+ * - HB bibliography (2 rows) → CollectionTranslation.bibliography, likewise
  *
  * Historical Background:
  * - 20 HB parent Collections (type=collection, under SH root, with country_id)
@@ -50,6 +51,7 @@ import { TagHelper } from '../../helpers/tag-helper.js';
 import { LANGUAGE_CODE_MAP, mapCountryCode } from '../../utils/code-mappings.js';
 import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
 import { orderLikeLegacy } from '../../utils/legacy-collation.js';
+import { bibliographyText } from '../../utils/bibliography-text.js';
 
 const SH_SCHEMA = 'mwnf3_sharing_history';
 
@@ -318,10 +320,10 @@ export class ShBibliographyHbImporter extends BaseImporter {
           continue;
         }
 
-        // Inject into each language's CollectionTranslation.extra
-        await this.mergeExtraIntoCollectionTranslations(
+        // Each language's list into that language's text (M3); the rest into every text's extra
+        await this.writeCollectionBibliography(
           collectionId,
-          bibFields,
+          resolved,
           result,
           `Bib exh ${exhibitionId}`
         );
@@ -520,12 +522,7 @@ export class ShBibliographyHbImporter extends BaseImporter {
           continue;
         }
 
-        await this.mergeExtraIntoCollectionTranslations(
-          collectionId,
-          bibFields,
-          result,
-          `Bib HB ${hbId}`
-        );
+        await this.writeCollectionBibliography(collectionId, resolved, result, `Bib HB ${hbId}`);
 
         result.imported++;
         this.showProgress();
@@ -1200,6 +1197,48 @@ export class ShBibliographyHbImporter extends BaseImporter {
 
     const table = itemType === 'mon' ? 'sh_monuments' : 'sh_objects';
     return `${SH_SCHEMA}:${table}:${projectId!.toLowerCase()}:${country!.toLowerCase()}:${number}`;
+  }
+
+  /**
+   * A collection's bibliography (M3, pass 10). Each language's list goes, as
+   * written and in legacy's order, into the `bibliography` column of the
+   * collection's text in that language, one entry after the other with a
+   * blank line between two (utils/bibliography-text.ts). A list with no text
+   * in its language, or one that can't be split back, stays in every text's
+   * `extra.bibliography` as before, and is reported. The disabled entries
+   * stay in `extra.disabled_bibliography`.
+   */
+  private async writeCollectionBibliography(
+    collectionId: string,
+    resolved: ResolvedBibliography,
+    result: ImportResult,
+    context: string
+  ): Promise<void> {
+    const languageIds = new Set(
+      await this.context.strategy.getCollectionTranslationLanguages(collectionId)
+    );
+    const kept = new Map<string, string[]>();
+    for (const [languageId, entries] of resolved.active) {
+      const text = bibliographyText(entries);
+      if (text === null || !languageIds.has(languageId)) {
+        const reason = text === null ? 'an entry holds a blank line' : 'no text in that language';
+        result.warnings = result.warnings || [];
+        result.warnings.push(`${context}: ${languageId} bibliography kept in extra (${reason})`);
+        this.logWarning(`${context}: ${languageId} bibliography kept in extra (${reason})`);
+        kept.set(languageId, entries);
+        continue;
+      }
+      await this.context.strategy.setCollectionTranslationBibliography(
+        collectionId,
+        languageId,
+        text
+      );
+    }
+
+    const fields = this.bibliographyToExtraFields({ active: kept, disabled: resolved.disabled });
+    if (Object.keys(fields).length > 0) {
+      await this.mergeExtraIntoCollectionTranslations(collectionId, fields, result, context);
+    }
   }
 
   /**

@@ -447,6 +447,11 @@ export interface ItemItemLinkData {
   target_id: string;
   context_id: string;
   backward_compatibility?: string | null;
+  /**
+   * The link's place among its source's related items in its context, from 1,
+   * in the order legacy showed them (M1, pass 10). 0 (the default): no order.
+   */
+  display_order?: number;
 }
 
 /**

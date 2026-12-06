@@ -76,11 +76,10 @@ bibliography and nothing else — `link`, `uploaded_document`, `title` and
 `type_resource` are null at both the base and the `_i18n` level.
 `collection_media.url` is `NOT NULL`, so there was nowhere to put them and the
 importer wrote nothing at all; `related_content.json` shipped empty against a
-live page showing five blocks. The importer now files them on the exhibition
-collection's `extra.further_readings`, keyed by language the way a theme's
-curated picture texts sit on `collection_item.extra`, and this export folds
-them back into the same array with `kind: "text"` and a per-language `texts`
-map. Linked entries are unchanged.
+live page showing five blocks. They are the exhibition's bibliography: the
+importer writes them, as written, into the `bibliography` of its English text,
+a blank line between two (M3, pass 10), and this export folds them back into
+the same array with `kind: "text"` and a per-language `texts` map. Linked entries are unchanged.
 
 The test that decides which entries take that path reads **both** levels. Every
 one of Colours' ten base rows is equally bare, and each carries an `_i18n` row

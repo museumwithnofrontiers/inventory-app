@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $materials
  * @property string|null $dynasty
  * @property string|null $region
+ * @property string|null $binding_desc
  * @property string|null $history
  * @property string|null $author_credit
  * @property string|null $copy_editor_credit
@@ -141,6 +142,7 @@ class ItemTranslation extends Model
         'location',
         'region',
         'dimensions',
+        'binding_desc',
         'materials',
         'dynasty',
         'place_of_production',

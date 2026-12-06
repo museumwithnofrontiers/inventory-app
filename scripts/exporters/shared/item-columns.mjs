@@ -35,6 +35,8 @@
  *   `alternate_name` column on Sharing History texts only (an entry with
  *   `sources`). Their one "Also known as" (legacy `name2`) stays in `extra` and
  *   goes back to the row's `alternate_name`, so the package reads as before.
+ * - M5 (pass 10): an object's `binding_desc`, read by the exporters from
+ *   `itemColumnFields` like every other column.
  *
  * Types are in `item-columns.d.mts`.
  */
@@ -74,6 +76,8 @@ export const ITEM_TRANSLATION_COLUMNS = Object.freeze([
   Object.freeze({ key: 'archival', column: 'archival_reference' }),
   Object.freeze({ key: 'holding_institution_org', column: 'holder_original_name' }),
   Object.freeze({ key: 'external_sources', column: 'external_sources' }),
+  // M5 (pass 10): an object's binding description, a sheet field like dimensions.
+  Object.freeze({ key: 'binding_desc', column: 'binding_desc' }),
   // B7 (inventory-app#2690), Pascal's decision: Sharing History's other name is the item's
   // alternate name. `sources` scopes it: every other text's alternate_name is its own (mwnf3's
   // name2), selected and shipped by the exporters as before.

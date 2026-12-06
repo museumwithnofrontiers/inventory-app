@@ -98,6 +98,41 @@ class ItemLinksViewPageTest extends TestCase
         ]);
     }
 
+    /**
+     * M1 (pass 10): the outgoing links list in their display order, which
+     * the edit form sets and dragging rewrites.
+     */
+    public function test_crud_user_orders_the_outgoing_links(): void
+    {
+        $item = Item::factory()->Object()->create();
+        $context = Context::factory()->create();
+        $second = ItemItemLink::factory()->between($item, Item::factory()->Object()->create())->inContext($context)->create(['display_order' => 2]);
+        $first = ItemItemLink::factory()->between($item, Item::factory()->Object()->create())->inContext($context)->create(['display_order' => 1]);
+        $user = $this->createCrudUser();
+
+        $this->setCurrentPanel();
+
+        $component = Livewire::actingAs($user)
+            ->test(OutgoingLinksRelationManager::class, [
+                'ownerRecord' => $item,
+                'pageClass' => ViewItem::class,
+            ])
+            ->assertCanSeeTableRecords([$first, $second], inOrder: true);
+
+        $component
+            ->mountTableAction('edit', $first)
+            ->setTableActionData(['display_order' => 3])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertSame(3, $first->fresh()?->display_order);
+
+        $component->call('reorderTable', [$first->getKey(), $second->getKey()]);
+
+        $this->assertSame(1, $first->fresh()?->display_order);
+        $this->assertSame(2, $second->fresh()?->display_order);
+    }
+
     public function test_view_only_user_sees_no_outgoing_link_mutations_on_the_view_page(): void
     {
         $item = Item::factory()->Object()->create();
