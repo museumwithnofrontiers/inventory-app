@@ -25,9 +25,8 @@ interface Rows {
 function stubDb(rows: Rows): Database {
   return {
     query: async (sql: string) => {
-      // The roots' type says which mini-sites are exhibitions; the legacy
-      // keys only feed `legacy_order`.
-      if (sql.includes('SELECT id, type, display_order, backward_compatibility FROM collections')) {
+      // The roots' type says which mini-sites are exhibitions (no legacy key is selected).
+      if (sql.includes('SELECT id, type, display_order FROM collections')) {
         return [
           { id: 'artintro', type: 'collection', display_order: 1, backward_compatibility: 'mwnf3:artintro:1' },
           { id: 'muslim-west', type: 'exhibition', display_order: 4, backward_compatibility: 'mwnf3:exhibitions:27' },
@@ -35,7 +34,7 @@ function stubDb(rows: Rows): Database {
           { id: 'travelling', type: 'exhibition', display_order: 3, backward_compatibility: 'mwnf3_sharing_history:sh_exhibitions:11' },
         ]
       }
-      if (sql.includes('AS page_bc')) return rows.virtual ?? []
+      if (sql.includes('AS page_id')) return rows.virtual ?? []
       if (sql.includes('ci.curator_selected = 1')) return rows.sharingHistory ?? []
       if (sql.includes('AS titled_en')) return rows.tree ?? []
       if (sql.includes('AS picture_order')) return rows.exhibition ?? []
@@ -80,7 +79,6 @@ describe('buildExhibitionReferences', () => {
         exhibition: { id: 'muslim-west', titles: { en: 'The Muslim West' } },
         theme: { id: 't6', titles: { en: 'Settlements and Domestic Life', fr: 'Habitat et vie domestique' } },
         subtheme: null,
-        legacy_order: [27],
         order: 1,
       },
     ])
@@ -123,8 +121,8 @@ describe('buildExhibitionReferences', () => {
       ],
     })
     const refs = (await buildExhibitionReferences(db, ['item'], sites, langs, ph)).get('item') ?? []
-    expect(refs.map(r => [r.list, r.site, r.path, r.theme.id, r.subtheme?.id, r.project, r.legacy_order, r.order])).toEqual([
-      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, [12], 1],
+    expect(refs.map(r => [r.list, r.site, r.path, r.theme.id, r.subtheme?.id, r.project, r.order])).toEqual([
+      ['exhibition', 'with-brush-and-qalam', '/theme/2/2/5', 'th', 'sub', null, 1],
     ])
   })
 

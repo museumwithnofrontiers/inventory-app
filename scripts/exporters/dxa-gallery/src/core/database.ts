@@ -98,15 +98,11 @@ export class Database {
     }
     const anchor = extra.thg_gallery ?? {}
 
-    const mwnf3ProjectId = anchor.mwnf3_project_id ?? null
-
     return {
       id: row.id,
       backwardCompatibility: row.backward_compatibility,
       contextId: row.context_id ?? null,
       slug: anchor.slug ?? null,
-      host: anchor.host ?? null,
-      mwnf3ProjectId,
       // The gallery's own project: `project_id` in its instance file
       // (developer configuration), not the anchor's legacy project code.
       projectId: siteProjectId(row.id),

@@ -137,12 +137,16 @@ export class DynastyExporter extends BaseExporter {
        WHERE idyn.dynasty_id IN (${this.placeholders(dynastyIds.length)})
          AND ${itemShipped('parent')} AND ${itemShipped('pic')}
        -- A dynasty's items by start date, then country, holding partner and
-       -- name (as the site lists them), then each item's first picture; the
-       -- ids only break what is left.
+       -- name (as the site lists them), then each item's first picture (its
+       -- photos before its plans, as the item sheet lists them); the ids only
+       -- break what is left.
        ORDER BY idyn.dynasty_id,
          COALESCE(parent.start_date, 0),
          parent.country_id, holder.internal_name, parent.internal_name,
-         parent.id, pic.display_order, pic.id, ii.display_order, ii.id`,
+         parent.id,
+         EXISTS (SELECT 1 FROM item_tag pt JOIN tags t ON t.id = pt.tag_id
+                 WHERE pt.item_id = pic.id AND t.category = 'image-type'),
+         pic.display_order, pic.id, ii.display_order, ii.id`,
       dynastyIds
     )
 

@@ -45,8 +45,11 @@ export abstract class BaseExporter {
 
     const rows = await this.db.query<{ id: string }>(`SELECT id FROM languages`)
     const codes = publishedLanguageCodes()
+    // Only the site's own languages (its instance file): a text in another
+    // language is one the site can't show, so it doesn't ship.
+    const siteLanguages = new Set(this.context.site.languages)
     this._langCodeMap = new Map(
-      rows.filter(r => codes.has(r.id)).map(r => [r.id, codes.get(r.id) as string])
+      rows.filter(r => codes.has(r.id) && siteLanguages.has(r.id)).map(r => [r.id, codes.get(r.id) as string])
     )
     return this._langCodeMap
   }

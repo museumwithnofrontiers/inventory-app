@@ -277,8 +277,6 @@ async function main(args) {
   const maps = mapCount(readFileSync(join(folder, '../libs/config.inc.php'), 'utf8'), id, images)
   const homePicture = banner(read('_styles.css'), images)
   const settings = {
-    legacy: legacyUrl,
-    family: family.key,
     menuSecondColumnFrom: menuSecondColumnFrom(read('index.php')),
     curators: credited,
     ...(designer ? { design: designer } : {}),
@@ -411,8 +409,6 @@ async function artintro(folder, name, args, family) {
   const id = artintroId(config)
   const social = socialLinks(readFileSync(join(folder, '../generic_index.php'), 'utf8'))
   const settings = {
-    legacy: legacyUrl,
-    family: family.key,
     menuSecondColumnFrom: menuSecondColumnFrom(config) ?? menuSecondColumnFrom(read('index.php')),
     social: social.map((link) => ({ href: link.href, icon: `legacy/social/${link.name}.svg`, aspect: link.aspect })),
   }
