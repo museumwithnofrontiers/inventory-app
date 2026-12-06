@@ -22,7 +22,7 @@ describe('PartnerExporter — shared partner shape', () => {
   let outputDir: string
   let queries: { sql: string; params: unknown }[]
 
-  const partnerRow = (id: string, name: string) => ({
+  const partnerRow = (id: string, name: string, featured = 0) => ({
     id,
     type: 'museum',
     internal_name: name,
@@ -32,6 +32,7 @@ describe('PartnerExporter — shared partner shape', () => {
     longitude: null,
     map_zoom: 16,
     monument_item_id: null,
+    featured,
   })
 
   const translationRow = (partnerId: string, extra: unknown = null) => ({
@@ -131,13 +132,10 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.item_count).toBe(0)
   })
 
-  it('reads featured from the portal_display extra flag, case-insensitively', async () => {
+  it("reads featured from the partner's featured column", async () => {
     const db = stubDb({
-      partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
-      translations: [
-        translationRow('partner-a', { portal_display: 'Y' }),
-        translationRow('partner-b', { portal_display: 'n' }),
-      ],
+      partners: [partnerRow('partner-a', 'A', 1), partnerRow('partner-b', 'B', 0)],
+      translations: [translationRow('partner-a'), translationRow('partner-b')],
     })
     await new PartnerExporter(context(db)).export()
 
@@ -146,7 +144,7 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(output.find(p => p.id === 'partner-b')?.featured).toBe(false)
   })
 
-  it('defaults featured to false when the extra has no portal flag at all', async () => {
+  it('defaults featured to false when the column is not set', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A')],
       translations: [translationRow('partner-a')],
@@ -156,7 +154,7 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(readOutput()[0]?.featured).toBe(false)
   })
 
-  it('still carries contact persons and extra URLs from the same extra object as portal_display', async () => {
+  it('reads no contact, website or flag from the text extra', async () => {
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A')],
       translations: [
@@ -170,9 +168,9 @@ describe('PartnerExporter — shared partner shape', () => {
     await new PartnerExporter(context(db)).export()
 
     const output = readOutput()[0]
-    expect(output?.featured).toBe(true)
-    expect(output?.contact_persons).toEqual([{ name: 'Jane Curator' }])
-    expect(output?.additional_urls).toEqual([{ url: 'https://example.test/more' }])
+    expect(output?.featured).toBe(false)
+    expect(output?.contact_persons).toEqual([])
+    expect(output?.additional_urls).toEqual([])
   })
 
   it('lists the languages each partner has a translation in, sorted', async () => {
@@ -216,12 +214,13 @@ describe('PartnerExporter — shared partner shape', () => {
     expect(read('fr')['partner-a']).not.toHaveProperty('region')
   })
 
-  it('lists the contact persons in legacy order, leaving out the missing ones', async () => {
+  it('lists the contact persons in display order, leaving out the empty ones', async () => {
+    const contact = (order: number, name: string | null) => ({ order, name, title: null, email: null, phone: null, fax: null })
     const db = stubDb({
       partners: [partnerRow('partner-a', 'A'), partnerRow('partner-b', 'B')],
       translations: [
-        { ...translationRow('partner-a'), extra: { contact_person_1: { name: 'First' }, contact_person_2: { name: 'Second' } } },
-        { ...translationRow('partner-b'), extra: { contact_person_2: { name: 'Only the second' } } },
+        { ...translationRow('partner-a'), partner_columns_contacts: [contact(2, 'Second'), contact(1, 'First')] },
+        { ...translationRow('partner-b'), partner_columns_contacts: [contact(1, null), contact(2, 'Only the second')] },
       ],
     })
     await new PartnerExporter(context(db)).export()

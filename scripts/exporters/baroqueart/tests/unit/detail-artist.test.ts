@@ -51,7 +51,7 @@ describe('ItemExporter — monument detail artist line', () => {
           },
         ]
       }
-      if (sql.includes('FROM item_translations') && sql.includes('dates, location, extra')) {
+      if (sql.includes('FROM item_translations') && sql.includes('dates, location, artist')) {
         return [
           {
             item_id: 'detail-1',
@@ -61,7 +61,7 @@ describe('ItemExporter — monument detail artist line', () => {
             description: null,
             dates: '1629 aufgestellt',
             location: null,
-            extra: { artist: 'Hubert Gerhard (um 1545-1623); Caspar Gras (1585-1674)' },
+            artist: 'Hubert Gerhard (um 1545-1623); Caspar Gras (1585-1674)',
           },
         ]
       }

@@ -1,7 +1,16 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { trailsByItem } from '../core/exhibition-trails.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import {
+  itemColumnFields,
+  itemColumnFieldsSelect,
+  pictureCredits,
+  pictureCreditsSelect,
+} from '../../../shared/item-columns.mjs'
+import {
+  visitInformationFields,
+  visitInformationSelect,
+} from '../../../shared/visit-information.mjs'
 import {
   itemIdShipped,
   itemShipped,
@@ -11,15 +20,13 @@ import {
 
 const CONTACT_LINES = ['address', 'phone', 'fax', 'email', 'institution'] as const
 
-// A monument's visitor contact as the importer keeps it on each language's
-// row (extra.monument_contact): its address, phone, fax, e-mail and
-// responsible institution, each line as the record writes it.
-export function monumentContact(extra: unknown): Record<string, string> | null {
-  const contact = (extra as { monument_contact?: unknown } | null)?.monument_contact
-  if (!contact || typeof contact !== 'object') return null
+// A monument's visitor contact, from its visit information in the text's
+// language and context (`visitInformationFields`): its address, phone, fax,
+// e-mail and responsible institution, each line as the record writes it.
+export function monumentContact(visit: Record<string, string>): Record<string, string> | null {
   const lines: Record<string, string> = {}
   for (const key of CONTACT_LINES) {
-    const value = (contact as Record<string, unknown>)[key]
+    const value = visit[key]
     if (typeof value === 'string' && value.trim() !== '') lines[key] = value
   }
   return Object.keys(lines).length > 0 ? lines : null
@@ -86,6 +93,13 @@ interface ItemTranslationRow {
   copy_editor_name: string | null
   translator_name: string | null
   translation_copy_editor_name: string | null
+  [column: string]: unknown
+}
+
+/** A text row with its model columns as named fields and its visit information. */
+type ItemTextRow = ItemTranslationRow & {
+  fields: Record<string, string>
+  visit: Record<string, string>
 }
 
 interface PictureItemRow {
@@ -100,7 +114,8 @@ interface PictureTranslationRow {
   picture_id: string
   language_id: string
   caption: string | null // description field on picture item translations
-  extra: unknown // JSON: { photographer, copyright }
+  extra: unknown // a credit text the importer left in `extra`; read by pictureCredits
+  [column: string]: unknown
 }
 
 interface ItemDynastyRow {
@@ -263,19 +278,17 @@ export class ItemExporter extends BaseExporter {
         `SELECT id FROM contexts WHERE is_default = 1`
       )
       const detailContextIds = [...new Set([...contextIds, ...defaultContextRows.map(r => r.id)])]
-      detailTranslations = restoreItemColumns(
-        await this.db.query<DetailTranslationRow>(
-          // Row order is unspecified; sorted so two exports of one database are
-          // byte-identical (also fixes which row `rows[0]` picks when neither
-          // context wins during the merge below).
-          `SELECT item_id, language_id, context_id, name, description, dates, location, extra, ${itemColumnsSelect('item_translations')}
+      detailTranslations = await this.db.query<DetailTranslationRow>(
+        // Row order is unspecified; sorted so two exports of one database are
+        // byte-identical (also fixes which row `rows[0]` picks when neither
+        // context wins during the merge below).
+        `SELECT item_id, language_id, context_id, name, description, dates, location, artist
          FROM item_translations
          WHERE item_id IN (${this.placeholders(detailIds.length)})
            AND context_id IN (${this.placeholders(detailContextIds.length)})
            AND ${textShipped('item_translations')}
          ORDER BY item_id, context_id`,
-          [...detailIds, ...detailContextIds]
-        )
+        [...detailIds, ...detailContextIds]
       )
     }
 
@@ -290,21 +303,20 @@ export class ItemExporter extends BaseExporter {
       if (detailLangFromProjectContext.has(key) && !isProjectContext) continue
       if (isProjectContext) detailLangFromProjectContext.add(key)
       if (!detailTransMap.has(t.item_id)) detailTransMap.set(t.item_id, {})
-      const extra = t.extra ? (parseJson(t.extra) as Record<string, string> | null) : null
       detailTransMap.get(t.item_id)![code] = {
         name: t.name,
         description: t.description,
         dates: t.dates,
         location: t.location,
         // The artist line as this language prints it (artist_names merges every language's).
-        artist: extra?.artist ?? null,
+        artist: t.artist || null,
       }
     }
 
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
     // extra=null) do not overwrite the canonical project translations.
-    const translations = restoreItemColumns(
+    const translations = (
       await this.db.query<ItemTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical (also fixes which row `rows[0]` picks below when an
@@ -314,7 +326,8 @@ export class ItemExporter extends BaseExporter {
               it.type, it.holder, it.owner, it.initial_owner, it.dates,
               it.location, it.dimensions, it.place_of_production,
               it.method_for_datation, it.method_for_provenance,
-              it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')},
+              it.provenance, it.obtention, it.bibliography, it.extra,
+              ${itemColumnFieldsSelect('it')}, ${visitInformationSelect('it', 'item_id')},
               ${creditList('author')} AS author_name,
               ${creditList('text_copy_editor')} AS copy_editor_name,
               ${creditList('translator')} AS translator_name,
@@ -326,14 +339,14 @@ export class ItemExporter extends BaseExporter {
        ORDER BY it.item_id, it.context_id`,
         [...itemIds, ...contextIds]
       )
-    )
+    ).map(row => ({ ...row, fields: itemColumnFields(row), visit: visitInformationFields(row) }))
 
     // ── 2. Images via picture child items ────────────────────────────────────
     // Each image is a child item of type 'picture'. It carries:
     //   - items.display_order  → position in the gallery
     //   - item_images.path     → the file path
     //   - item_translations.description (caption, per language)
-    //   - item_translations.extra JSON { photographer, copyright }
+    //   - its photographer and credit (`pictureCredits`: the image's, else the text's)
     // Embedded details own picture children too (monument_detail_pictures →
     // 'picture' items under the detail), so their ids join the parent list;
     // the shared imageMap below then serves items and details alike.
@@ -360,16 +373,15 @@ export class ItemExporter extends BaseExporter {
     let pictureTranslations: PictureTranslationRow[] = []
     if (pictureItems.length > 0) {
       const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-      pictureTranslations = restoreItemColumns(
-        await this.db.query<PictureTranslationRow>(
-          // Row order is unspecified; sorted so the `captions` key order below is
-          // byte-identical across two exports of one database.
-          `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+      pictureTranslations = await this.db.query<PictureTranslationRow>(
+        // Row order is unspecified; sorted so the `captions` key order below is
+        // byte-identical across two exports of one database.
+        `SELECT item_id, item_id AS picture_id, language_id, description AS caption, extra,
+                ${pictureCreditsSelect('item_translations')}
          FROM item_translations
          WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
          ORDER BY picture_id, language_id`,
-          pictureIds
-        )
+        pictureIds
       )
     }
 
@@ -483,7 +495,7 @@ export class ItemExporter extends BaseExporter {
     // The own-context row supplies every field, the short description
     // included (decision A1: legacy description2 is the own text's
     // `short_description`); another context's row gives nothing.
-    const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
+    const translationsByItemLang = new Map<string, ItemTextRow[]>()
     for (const t of translations) {
       const code = langCodeMap.get(t.language_id)
       if (!code) continue
@@ -502,12 +514,13 @@ export class ItemExporter extends BaseExporter {
       const ownRow =
         (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
 
-      // Fields without a dedicated column live in item_translations.extra JSON.
-      // Most keys are only ever set by the importer for the item type they
-      // apply to (history/patrons/architects: monuments; workshop/scriber/
-      // binding_desc/catalogue_holding_link/linkcatalogs: objects), so no type
-      // gating is needed here. `copyright` is the exception — both transformers
-      // write it — and it needs none either, for the same reason.
+      // The text columns under the package's field names (`itemColumnFields`:
+      // the model's columns, no legacy key read). Each is only set for the
+      // item type it applies to (history/patrons/architects: monuments;
+      // workshop/scribe/catalogue references: objects), so no type gating is
+      // needed. The binding description has no column and stays in the text's
+      // `extra` (ADR 006), where the importer keeps it.
+      const f = ownRow.fields
       const extra = ownRow.extra ? (parseJson(ownRow.extra) as Record<string, string> | null) : null
 
       if (!translationMap.has(itemId)) translationMap.set(itemId, {})
@@ -515,9 +528,8 @@ export class ItemExporter extends BaseExporter {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
         description: ownRow.description,
-        // The text's Short description field (`short_description`, restored
-        // as `extra.description2`), as written.
-        short_description: extra?.description2 ?? null,
+        // The text's Short description field (`short_description`), as written.
+        short_description: f.short_description ?? null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -528,7 +540,7 @@ export class ItemExporter extends BaseExporter {
         // sheet's Location, the results tile, a mini-site's caption) and
         // lists the provinces on the Permanent Collection results page.
         location: ownRow.location,
-        province: extra?.province ?? null,
+        province: f.region ?? null,
         dimensions: ownRow.dimensions,
         place_of_production: ownRow.place_of_production,
         method_for_datation: ownRow.method_for_datation,
@@ -536,39 +548,39 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        history: extra?.history ?? null,
-        patrons: extra?.patrons ?? null,
-        architects: extra?.architects ?? null,
+        history: f.history ?? null,
+        patrons: f.patrons ?? null,
+        architects: f.architects ?? null,
         // A monument's visitor contact, which legacy's sheet opens from
         // "Contact Details" (database_item.php).
-        contact: monumentContact(extra),
-        workshop: extra?.workshop ?? null,
+        contact: monumentContact(ownRow.visit),
+        workshop: f.workshop ?? null,
         // The free-text Period / Dynasty line legacy prints on the sheet.
-        dynasty: extra?.dynasty ?? null,
+        dynasty: f.dynasty ?? null,
         // The artist line as this language's sheet prints it. The record's
         // `artist_names` come from one language row and stand for none.
-        artist: extra?.artist ?? null,
+        artist: f.artist ?? null,
         // The artist's life data, per language, as this sheet prints it after the artist line.
-        artist_birthdate: extra?.artist_birthdate ?? null,
-        artist_birthplace: extra?.artist_birthplace ?? null,
-        artist_deathdate: extra?.artist_deathdate ?? null,
-        artist_deathplace: extra?.artist_deathplace ?? null,
+        artist_birthdate: f.artist_birth_date ?? null,
+        artist_birthplace: f.artist_birth_place ?? null,
+        artist_deathdate: f.artist_death_date ?? null,
+        artist_deathplace: f.artist_death_place ?? null,
         // The Period of activity row, per language.
-        period_activity: extra?.period_activity ?? null,
-        scriber: extra?.scriber ?? null,
+        period_activity: f.artist_period_of_activity ?? null,
+        scriber: f.scribe ?? null,
         binding_desc: extra?.binding_desc ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
-        copyright: extra?.copyright ?? null,
-        catalogue_holding_link: extra?.catalogue_holding_link ?? null,
-        linkcatalogs: extra?.linkcatalogs ?? null,
+        copyright: f.image_rights ?? null,
+        catalogue_holding_link: f.catalogue_link ?? null,
+        linkcatalogs: f.catalogue_references ?? null,
         // The Material(s) / Technique(s) line as the record writes it, which
         // legacy prints: one entry, in the language's own spelling. Same shape
         // as Islamic Art's.
-        materials: extra?.materials ? [extra.materials] : [],
+        materials: f.materials ? [f.materials] : [],
         // The keywords column as the record writes it, same shape.
-        keywords: extra?.keywords ? [extra.keywords] : [],
+        keywords: f.keywords ? [f.keywords] : [],
         author: ownRow.author_name,
         copy_editor: ownRow.copy_editor_name,
         translator: ownRow.translator_name,
@@ -607,11 +619,11 @@ export class ItemExporter extends BaseExporter {
       if (!picTransMap.has(t.picture_id)) picTransMap.set(t.picture_id, {})
       const code = langCodeMap.get(t.language_id)
       if (!code) continue
-      const extra = parseJson(t.extra) as Record<string, string> | null
+      const credits = pictureCredits(t)
       picTransMap.get(t.picture_id)![code] = {
         caption: t.caption,
-        photographer: extra?.photographer ?? null,
-        copyright: extra?.copyright ?? null,
+        photographer: credits.photographer,
+        copyright: credits.copyright,
       }
     }
 
@@ -815,7 +827,7 @@ interface DetailTranslationRow {
   description: string | null
   dates: string | null
   location: string | null
-  extra: unknown
+  artist: string | null
 }
 
 /** One embedded details[] entry on a parent item. */

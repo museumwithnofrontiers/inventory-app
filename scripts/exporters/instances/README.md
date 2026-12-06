@@ -237,12 +237,14 @@ Fields, all required unless marked:
 - `partner_ids` — optional: the UUIDs of the partners the site credits itself
   (an exhibition's curators, whose logos its home page shows), so the package
   holds their records.
-- `legacy_url` — optional: the site's address on legacy, written into
-  `manifest.site.legacy_url` by the `baroqueart` exporter. The
-  `sharinghistory` exporter no longer reads it and its instance files no
-  longer carry it (pass 6). The `islamicart` exporter neither reads nor ships it, nor
-  a `collections` block, and its instance files carry neither (pass 3 of
-  its legacy-free export); `legacy-minisite.mjs` may still write them.
+- No legacy setting: `legacy_url` (the site's address on legacy) is refused
+  by the `islamicart` and `baroqueart` loaders, and no instance file carries
+  it (Sharing History pass 6, Islamic Art pass 3, Baroque Art pass 8);
+  `legacy-minisite.mjs` no longer writes it. A `collections` block is
+  accepted and not read; the Islamic Art and Baroque Art files carry none
+  (the importer's `site-config` command may write it back from legacy: no
+  exporter reads it). A mini-site's old address belongs in its site's own
+  redirect list.
 
 Any other field is rejected.
 
