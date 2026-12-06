@@ -4,8 +4,8 @@
  * Explore monuments are often references to a monument that already exists in
  * another dataset. Legacy monument 869 (gallery 54) is the real case that drove
  * these tests: it carries both a Virtual Museum and a Travels cross-reference,
- * so the resolver reports two candidates and the gallery must end up linked to
- * both — the rule the rest of the Explore pipeline already follows.
+ * so the resolver reports two candidates; the gallery lists the Virtual Museum
+ * record only, as legacy does (pass 10, I1).
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -126,7 +126,7 @@ describe('ThgGalleryExploreMonumentImporter', () => {
     tracker.set('mwnf3_explore:monument:1334', 'item-native-1334', 'item');
   });
 
-  it('attaches both candidates when a monument is duplicated between VM and Travels', async () => {
+  it('attaches only the VM record when a monument is duplicated between VM and Travels (I1)', async () => {
     context = buildContext({
       links: [{ gallery_id: 54, item_id: 869 }],
       monuments: [869],
@@ -140,9 +140,25 @@ describe('ThgGalleryExploreMonumentImporter', () => {
     expect(result.imported).toBe(1);
     expect(attachItemsToCollectionMock).toHaveBeenCalledWith('collection-uuid-54', [
       'item-vm-monument',
-      'item-travels-monument',
     ]);
     expect(result.warnings ?? []).toEqual([]);
+  });
+
+  it('attaches the Travels record when it is the only one the monument has', async () => {
+    context = buildContext({
+      links: [{ gallery_id: 54, item_id: 869 }],
+      monuments: [869],
+      vm: [],
+      tr: [{ monumentId: 869 }],
+    });
+
+    const importer = new ThgGalleryExploreMonumentImporter(context);
+    const result = await importer.import();
+
+    expect(result.imported).toBe(1);
+    expect(attachItemsToCollectionMock).toHaveBeenCalledWith('collection-uuid-54', [
+      'item-travels-monument',
+    ]);
   });
 
   it('attaches the single resolved item when a monument has one cross-reference', async () => {

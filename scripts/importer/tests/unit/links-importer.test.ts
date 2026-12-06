@@ -4,7 +4,12 @@ import { LinksImporter } from '../../src/importers/phase-11/links-importer.js';
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
 import type { IWriteStrategy } from '../../src/core/strategy.js';
-import { planCatalogueLinks, planPartnerUrlLinks, planShopLinks } from '../../src/utils/links.js';
+import {
+  isMwnfLegacyPartnerPage,
+  planCatalogueLinks,
+  planPartnerUrlLinks,
+  planShopLinks,
+} from '../../src/utils/links.js';
 
 describe('planCatalogueLinks', () => {
   it("makes the object's catalogue page a link of the item, in the translation's language", () => {
@@ -112,6 +117,66 @@ describe('planPartnerUrlLinks', () => {
     ]);
     expect(plan.links).toEqual([]);
     expect(plan.kept).toHaveLength(1);
+  });
+
+  it("leaves out MWNF's own legacy partner pages, keeping the other links' keys (pass 10, PL)", () => {
+    const plan = planPartnerUrlLinks([
+      {
+        id: 'pt1',
+        partner_id: 'p1',
+        partner_key: 'mwnf3:museums:Mus01_A:pt',
+        extra: {
+          urls: [
+            { url: 'https://gulbenkian.pt/' },
+            {
+              url: 'https://islamicart.museumwnf.org/pm_partner.php?id=Mus01_A;pt&type=museum&theme=ISL&',
+            },
+            { url: 'https://www.example.org/' },
+          ],
+        },
+      },
+      {
+        id: 'pt2',
+        partner_id: 'p2',
+        partner_key: 'mwnf3:museums:Mus21:at',
+        extra: {
+          urls: [
+            { url: 'https://explore.museumwnf.org/museum.php?tid=7&mid=Mus21&cid=at&pid=EPM' },
+          ],
+        },
+      },
+    ]);
+
+    expect(
+      plan.links.map((link) => [link.url, link.display_order, link.backward_compatibility])
+    ).toEqual([
+      ['https://gulbenkian.pt/', 1, 'mwnf3:museums:Mus01_A:pt:url:1'],
+      ['https://www.example.org/', 2, 'mwnf3:museums:Mus01_A:pt:url:3'],
+    ]);
+    expect(plan.dropped?.map((entry) => entry.backward_compatibility)).toEqual([
+      'mwnf3:museums:Mus01_A:pt:url:2',
+      'mwnf3:museums:Mus21:at:url:1',
+    ]);
+    // The key leaves extra either way: the dropped links are not kept anywhere.
+    expect(plan.updates).toEqual([
+      { id: 'pt1', extra: null },
+      { id: 'pt2', extra: null },
+    ]);
+  });
+});
+
+describe('isMwnfLegacyPartnerPage', () => {
+  it.each([
+    ['https://islamicart.museumwnf.org/pm_partner.php?id=Mus01;de&type=museum&theme=ISL&', true],
+    ['https://baroqueart.museumwnf.org/pm_partner.php?id=Mus11;cz&type=museum&theme=BAR&', true],
+    ['https://explore.museumwnf.org/museum.php?tid=7&mid=Mus21&cid=it&pid=EPM', true],
+    ['https://www.museumwnf.org/about/chronology/photos/382', false],
+    ['https://islamicart.museumwnf.org', false],
+    ['https://gulbenkian.pt/', false],
+    ['https://example.org/pm_partner.php', false],
+    ['www.npu.cz', false],
+  ])('%s → %s', (url, expected) => {
+    expect(isMwnfLegacyPartnerPage(url)).toBe(expected);
   });
 });
 

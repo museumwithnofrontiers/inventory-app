@@ -519,5 +519,12 @@ describe('ExploreMonumentImporter', () => {
     expect(logger.info).toHaveBeenCalledWith(
       expect.stringContaining('resolves to multiple source items')
     );
+    // The location lists the Virtual Museum record only, not the Travels one
+    // beside it (pass 10, I1).
+    const members = writeCollectionItemMock.mock.calls.map(
+      (args) => (args[0] as { item_id: string }).item_id
+    );
+    expect(members).toContain('vm-candidate-uuid');
+    expect(members).not.toContain('travels-candidate-uuid');
   });
 });

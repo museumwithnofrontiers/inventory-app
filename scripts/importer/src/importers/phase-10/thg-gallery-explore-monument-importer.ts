@@ -15,13 +15,17 @@
  * Explore monuments are frequently references to a monument that already exists
  * elsewhere (Virtual Museum, Travels, Sharing History) rather than native records.
  * When a monument carries more than one such reference the resolver reports every
- * candidate, and this importer attaches all of them — the same rule the rest of
- * the Explore pipeline applies.
+ * candidate, and this importer attaches each record legacy shows: every one but a
+ * Travels record beside a Virtual Museum / Sharing History one (membershipTargets,
+ * pass 10 I1) — the same rule as the Explore locations and thematic cycles.
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
-import { ExploreMonumentResolver } from '../phase-06/explore-monument-resolver.js';
+import {
+  ExploreMonumentResolver,
+  membershipTargets,
+} from '../phase-06/explore-monument-resolver.js';
 
 /**
  * Legacy thg_gallery_explore_monuments structure
@@ -90,25 +94,10 @@ export class ThgGalleryExploreMonumentImporter extends BaseImporter {
 
           // An Explore monument that carries several cross-references — typically
           // a monument duplicated between the Virtual Museum and Travels — resolves
-          // to more than one source item. The Explore pipeline's established rule
-          // for that case is to link every resolved candidate rather than pick a
-          // winner (see ExploreMonumentImporter and ExploreMonumentThemeLinkImporter),
-          // so gallery membership follows the same rule: the gallery gets both the
-          // VM item and the Travels item.
-          const resolvedItems =
-            monumentResolution.mode === 'resolvedCandidates'
-              ? (monumentResolution.resolvedCandidates ?? []).map((candidate) => ({
-                  itemId: candidate.itemId,
-                  itemBackwardCompatibility: candidate.itemBackwardCompatibility,
-                }))
-              : monumentResolution.itemId && monumentResolution.itemBackwardCompatibility
-                ? [
-                    {
-                      itemId: monumentResolution.itemId,
-                      itemBackwardCompatibility: monumentResolution.itemBackwardCompatibility,
-                    },
-                  ]
-                : [];
+          // to more than one source item. The gallery gets the records legacy
+          // shows: the Virtual Museum / Sharing History one, not the Travels one
+          // beside it (I1).
+          const resolvedItems = membershipTargets(monumentResolution);
 
           if (resolvedItems.length === 0) {
             result.warnings = result.warnings || [];
