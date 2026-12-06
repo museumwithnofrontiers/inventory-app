@@ -104,6 +104,13 @@ specification doc. It is prose for humans, read by nothing at export time.
   projects whose items carry legacy's notice under the sheet (`items.json`
   `notice`): Exhibitions on the Map in every gallery but Wall Paintings.
   Absent, no item does.
+- `timeline_collection_ids` — `kind: "gallery"` and `kind: "exhibition"`,
+  optional: the collections whose timelines are the worldwide country
+  timeline the site shows (pass 6, M5). The galleries name Discover Islamic
+  Art's top collection (`0227731c-df1e-5f3e-8a97-45ca3e10bf2a`, its 18 country
+  timelines) and Sharing History's exhibition 2
+  (`800eafca-271f-5e32-b26c-35205b5d53db`, 19 timelines), the two chronologies
+  legacy merged. Absent, a gallery ships no worldwide timeline.
 - `text_context_ids` — `kind: "exhibition"` only, optional: an ordered list of
   context UUIDs an item's text may come from after the exhibition's context
   and its project's. The item takes all its texts from the first of those
@@ -116,6 +123,10 @@ specification doc. It is prose for humans, read by nothing at export time.
   Islamic Art's root collection (its 18 country chronologies, attached by the
   pass-6 re-import) and Sharing History exhibition 2 (19). No legacy key is
   read. Absent, the hub ships no timeline.
+- `homepage_item_id` — `kind: "exhibition"` only, optional: the item the home
+  page banner links to when it is not the exhibition's cover item
+  (water-in-islam: the Qarawiyyin Mosque). Absent, the cover item. The legacy
+  item references in `collections` are not read.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
@@ -181,8 +192,9 @@ Publications) shows no item.
   unrecognised code fails the export rather than silently shipping nothing.
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
-`name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`;
-`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids` and `collections`) is rejected by that loader: an instance file is
+`name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`,
+`timeline_collection_ids`, `collections`;
+`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids`, `homepage_item_id` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`

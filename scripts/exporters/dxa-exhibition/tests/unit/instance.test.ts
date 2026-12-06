@@ -89,6 +89,23 @@ describe('loadInstance', () => {
     expect(() => loadInstance(write({ ...VALID, text_context_ids: T }))).toThrow(/text_context_ids/)
   })
 
+  it('reads homepage_item_id, absent when the file names none (pass 6)', () => {
+    const H = '7ac3ea27-a8cb-553d-b1c3-19067190a3c3'
+    expect(loadInstance(write(VALID)).homepageItemId).toBeUndefined()
+    expect(loadInstance(write({ ...VALID, homepage_item_id: H })).homepageItemId).toBe(H)
+    expect(() => loadInstance(write({ ...VALID, homepage_item_id: 'mwnf#mon#ISL;ma;Mon01;1' }))).toThrow(/homepage_item_id/)
+  })
+
+  it("names the worldwide timelines' two collections in all six exhibitions (X7)", () => {
+    const instancesDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'instances')
+    for (const slug of ['arts-in-dialogue', 'the-hijaz-railway', 'the-table-is-set', 'the-use-of-colours-in-art', 'water-in-islam', 'with-brush-and-qalam']) {
+      expect(loadInstance(join(instancesDir, `${slug}.json`)).timelineCollectionIds).toEqual([
+        '0227731c-df1e-5f3e-8a97-45ca3e10bf2a',
+        '800eafca-271f-5e32-b26c-35205b5d53db',
+      ])
+    }
+  })
+
   it('reads the two exhibitions whose travel monuments take their text from Travels', () => {
     const instancesDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'instances')
     for (const slug of ['the-table-is-set', 'arts-in-dialogue']) {

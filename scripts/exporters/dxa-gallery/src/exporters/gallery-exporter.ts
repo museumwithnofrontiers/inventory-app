@@ -1,5 +1,4 @@
 import type { ExportResult } from '../core/types.js'
-import { bannerRefToBackwardCompatibility } from '../core/banner-reference.js'
 import { BaseExporter } from './base-exporter.js'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
@@ -54,10 +53,7 @@ export class GalleryExporter extends BaseExporter {
       if (code && row.title) names[code] = row.title
     }
 
-    const [bannerItemId, homepageItemId] = await Promise.all([
-      this.resolveItemReference(chrome.banner_item),
-      this.resolveItemReference(chrome.homepage_item),
-    ])
+    const bannerItemId = await this.coverItemId()
 
     const output = {
       id: this.gallery.id,
@@ -77,7 +73,8 @@ export class GalleryExporter extends BaseExporter {
       languages: Object.keys(names).sort(),
       names,
       banner_item_id: bannerItemId,
-      homepage_item_id: homepageItemId,
+      // Legacy's home-page item: no gallery had one (exhibitions only).
+      homepage_item_id: null,
       // Gallery chrome images live on the legacy media server and were never
       // imported, so the package carries the legacy path only — the viewer
       // supplies the host, exactly as the legacy client did through
@@ -103,33 +100,21 @@ export class GalleryExporter extends BaseExporter {
   }
 
   /**
-   * `thg_gallery.banner_item` / `homepage_item` name an item by its legacy
-   * composite key. Unlike the cross-site links of decision Q3 this one resolves
-   * locally — the referenced item is in the same inventory database — so the
-   * package ships the resolved UUID and the viewer needs no lookup table.
+   * The item the gallery's banner shows: the collection's cover item, which
+   * the importer set from legacy's `thg_gallery.banner_item` (pass 6, D1). A
+   * draft item (or one under a draft) ships nowhere, so it is no banner item
+   * (M17 B3).
    */
-  private async resolveItemReference(reference: string | undefined): Promise<string | null> {
-    const backwardCompatibility = bannerRefToBackwardCompatibility(reference)
-    if (!backwardCompatibility) {
-      if (reference) {
-        this.logger.warning(`Unparseable gallery item reference, dropped: ${reference}`)
-      }
-      return null
-    }
-
+  private async coverItemId(): Promise<string | null> {
     const rows = await this.db.query<{ id: string; shipped: number | boolean | null }>(
-      `SELECT id, ${itemShipped('items')} AS shipped FROM items WHERE backward_compatibility = ?`,
-      [backwardCompatibility]
+      `SELECT i.id, ${itemShipped('i')} AS shipped
+       FROM collections c JOIN items i ON i.id = c.cover_item_id
+       WHERE c.id = ?`,
+      [this.gallery.id]
     )
-
-    // A draft item (or one under a draft) ships nowhere: no banner or homepage item (M17 B3).
-    if (rows[0] && (rows[0].shipped === false || Number(rows[0].shipped) === 0)) {
-      this.logger.warning(`Gallery item reference is a draft, dropped: ${backwardCompatibility}`)
-      return null
-    }
-
-    if (!rows[0]) {
-      this.logger.warning(`Gallery item reference does not resolve: ${backwardCompatibility}`)
+    if (!rows[0]) return null
+    if (rows[0].shipped === false || Number(rows[0].shipped) === 0) {
+      this.logger.warning(`Gallery cover item is a draft, dropped: ${rows[0].id}`)
       return null
     }
     return rows[0].id

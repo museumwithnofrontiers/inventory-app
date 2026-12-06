@@ -54,45 +54,13 @@ interface TimelineEventItemRow {
 }
 
 /**
- * The worldwide chronology every DXA gallery shows.
+ * The worldwide chronology every DXA exhibition shows beside its own: legacy
+ * dxa-api merged the Discover Islamic Art country chronologies (mwnf3.hcr) and
+ * Sharing History exhibition 2 ("Political Context", sh_hcr). In the
+ * Inventory they are the timelines of two collections, Discover Islamic Art
+ * and that Sharing History exhibition, which the instance file names in
+ * `timeline_collection_ids` (pass 6, after the re-import: no legacy key).
  *
- * The gallery timeline is NOT gallery-specific, and it is NOT one table either.
- * `/v2/events` is served by `App\MWNF\DAO\v2\Events`, which **merges two
- * sources** and sorts the result by year:
- *
- *  1. `mwnf3.hcr` — the Discover Islamic Art country chronologies
- *     (`app/MWNF/SQL/mwnf3/Events.blade.php`). Importer keyspace
- *     `mwnf3:hcr:country:<cc>` — 18 timelines, 1,075 events.
- *  2. `mwnf3_sharing_history.sh_hcr` — but only exhibition 2, "Political
- *     Context", pinned by a comment that calls itself a "HARDCODED BUSINESS
- *     DECISION" in `app/MWNF/SQL/sh/Events.blade.php`. Importer keyspace
- *     `mwnf3_sharing_history:sh_hcr:country:<cc>:exhibition:2` — 19 timelines,
- *     315 events.
- *
- * Matching only the first source is a real mistake, not a theoretical one:
- * skipping it ships fewer country chronologies than the live API serves.
- * Widening to a bare `mwnf3:hcr:%` is the opposite mistake — it catches
- * the separate Baroque Art chronology (`mwnf3:hcr:bar:country:*`), which no DXA
- * gallery shows. Two exact families, no wildcard in the middle.
- *
- * The remaining Sharing History chronologies (exhibitions other than 2) stay
- * out for the same reason legacy leaves them out, and a country present only
- * in one of those other exhibitions disappears with them — which is why its
- * live `/events/count` can answer 0 even though the country exists in the
- * source data.
- *
- * Verified against a live DXA instance: per-country totals match on both
- * single-source countries and merged ones, and the merged total for a country
- * present in both sources is the sum of its two per-source counts.
- */
-export const GLOBAL_TIMELINE_LIKE_PATTERNS = [
-  // `\_` escapes the LIKE single-character wildcard so these match the literal
-  // underscores in the keyspace rather than any character.
-  'mwnf3:hcr:country:%',
-  'mwnf3\\_sharing\\_history:sh\\_hcr:country:%:exhibition:2',
-]
-
-/**
  * The exhibition's OWN chronology (`mwnf3_thematic_gallery.hcr`), which a
  * gallery does not have.
  *
@@ -116,27 +84,10 @@ export const GLOBAL_TIMELINE_LIKE_PATTERNS = [
 const TIMELINE_COLUMNS = 'id, internal_name, backward_compatibility, country_id, collection_id'
 
 /**
- * The worldwide country timelines as the package has always selected them:
- * the two legacy key families of GLOBAL_TIMELINE_LIKE_PATTERNS (pass 6: kept
- * as they are, behind this one function, until the instance files name the
- * timelines' collections in `timeline_collection_ids`; see selectTimelines).
- */
-export async function selectLegacyWorldwideTimelines(db: Database): Promise<TimelineRow[]> {
-  return db.query<TimelineRow>(
-    `SELECT ${TIMELINE_COLUMNS}
-     FROM timelines
-     WHERE ${GLOBAL_TIMELINE_LIKE_PATTERNS.map(() => 'backward_compatibility LIKE ?').join(' OR ')}
-     ORDER BY id`,
-    [...GLOBAL_TIMELINE_LIKE_PATTERNS]
-  )
-}
-
-/**
  * Every timeline the package ships, in the package's order: the exhibition's
  * own (`collection_id` = the exhibition), then the worldwide country
  * timelines — those of the collections the instance file lists in
- * `timeline_collection_ids` when it has the field, else the legacy selection
- * above. Ordered by country (the country-less own chronology first), then
+ * `timeline_collection_ids` (none when it lists none). Ordered by country (the country-less own chronology first), then
  * chronology (own, Discover Islamic Art's, Sharing History's), internal
  * name and id. CountryExporter names the countries of exactly these.
  *
@@ -155,9 +106,7 @@ export async function selectTimelines(
     [exhibitionId]
   )
   const worldwide =
-    timelineCollectionIds === undefined
-      ? await selectLegacyWorldwideTimelines(db)
-      : timelineCollectionIds.length === 0
+    !timelineCollectionIds || timelineCollectionIds.length === 0
         ? []
         : await db.query<TimelineRow>(
             `SELECT ${TIMELINE_COLUMNS} FROM timelines
@@ -207,42 +156,6 @@ export function orderTimelines<T extends { id: string; internal_name: string; co
       plain(a.internal_name, b.internal_name) ||
       plain(a.id, b.id)
   )
-}
-
-/**
- * The JS mirror of the SQL predicate below, kept next to the patterns it
- * evaluates so a test can pin the rule without a database. Both the query and
- * this function read the same `GLOBAL_TIMELINE_LIKE_PATTERNS`, so they cannot
- * drift apart.
- */
-export function isGlobalCountryTimeline(backwardCompatibility: string | null | undefined): boolean {
-  if (!backwardCompatibility) return false
-  return GLOBAL_TIMELINE_LIKE_PATTERNS.some(pattern =>
-    likePatternToRegExp(pattern).test(backwardCompatibility)
-  )
-}
-
-/** Translates a MySQL LIKE pattern (`%`, `_`, `\_`, `\%`) into an anchored RegExp. */
-function likePatternToRegExp(pattern: string): RegExp {
-  let source = '^'
-  for (let index = 0; index < pattern.length; index += 1) {
-    const char = pattern[index]!
-    if (char === '\\' && index + 1 < pattern.length) {
-      index += 1
-      source += escapeRegExp(pattern[index]!)
-    } else if (char === '%') {
-      source += '.*'
-    } else if (char === '_') {
-      source += '.'
-    } else {
-      source += escapeRegExp(char)
-    }
-  }
-  return new RegExp(source + '$')
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 export class TimelineExporter extends BaseExporter {

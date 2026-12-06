@@ -6,27 +6,28 @@ interface TagRow {
   internal_name: string
   category: string
   description: string | null
-  backward_compatibility: string
+  backward_compatibility: string | null
 }
 
 /**
- * The five THG tag families that drive the collection-search facets. Legacy
- * infers the facet from the tag id prefix (`material_1a59` → material); the
- * package keeps the category as data so the viewer never parses ids.
+ * The five tag categories that drive the collection-search facets (the THG
+ * vocabulary). The package keeps the category as data so the viewer never
+ * parses ids.
  */
-const FACET_CATEGORIES = ['artist', 'dynasty', 'material', 'subject', 'type']
+export const FACET_CATEGORIES = ['artist', 'dynasty', 'material', 'subject', 'type']
 
 /**
- * `tags.json` — the gallery's facet vocabulary.
+ * `tags.json` — the exhibition's facet vocabulary: the tags of the five facet
+ * categories its items carry, chosen by category (pass 6, after the re-import:
+ * the mwnf3 material tags are gone, #2934, and no legacy key is read). The
+ * mwnf3 keywords are another category; the sheet prints the record's own
+ * columns for them.
  *
- * Only THG tags belong here. The same `item_tag` pivot also carries the mwnf3
- * `keyword` and `material` tags parsed out of the object records, which are
- * per-language free text shown on the item sheet, NOT facets — mixing them in
- * would bury the 103 real Material facets of this gallery under thousands of
- * free-text lines. The item translations carry the record's own columns
- * instead (`extra.keywords`, `extra.materials`), so those tags are not read.
+ * A facet value is the tag's id. A legacy facet value in an old link
+ * (`material_1a59`) is the site's to map, in its own fixed list
+ * (`legacyPaths.tags`), as the galleries do (N6).
  *
- * THG tags are English-only (accepted gap G5): legacy renders the same English
+ * The tags are English-only (accepted gap G5): legacy renders the same English
  * label in every UI language.
  */
 export class TagExporter extends BaseExporter {
@@ -53,17 +54,14 @@ export class TagExporter extends BaseExporter {
        JOIN tags t ON t.id = it.tag_id
        WHERE it.item_id IN (${itemPh})
          AND t.category IN (${categoryPh})
-         AND t.backward_compatibility LIKE '%thg:tags:%'
-       ORDER BY t.category, t.description`,
+       ORDER BY t.category, t.description, t.id`,
       [...this.memberItemIds, ...FACET_CATEGORIES]
     )
 
     const output = tags.map(tag => ({
       id: tag.id,
+      // Shipped for comparison with legacy only; nothing reads it.
       backward_compatibility: tag.backward_compatibility,
-      // The legacy tag id (`material_1a59`) — the value the legacy search URLs
-      // carry, so the viewer can keep deep links working.
-      legacy_tag_id: legacyTagId(tag.backward_compatibility) ?? tag.internal_name,
       category: tag.category,
       label: tag.description ?? tag.internal_name,
     }))
@@ -79,20 +77,7 @@ export class TagExporter extends BaseExporter {
   }
 }
 
-/**
- * The THG tag id out of a tag's backward_compatibility.
- *
- * A THG tag that matched an existing mwnf3 tag was deduplicated by the importer
- * (ThgTagImporter), which appends the THG key to the existing one:
- * `mwnf3:tags:material:eng:carnelian;thg:tags:material_1ce4`. So the THG segment
- * has to be searched for, not assumed to be the whole value.
- */
-export function legacyTagId(backwardCompatibility: string): string | null {
-  for (const candidate of backwardCompatibility.split(';')) {
-    const trimmed = candidate.trim()
-    if (trimmed.startsWith('thg:tags:')) {
-      return trimmed.slice('thg:tags:'.length)
-    }
-  }
-  return null
+/** Whether a tag is a facet tag: one of the five facet categories. */
+export function isFacetTag(tag: { category: string | null }): boolean {
+  return tag.category !== null && FACET_CATEGORIES.includes(tag.category)
 }

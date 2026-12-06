@@ -4,6 +4,7 @@ import { byName, rankItems, textContextOf } from '../../src/exporters/item-expor
 import { hiddenPartnerIds } from '../../src/exporters/exhibition-exporter.js'
 import { EXCLUDED_PARTNER_IDS, partnerLanguages } from '../../src/exporters/partner-exporter.js'
 import { projectTone, siteHomeUrl } from '../../src/core/site-urls.js'
+import { selectTimelines } from '../../src/exporters/timeline-exporter.js'
 
 // Pass 6 of the exhibitions' readiness work: the package reads the model
 // (instance files, contexts, Display orders, ids), never a legacy key, and
@@ -95,5 +96,37 @@ describe('project tone', () => {
 
   it("gives an exhibition site's home page", () => {
     expect(siteHomeUrl('water-in-islam')).toMatch(/\/#\/$/)
+  })
+})
+
+describe('selectTimelines — the worldwide timelines by collection (X7)', () => {
+  const fakeDb = (rows: Record<string, unknown[]>) => {
+    const sqls: string[] = []
+    return {
+      sqls,
+      db: {
+        query: async (sql: string, params: unknown[] = []) => {
+          sqls.push(sql)
+          if (sql.includes('WHERE collection_id = ?')) return rows[String(params[0])] ?? []
+          if (sql.includes('WHERE collection_id IN')) return params.flatMap(id => rows[String(id)] ?? [])
+          return []
+        },
+      } as unknown as Parameters<typeof selectTimelines>[0],
+    }
+  }
+  const timeline = (id: string, collection_id: string, country_id: string | null) =>
+    ({ id, internal_name: id, backward_compatibility: null, country_id, collection_id })
+  const homeSites = { byProject: new Map(), bySiteCollection: new Map() }
+
+  it("ships the exhibition's own and the named collections' timelines, reading no legacy key", async () => {
+    const { db, sqls } = fakeDb({ exh: [timeline('own', 'exh', null)], dia: [timeline('dz', 'dia', 'dza')] })
+    const shipped = await selectTimelines(db, 'exh', homeSites, ['dia'])
+    expect(shipped.map(t => [t.id, t.source])).toEqual([['own', 'thg_local'], ['dz', 'mwnf3']])
+    expect(sqls.join(' ')).not.toMatch(/backward_compatibility LIKE|LIKE/)
+  })
+
+  it('ships no worldwide timeline when the instance names no collection', async () => {
+    const { db } = fakeDb({ exh: [timeline('own', 'exh', null)], dia: [timeline('dz', 'dia', 'dza')] })
+    expect((await selectTimelines(db, 'exh', homeSites, undefined)).map(t => t.id)).toEqual(['own'])
   })
 })

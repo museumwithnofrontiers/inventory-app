@@ -3,7 +3,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { ItemExporter, legacyKeyOrder } from '../../src/exporters/item-exporter.js'
+import { ItemExporter } from '../../src/exporters/item-exporter.js'
 import { siteItemUrl } from '../../src/core/site-urls.js'
 import { setSiteProjects } from '../../../shared/site-configuration.mjs'
 import type { Database } from '../../src/core/database.js'
@@ -132,6 +132,19 @@ describe('ItemExporter — pass 3 fields', () => {
     expect(items.get('i-jor-b')?.sort_key).toBe(3)
   })
 
+  it('breaks a same-country, same-partner tie by the placement Display order (ORD), before the item order', async () => {
+    const db = stubDb()
+    await new ItemExporter({ ...context(db), memberPlacementOrder: new Map([['i-jor-2', 0], ['i-jor-1', 1]]) }).export()
+    const items = new Map(
+      (JSON.parse(readFileSync(join(outputDir, 'items.json'), 'utf-8')) as Array<Record<string, unknown>>).map(item => [
+        String(item.id),
+        item,
+      ])
+    )
+    expect(items.get('i-jor-2')?.sort_key).toBe(1)
+    expect(items.get('i-jor-1')?.sort_key).toBe(2)
+  })
+
   it("flags the notice for the instance's notice projects only", async () => {
     const items = await exported()
     expect(items.get('i-jor-2')?.notice).toBe(true)
@@ -156,12 +169,3 @@ describe('ItemExporter — pass 3 fields', () => {
   })
 })
 
-describe('legacyKeyOrder', () => {
-  it("orders legacy keys as the viewer did: numbers as numbers, keyless last", () => {
-    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', 'mwnf3:objects:ISL:uk:Mus04:10')).toBeLessThan(0)
-    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', 'mwnf3:objects:ISL:uk:Mus04:2')).toBe(0)
-    expect(legacyKeyOrder('mwnf3:objects:ISL:uk:Mus04:2', null)).toBeLessThan(0)
-    expect(legacyKeyOrder(null, 'mwnf3:objects:ISL:uk:Mus04:2')).toBeGreaterThan(0)
-    expect(legacyKeyOrder(null, null)).toBe(0)
-  })
-})

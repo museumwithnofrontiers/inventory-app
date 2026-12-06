@@ -1,5 +1,4 @@
 import type { ExportResult } from '../core/types.js'
-import { bannerRefToBackwardCompatibility } from '../core/banner-reference.js'
 import { BaseExporter } from './base-exporter.js'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
@@ -9,7 +8,10 @@ interface TranslationRow {
   collection_id: string
   language_id: string
   title: string | null
-  description: string | null
+  subtitle: string | null
+  quote: string | null
+  introduction: string | null
+  cover_caption: string | null
 }
 
 interface PartnerStripRow {
@@ -84,7 +86,7 @@ export class ExhibitionExporter extends BaseExporter {
     }
 
     const translations = await this.db.query<TranslationRow>(
-      `SELECT collection_id, language_id, title, description
+      `SELECT collection_id, language_id, title, subtitle, quote, introduction, cover_caption
        FROM collection_translations
        WHERE collection_id = ?
        ORDER BY language_id`,
@@ -95,8 +97,8 @@ export class ExhibitionExporter extends BaseExporter {
     const subtitles: Record<string, string> = {}
     const headlines: Record<string, string> = {}
     const abouts: Record<string, string> = {}
+    const bannerCaptions: Record<string, string> = {}
     const languagesEnabled: string[] = []
-    let missingSplitFields = 0
 
     for (const row of translations) {
       const code = langCodeMap.get(row.language_id)
@@ -106,39 +108,24 @@ export class ExhibitionExporter extends BaseExporter {
       const i18n = this.exhibition.i18n.get(row.language_id)
       if (!languagesOverride && i18n?.enabled === 'Y') languagesEnabled.push(code)
 
-      // The three curated texts, as separate fields when the import preserved
-      // them and as a single blob when it did not — see the fallback note below.
-      if (i18n?.subtitle || i18n?.heading || i18n?.about) {
-        if (i18n.subtitle) subtitles[code] = i18n.subtitle
-        if (i18n.heading) headlines[code] = i18n.heading
-        if (i18n.about) abouts[code] = i18n.about
-      } else if (row.description) {
-        // Fallback for a database imported before museumwithnofrontiers/inventory-app#1546:
-        // ThgGalleryTranslationImporter joined subtitle + heading + about into
-        // `description` with blank lines between them, and that join is not
-        // reversible — `about` contains blank lines of its own. Rather than
-        // guess a split, the whole blob ships as `abouts` (the field whose
-        // legacy counterpart is a free-text body) and the run logs how many
-        // languages are degraded, so a package built on a stale database is
-        // visibly rather than silently incomplete.
-        abouts[code] = row.description
-        missingSplitFields += 1
-      }
+      // The collection's own texts (pass 6, after the re-import, #2917): the
+      // subtitle, the home page headline (`quote`, legacy exhibition_i18n
+      // heading), the introduction (legacy `about`, empty in every legacy
+      // row) and the banner picture's caption (`cover_caption`, legacy
+      // exh_img_caption).
+      if (row.subtitle) subtitles[code] = row.subtitle
+      if (row.quote) headlines[code] = row.quote
+      if (row.introduction) abouts[code] = row.introduction
+      if (row.cover_caption) bannerCaptions[code] = row.cover_caption
     }
 
-    if (missingSplitFields > 0) {
-      this.logger.warning(
-        `exhibition.json: ${missingSplitFields} language(s) carry no split ` +
-          `subtitle/heading/about — this database predates the exhibition_i18n ` +
-          `text fix. Run the importer's 'exhibition-i18n-text-backfill' step ` +
-          `(or a fresh import) and re-export to populate them.`
-      )
-    }
-
-    const [bannerItemId, homepageItemId] = await Promise.all([
-      this.resolveItemReference(chrome.banner_item),
-      this.resolveItemReference(chrome.homepage_item),
-    ])
+    // The banner's item is the exhibition's cover item; the home page's, the
+    // one the instance file names (`homepage_item_id`), else the same. The
+    // legacy item references kept in the site configuration are not read.
+    const bannerItemId = await this.shippedItemId(this.exhibition.coverItemId, 'cover item')
+    const homepageItemId = this.context.homepageItemId
+      ? await this.shippedItemId(this.context.homepageItemId, 'home page item')
+      : bannerItemId
 
     // The sponsors' logos are not the package's: each website keeps the ones
     // it shows in its own assets (inventory-app#2463), and the inventory keeps
@@ -149,13 +136,11 @@ export class ExhibitionExporter extends BaseExporter {
     // the same per-language shape as the texts above rather than a single flag.
     const popupLogos: Record<string, string> = {}
     const popupLogoShow: Record<string, boolean> = {}
-    const bannerCaptions: Record<string, string> = {}
     for (const [languageId, i18n] of this.exhibition.i18n) {
       const code = langCodeMap.get(languageId)
       if (!code) continue
       if (i18n.popup_logo) popupLogos[code] = i18n.popup_logo
       popupLogoShow[code] = i18n.popup_logo_show === 'Y'
-      if (i18n.exh_img_caption) bannerCaptions[code] = i18n.exh_img_caption
     }
 
     const output = {
@@ -266,33 +251,22 @@ export class ExhibitionExporter extends BaseExporter {
   }
 
   /**
-   * `thg_gallery.banner_item` / `homepage_item` name an item by its legacy
-   * composite key. Unlike the cross-site links of decision Q3 this one resolves
-   * locally — the referenced item is in the same inventory database — so the
-   * package ships the resolved UUID and the viewer needs no lookup table.
+   * An item the exhibition names by id (its cover item, the home page's), when
+   * it exists and ships: a draft item (or one under a draft) ships nowhere, so
+   * the page names no item (M17 B3).
    */
-  private async resolveItemReference(reference: string | undefined): Promise<string | null> {
-    const backwardCompatibility = bannerRefToBackwardCompatibility(reference)
-    if (!backwardCompatibility) {
-      if (reference) {
-        this.logger.warning(`Unparseable item reference, dropped: ${reference}`)
-      }
-      return null
-    }
-
+  private async shippedItemId(id: string | null | undefined, role: string): Promise<string | null> {
+    if (!id) return null
     const rows = await this.db.query<{ id: string; shipped: number | boolean | null }>(
-      `SELECT id, ${itemShipped('items')} AS shipped FROM items WHERE backward_compatibility = ?`,
-      [backwardCompatibility]
+      `SELECT id, ${itemShipped('items')} AS shipped FROM items WHERE id = ?`,
+      [id]
     )
-
-    // A draft item (or one under a draft) ships nowhere: no banner or homepage item (M17 B3).
-    if (rows[0] && (rows[0].shipped === false || Number(rows[0].shipped) === 0)) {
-      this.logger.warning(`Item reference is a draft, dropped: ${backwardCompatibility}`)
+    if (!rows[0]) {
+      this.logger.warning(`exhibition.json: the ${role} does not exist: ${id}`)
       return null
     }
-
-    if (!rows[0]) {
-      this.logger.warning(`Item reference does not resolve: ${backwardCompatibility}`)
+    if (rows[0].shipped === false || Number(rows[0].shipped) === 0) {
+      this.logger.warning(`exhibition.json: the ${role} is a draft, dropped: ${id}`)
       return null
     }
     return rows[0].id
