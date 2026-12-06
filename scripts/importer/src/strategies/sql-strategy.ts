@@ -869,7 +869,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
   async attachPartnersToCollection(
     collectionId: string,
     partnerIds: string[],
-    collectionType: string = 'project'
+    collectionType: CollectionPartnerType = 'collection'
   ): Promise<void> {
     for (const partnerId of partnerIds) {
       try {
@@ -913,7 +913,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
   ): Promise<void> {
     await this.db.execute(
       `UPDATE collection_partner SET parent_partner_id = ?, updated_at = ?
-       WHERE collection_id = ? AND collection_type = 'project' AND partner_id = ?`,
+       WHERE collection_id = ? AND collection_type = 'collection' AND partner_id = ?`,
       [parentPartnerId, this.now, collectionId, partnerId]
     );
   }

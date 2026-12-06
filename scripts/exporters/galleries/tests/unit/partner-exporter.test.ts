@@ -74,7 +74,7 @@ describe('PartnerExporter', () => {
     [/FROM partner_logos/, () => [{ partner_id: 'swiss', path: 'logo.jpg', logo_type: 'primary', alt_text: null, display_order: 1 }]],
     [/cp\.parent_partner_id IS NOT NULL/, () => []],
     // Legacy's "Partner" tier; Museu do Caramulo has no level — legacy's "Affiliate".
-    [/cp\.collection_type = 'project'/, () => [{ partner_id: 'swiss', level: 'partner' }]],
+    [/cp\.collection_type = 'collection'/, () => [{ partner_id: 'swiss', level: 'partner' }]],
     [/FROM projects WHERE id = \?/, () => [{ name: 'MWNF Galleries', backward_compatibility: 'mwnf3:projects:GALLERIES' }]],
     [/COUNT\(\*\) AS item_count/, () => [{ partner_id: 'swiss', item_count: 12 }]],
   ]
@@ -126,7 +126,7 @@ describe('PartnerExporter', () => {
     const db = fakeDb(routes())
     await new PartnerExporter(context(db, out.dir)).export()
 
-    const levels = db.calls.find(call => /cp\.collection_type = 'project'/.test(call.sql))
+    const levels = db.calls.find(call => /cp\.collection_type = 'collection'/.test(call.sql))
     expect(levels?.params[0]).toBe('galleries-project-uuid')
   })
 
@@ -185,7 +185,7 @@ describe('parent_id (M16 J2)', () => {
       [/FROM partner_contacts/, () => []],
       [/FROM links\s+WHERE linkable_type = 'partner'/, () => []],
       [/FROM partner_logos/, () => []],
-      [/cp\.collection_type = 'project'/, () => []],
+      [/cp\.collection_type = 'collection'/, () => []],
       [/FROM projects WHERE id = \?/, () => []],
       [/COUNT\(\*\) AS item_count/, () => []],
     ]

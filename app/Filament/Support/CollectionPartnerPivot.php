@@ -48,7 +48,11 @@ class CollectionPartnerPivot
             Select::make('level')
                 ->label('Level')
                 ->options(PartnerLevel::options())
-                ->required(),
+                // No level is a real state: an item's owning partner, or a
+                // gallery "Affiliate" (pass 10). The project sites list only
+                // partners with a level.
+                ->helperText('Leave empty for a partner without a level (an item owner, or an affiliate). The project sites list only partners with a level.')
+                ->nullable(),
             Toggle::make('visible')
                 ->label('Visible')
                 ->default(true),
@@ -186,8 +190,9 @@ class CollectionPartnerPivot
 
     /**
      * The partner a partner takes part through in the collection (associated
-     * partners). The importer writes it on project-tier rows (M16 J2 #2709);
-     * the panel sets it on collection rows ({@see self::parentPartnerField()}).
+     * partners). The importer writes it on the project root's rows (M16 J2
+     * #2709) and the panel sets it ({@see self::parentPartnerField()}), both
+     * on `collection` rows (pass 10).
      */
     public static function parentPartnerColumn(): TextColumn
     {

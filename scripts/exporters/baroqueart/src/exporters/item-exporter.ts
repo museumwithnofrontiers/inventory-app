@@ -369,9 +369,7 @@ export class ItemExporter extends BaseExporter {
          -- A custom exhibition photo is the exhibition's picture, not one of the item's own.
          AND NOT EXISTS (SELECT 1 FROM item_tag ct JOIN tags t ON t.id = ct.tag_id
                          WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
-         -- The item's own pictures, which carry its project: an Explore record merged
-         -- into this monument brings Explore's pictures, which legacy shows only on Explore.
-         AND pic.project_id <=> parent.project_id
+         -- A picture ships with its parent, whatever its own project (pass 10).
          AND pic.parent_id IN (${this.placeholders(itemAndDetailIds.length)})
          AND ${itemShipped('pic')}
        -- Legacy's order: the photos, then the plans, then the rest, each by number.

@@ -97,7 +97,7 @@ Publication documents are public: the site links to them at a stable address, `/
 - A country or project with no name in a book's language is named in English on that book's page (the site's fallback): add the name in that language to name it there.
 - The editions' shop links are not shown on the site.
 - In a language where a book has no visible edition, its page shows the book's own texts in that language and its main cover.
-- The region some imported books carry (Tyrol, Sicily) is not shown on the site, and is not in the site's data.
+- The region some imported books carry (Tyrol, Sicily), a tag of category **region** on the book, is not shown on the site, and is not in the site's data.
 - Old links to books.museumwnf.org (a book, a category, a search) will open the matching page once that address points to the new site.
 - A publication linked to a Travels trail also appears on the Travels site, and an *Islamic Art in the Mediterranean* book can appear as the travel book of Islamic Art item sheets ([Discover Islamic Art]({{ '/user-manual/sites/islamicart' | relative_url }})).
 

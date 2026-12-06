@@ -5,6 +5,8 @@ namespace Tests\Filament;
 use App\Filament\Concerns\AuthorizesRelationMutations;
 use App\Filament\Resources\ArtistResource\Pages\EditArtist;
 use App\Filament\Resources\ArtistResource\RelationManagers\ItemsRelationManager as ArtistItemsRelationManager;
+use App\Filament\Resources\AuthorResource\Pages\EditAuthor;
+use App\Filament\Resources\AuthorResource\RelationManagers\TranslationsRelationManager as AuthorTranslationsRelationManager;
 use App\Filament\Resources\CollectionResource\Pages\EditCollection;
 use App\Filament\Resources\CollectionResource\RelationManagers\ChildCollectionsRelationManager;
 use App\Filament\Resources\CollectionResource\RelationManagers\ContributorsRelationManager as CollectionContributorsRelationManager;
@@ -92,6 +94,7 @@ use App\Filament\Resources\TimelineEventResource\RelationManagers\TranslationsRe
 use App\Filament\Resources\TimelineResource\Pages\EditTimeline;
 use App\Filament\Resources\TimelineResource\RelationManagers\EventsRelationManager as TimelineEventsRelationManagerForTimeline;
 use App\Models\Artist;
+use App\Models\Author;
 use App\Models\Collection;
 use App\Models\CollectionTranslation;
 use App\Models\Context;
@@ -286,10 +289,10 @@ class RelationManagerConventionTest extends TestCase
             'kind' => self::KIND_PINNED, 'owner' => 'partner',
             'pinnedHeader' => ['attach'], 'pinnedRow' => ['view_image', 'download', 'edit', 'detach', 'delete'], 'pinnedBulk' => [],
         ],
-        // A partner's logos (M16 E3, #2649): no upload, so no attach; view and download the original, as the images
+        // A partner's logos (M16 E3, #2649; attach from Available Images, P4 pass 10): the images' shape
         PartnerLogosRelationManager::class => [
             'kind' => self::KIND_PINNED, 'owner' => 'partner',
-            'pinnedHeader' => [], 'pinnedRow' => ['view_image', 'download', 'edit', 'delete'], 'pinnedBulk' => [],
+            'pinnedHeader' => ['attach'], 'pinnedRow' => ['view_image', 'download', 'edit', 'detach', 'delete'], 'pinnedBulk' => [],
         ],
         OutgoingLinksRelationManager::class => [
             'kind' => self::KIND_PINNED, 'owner' => 'item',
@@ -359,6 +362,11 @@ class RelationManagerConventionTest extends TestCase
         ],
         TimelineEventTranslationsRelationManager::class => [
             'kind' => self::KIND_PINNED, 'owner' => 'timelineevent',
+            'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
+        ],
+        // An author's biographies (P3, pass 10): no AuthorTranslationResource, so the inline modal, as Contributor's
+        AuthorTranslationsRelationManager::class => [
+            'kind' => self::KIND_PINNED, 'owner' => 'author',
             'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
         ],
         ContributorTranslationsRelationManager::class => [
@@ -598,7 +606,7 @@ class RelationManagerConventionTest extends TestCase
         // self::CLASSIFICATION (and, if it isn't yet convention-compliant,
         // list it on self::PENDING or self::PINNED_PENDING) rather than
         // letting this count silently drift.
-        $this->assertCount(69, self::allManagers());
+        $this->assertCount(70, self::allManagers());
     }
 
     private function classify(string $class): array
@@ -1103,6 +1111,7 @@ class RelationManagerConventionTest extends TestCase
             'timeline' => EditTimeline::class,
             'timelineevent' => EditTimelineEvent::class,
             'contributor' => EditContributor::class,
+            'author' => EditAuthor::class,
             'artist' => EditArtist::class,
             'dynasty' => EditDynasty::class,
             'country' => EditCountry::class,
@@ -1127,6 +1136,7 @@ class RelationManagerConventionTest extends TestCase
             'timeline' => $this->makeTimeline(),
             'timelineevent' => $this->makeTimelineEvent(),
             'contributor' => $this->makeContributor(),
+            'author' => Author::factory()->create(),
             'artist' => Artist::factory()->create(),
             'dynasty' => Dynasty::factory()->create(),
             'country' => $this->makeCountry(),

@@ -28,8 +28,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  *
  * The pivot's `collection_type` holds four kinds of link (CollectionPartnerType):
  * `collection` (the partner takes part in a collection, what the Collection
- * side manages), `project` (the importer's link from a partner to a project's
- * root collection), and `gallery` / `exhibition` (a thematic gallery's
+ * side manages, a project's partners included, on its root collection since
+ * pass 10), `project` (the importer's former link to a project's root
+ * collection, no longer written), and `gallery` / `exhibition` (a thematic gallery's
  * exhibition partners). Pascal decided on 2026-09-27 that this manager lists them all,
  * with the type shown, but only ever changes `collection` links: Attach
  * writes one, and Edit and Detach are offered on `collection` rows only.

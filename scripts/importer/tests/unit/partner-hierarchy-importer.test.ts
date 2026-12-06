@@ -98,7 +98,7 @@ describe('PartnerHierarchyImporter', () => {
     expect(attachPartnerToCollectionWithLevelMock).toHaveBeenCalledWith(
       'isl-collection-uuid',
       'partner-uuid',
-      'project',
+      'collection',
       'associated_partner'
     );
     expect(logger.warning).not.toHaveBeenCalled();
@@ -143,7 +143,7 @@ describe('PartnerHierarchyImporter', () => {
     expect(attachPartnerToCollectionWithLevelMock).toHaveBeenCalledWith(
       'abc-collection-uuid',
       'partner-uuid',
-      'project',
+      'collection',
       'associated_partner'
     );
     expect(result.success).toBe(true);
@@ -226,7 +226,7 @@ describe('PartnerHierarchyImporter', () => {
         return [];
       });
 
-    it('puts the tier-1 museum on the project-tier rows of its members and creates no group collection', async () => {
+    it('puts the tier-1 museum on the root-collection rows of its members and creates no group collection', async () => {
       context.legacyDb.query = legacy('ISL') as ILegacyDatabase['query'];
 
       const result = await new PartnerHierarchyImporter(context).import();
@@ -236,12 +236,12 @@ describe('PartnerHierarchyImporter', () => {
         ['isl-collection-uuid', 'minor-uuid', 'partner-uuid'],
       ]);
       expect(writeCollectionMock).not.toHaveBeenCalled();
-      expect(attachPartnerToCollectionWithLevelMock).not.toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        'collection',
-        expect.anything()
-      );
+      // Every row is on the project's root collection, none on a group collection.
+      expect(
+        attachPartnerToCollectionWithLevelMock.mock.calls.every(
+          ([collectionId, , type]) => collectionId === 'isl-collection-uuid' && type === 'collection'
+        )
+      ).toBe(true);
       expect(result).toMatchObject({ success: true, imported: 3 });
     });
 

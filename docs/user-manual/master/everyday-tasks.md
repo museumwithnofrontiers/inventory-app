@@ -120,8 +120,7 @@ Background: [Draft for items]({{ '/user-manual/master/items' | relative_url }}#d
 4. **Website, shop, virtual visit:** **Links** tab: **Edit** a link, or **New link**.
 5. **Opening hours and directions:** see [Change visit information](#change-visit-information).
 6. **Pictures of the building:** **Images** tab, as for an item ([Images]({{ '/user-manual/master/images' | relative_url }}#attaching-an-image-to-a-record)).
-
-A new **logo** can't be added in the panel: send the file to the team.
+7. **A new logo:** upload the file to the **Available Images** pool, then **Logos** tab, **Attach logo** ([Partner logos]({{ '/user-manual/master/images' | relative_url }}#partner-logos)).
 
 Background: [Partners]({{ '/user-manual/master/partners' | relative_url }}).
 
@@ -131,9 +130,8 @@ A site lists a partner through its participations. The partner's **Collection pa
 
 | Type | Where it came from | Can you change it? |
 |---|---|---|
-| **Project** | The import: the partner takes part in a project (Discover Islamic Art, MWNF Galleries…). Most sites' partner lists come from these. | No: shown, not editable. Ask the team. |
+| **Collection** | The partner takes part in a collection. A project's partners (Discover Islamic Art, MWNF Galleries…) are these links on the project's top collection, the one named like the project: most sites' partner lists come from them. | Yes, as below. |
 | **Exhibition**, **Gallery** | The import: a thematic exhibition's or gallery's partners. | No: shown, not editable. Ask the team. |
-| **Collection** | Added in the panel. | Yes, as below. |
 
 For a link of type **Collection**:
 
@@ -141,7 +139,7 @@ For a link of type **Collection**:
 2. **Attach** adds the partner, with its **Level** (*Partner*, *Associated Partner*, *Minor Contributor*, *Material provider*).
 3. **Edit** changes the level, the **Visible** switch, or the **Parent partner**. **Detach** removes the link.
 
-A partner that isn't visible is left out of the list; its items still show. To hide or re-level a partner whose link is of type Project, Exhibition or Gallery, tell the team which partner and which site.
+A partner that isn't visible is left out of the list; its items still show. To hide or re-level a partner whose link is of type Exhibition or Gallery, tell the team which partner and which site.
 
 Background: [Participations]({{ '/user-manual/master/partners' | relative_url }}#participations-whether-a-site-lists-the-partner).
 

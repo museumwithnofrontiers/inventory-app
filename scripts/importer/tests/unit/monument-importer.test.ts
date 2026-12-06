@@ -114,7 +114,7 @@ describe('MonumentImporter', () => {
     expect(strategy.attachPartnersToCollection).toHaveBeenCalledWith(
       expect.any(String),
       expect.any(Array),
-      'project'
+      'collection'
     );
   });
 

@@ -266,7 +266,7 @@ export class MonumentImporter extends BaseImporter {
     // it on the project's root collection (M16 J3, #2710).
 
     // Attach partner to collection (gracefully handles duplicates)
-    await this.context.strategy.attachPartnersToCollection(collectionId, [partnerId], 'project');
+    await this.context.strategy.attachPartnersToCollection(collectionId, [partnerId], 'collection');
 
     return true;
   }

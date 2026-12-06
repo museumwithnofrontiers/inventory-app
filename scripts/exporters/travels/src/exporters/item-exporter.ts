@@ -249,11 +249,7 @@ export class ItemExporter extends BaseExporter {
        JOIN item_images ii ON ii.item_id = pic.id
        JOIN items parent ON parent.id = pic.parent_id
        WHERE pic.type = 'picture'
-         -- The monument's own pictures, which carry its project. Explore's pictures
-         -- of the same monument (its record merged into this one) are Explore's,
-         -- including the 13 imported with no project; a picture added in the panel
-         -- needs its monument's project (pass 2: the panel pre-fills it).
-         AND pic.project_id <=> parent.project_id
+         -- A picture ships with its parent, whatever its own project (pass 10).
          -- A picture legacy names without a file: its gallery shows nothing for it.
          AND ii.path <> ''
          -- A custom exhibition photo is the exhibition's picture, not one of the item's own.

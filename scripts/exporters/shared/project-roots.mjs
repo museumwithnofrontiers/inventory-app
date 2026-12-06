@@ -1,9 +1,10 @@
 // @ts-check
 /**
- * A project's own root collection, the one keyed like the project
- * (`mwnf3:projects:ISL`), is the importer's home for the project's items and
- * partners, not a page of a site: a site reaches its collections through the
- * purpose markers below it (`exhibitions-root`, `artistic-introduction-root`).
+ * A project's own root collection, the parentless collection in the project's
+ * context (one per project), holds the project's partners and is the
+ * importer's home for its items. It is not a page of a site: a site reaches
+ * its collections through the purpose markers below it (`exhibitions-root`,
+ * `artistic-introduction-root`).
  * The project-scoped packages leave it out, and the markers below it then hang
  * from nothing (M16 J5, inventory-app#2707).
  *
@@ -26,13 +27,28 @@ export async function projectRootIds(query, projectIds) {
     await query(
       `SELECT c.id
        FROM collections c
-       JOIN projects p ON p.context_id = c.context_id AND p.backward_compatibility = c.backward_compatibility
+       JOIN projects p ON p.context_id = c.context_id
        WHERE c.parent_id IS NULL AND p.id IN (${marks(projectIds)})
        ORDER BY c.id`,
       projectIds
     )
   )
   return new Set(rows.map(row => row.id))
+}
+
+/**
+ * The SQL condition for a project's partner rows: the `collection` rows of
+ * `collection_partner` on the project's root collection (pass 10). The query
+ * joins `collections` (alias `c`) on `cp.collection_id` and the project on
+ * `c.context_id`. A partner of another collection of the project's context
+ * (an exhibition trail, say) is that collection's, not the project's.
+ *
+ * @param {string} [cp] the `collection_partner` alias
+ * @param {string} [c] the `collections` alias
+ * @returns {string}
+ */
+export function projectPartnerRow(cp = 'cp', c = 'c') {
+  return `${cp}.collection_type = 'collection' AND ${c}.parent_id IS NULL`
 }
 
 /**

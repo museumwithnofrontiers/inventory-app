@@ -287,7 +287,7 @@ export interface IWriteStrategy {
    * Attach partners to a collection via many-to-many relationship
    * @param collectionId The collection UUID
    * @param partnerIds Array of partner UUIDs
-   * @param collectionType The collection type (default: 'project')
+   * @param collectionType The collection type (default: 'collection')
    */
   attachPartnersToCollection(
     collectionId: string,
@@ -299,7 +299,7 @@ export interface IWriteStrategy {
    * Attach a single partner to a collection with a specific level
    * @param collectionId The collection UUID
    * @param partnerId The partner UUID
-   * @param collectionType The collection type (default: 'project')
+   * @param collectionType The collection type (default: 'collection')
    * @param level The partner level (e.g., 'partner', 'associated_partner', 'minor_contributor')
    */
   attachPartnerToCollectionWithLevel(
@@ -310,7 +310,7 @@ export interface IWriteStrategy {
   ): Promise<void>;
 
   /**
-   * Record the partner a project partner belongs to on its project-tier row
+   * Record the partner a project partner belongs to on its row on the project's root collection
    * (legacy's associated partners, M16 J2 #2709).
    */
   setProjectPartnerParent(

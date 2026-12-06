@@ -23,6 +23,7 @@ export const PARTNER_LEVELS = [
 
 export type PartnerLevel = (typeof PARTNER_LEVELS)[number];
 
+/** `project` is no longer written: a project's partners are `collection` rows on its root (pass 10). */
 export const COLLECTION_PARTNER_TYPES = ['collection', 'project', 'gallery', 'exhibition'] as const;
 
 export type CollectionPartnerType = (typeof COLLECTION_PARTNER_TYPES)[number];

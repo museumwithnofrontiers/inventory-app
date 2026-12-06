@@ -165,4 +165,29 @@ class TagResourceTest extends TestCase
                 $tag
             );
     }
+
+    public function test_a_tag_takes_the_region_category(): void
+    {
+        $user = $this->createReferenceDataUser();
+        $language = Language::factory()->create(['id' => 'eng', 'internal_name' => 'English']);
+
+        $this->setCurrentPanel();
+
+        Livewire::actingAs($user)
+            ->test(CreateTag::class)
+            ->fillForm([
+                'internal_name' => 'tyrol',
+                'description' => 'Tyrol',
+                'category' => 'region',
+                'language_id' => $language->id,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('tags', [
+            'internal_name' => 'tyrol',
+            'description' => 'Tyrol',
+            'category' => 'region',
+        ]);
+    }
 }

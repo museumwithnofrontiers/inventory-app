@@ -11,6 +11,7 @@ use App\Filament\Resources\AuthorResource\Pages\CreateAuthor;
 use App\Filament\Resources\AuthorResource\Pages\EditAuthor;
 use App\Filament\Resources\AuthorResource\Pages\ListAuthor;
 use App\Filament\Resources\AuthorResource\Pages\ViewAuthor;
+use App\Filament\Resources\AuthorResource\RelationManagers\TranslationsRelationManager;
 use App\Filament\Support\MarkdownState;
 use App\Models\Author;
 use Filament\Actions\DeleteAction;
@@ -69,6 +70,24 @@ class AuthorResource extends Resource
                     ->unique(ignoreRecord: true),
                 TextInput::make('internal_name')
                     ->maxLength(255),
+                Section::make('Name parts')
+                    ->description('The name in parts, kept as written.')
+                    ->schema([
+                        TextInput::make('firstname')
+                            ->label('First name')
+                            ->maxLength(100),
+                        TextInput::make('lastname')
+                            ->label('Last name')
+                            ->maxLength(100),
+                        TextInput::make('givenname')
+                            ->label('Given name')
+                            ->maxLength(100),
+                        TextInput::make('originalname')
+                            ->label('Original name')
+                            ->maxLength(255),
+                    ])
+                    ->columns(2)
+                    ->columnSpanFull(),
                 TextInput::make('backward_compatibility')
                     ->label('Legacy code')
                     ->maxLength(255),
@@ -110,6 +129,10 @@ class AuthorResource extends Resource
                     ->schema([
                         TextEntry::make('name')->formatStateUsing(MarkdownState::inline()),
                         TextEntry::make('internal_name')->formatStateUsing(MarkdownState::inline()),
+                        TextEntry::make('firstname')->label('First name'),
+                        TextEntry::make('lastname')->label('Last name'),
+                        TextEntry::make('givenname')->label('Given name'),
+                        TextEntry::make('originalname')->label('Original name'),
                     ])
                     ->columns(2),
                 Section::make('System Information')
@@ -123,6 +146,13 @@ class AuthorResource extends Resource
                     ->collapsible()
                     ->collapsed(),
             ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            TranslationsRelationManager::class,
+        ];
     }
 
     public static function getPages(): array

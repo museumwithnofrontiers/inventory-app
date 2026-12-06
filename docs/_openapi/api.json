@@ -38559,6 +38559,7 @@
                             "type",
                             "filter",
                             "image-type",
+                            "region",
                             null
                         ]
                     },
@@ -42311,6 +42312,7 @@
                             "type",
                             "filter",
                             "image-type",
+                            "region",
                             null
                         ]
                     },

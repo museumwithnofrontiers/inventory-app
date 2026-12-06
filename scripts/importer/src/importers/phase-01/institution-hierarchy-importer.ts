@@ -9,7 +9,7 @@
  * there is no `minor_contributor` tier for institutions.
  *
  * These map to collection_partner.level in inventory-app, on the project's
- * own collection (`collection_type='project'`).
+ * root collection, as `collection` rows the panel edits (pass 10).
  *
  * This is the curated "Partner Institutions" list shown on the legacy
  * Partners page — a much narrower set than "every institution that owns an
@@ -20,7 +20,7 @@
  *
  * An associated institution legacy nests under a tier-1 institution of the
  * same project (`associated_institutions.partner_id`) gets that owner as
- * `parent_partner_id` on its project-tier row (M16 J2, #2709) — see
+ * `parent_partner_id` on its root-collection row (M16 J2, #2709) — see
  * partner-hierarchy-importer.ts. Until J2 this lived in one
  * `partner_group:institutions:N` collection per tier-1 institution.
  *
@@ -51,7 +51,7 @@ interface LegacyAssociatedInstitution {
   country_id: string;
 }
 
-/** A partner's project-tier row: the project's collection and the partner. */
+/** A partner's root-collection row: the project's collection and the partner. */
 interface ProjectLink {
   collectionId: string;
   partnerId: string;
@@ -232,7 +232,7 @@ export class InstitutionHierarchyImporter extends BaseImporter {
     await this.context.strategy.attachPartnerToCollectionWithLevel(
       collectionId,
       partnerId,
-      'project',
+      'collection',
       level
     );
 
@@ -241,7 +241,7 @@ export class InstitutionHierarchyImporter extends BaseImporter {
 
   /**
    * Puts the tier-1 institution `topPartnerId` (a
-   * `partner_institutions.partner_id`) on the member's project-tier row. An
+   * `partner_institutions.partner_id`) on the member's root-collection row. An
    * owner legacy doesn't resolve, or one in another project, gives no parent;
    * the second is reported (legacy has none).
    */
