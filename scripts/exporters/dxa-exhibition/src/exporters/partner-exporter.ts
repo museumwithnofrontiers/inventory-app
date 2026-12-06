@@ -127,6 +127,15 @@ interface OwnProjectRow {
  * schools belonging to some projects — a site whose native project owns
  * schools would otherwise list schools legacy never shows.
  *
+ * A fourth branch takes a partner created without a project (no
+ * `partners.project_id`) whose participation is on the project's root
+ * collection (a visible `collection` row, shared `projectPartnerRow`), whatever
+ * its type (pass 10, P1): such a partner belongs to the project through that
+ * row only, as the own-project lookup below reads it. ARCHNET, a partner of the
+ * Hijaz project holding no item, is the case; legacy listed it among the
+ * project's institutions. A partner with a project of its own that is another
+ * project's partner too stays that project's.
+ *
  * The project is `exhibition.projectId`, the `project_id` the exhibition's
  * instance file names (shared/site-configuration.mjs `siteProjectId`), never
  * a hardcoded project or a legacy code. When the file names none, it is null, `project_id = NULL` is
@@ -218,12 +227,21 @@ export class PartnerExporter extends BaseExporter {
        FROM partners p
        LEFT JOIN items i ON i.partner_id = p.id AND i.id IN (${itemPh})
        WHERE (i.id IS NOT NULL
-              OR (p.type = 'museum' AND p.project_id = ?))
+              OR (p.type = 'museum' AND p.project_id = ?)
+              OR (p.project_id IS NULL AND EXISTS (
+                    SELECT 1
+                      FROM collection_partner cp
+                      JOIN collections c ON c.id = cp.collection_id
+                      JOIN projects proj ON proj.context_id = c.context_id
+                     WHERE cp.partner_id = p.id
+                       AND ${projectPartnerRow()}
+                       AND cp.visible = true
+                       AND proj.id = ?)))
          AND p.id NOT IN (${this.placeholders(EXCLUDED_PARTNER_IDS.length)})
        GROUP BY p.id, p.type, p.internal_name, p.backward_compatibility,
                 p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured, p.monument_item_id
        ORDER BY p.country_id, p.internal_name`,
-      [...this.memberItemIds, exhibitionProjectId, ...EXCLUDED_PARTNER_IDS]
+      [...this.memberItemIds, exhibitionProjectId, exhibitionProjectId, ...EXCLUDED_PARTNER_IDS]
     )
 
     if (partners.length === 0) {

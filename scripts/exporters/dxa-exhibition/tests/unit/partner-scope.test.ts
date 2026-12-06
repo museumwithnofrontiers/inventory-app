@@ -141,13 +141,27 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
     expect(partnerQuery.sql).toContain('LEFT JOIN items')
     expect(partnerQuery.sql).toContain("p.type = 'museum' AND p.project_id = ?")
     expect(partnerQuery.sql).not.toContain('EXHCOLOUR')
-    // Member ids, then the exhibition's project id, then the two exclusions by partner id.
+    // Member ids, then the exhibition's project id (twice: the museums of the project and
+    // the project-less partners of its root collection), then the two exclusions by partner id.
     expect(partnerQuery.params).toEqual([
       'item-a',
       'item-b',
       'project-exhcolour-uuid',
+      'project-exhcolour-uuid',
       ...EXCLUDED_PARTNER_IDS,
     ])
+  })
+
+  // Pass 10 (P1): ARCHNET, a Hijaz partner with no project of its own and no
+  // item, is the project's through its participation on the project's root.
+  it('takes a project-less partner of the project root, whatever its type', async () => {
+    await new PartnerExporter(context(partnerRows, 'project-exhcolour-uuid')).export()
+
+    const sql = queries[0].sql
+    expect(sql).toContain('p.project_id IS NULL AND EXISTS')
+    expect(sql).toContain("cp.collection_type = 'collection' AND c.parent_id IS NULL")
+    expect(sql).toContain('cp.visible = true')
+    expect(sql).not.toMatch(/p\.project_id IS NULL AND p\.type/)
   })
 
   /**
@@ -197,6 +211,7 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
     expect(queries[0].params).toEqual([
       'item-a',
       'item-b',
+      null,
       null,
       ...EXCLUDED_PARTNER_IDS,
     ])
