@@ -92,6 +92,7 @@ describe('TravelsTrailImporter', () => {
       language_id: 'eng',
       parent_id: 'travels-root-uuid',
       type: 'exhibition trail',
+      display_order: 1,
       latitude: null,
       longitude: null,
       map_zoom: null,
