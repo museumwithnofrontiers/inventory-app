@@ -1,31 +1,67 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { legacyTagId } from '../../src/exporters/tag-exporter.js'
+import { FACET_CATEGORIES, TagExporter } from '../../src/exporters/tag-exporter.js'
+import type { Database } from '../../src/core/database.js'
+import type { ExportContext, Gallery } from '../../src/core/types.js'
+import type { Logger } from '../../src/core/logger.js'
 
 /**
- * A THG tag that matched an existing mwnf3 tag was deduplicated by the importer
- * (ThgTagImporter), which appends the THG key to the one already there. So the
- * THG segment has to be searched for inside a semicolon-delimited value, not
- * assumed to be the whole thing — assuming would strip the facet id from every
- * deduplicated tag and break the legacy search deep links.
+ * The facets are the tags of the five facet categories, as the category says.
+ * Since the pass 6 re-import (M4d) no material tag comes from a record's
+ * Material(s) line, so no legacy key is needed to tell the galleries' own
+ * labels apart. An old search address's tag value is mapped by the site
+ * (src/legacyPaths.js `tags`), so the package carries no legacy tag id.
  */
-describe('legacyTagId', () => {
-  it('reads the tag id from a THG-only key', () => {
-    expect(legacyTagId('thg:tags:material_1a59')).toBe('material_1a59')
+describe('TagExporter', () => {
+  let outputDir: string
+  beforeEach(() => {
+    outputDir = mkdtempSync(join(tmpdir(), 'gallery-tags-'))
   })
+  afterEach(() => rmSync(outputDir, { recursive: true, force: true }))
 
-  it('finds the THG segment in a deduplicated multi-key value', () => {
-    expect(legacyTagId('mwnf3:tags:material:eng:carnelian;thg:tags:material_1ce4')).toBe(
-      'material_1ce4'
-    )
-  })
+  it('selects by category, reads no legacy key and ships no legacy tag id', async () => {
+    const asked: { sql: string; params: unknown[] }[] = []
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        asked.push({ sql, params })
+        return [
+          {
+            id: 'tag-1',
+            internal_name: 'material_1a59',
+            category: 'material',
+            description: 'Carnelian',
+            backward_compatibility: 'thg:tags:material_1a59',
+          },
+        ]
+      },
+    } as unknown as Database
+    const context = {
+      db,
+      outputDir,
+      siteKey: 'amulets',
+      gallery: { id: 'g' } as Gallery,
+      memberItemIds: ['item-1'],
+      itemOwnContextIds: new Map(),
+      siteCollectionIds: new Set(),
+      homeSites: { byProject: new Map(), bySiteCollection: new Map(), exhibitionSites: new Map() },
+      baseUrl: 'https://example.test',
+      logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
+    } as ExportContext
+    await new TagExporter(context).export()
 
-  it('tolerates surrounding whitespace between segments', () => {
-    expect(legacyTagId('mwnf3:tags:type:eng:amulet ; thg:tags:type_1b81')).toBe('type_1b81')
-  })
-
-  it('returns null when no THG segment is present', () => {
-    expect(legacyTagId('mwnf3:tags:keyword:eng:talisman')).toBeNull()
-    expect(legacyTagId('')).toBeNull()
+    expect(asked[0]!.sql).not.toContain('backward_compatibility LIKE')
+    expect(asked[0]!.params).toEqual(['item-1', ...FACET_CATEGORIES])
+    const tags = JSON.parse(readFileSync(join(outputDir, 'tags.json'), 'utf-8')) as Record<string, unknown>[]
+    expect(tags).toEqual([
+      {
+        id: 'tag-1',
+        backward_compatibility: 'thg:tags:material_1a59',
+        category: 'material',
+        label: 'Carnelian',
+      },
+    ])
   })
 })

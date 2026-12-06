@@ -1,102 +1,74 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  GLOBAL_TIMELINE_LIKE_PATTERNS,
-  isGlobalCountryTimeline,
-  timelineSource,
-} from '../../src/exporters/timeline-exporter.js'
+import { selectWorldwideTimelines, timelineSources } from '../../src/exporters/timeline-exporter.js'
+import type { TimelineRow } from '../../src/exporters/timeline-exporter.js'
+import type { Database } from '../../src/core/database.js'
+import type { HomeSites } from '../../src/core/instance.js'
 
 /**
- * The DXA global timeline is a MERGE of two chronologies, and both halves of the
- * rule are easy to get wrong in opposite directions:
- *
- *  - too narrow (`mwnf3:hcr:country:%` alone, which is what the amulets fork
- *    ships) loses the Sharing History "Political Context" chronology: 8 of the
- *    26 countries the live API serves disappear and 315 of its 1,390 events go
- *    with them;
- *  - too wide (`mwnf3:hcr:%`) pulls in the Baroque Art chronology, which is a
- *    different site's data.
- *
- * These cases pin both edges. `isGlobalCountryTimeline` evaluates the very same
- * `GLOBAL_TIMELINE_LIKE_PATTERNS` array the SQL binds, so a change to the query
- * cannot pass while leaving the rule here untouched.
+ * The gallery timeline is legacy's merge of two chronologies: Discover Islamic
+ * Art's country timelines and Sharing History's exhibition 2. Since the pass 6
+ * re-import each belongs to a collection, and the instance file names those
+ * collections (`timeline_collection_ids`, M5). No legacy key is read.
  */
-describe('isGlobalCountryTimeline', () => {
-  it('accepts the Discover Islamic Art country chronologies', () => {
-    expect(isGlobalCountryTimeline('mwnf3:hcr:country:dz')).toBe(true)
-    expect(isGlobalCountryTimeline('mwnf3:hcr:country:uk')).toBe(true)
+const DIA = '0227731c-df1e-5f3e-8a97-45ca3e10bf2a'
+const SH2 = '800eafca-271f-5e32-b26c-35205b5d53db'
+
+const timeline = (id: string, collectionId: string | null): TimelineRow => ({
+  id,
+  internal_name: id,
+  backward_compatibility: null,
+  country_id: 'esp',
+  collection_id: collectionId,
+})
+
+describe('selectWorldwideTimelines', () => {
+  it('selects the timelines of the named collections, by collection id only', async () => {
+    const asked: { sql: string; params: unknown[] }[] = []
+    const db = {
+      query: async (sql: string, params: unknown[] = []) => {
+        asked.push({ sql, params })
+        return [timeline('t1', DIA)]
+      },
+    } as unknown as Database
+    const rows = await selectWorldwideTimelines(db, [DIA, SH2])
+    expect(rows.map(r => r.id)).toEqual(['t1'])
+    expect(asked[0]!.sql).toContain('collection_id IN (?, ?)')
+    expect(asked[0]!.sql).not.toContain('backward_compatibility LIKE')
+    expect(asked[0]!.params).toEqual([DIA, SH2])
   })
 
-  it('accepts the Sharing History chronology, but only exhibition 2', () => {
-    // "Political Context" — the exhibition dxa-api hardcodes in
-    // app/MWNF/SQL/sh/Events.blade.php.
-    expect(isGlobalCountryTimeline('mwnf3_sharing_history:sh_hcr:country:at:exhibition:2')).toBe(
-      true
-    )
-    expect(isGlobalCountryTimeline('mwnf3_sharing_history:sh_hcr:country:gr:exhibition:2')).toBe(
-      true
-    )
-  })
-
-  it('rejects the other Sharing History exhibitions', () => {
-    for (const exhibition of [1, 3, 4, 5, 8, 9, 10, 11]) {
-      expect(
-        isGlobalCountryTimeline(`mwnf3_sharing_history:sh_hcr:country:at:exhibition:${exhibition}`)
-      ).toBe(false)
-    }
-  })
-
-  /**
-   * North Macedonia is the proof that filtering on exhibition 2 is the real
-   * rule rather than a coincidence: it has exhibitions 4, 5, 8 and 9 and no
-   * exhibition 2, and the live `/events/count?ic[]=mc` answers 0.
-   */
-  it('excludes a country whose only Sharing History exhibitions are not 2', () => {
-    expect(isGlobalCountryTimeline('mwnf3_sharing_history:sh_hcr:country:mc:exhibition:4')).toBe(
-      false
-    )
-    expect(isGlobalCountryTimeline('mwnf3_sharing_history:sh_hcr:country:mc:exhibition:9')).toBe(
-      false
-    )
-  })
-
-  it('rejects the Baroque Art chronology, which a bare mwnf3:hcr:% would catch', () => {
-    expect(isGlobalCountryTimeline('mwnf3:hcr:bar:country:cz')).toBe(false)
-    expect(isGlobalCountryTimeline('mwnf3:hcr:bar:country:pt')).toBe(false)
-  })
-
-  it('rejects the THG-local exhibition timelines', () => {
-    expect(isGlobalCountryTimeline('mwnf3_thematic_gallery:timeline:47')).toBe(false)
-  })
-
-  it('rejects absent keys instead of matching everything', () => {
-    expect(isGlobalCountryTimeline(null)).toBe(false)
-    expect(isGlobalCountryTimeline(undefined)).toBe(false)
-    expect(isGlobalCountryTimeline('')).toBe(false)
-  })
-
-  /**
-   * The `_` in `sh_hcr` is a LIKE single-character wildcard unless escaped, so
-   * an unescaped pattern would also match `sh-hcr`, `shXhcr` and friends.
-   */
-  it('escapes the underscores in the Sharing History keyspace', () => {
-    expect(GLOBAL_TIMELINE_LIKE_PATTERNS[1]).toContain('\\_')
-    expect(isGlobalCountryTimeline('mwnf3-sharing-history:shXhcr:country:at:exhibition:2')).toBe(
-      false
-    )
+  it('ships no timeline when the instance names no collection', async () => {
+    const db = {
+      query: async () => {
+        throw new Error('no query expected')
+      },
+    } as unknown as Database
+    expect(await selectWorldwideTimelines(db, [])).toEqual([])
   })
 })
 
-describe('timelineSource', () => {
-  it('labels each chronology so a viewer can merge them per country', () => {
-    expect(timelineSource('mwnf3:hcr:country:dz')).toBe('mwnf3')
-    expect(timelineSource('mwnf3_sharing_history:sh_hcr:country:at:exhibition:2')).toBe(
-      'sharing_history'
-    )
-  })
+describe('timelineSources', () => {
+  const homeSites: HomeSites = {
+    byProject: new Map([
+      ['sh-project', 'sharinghistory'],
+      ['isl-project', 'islamicart'],
+    ]),
+    bySiteCollection: new Map(),
+    exhibitionSites: new Map(),
+  }
 
-  it('returns null rather than guessing for an unknown or absent key', () => {
-    expect(timelineSource(null)).toBeNull()
-    expect(timelineSource('something:else')).toBeNull()
+  it("labels a timeline Sharing History's when its collection is in a Sharing History project's context", async () => {
+    const asked: unknown[][] = []
+    const db = {
+      query: async (_sql: string, params: unknown[] = []) => {
+        asked.push(params)
+        return [{ id: SH2 }]
+      },
+    } as unknown as Database
+    const sources = await timelineSources(db, [timeline('dia', DIA), timeline('sh', SH2)], homeSites)
+    expect(sources.get('dia')).toBe('mwnf3')
+    expect(sources.get('sh')).toBe('sharing_history')
+    expect(asked[0]).toEqual([DIA, SH2, 'sh-project'])
   })
 })

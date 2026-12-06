@@ -72,23 +72,26 @@ So, to add an object to a gallery, place it in the gallery's collection (**Attac
 |---|---|
 | The gallery's name, in each language | The gallery collection's **Translations**: **Title**. The site offers the languages in which the gallery has a title. |
 | The item sheet | The item's translation in the gallery's context, else in its own project's context ([Which field is which text]({{ '/user-manual/master/items' | relative_url }}#which-field-is-which-text)), including the artist, dynasty and credit lines as printed and the linked authors. |
-| A second, short text on some sheets | The **Short description** of the item's own translation. Until the next re-import, an imported item may still hold it as the **Description** of a translation in the *Explore Islamic Art Collections* context, which is read when the own one is empty. |
+| A second, short text on some sheets | The **Short description** of the item's own translation. An *Exhibitions on the Map* object often has a Short description and no Description, as in legacy. |
 | The pictures of a sheet | The item's **picture items**, in their order ([Pictures]({{ '/user-manual/master/items' | relative_url }}#pictures)). A draft picture is left out; a picture of another project than the item's is shown. |
 | Audio and video | The item's **Links** of type Video or Audio (**Media** tab), the ones added in the panel included. |
 | Related objects | The item's **Links** tab ([Related items]({{ '/user-manual/master/items' | relative_url }}#related-items)), with their justifications, in the order of the related items' names. The links added in the panel are shown. |
 | "On display in" | Every gallery and exhibition the item is placed in, if it is a site of its own and not a draft, with its title in the visitor's language. |
 | The other galleries at the bottom of the home page | The galleries under **Galleries** in the collection tree that have a site, picked at random; each links to its site. |
-| The search facets (artist, dynasty, material, subject, type) | The gallery facet **tags** linked to the item. |
+| The search facets (artist, dynasty, material, subject, type) | The **tags** of those five categories linked to the item. |
+| The search box | Also searches the item's **Materials** and **Keywords** lines, as text. |
+| The banner object on the home page | The gallery collection's **Cover picture** (**Core Information**): for a gallery, the object or monument the banner shows. |
+| The timeline and its countries | The country timelines of *Discover Islamic Art* and of *Sharing History*'s exhibition 2 (*Political Context*), the same on every gallery: the collections the instance file names. |
 | Partners | The partners holding the gallery's items, and the museums of the gallery's own project. |
 | Dynasties | The **Dynasties** linked to the gallery's items (**Origin** tab). |
 | The "Source" link on a sheet, and a related object's link outside the gallery | The site of the item's **Project**, when that project has one (Discover Islamic Art, Carpets, Glass, the online exhibitions…): the link opens the item there. No link for the galleries' common project. |
-| The default order of the results | Country name, then partner name (in English), then the item's **Display order**. |
+| The default order of the results | Country name, then partner name (in English), then the **Display order** of the item's placement in the gallery. |
 | The Exhibitions on the Map notice under a sheet | Items of the *Exhibitions on the Map* project, in every gallery but Wall Paintings (the instance file's notice projects). |
 | Featured and live date | Not in the panel: the gallery's instance file. Ask the team. |
 
 ## Things to know
 
-- **Facet tags come from the import.** The search facets use only the gallery tags imported from legacy (their legacy code contains `thg:tags:`). A tag created in the panel is not offered as a facet. Ask the team if a new facet value is needed.
+- **Facets are tags of five categories.** A tag of category *artist*, *dynasty*, *material*, *subject* or *type* linked to a gallery item is a facet value of that gallery, a tag created in the panel included. The Materials line of a sheet makes no tag: it is searched as text.
 - **Drafts are left out.** A draft object or monument, or a draft translation, is not shown ([Draft]({{ '/user-manual/master/items' | relative_url }}#draft)).
 - **A draft gallery has no site.** With **Draft** on the gallery collection, the gallery's export stops, and the gallery leaves the galleries hub and the "On display in" lists. Turn Draft on only to take the whole gallery off line, and tell the team.
 - A gallery has a site when it has an instance file; the team creates it.
@@ -100,8 +103,8 @@ In the gallery's instance file (`scripts/exporters/instances/<gallery>.json`), w
 
 - the gallery's address and slug, its legacy project and its legacy label groups;
 - the gallery's **featured** flag and **live date**;
-- the gallery's **image**, its **banner** image and the **banner object**, the home page object and image;
-- whether the gallery has a timeline and a country timeline;
+- the gallery's **image**, its **banner** image and the home page image (the **banner object** is the collection's **Cover picture**, in the panel);
+- whether the gallery has a timeline and a country timeline, and the collections whose timelines it shows;
 - the gallery's own **project**, if it has one (Carpets, Glass), and the projects whose items get the notice under the sheet.
 
 In the website repository: the labels, the About and Credits pages, the layout. The development team changes them on request.

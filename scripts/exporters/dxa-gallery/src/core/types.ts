@@ -87,6 +87,8 @@ export interface ExportContext {
   homeSites: HomeSites
   /** The projects whose sheets carry the Explore-partner notice (instance `notice_project_ids`). */
   noticeProjectIds?: readonly string[]
+  /** The collections whose timelines the gallery shows (instance `timeline_collection_ids`). */
+  timelineCollectionIds?: readonly string[]
   baseUrl: string
   logger: Logger
 }

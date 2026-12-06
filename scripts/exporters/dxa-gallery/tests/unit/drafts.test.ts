@@ -43,7 +43,7 @@ describe('drafts in gallery.json (M17 B3)', () => {
     mwnf3ProjectId: null,
     projectId: null,
     anchor: {},
-    chrome: { banner_item: 'mwnf#obj#DCA;sw;Mus01;42', homepage_item: 'mwnf#obj#DCA;sw;Mus01;43' },
+    chrome: {},
   }
   const context = (db: Database): ExportContext => ({
     db,
@@ -66,7 +66,7 @@ describe('drafts in gallery.json (M17 B3)', () => {
     })
     const asked: string[] = []
     const db = {
-      query: async (sql: string, params: unknown[] = []) => {
+      query: async (sql: string) => {
         asked.push(sql)
         if (sql.includes('SELECT id, parent_id, draft FROM collections')) {
           return [
@@ -74,11 +74,11 @@ describe('drafts in gallery.json (M17 B3)', () => {
             { id: 'draft-uuid', parent_id: null, draft: 1 },
           ]
         }
-        if (sql.includes('FROM collections')) return [sibling('glass-uuid', 18), sibling('draft-uuid', 50)]
-        if (sql.includes('FROM items WHERE backward_compatibility')) {
-          // The banner item is a draft, the homepage item ships.
-          return String(params[0]).endsWith(':42') ? [{ id: 'banner', shipped: 0 }] : [{ id: 'homepage', shipped: 1 }]
+        if (sql.includes('JOIN items i ON i.id = c.cover_item_id')) {
+          // The cover (banner) item is a draft.
+          return [{ id: 'banner', shipped: 0 }]
         }
+        if (sql.includes('FROM collections')) return [sibling('glass-uuid', 18), sibling('draft-uuid', 50)]
         return []
       },
     } as unknown as Database
@@ -86,8 +86,9 @@ describe('drafts in gallery.json (M17 B3)', () => {
 
     const output = JSON.parse(readFileSync(join(outputDir, 'gallery.json'), 'utf-8')) as Record<string, unknown>
     expect(output['banner_item_id']).toBeNull()
-    expect(output['homepage_item_id']).toBe('homepage')
+    expect(output['homepage_item_id']).toBeNull()
     expect((output['sibling_galleries'] as { id: string }[]).map(s => s.id)).toEqual(['glass-uuid'])
-    expect(asked.find(sql => sql.includes('FROM items WHERE backward_compatibility'))).toContain(itemShipped('items'))
+    expect(asked.find(sql => sql.includes('c.cover_item_id'))).toContain(itemShipped('i'))
+    expect(asked.some(sql => sql.includes('FROM items WHERE backward_compatibility'))).toBe(false)
   })
 })
