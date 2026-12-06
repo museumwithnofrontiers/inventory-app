@@ -6,7 +6,6 @@ import type {
   PartnerLogo,
 } from '../core/types.js'
 import { projectTone } from '../core/project-homes.js'
-import { parseJson } from '../core/database.js'
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
@@ -58,7 +57,6 @@ interface PartnerImageRow {
   display_order: number
   copyright: string | null
   photographer: string | null
-  extra: unknown
 }
 
 interface PartnerLogoRow {
@@ -132,7 +130,7 @@ export class PartnerExporter extends BaseExporter {
         partnerIds
       ),
       this.db.query<PartnerImageRow>(
-        `SELECT partner_id, path, alt_text, display_order, copyright, photographer, extra
+        `SELECT partner_id, path, alt_text, display_order, copyright, photographer
          FROM partner_images
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, display_order`,
@@ -228,14 +226,13 @@ export class PartnerExporter extends BaseExporter {
 
     const imageMap = new Map<string, PartnerImage[]>()
     for (const image of images) {
-      const extra = parseJson<{ photographer?: string; copyright?: string }>(image.extra)
       const entry = {
         url: this.imageUrl(image.path),
         alt_text: image.alt_text,
         display_order: image.display_order,
-        photographer: image.photographer ?? extra?.photographer ?? null,
+        photographer: image.photographer,
         // The column holds legacy's text with the mark the burn adds (M16 I4, #2659).
-        copyright: extra?.copyright ?? withoutCopyrightMark(image.copyright),
+        copyright: withoutCopyrightMark(image.copyright),
       }
       imageMap.set(image.partner_id, [...(imageMap.get(image.partner_id) ?? []), entry])
     }
