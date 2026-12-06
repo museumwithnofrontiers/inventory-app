@@ -83,7 +83,7 @@ describe('Database.resolveExhibition', () => {
           language_id: 'eng',
           extra: {
             thg_gallery: { featured: 'A' },
-            exhibition_i18n: { enabled: 'Y', subtitle: 'About Techniques' },
+            exhibition_i18n: { enabled: 'Y', popup_logo_show: 'Y' },
           },
         },
       ])
@@ -93,7 +93,7 @@ describe('Database.resolveExhibition', () => {
 
     expect(exhibition.i18n.get('deu')?.enabled).toBe('N')
     expect(exhibition.i18n.get('eng')?.enabled).toBe('Y')
-    expect(exhibition.i18n.get('eng')?.subtitle).toBe('About Techniques')
+    expect(exhibition.i18n.get('eng')?.popup_logo_show).toBe('Y')
     expect(exhibition.chrome.featured).toBe('A')
   })
 

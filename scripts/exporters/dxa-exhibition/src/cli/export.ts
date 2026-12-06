@@ -223,6 +223,7 @@ program
           noticeProjectIds: instance.noticeProjectIds,
           textContextIds: instance.textContextIds,
           timelineCollectionIds: instance.timelineCollectionIds,
+          homepageItemId: instance.homepageItemId,
         }
 
         const exporters = [
