@@ -103,6 +103,58 @@ class CollectionPartnerPivotTest extends TestCase
         $this->assertModelExists($partner);
     }
 
+    public function test_a_participation_can_have_no_level(): void
+    {
+        $collection = $this->makeCollection();
+        $partner = Partner::factory()->create();
+        $user = $this->createCrudUser();
+
+        $this->setCurrentPanel();
+
+        Livewire::actingAs($user)
+            ->test(PartnersRelationManager::class, [
+                'ownerRecord' => $collection,
+                'pageClass' => ViewCollection::class,
+            ])
+            ->mountTableAction('attach')
+            ->setTableActionData([
+                'recordId' => $partner->id,
+                'level' => null,
+                'visible' => true,
+            ])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('collection_partner', [
+            'collection_id' => $collection->id,
+            'partner_id' => $partner->id,
+            'collection_type' => 'collection',
+            'level' => null,
+        ]);
+
+        // An existing row without a level (an item owner, an affiliate) can be
+        // edited without being given one.
+        Livewire::actingAs($user)
+            ->test(PartnersRelationManager::class, [
+                'ownerRecord' => $collection,
+                'pageClass' => ViewCollection::class,
+            ])
+            ->mountTableAction('edit', $partner)
+            ->setTableActionData([
+                'level' => null,
+                'visible' => false,
+            ])
+            ->callMountedTableAction()
+            ->assertHasNoTableActionErrors();
+
+        $this->assertDatabaseHas('collection_partner', [
+            'collection_id' => $collection->id,
+            'partner_id' => $partner->id,
+            'level' => null,
+            'visible' => false,
+        ]);
+    }
+
     public function test_view_only_user_sees_no_partner_pivot_mutations_on_the_collection_view_page(): void
     {
         $collection = $this->makeCollection();

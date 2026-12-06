@@ -48,7 +48,11 @@ class CollectionPartnerPivot
             Select::make('level')
                 ->label('Level')
                 ->options(PartnerLevel::options())
-                ->required(),
+                // No level is a real state: an item's owning partner, or a
+                // gallery "Affiliate" (pass 10). The project sites list only
+                // partners with a level.
+                ->helperText('Leave empty for a partner without a level (an item owner, or an affiliate). The project sites list only partners with a level.')
+                ->nullable(),
             Toggle::make('visible')
                 ->label('Visible')
                 ->default(true),
