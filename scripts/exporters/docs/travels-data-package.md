@@ -135,7 +135,11 @@ Explore's item shape, without Explore's `filters` and its apart `explore`
 row. A monument's text is its Travels row, whatever its project.
 `short_description` is that row's own Short description, else a second
 context's description. A text carries named fields only (from 1.0.10): its
-columns, `author_credit` (the author credit as written; `prepared_by` before)
+columns, the four credits as written, `author_credit` (`prepared_by` before),
+`copy_editor_credit`, `translator_credit` and `translation_copy_editor_credit`
+(from 1.0.12; the linked Author records `author`, `copy_editor`, `translator`,
+`translation_copy_editor` are no longer shipped, and nothing falls back from one
+to the other),
 and its visit information under the model's names, `how_to_reach`,
 `practical_information` (`info` before), `contact`, `opening_hours`. The
 translation's `extra` is not spread into it. An item's `thg_galleries` are the galleries of the
