@@ -200,4 +200,26 @@ describe('withPublicationLinks', () => {
     expect(withPublicationLinks(extra, null)).toBe(extra)
     expect(withPublicationLinks({ historical_background: [] }, publications)).toEqual({ historical_background: [] })
   })
+
+  // Pass 10 (N2): a read_more no new site has a page for becomes the record's
+  // publication page; one the rewrite places keeps its address.
+  it("puts a read_more the new-site rewrite can't place on the publication's page", () => {
+    const record = {
+      id: 5,
+      publication_id: 'p9',
+      texts: {
+        eng: { title: 'T', read_more: 'https://books.museumwnf.org/book/9/en' },
+        ita: { title: 'T', read_more: 'https://books.museumwnf.org/books_detail.php?booklngid=9;en' },
+        spa: { title: 'T' },
+      },
+    }
+    const placed = (href: string) => !href.includes('books_detail.php')
+    const out = withPublicationLinks({ explore_travel: { books: [record] } }, publications, placed) as {
+      explore_travel: { books: { texts: Record<string, { read_more?: string }> }[] }
+    }
+    const texts = out.explore_travel.books[0]!.texts
+    expect(texts['eng']!.read_more).toBe('https://books.museumwnf.org/book/9/en')
+    expect(texts['ita']!.read_more).toBe('https://example.test/publications/#/publication/p9')
+    expect(texts['spa']).toEqual({ title: 'T' })
+  })
 })

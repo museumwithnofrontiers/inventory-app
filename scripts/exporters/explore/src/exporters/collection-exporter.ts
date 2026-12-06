@@ -40,12 +40,20 @@ export function collectionTextExtra(
  * The root's `extra` with each Travel Book record (`explore_travel.books`)
  * that names its publication (`publication_id`, written by the importer)
  * linked to that publication's page on the Publications site, as
- * `publication: { site, path, url }` (M14 D5, #2539). The record's legacy
- * `read_more` address stays as legacy wrote it. The tour teasers
+ * `publication: { site, path, url }` (M14 D5, #2539). A `read_more` that
+ * the shared new-site rewrite places on a new site keeps its address; one it
+ * can't place (legacy's `books_detail.php` links of the Italian and Spanish
+ * texts, pass 10 N2) becomes that publication's page, from the record's
+ * publication, never from a legacy book id. `placed(href)` says whether the
+ * rewrite places an address. The tour teasers
  * (`explore_travel.tours`) stay as they are while travels.museumwnf.org
  * serves the tours (D-T4). Exported for unit tests.
  */
-export function withPublicationLinks(extra: unknown, publications: Site | null): unknown {
+export function withPublicationLinks(
+  extra: unknown,
+  publications: Site | null,
+  placed: (href: string) => boolean = () => true
+): unknown {
   if (!publications || !extra || typeof extra !== 'object' || Array.isArray(extra)) return extra
   const travel = (extra as Record<string, unknown>)['explore_travel']
   if (!travel || typeof travel !== 'object' || Array.isArray(travel)) return extra
@@ -56,10 +64,20 @@ export function withPublicationLinks(extra: unknown, publications: Site | null):
     explore_travel: {
       ...(travel as Record<string, unknown>),
       books: books.map(book => {
-        const id = book && typeof book === 'object' ? (book as Record<string, unknown>)['publication_id'] : null
-        return typeof id === 'string' && id !== ''
-          ? { ...(book as Record<string, unknown>), publication: siteLink(publications, PUBLICATION_PATH, id) }
-          : book
+        const id = isRecord(book) ? book['publication_id'] : null
+        if (!isRecord(book) || typeof id !== 'string' || id === '') return book
+        const publication = siteLink(publications, PUBLICATION_PATH, id)
+        const texts = isRecord(book['texts'])
+          ? Object.fromEntries(
+              Object.entries(book['texts']).map(([lang, text]) => {
+                const href = isRecord(text) ? text['read_more'] : null
+                return typeof href === 'string' && href !== '' && !placed(href)
+                  ? [lang, { ...(text as Record<string, unknown>), read_more: publication.url }]
+                  : [lang, text]
+              })
+            )
+          : undefined
+        return { ...book, ...(texts ? { texts } : {}), publication }
       }),
     },
   }
@@ -177,6 +195,9 @@ export class CollectionExporter extends BaseExporter {
     const langCodeMap = await this.buildLangCodeMap()
     const languageKey = languageKeyer(langCodeMap)
     const publications = this.context.sites?.find(s => s.slug === 'publications') ?? null
+    // An address the shared new-site rewrite changes is one it places on a new site.
+    const rewrite = this.context.newSiteLinks
+    const placed = (href: string) => !rewrite || rewrite(href) !== href
 
     const [collections, translations, images, itemLinks, glossaryLinks] = await Promise.all([
       this.db.query<CollectionRow>(
@@ -333,7 +354,7 @@ export class CollectionExporter extends BaseExporter {
         map_zoom: c.map_zoom,
         extra: withItineraryCountryIds(
           withScopeIds(
-            withTravelDisplay(withPublicationLinks(withSiteCollectionExtra(parseJson(c.extra), c.id), publications)),
+            withTravelDisplay(withPublicationLinks(withSiteCollectionExtra(parseJson(c.extra), c.id), publications, placed)),
             shipped
           ),
           countryCollections
