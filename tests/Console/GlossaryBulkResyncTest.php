@@ -55,6 +55,26 @@ class GlossaryBulkResyncTest extends TestCase
         $this->assertFalse($noMatch->fresh()->spellings->contains($spelling));
     }
 
+    public function test_finds_spellings_in_the_short_description()
+    {
+        $language = Language::factory()->create();
+        $spelling = GlossarySpelling::factory()->create([
+            'language_id' => $language->id,
+            'spelling' => 'pottery',
+        ]);
+        // Since decision A1 an EPM record's only text is its short description.
+        $translation = ItemTranslation::factory()->create([
+            'language_id' => $language->id,
+            'name' => 'Bowl',
+            'description' => 'A plain bowl.',
+            'short_description' => 'A fine piece of glazed pottery.',
+        ]);
+
+        $this->artisan('glossary:bulk-resync')->assertExitCode(0);
+
+        $this->assertTrue($translation->fresh()->spellings->contains($spelling));
+    }
+
     public function test_removes_stale_links_on_resync()
     {
         $language = Language::factory()->create();
