@@ -5,6 +5,27 @@
   "collection_id": "bac76311-0d8c-5065-8693-bc1720e569db",
   "package_name": "@museumwnf/with-brush-and-qalam-data",
   "project_id": "0ca36c45-f02c-5743-aa86-fe3cce6e8a36",
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
+  "languages_enabled": [
+    "en"
+  ],
+  "hidden_partner_ids": [],
+  "has_timeline": false,
+  "has_country_timeline": false,
+  "banner_image_path": "thematic_gallery/thg_galleries/50/banner.jpg",
+  "homepage_image_path": "thematic_gallery/thg_galleries/50/home_image.jpg",
+  "popup": {
+    "en": {
+      "text": "**Welcome to ‘With Brush and Qalam’!**\n\n**This online exhibition offers a new and exciting opportunity for our Partners and visitors to take advantage of the MWNF platform.**\n\n**‘With Brush and Qalam’ was an exhibition organised at the Museum for Islamic Art in Berlin. Thanks to this new online format, the exhibition remains accessible also after the end of its physical display.**\n\n**We hope you will enjoy your visit.**\n\n  **![](https://images.museumwnf.org/full/upload/mceclip3.jpg)  ![](https://images.museumwnf.org/full/upload/mceclip0.jpg)**",
+      "show": true
+    }
+  },
   "collections": {
     "bac76311-0d8c-5065-8693-bc1720e569db": {
       "extra": {
@@ -57,7 +78,5 @@
         }
       }
     }
-  },
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"]
+  }
 }

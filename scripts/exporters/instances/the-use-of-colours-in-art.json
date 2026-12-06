@@ -5,6 +5,27 @@
   "collection_id": "3854e510-66bb-5f9a-a6b8-dd1193551c88",
   "package_name": "@museumwnf/the-use-of-colours-in-art-data",
   "project_id": "08eff25c-24af-5d7d-8635-18ea15aca879",
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
+  "languages_enabled": [
+    "en"
+  ],
+  "hidden_partner_ids": [],
+  "has_timeline": true,
+  "has_country_timeline": false,
+  "banner_image_path": "thematic_gallery/thg_galleries/47/banner.jpg",
+  "homepage_image_path": "thematic_gallery/thg_galleries/47/home_image.jpg",
+  "popup": {
+    "en": {
+      "text": "**Welcome to our new online exhibition platform!**\n\n**The exhibition ‘THE USE OF COLOURS: About Techniques, Symbolism and Meanings’ is the demo exhibition of our new platform.**\n\n****We look forward to feedbacks from our visitors at [office@museumwnf.net](mailto:office@museumwnf.net)**\n\n![](https://images.museumwnf.org/full/upload/imageID1710885838544.jpg \"MWNF_en.jpg\")**",
+      "show": true
+    }
+  },
   "collections": {
     "3854e510-66bb-5f9a-a6b8-dd1193551c88": {
       "extra": {
@@ -66,7 +87,5 @@
         }
       }
     }
-  },
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"]
+  }
 }

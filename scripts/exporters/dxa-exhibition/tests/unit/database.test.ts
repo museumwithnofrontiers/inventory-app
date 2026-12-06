@@ -26,10 +26,6 @@ describe('Database.resolveExhibition', () => {
     const querySpy = vi
       .spyOn(db, 'query')
       .mockResolvedValueOnce([exhibitionRow])
-      .mockResolvedValueOnce([
-        { language_id: 'eng', extra: { thg_gallery: { featured: 'A', status: 'A' } } },
-      ])
-      .mockResolvedValueOnce([{ id: 'project-exhcolour-uuid' }])
 
     await db.resolveExhibition('exhibition-uuid')
 
@@ -38,92 +34,29 @@ describe('Database.resolveExhibition', () => {
     expect(params).toEqual(['exhibition-uuid'])
   })
 
-  it('reads the anchor the importer wrote to collections.extra', async () => {
+  it('reads no site setting: the instance file holds them (pass 8, E2a)', async () => {
     const db = new Database()
-    const querySpy = vi
-      .spyOn(db, 'query')
-      .mockResolvedValueOnce([exhibitionRow])
-      // loadExhibitionTranslationExtras
-      .mockResolvedValueOnce([
-        { language_id: 'eng', extra: { thg_gallery: { featured: 'A', status: 'A' } } },
-      ])
+    const querySpy = vi.spyOn(db, 'query').mockResolvedValueOnce([exhibitionRow])
 
     const exhibition = await db.resolveExhibition('exhibition-uuid')
 
-    // The slug keeps its legacy underscores even though the package and folder
-    // are the kebab-cased short form; it is the public URL path.
-    expect(exhibition.slug).toBe('the_use_of_colours_in_art')
-    expect(exhibition.host).toBe('https://exhibitions.museumwnf.org')
-    expect(exhibition.mwnf3ProjectId).toBe('EXHCOLOUR')
-    expect(exhibition.chrome.featured).toBe('A')
-
-    // The project is the instance file's project_id: no lookup by the legacy
-    // code, so the row and the translations are the only queries.
+    // The project is the instance file's project_id; the legacy thg_gallery
+    // block in the row's extra is not read, and the translations are not queried.
     expect(exhibition.projectId).toBe('project-exhcolour-uuid')
-    expect(querySpy).toHaveBeenCalledTimes(2)
-  })
-
-  /**
-   * `exhibition_i18n.enabled` is the one part of the extras that is genuinely
-   * per-language, and on this exhibition the two languages disagree: English is
-   * published, German is not. Collapsing the block to "the first row wins", the
-   * way the shared `thg_gallery` chrome is read, would publish a German build
-   * whose every curated text the live instance returns as null.
-   */
-  it('keeps exhibition_i18n per language while chrome stays shared', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([exhibitionRow])
-      .mockResolvedValueOnce([
-        {
-          language_id: 'deu',
-          extra: { thg_gallery: { featured: 'A' }, exhibition_i18n: { enabled: 'N' } },
-        },
-        {
-          language_id: 'eng',
-          extra: {
-            thg_gallery: { featured: 'A' },
-            exhibition_i18n: { enabled: 'Y', popup_logo_show: 'Y' },
-          },
-        },
-      ])
-      .mockResolvedValueOnce([{ id: 'project-exhcolour-uuid' }])
-
-    const exhibition = await db.resolveExhibition('exhibition-uuid')
-
-    expect(exhibition.i18n.get('deu')?.enabled).toBe('N')
-    expect(exhibition.i18n.get('eng')?.enabled).toBe('Y')
-    expect(exhibition.i18n.get('eng')?.popup_logo_show).toBe('Y')
-    expect(exhibition.chrome.featured).toBe('A')
+    expect(exhibition).not.toHaveProperty('slug')
+    expect(exhibition).not.toHaveProperty('host')
+    expect(exhibition).not.toHaveProperty('mwnf3ProjectId')
+    expect(querySpy).toHaveBeenCalledTimes(1)
   })
 
   it('leaves projectId null when the instance file names no project', async () => {
     setSiteProjects(new Map())
     const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([exhibitionRow])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([])
+    vi.spyOn(db, 'query').mockResolvedValueOnce([exhibitionRow])
 
     const exhibition = await db.resolveExhibition('exhibition-uuid')
 
-    expect(exhibition.mwnf3ProjectId).toBe('EXHCOLOUR')
     expect(exhibition.projectId).toBeNull()
-  })
-
-  it('skips language rows with no thg_gallery chrome rather than returning empty', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([exhibitionRow])
-      .mockResolvedValueOnce([
-        { language_id: 'deu', extra: { something_else: true } },
-        { language_id: 'eng', extra: { thg_gallery: { banner_item: 'sh#obj#AWE;pt;21' } } },
-      ])
-      .mockResolvedValueOnce([{ id: 'project-exhcolour-uuid' }])
-
-    const exhibition = await db.resolveExhibition('exhibition-uuid')
-
-    expect(exhibition.chrome.banner_item).toBe('sh#obj#AWE;pt;21')
   })
 
   it('fails loudly when the exhibition is absent', async () => {
