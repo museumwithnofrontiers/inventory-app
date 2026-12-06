@@ -427,6 +427,12 @@ export class ItemExporter extends BaseExporter {
       // Outgoing links only (source_id IN items). The legacy data model stores
       // directed links; fetching both directions and reversing doubles the list.
       // Justification texts are joined per link per language.
+      // A link's context is the editorial use it was made for, as for a text:
+      // the site's own links are those in its projects' contexts or in the
+      // default context (where the importer puts legacy's ISL link tables), or
+      // with none. Another family's links (Explore's records of one monument,
+      // a thematic gallery's related items) are not this site's related items;
+      // legacy never showed them.
       this.db.query<ItemItemLinkRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical — both the target order within `related_items` and the
@@ -437,8 +443,11 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
+           AND (iil.context_id IS NULL
+                OR iil.context_id IN (${contextPh})
+                OR iil.context_id IN (SELECT id FROM contexts WHERE is_default = 1))
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        itemIds
+        [...itemIds, ...contextIds]
       ),
     ])
 
