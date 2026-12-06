@@ -57,7 +57,7 @@ describe('legacy media addresses (B3)', () => {
     expect(legacyMediaUrl(null)).toBeNull()
   })
 
-  it('ships the travel layer with picture addresses and named categories (B3, S12)', () => {
+  it('ships the travel layer with named categories and picture paths only (S12; pass 8, D4)', () => {
     const extra = {
       explore_home: { banners: [] },
       explore_travel: {
@@ -74,18 +74,17 @@ describe('legacy media addresses (B3)', () => {
           {
             id: 1,
             texts: {
-              eng: { cover: 'books/1.jpg', title: 'A', cover_url: 'https://images.museumwnf.org/small/books/1.jpg' },
+              eng: { cover: 'books/1.jpg', title: 'A' },
               ita: { title: 'B' },
             },
           },
         ],
-        tours: [{ id: 2, image: 'travels/37/120.jpg', image_url: 'https://images.museumwnf.org/hi_res/travels/37/120.jpg' }, { id: 3, image: null }],
+        tours: [{ id: 2, image: 'travels/37/120.jpg' }, { id: 3, image: null }],
         accommodations: [
           {
             id: 4,
             category: 'H',
             image: 'explore/a.jpg',
-            image_url: 'https://images.museumwnf.org/hi_res/explore/a.jpg',
             category_names: { eng: 'Hotel', ita: 'Albergo' },
           },
           { id: 5, category: 'X' },
