@@ -521,3 +521,145 @@ describe('ExploreMonumentImporter', () => {
     );
   });
 });
+describe('ExploreMonumentImporter: complexes (pass 10 M2)', () => {
+  const logger: ILogger = {
+    info: vi.fn(),
+    warning: vi.fn(),
+    skip: vi.fn(),
+    error: vi.fn(),
+    exception: vi.fn(),
+    showProgress: vi.fn(),
+    showSkipped: vi.fn(),
+    showError: vi.fn(),
+    showSummary: vi.fn(),
+  };
+  const monumentRow = {
+    monumentId: 840,
+    locationId: 42,
+    title: 'Haram al-Sharif',
+    geoCoordinates: '31.778116, 35.235993',
+    zoom: 16,
+    special_monument: 0,
+    related_monument: '',
+    countryId: 'pa',
+    REF_tr_monuments_project_id: null,
+    REF_tr_monuments_country: null,
+    REF_tr_monuments_itinerary_id: null,
+    REF_tr_monuments_location_id: null,
+    REF_tr_monuments_number: null,
+    REF_tr_monuments_lang: null,
+    REF_tr_monuments_trail_id: null,
+    REF_monuments_project_id: null,
+    REF_monuments_country: null,
+    REF_monuments_institution_id: null,
+    REF_monuments_number: null,
+    REF_monuments_lang: null,
+  };
+  const vm = (number: number) => ({
+    monumentId: 840,
+    REF_monuments_project_id: 'ISL',
+    REF_monuments_country: 'pa',
+    REF_monuments_institution_id: 'Mon01',
+    REF_monuments_number: number,
+  });
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes('FROM mwnf3_explore.exploremonument_museums')) return [];
+    if (sql.includes('FROM mwnf3_explore.exploremonument_vm')) return [vm(4), vm(3)];
+    if (sql.includes('FROM mwnf3_explore.exploremonument_tr')) {
+      return [
+        {
+          monumentId: 840,
+          REF_tr_monuments_project_id: 'IAM',
+          REF_tr_monuments_country: 'pa',
+          REF_tr_monuments_itinerary_id: 'I',
+          REF_tr_monuments_location_id: '1',
+          REF_tr_monuments_number: 'c',
+          REF_tr_monuments_trail_id: 1,
+        },
+      ];
+    }
+    if (sql.includes('FROM mwnf3_explore.exploremonument_sh')) return [];
+    if (sql.includes('FROM mwnf3_explore.exploremonumentext')) {
+      return sql.includes('period_from') ? [] : [{ monumentId: 840, langId: 'en', name: 'Haram al-Sharif' }];
+    }
+    if (sql.includes('FROM mwnf3_explore.exploremonument')) return [monumentRow];
+    return [];
+  });
+
+  const setup = (ownItem: string | null) => {
+    vi.clearAllMocks();
+    const tracker = new UnifiedTracker();
+    tracker.set('mwnf3_explore:context', 'explore-context-uuid', 'context');
+    tracker.set('mwnf3_explore:location:42', 'haram-location', 'collection');
+    tracker.set('mwnf3:monuments:ISL:pa:Mon01:3', 'aqsa-vm', 'item');
+    tracker.set('mwnf3:monuments:ISL:pa:Mon01:4', 'dome-vm', 'item');
+    tracker.set('mwnf3_travels:monument:IAM:pa:1:I:1:c', 'dome-tr', 'item');
+    tracker.setMetadata('default_language_id', 'eng');
+    if (ownItem) tracker.set('mwnf3_explore:monument:840', ownItem, 'item');
+    const strategy = {
+      exists: vi.fn().mockResolvedValue(false),
+      findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
+      writeItem: vi.fn().mockResolvedValue('haram-own'),
+      writeCollectionItem: vi.fn().mockResolvedValue(undefined),
+      getCollectionItemExtra: vi.fn().mockResolvedValue(null),
+      setItemParentIfUnset: vi.fn().mockResolvedValue(1),
+    };
+    const context: ImportContext = {
+      legacyDb: { query: query as ILegacyDatabase['query'], execute: vi.fn(), connect: vi.fn(), disconnect: vi.fn() },
+      strategy: strategy as unknown as IWriteStrategy,
+      tracker,
+      logger,
+      dryRun: false,
+    };
+    return { strategy, tracker, context };
+  };
+
+  it("creates the complex's own item from legacy Explore's monument, places it, and makes the records its parts", async () => {
+    const { strategy, tracker, context } = setup(null);
+    const result = await new ExploreMonumentImporter(context).import();
+
+    expect(result.success).toBe(true);
+    expect(strategy.writeItem).toHaveBeenCalledTimes(1);
+    expect(strategy.writeItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        backward_compatibility: 'mwnf3_explore:monument:840',
+        internal_name: 'Haram al-Sharif',
+        type: 'monument',
+        latitude: 31.778116,
+        longitude: 35.235993,
+        map_zoom: 16,
+        parent_id: null,
+      })
+    );
+    // Parts in order: Virtual Museum by number, then Exhibition Trails.
+    expect(strategy.setItemParentIfUnset.mock.calls).toEqual([
+      ['aqsa-vm', 'haram-own', 1],
+      ['dome-vm', 'haram-own', 2],
+      ['dome-tr', 'haram-own', 3],
+    ]);
+    const placed = strategy.writeCollectionItem.mock.calls.map((c) => c[0].item_id);
+    expect(placed).toEqual(['haram-own', 'dome-vm', 'aqsa-vm', 'dome-tr']);
+    expect(strategy.writeCollectionItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection_id: 'haram-location',
+        item_id: 'haram-own',
+        extra: expect.objectContaining({ explore_monument_ids: [840] }),
+      })
+    );
+    // The monument's own key names its own item, never a part.
+    expect(tracker.getUuid('mwnf3_explore:monument:840', 'item')).toBe('haram-own');
+  });
+
+  it('creates nothing again on a rerun and keeps a part that has another parent, reported', async () => {
+    const { strategy, context } = setup('haram-own');
+    strategy.setItemParentIfUnset.mockResolvedValueOnce(0);
+    await new ExploreMonumentImporter(context).import();
+
+    expect(strategy.writeItem).not.toHaveBeenCalled();
+    expect(strategy.setItemParentIfUnset).toHaveBeenCalledTimes(3);
+    expect(logger.warning).toHaveBeenCalledWith(
+      expect.stringContaining('part mwnf3:monuments:ISL:pa:Mon01:3 already has a parent'),
+      undefined
+    );
+  });
+});

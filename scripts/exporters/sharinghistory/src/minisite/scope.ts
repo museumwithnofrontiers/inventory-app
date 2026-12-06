@@ -44,7 +44,7 @@ export async function resolveScope(db: Query, instance: MinisiteInstance): Promi
   for (let level = [...itemIds]; level.length > 0; ) {
     const parents = await db.query<{ id: string }>(
       `SELECT DISTINCT parent_id AS id FROM items
-       WHERE id IN (${placeholders(level)}) AND parent_id IS NOT NULL`,
+       WHERE id IN (${placeholders(level)}) AND parent_id IS NOT NULL AND type IN ('detail', 'picture')`,
       level
     )
     level = parents.map(p => p.id).filter(id => !itemIds.has(id))

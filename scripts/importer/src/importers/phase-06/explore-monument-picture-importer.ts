@@ -26,7 +26,7 @@ import { pickImageCopyright } from '../../utils/image-copyright.js';
 import { mapLanguageCode } from '../../utils/code-mappings.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
 import path from 'path';
-import { ExploreMonumentResolver } from './explore-monument-resolver.js';
+import { ExploreMonumentResolver, ownRecord } from './explore-monument-resolver.js';
 
 /**
  * Legacy monument picture structure
@@ -174,8 +174,9 @@ export class ExploreMonumentPictureImporter extends BaseImporter {
     // source discriminator, so one picture per candidate parent would collide.
     // Raising is safe today — none of the 259 ambiguous monuments has a picture
     // row — and giving that case a real answer means adding a discriminator to
-    // the key first, not choosing a parent here.
-    const monumentResolution = await this.monumentResolver.resolve(group.monumentId);
+    // the key first, not choosing a parent here. A complex's pictures would
+    // be its own item's (pass 10 M2; none has any today).
+    const monumentResolution = ownRecord(await this.monumentResolver.resolve(group.monumentId));
     if (!monumentResolution.itemId || !monumentResolution.itemBackwardCompatibility) {
       throw new Error(
         monumentResolution.message ??

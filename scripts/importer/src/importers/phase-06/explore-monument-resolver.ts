@@ -1,6 +1,7 @@
 import type { EntityType } from '../../core/types.js';
 import type { ILegacyDatabase } from '../../core/base-importer.js';
 import type { ITracker } from '../../core/tracker.js';
+import { findExploreComplexes, type ExploreComplexes } from './explore-complexes.js';
 
 type ReferenceSource = 'vm' | 'travels' | 'sharing-history';
 type ResolutionMode = 'native' | 'referenced' | 'missing-target' | 'resolvedCandidates';
@@ -73,6 +74,35 @@ export interface ExploreMonumentResolution {
     itemBackwardCompatibility: string;
     itemId: string;
   }>;
+  /**
+   * Set when the monument is a complex (explore-complexes.ts, pass 10 M2):
+   * its own record, an item with the monument's own key (null until
+   * ExploreMonumentImporter creates it), and its parts, in order. The parts are
+   * also `resolvedCandidates`, where they stay for the steps that place every
+   * record of a monument.
+   */
+  complex?: {
+    itemId: string | null;
+    parts: Array<{ source: ReferenceSource; itemBackwardCompatibility: string; itemId: string }>;
+  };
+}
+
+/**
+ * The monument's own record: a complex's own item, otherwise the resolution
+ * as it is. A complex's own texts and pictures belong to that item, never to
+ * its parts.
+ */
+export function ownRecord(resolution: ExploreMonumentResolution): ExploreMonumentResolution {
+  if (!resolution.complex) return resolution;
+  return {
+    monumentId: resolution.monumentId,
+    mode: 'native',
+    nativeBackwardCompatibility: resolution.nativeBackwardCompatibility,
+    itemBackwardCompatibility: resolution.nativeBackwardCompatibility,
+    itemId: resolution.complex.itemId,
+    source: 'native',
+    message: null,
+  };
 }
 
 interface ExploreMonumentResolverOptions {
@@ -165,6 +195,7 @@ export class ExploreMonumentResolver {
   private readonly tracker: ITracker;
   private readonly getEntityUuid: ExploreMonumentResolverOptions['getEntityUuid'];
   private resolutionMapPromise: Promise<Map<number, StoredResolutionEntry>> | null = null;
+  private complexesPromise: Promise<ExploreComplexes<StoredResolutionCandidate>> | null = null;
 
   constructor(options: ExploreMonumentResolverOptions) {
     this.legacyDb = options.legacyDb;
@@ -239,6 +270,17 @@ export class ExploreMonumentResolver {
       itemId: c.itemId!,
     }));
     const ambiguousTargets = resolvedCandidatesList.map((c) => c.itemBackwardCompatibility);
+    const complexParts = (await this.complexes()).complexes.get(monumentId);
+    const complex = complexParts
+      ? {
+          itemId: await this.getEntityUuid(nativeBackwardCompatibility, 'item'),
+          parts: complexParts.flatMap((part) =>
+            resolvedCandidatesList.filter(
+              (c) => c.itemBackwardCompatibility === part.itemBackwardCompatibility
+            )
+          ),
+        }
+      : undefined;
     return {
       monumentId,
       mode: 'resolvedCandidates',
@@ -248,7 +290,16 @@ export class ExploreMonumentResolver {
       source: 'mixed',
       message: `Explore monument ${nativeBackwardCompatibility} resolves to multiple source items: ${ambiguousTargets.join(', ')}`,
       resolvedCandidates: resolvedCandidatesList,
+      ...(complex ? { complex } : {}),
     };
+  }
+
+  /** The complexes among the Explore monuments (explore-complexes.ts), from legacy's keys. */
+  async complexes(): Promise<ExploreComplexes<StoredResolutionCandidate>> {
+    this.complexesPromise ??= this.getResolutionMap().then((map) =>
+      findExploreComplexes(map.values())
+    );
+    return this.complexesPromise;
   }
 
   async resolveForSource(

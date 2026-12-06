@@ -20,6 +20,10 @@
  *
  * BC: mwnf3_explore:monument:{monumentId}:translation:{languageId}
  *
+ * A monument that resolves to several records gives each of them its text
+ * (`…:translation:{languageId}:{source}`), except a complex (pass 10 M2),
+ * whose text goes to its own item only: the parts keep their own texts.
+ *
  * Dependencies:
  * - ExploreMonumentImporter (monument items must exist)
  * - ExploreContextImporter
@@ -31,7 +35,7 @@ import { AuthorHelper } from '../../helpers/author-helper.js';
 import { parseExplorePreparedBy } from '../../helpers/explore-prepared-by-parser.js';
 import { sanitizeJsonField } from '../../utils/html-to-markdown.js';
 import { jsonValuesEqual } from '../../utils/json-equal.js';
-import { ExploreMonumentResolver } from './explore-monument-resolver.js';
+import { ExploreMonumentResolver, ownRecord } from './explore-monument-resolver.js';
 
 interface LegacyMonumentText {
   monumentId: number;
@@ -146,7 +150,10 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
             continue;
           }
 
-          const monumentResolution = await this.monumentResolver.resolve(text.monumentId);
+          // A complex's text is its own item's, never its parts' (pass 10 M2).
+          const monumentResolution = ownRecord(
+            await this.monumentResolver.resolve(text.monumentId)
+          );
           if (monumentResolution.mode === 'resolvedCandidates') {
             // Write the translation for each resolved candidate
             const languageId2 = await this.getLanguageIdByLegacyCodeAsync(text.langId);

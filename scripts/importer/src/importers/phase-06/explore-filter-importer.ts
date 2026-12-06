@@ -146,11 +146,16 @@ export class ExploreFilterImporter extends BaseImporter {
           // describe — resolves to more than one source item. The rule across
           // the Explore pipeline is to apply the link to every candidate rather
           // than pick a winner (see ExploreMonumentImporter and
-          // ExploreMonumentThemeLinkImporter), so the filter tag lands on each.
+          // ExploreMonumentThemeLinkImporter), so the filter tag lands on each,
+          // and on a complex's own item (pass 10 M2).
           const monumentResolution = await this.monumentResolver.resolve(link.monumentId);
+          const ownItemId = monumentResolution.complex?.itemId;
           const resolvedItemIds =
             monumentResolution.mode === 'resolvedCandidates'
-              ? (monumentResolution.resolvedCandidates ?? []).map((candidate) => candidate.itemId)
+              ? [
+                  ...(ownItemId ? [ownItemId] : []),
+                  ...(monumentResolution.resolvedCandidates ?? []).map((candidate) => candidate.itemId),
+                ]
               : monumentResolution.itemId
                 ? [monumentResolution.itemId]
                 : [];

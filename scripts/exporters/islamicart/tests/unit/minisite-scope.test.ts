@@ -33,7 +33,8 @@ const collections = [
   { id: 'elsewhere', parent_id: 'site' },
 ]
 const items = [
-  { id: 'monument', type: 'monument', parent_id: null },
+  { id: 'complex', type: 'monument', parent_id: null },
+  { id: 'monument', type: 'monument', parent_id: 'complex' },
   { id: 'monument-picture-2', type: 'picture', parent_id: 'monument' },
   { id: 'detail', type: 'detail', parent_id: 'monument' },
   { id: 'coin', type: 'object', parent_id: null },
@@ -60,7 +61,8 @@ const db = {
         .map(i => ({ id: i.type === 'picture' ? i.parent_id : i.id })) as T[]
     }
     if (sql.includes('SELECT DISTINCT parent_id AS id FROM items')) {
-      return items.filter(i => ids.has(i.id) && i.parent_id).map(i => ({ id: i.parent_id })) as T[]
+      const followed = sql.includes("type IN ('detail', 'picture')") ? ['detail', 'picture'] : ['monument', 'object', 'detail', 'picture']
+      return items.filter(i => ids.has(i.id) && i.parent_id && followed.includes(i.type)).map(i => ({ id: i.parent_id })) as T[]
     }
     if (sql.includes('FROM partners')) return [CURATOR].filter(id => ids.has(id)).map(id => ({ id })) as T[]
     throw new Error(`unexpected query: ${sql}`)
@@ -73,7 +75,7 @@ describe('resolveScope', () => {
     expect(scope.collectionIds).toEqual([ROOT, 'theme', 'page'])
   })
 
-  it('keeps the placed items, a picture placement as its parent item, and their parent records', async () => {
+  it('keeps the placed items, a picture placement as its parent item, and their parent records, not an Explore complex (pass 10 M2)', async () => {
     const scope = await resolveScope(db, instance)
     expect(scope.itemIds).toEqual(['coin', 'detail', 'monument'])
   })

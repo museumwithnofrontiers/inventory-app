@@ -12,7 +12,8 @@ const placeholders = (values: unknown[]): string => values.map(() => '?').join('
  * - its collection and every collection below it;
  * - the items those collections place — a placement that links a picture
  *   child item counts as that picture's item, a custom photo placed with no
- *   item as itself — and their parent records (a detail's monument), so a
+ *   item as itself — and their parent records (a detail's monument; not an
+ *   Explore complex a monument is part of, pass 10 M2), so a
  *   caption can name and link its record;
  * - the partners the instance names (the exhibition's curators, whom its
  *   home page credits).
@@ -44,7 +45,7 @@ export async function resolveScope(db: Query, instance: MinisiteInstance): Promi
   for (let level = [...itemIds]; level.length > 0; ) {
     const parents = await db.query<{ id: string }>(
       `SELECT DISTINCT parent_id AS id FROM items
-       WHERE id IN (${placeholders(level)}) AND parent_id IS NOT NULL`,
+       WHERE id IN (${placeholders(level)}) AND parent_id IS NOT NULL AND type IN ('detail', 'picture')`,
       level
     )
     level = parents.map(p => p.id).filter(id => !itemIds.has(id))
