@@ -82,7 +82,6 @@ export class GlossaryExporter extends BaseExporter {
        JOIN timeline_events te ON te.id = tet.timeline_event_id
        JOIN timelines t ON t.id = te.timeline_id
        WHERE t.collection_id IN (${collectionPh})
-       ${this.context.site.unlinkedTimelines ? 'OR t.collection_id IS NULL' : ''}
        ${
          // The dynasties are this site's own (see dynasty-exporter.ts), and
          // their pages link the terms their texts hold.
