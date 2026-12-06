@@ -520,6 +520,18 @@ export interface TimelineData {
 }
 
 /**
+ * A timeline's texts in one language (B5, pass 10). A field left out (or
+ * null) keeps what the row already has, so two steps can each write theirs.
+ */
+export interface TimelineTranslationData {
+  timeline_id: string;
+  language_id: string;
+  title?: string | null;
+  subtitle?: string | null;
+  bibliography?: string | null;
+}
+
+/**
  * Timeline event data for write operations
  */
 export interface TimelineEventData {
@@ -728,6 +740,23 @@ export interface PublicationTranslationData {
   author_credit?: string | null;
   photography_credit?: string | null;
   coordination_credit?: string | null;
+  note?: string | null;
+  extra?: string | null; // JSON
+}
+
+/** A publication edition's own texts, in its language (M6, pass 10). */
+export interface PublicationEditionTranslationData {
+  publication_edition_id: string;
+  language_id: string;
+  backward_compatibility: string;
+  title: string;
+  subtitle?: string | null;
+  description?: string | null;
+  introduction?: string | null;
+  author_credit?: string | null;
+  photography_credit?: string | null;
+  coordination_credit?: string | null;
+  note?: string | null;
   extra?: string | null; // JSON
 }
 

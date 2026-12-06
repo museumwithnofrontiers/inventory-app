@@ -36,6 +36,8 @@ class PublicationTranslationResource extends BaseJsonResource
             'photography_credit' => $this->resource->photography_credit,
             // The coordination credit line, as printed
             'coordination_credit' => $this->resource->coordination_credit,
+            // A note on the publication in this language, as written (Markdown)
+            'note' => $this->resource->note,
             // The Id(s) of matching resource in the legacy system (if any).
             'backward_compatibility' => $this->resource->backward_compatibility,
             // Residual legacy values (holding area)

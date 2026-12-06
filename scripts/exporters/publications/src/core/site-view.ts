@@ -58,6 +58,7 @@ export interface PackageEdition {
   cover: PackageImage | null
   documents: PackageDocument[]
   texts: Record<string, unknown> | null
+  counts_as_written?: Record<string, string> | null
   [key: string]: unknown
 }
 
@@ -70,6 +71,7 @@ export interface BookText {
   author_credit?: string
   photography_credit?: string
   coordination_credit?: string
+  note?: string
 }
 
 /** What a page prints of a version, or of a book with no version in a language. */
@@ -200,33 +202,40 @@ export function defaultLanguage(
   return languages[0] ?? publication.language ?? null
 }
 
-const pick = <T>(value: T | null | undefined, fallback: T | null | undefined): T | null =>
-  value !== undefined && value !== null ? value : (fallback ?? null)
-
-const textOf = (texts: Record<string, unknown>, key: string): string | null => {
-  const value = texts[key]
-  return value === undefined || value === null ? null : (value as string)
+/**
+ * One text of a version's page. A version with texts of its own (M6) prints
+ * them as written, and nothing where it has none: '' where its book has a
+ * text there, as legacy printed the version's own row. A version without
+ * texts of its own, and a book with no version, print the book's.
+ */
+const textOf = (own: Record<string, unknown> | null, key: keyof BookText, bookText: BookText): string | null => {
+  const book = bookText[key] ?? null
+  if (!own) return book
+  const value = own[key]
+  if (value !== undefined && value !== null) return value as string
+  return book === null ? null : ''
 }
 
 /**
  * A version's texts: its own where it has them, the book's in that language
- * otherwise. A version's own empty text ('') stays empty, as legacy printed
- * it. With no version, the book's texts alone.
+ * otherwise. With no version, the book's texts alone. The counts are the
+ * version's: a count legacy wrote as more than a number as written.
  */
 export function displayText(bookText: BookText = {}, edition: PackageEdition | null = null): DisplayText {
-  const own = (edition?.texts ?? {}) as Record<string, unknown>
+  const own = (edition?.texts ?? null) as Record<string, unknown> | null
+  const written = edition?.counts_as_written ?? null
   return {
-    title: pick(textOf(own, 'title'), bookText.title),
-    subtitle: pick(textOf(own, 'subtitle'), bookText.subtitle),
-    about: pick(textOf(own, 'description2'), bookText.description),
-    more_about: pick(textOf(own, 'description1'), bookText.introduction),
-    note: pick(textOf(own, 'remarks1'), null),
-    authors: pick(textOf(own, 'author'), bookText.author_credit),
-    photographers: pick(textOf(own, 'photographer'), bookText.photography_credit),
-    editors: pick(textOf(own, 'local_coordinator'), bookText.coordination_credit),
-    pages: pick(own['count_pages'] as string | number | undefined, edition?.page_count),
-    images: pick(own['count_images'] as string | number | undefined, edition?.image_count),
-    plans: pick(own['count_plans'] as string | number | undefined, edition?.plan_count),
+    title: textOf(own, 'title', bookText),
+    subtitle: textOf(own, 'subtitle', bookText),
+    about: textOf(own, 'description', bookText),
+    more_about: textOf(own, 'introduction', bookText),
+    note: textOf(own, 'note', bookText),
+    authors: textOf(own, 'author_credit', bookText),
+    photographers: textOf(own, 'photography_credit', bookText),
+    editors: textOf(own, 'coordination_credit', bookText),
+    pages: written?.['count_pages'] ?? edition?.page_count ?? null,
+    images: written?.['count_images'] ?? edition?.image_count ?? null,
+    plans: written?.['count_plans'] ?? edition?.plan_count ?? null,
   }
 }
 
@@ -269,7 +278,7 @@ export function tileOf(
     cover: cover?.url ?? null,
     title: str('title') || bookText.title || '',
     subtitle: str('subtitle') || bookText.subtitle || '',
-    author: str('author') || bookText.author_credit || '',
+    author: str('author_credit') || bookText.author_credit || '',
     formats: formatsOf(versions).join(', '),
   }
 }
@@ -346,7 +355,7 @@ export function searchValuesOf(
       ...texts.flatMap(text => [fold(text.title), fold(text.subtitle)]),
       ...versionTexts.flatMap(text => [fold(text['title']), fold(text['subtitle'])]),
     ]),
-    authors: unique([...texts.map(text => fold(text.author_credit)), ...versionTexts.map(text => fold(text['author']))]),
+    authors: unique([...texts.map(text => fold(text.author_credit)), ...versionTexts.map(text => fold(text['author_credit']))]),
     isbns: unique(editions.map(edition => isbnDigits(edition.isbn))),
     languages: unique(editions.map(edition => edition.language ?? '')),
     formats: unique(editions.map(edition => edition.format ?? '')),

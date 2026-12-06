@@ -126,7 +126,10 @@ class AllowList
                 'author', 'language', 'context',
             ],
             'timeline' => [
-                'country', 'collection', 'events',
+                'country', 'collection', 'events', 'translations',
+            ],
+            'timeline_translation' => [
+                'timeline', 'language',
             ],
             'timeline_event' => [
                 'timeline', 'translations', 'images', 'items',
@@ -163,7 +166,10 @@ class AllowList
                 'item', 'collection', 'partner', 'language', 'context',
             ],
             'publication_edition' => [
-                'publication', 'language', 'publicationImages', 'links',
+                'publication', 'language', 'publicationImages', 'links', 'translations',
+            ],
+            'publication_edition_translation' => [
+                'publicationEdition', 'language',
             ],
             'publication_image' => [
                 'publication', 'publicationEdition',

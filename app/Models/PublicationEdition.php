@@ -14,11 +14,10 @@ use Illuminate\Support\Carbon;
 
 /**
  * One published version of a publication (legacy `books`): one language,
- * publisher, format and edition number. It has no translations, since it
- * exists in one language by definition, and nothing commercial: no price,
- * discount, distributor or availability. The legacy shop links are kept in
- * `extra.shop_links`, the edition's own text variants in
- * `extra.legacy_texts`.
+ * publisher, format and edition number. It has nothing commercial: no price,
+ * discount, distributor or availability. A version whose texts are not its
+ * book's has them in its own translation, in its language
+ * (PublicationEditionTranslation).
  *
  * @property string $id
  * @property string $publication_id
@@ -113,6 +112,16 @@ class PublicationEdition extends Model
     public function language(): BelongsTo
     {
         return $this->belongsTo(Language::class);
+    }
+
+    /**
+     * The version's own texts, in its language (M6, pass 10).
+     *
+     * @return HasMany<PublicationEditionTranslation, $this>
+     */
+    public function translations(): HasMany
+    {
+        return $this->hasMany(PublicationEditionTranslation::class);
     }
 
     /**

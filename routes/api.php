@@ -45,6 +45,7 @@ use App\Http\Controllers\ProjectTranslationController;
 use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\PublicationDocumentController;
 use App\Http\Controllers\PublicationEditionController;
+use App\Http\Controllers\PublicationEditionTranslationController;
 use App\Http\Controllers\PublicationImageController;
 use App\Http\Controllers\PublicationTranslationController;
 use App\Http\Controllers\TagController;
@@ -52,6 +53,7 @@ use App\Http\Controllers\TimelineController;
 use App\Http\Controllers\TimelineEventController;
 use App\Http\Controllers\TimelineEventImageController;
 use App\Http\Controllers\TimelineEventTranslationController;
+use App\Http\Controllers\TimelineTranslationController;
 use App\Http\Controllers\UserPermissionsController;
 use App\Http\Controllers\VisitInformationController;
 use App\Http\Middleware\AuthorizeApiRequest;
@@ -146,6 +148,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         // Timeline routes (read)
         Route::get('timeline/{timeline}', [TimelineController::class, 'show'])->name('timeline.show');
         Route::get('timeline', [TimelineController::class, 'index'])->name('timeline.index');
+        Route::get('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'show'])->name('timeline-translation.show');
+        Route::get('timeline-translation', [TimelineTranslationController::class, 'index'])->name('timeline-translation.index');
 
         // Timeline Event routes (read)
         Route::get('timeline-event/{timelineEvent}', [TimelineEventController::class, 'show'])->name('timeline-event.show');
@@ -292,6 +296,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         // Publication Edition routes (read)
         Route::get('publication-edition/{publicationEdition}', [PublicationEditionController::class, 'show'])->name('publication-edition.show');
         Route::get('publication-edition', [PublicationEditionController::class, 'index'])->name('publication-edition.index');
+        Route::get('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'show'])->name('publication-edition-translation.show');
+        Route::get('publication-edition-translation', [PublicationEditionTranslationController::class, 'index'])->name('publication-edition-translation.index');
 
         // PublicationImage routes (read)
         Route::get('publication/{publication}/images', [PublicationImageController::class, 'index'])->name('publication.images.index');
@@ -324,6 +330,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('author', [AuthorController::class, 'store'])->name('author.store');
         Route::post('author-translation', [AuthorTranslationController::class, 'store'])->name('author-translation.store');
         Route::post('timeline', [TimelineController::class, 'store'])->name('timeline.store');
+        Route::post('timeline-translation', [TimelineTranslationController::class, 'store'])->name('timeline-translation.store');
         Route::post('timeline-event', [TimelineEventController::class, 'store'])->name('timeline-event.store');
         Route::post('timeline-event-translation', [TimelineEventTranslationController::class, 'store'])->name('timeline-event-translation.store');
         Route::post('partner', [PartnerController::class, 'store'])->name('partner.store');
@@ -364,6 +371,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('collection/{collection}/attach-image', [CollectionImageController::class, 'attachFromAvailable'])->name('collection.attachImage');
         Route::post('publication', [PublicationController::class, 'store'])->name('publication.store');
         Route::post('publication-translation', [PublicationTranslationController::class, 'store'])->name('publication-translation.store');
+        Route::post('publication-edition-translation', [PublicationEditionTranslationController::class, 'store'])->name('publication-edition-translation.store');
         Route::post('visit-information', [VisitInformationController::class, 'store'])->name('visit-information.store');
         Route::post('partner-contact', [PartnerContactController::class, 'store'])->name('partner-contact.store');
         Route::post('publication/{publication}/images', [PublicationImageController::class, 'store'])->name('publication.images.store');
@@ -424,6 +432,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
 
         Route::patch('timeline/{timeline}', [TimelineController::class, 'update'])->name('timeline.update');
         Route::put('timeline/{timeline}', [TimelineController::class, 'update'])->name('timeline.update.put');
+        Route::patch('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'update'])->name('timeline-translation.update');
+        Route::put('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'update'])->name('timeline-translation.update.put');
 
         Route::patch('timeline-event/{timelineEvent}', [TimelineEventController::class, 'update'])->name('timeline-event.update');
         Route::put('timeline-event/{timelineEvent}', [TimelineEventController::class, 'update'])->name('timeline-event.update.put');
@@ -534,6 +544,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
 
         Route::patch('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'update'])->name('publication-translation.update');
         Route::put('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'update'])->name('publication-translation.update.put');
+        Route::patch('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'update'])->name('publication-edition-translation.update');
+        Route::put('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'update'])->name('publication-edition-translation.update.put');
         Route::patch('visit-information/{visitInformation}', [VisitInformationController::class, 'update'])->name('visit-information.update');
         Route::put('visit-information/{visitInformation}', [VisitInformationController::class, 'update'])->name('visit-information.update.put');
         Route::patch('partner-contact/{partnerContact}', [PartnerContactController::class, 'update'])->name('partner-contact.update');
@@ -576,6 +588,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::delete('author/{author}', [AuthorController::class, 'destroy'])->name('author.destroy');
         Route::delete('author-translation/{authorTranslation}', [AuthorTranslationController::class, 'destroy'])->name('author-translation.destroy');
         Route::delete('timeline/{timeline}', [TimelineController::class, 'destroy'])->name('timeline.destroy');
+        Route::delete('timeline-translation/{timelineTranslation}', [TimelineTranslationController::class, 'destroy'])->name('timeline-translation.destroy');
         Route::delete('timeline-event/{timelineEvent}', [TimelineEventController::class, 'destroy'])->name('timeline-event.destroy');
         Route::delete('timeline-event-translation/{timelineEventTranslation}', [TimelineEventTranslationController::class, 'destroy'])->name('timeline-event-translation.destroy');
         Route::delete('timeline-event-image/{timelineEventImage}', [TimelineEventImageController::class, 'destroy'])->name('timeline-event-image.destroy');
@@ -617,6 +630,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('contributor-image/{contributorImage}/detach', [ContributorImageController::class, 'detachToAvailable'])->name('contributor-image.detach');
         Route::delete('publication/{publication}', [PublicationController::class, 'destroy'])->name('publication.destroy');
         Route::delete('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'destroy'])->name('publication-translation.destroy');
+        Route::delete('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'destroy'])->name('publication-edition-translation.destroy');
         Route::delete('visit-information/{visitInformation}', [VisitInformationController::class, 'destroy'])->name('visit-information.destroy');
         Route::delete('partner-contact/{partnerContact}', [PartnerContactController::class, 'destroy'])->name('partner-contact.destroy');
         Route::delete('publication-image/{publicationImage}', [PublicationImageController::class, 'destroy'])->name('publication-image.destroy');

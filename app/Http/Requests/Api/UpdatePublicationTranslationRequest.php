@@ -41,6 +41,7 @@ class UpdatePublicationTranslationRequest extends FormRequest
             'author_credit' => ['nullable', 'string'],
             'photography_credit' => ['nullable', 'string'],
             'coordination_credit' => ['nullable', 'string'],
+            'note' => ['nullable', 'string'],
             'backward_compatibility' => ['nullable', 'string', 'max:255'],
             'extra' => ['nullable', 'array'],
             'include' => ['sometimes', 'string', new IncludeRule('publication_translation')],

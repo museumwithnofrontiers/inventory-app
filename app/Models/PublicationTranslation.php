@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $author_credit
  * @property string|null $photography_credit
  * @property string|null $coordination_credit
+ * @property string|null $note
  * @property string|null $backward_compatibility
  * @property object|null $extra
  * @property Carbon|null $created_at
@@ -49,6 +50,7 @@ class PublicationTranslation extends Model
         'author_credit',
         'photography_credit',
         'coordination_credit',
+        'note',
         'backward_compatibility',
         'extra',
     ];

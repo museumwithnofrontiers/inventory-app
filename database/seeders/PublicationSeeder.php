@@ -16,8 +16,8 @@ use Illuminate\Database\Seeder;
 
 /**
  * Sample publications with a translation in the default language and
- * context, one edition each, and links to a few collections, items and
- * tags when the database has some.
+ * context, two editions each (the second with texts of its own), and links
+ * to a few collections, items and tags when the database has some.
  */
 class PublicationSeeder extends Seeder
 {
@@ -73,6 +73,16 @@ class PublicationSeeder extends Seeder
             $publication->editions()->firstOrCreate(
                 ['language_id' => $defaultLanguage->id, 'format' => $sample['format'], 'edition' => 1],
                 ['publisher' => 'Museum With No Frontiers', 'visible' => true, 'display_order' => 1]
+            );
+
+            // A second edition whose page prints texts of its own (M6, pass 10).
+            $second = $publication->editions()->firstOrCreate(
+                ['language_id' => $defaultLanguage->id, 'format' => $sample['format'], 'edition' => 2],
+                ['publisher' => 'Museum With No Frontiers', 'visible' => true, 'display_order' => 2]
+            );
+            $second->translations()->firstOrCreate(
+                ['language_id' => $defaultLanguage->id],
+                ['title' => $sample['title'], 'subtitle' => $sample['subtitle'], 'note' => 'Second edition, revised.']
             );
 
             $publication->collections()->syncWithoutDetaching(Collection::query()->limit(1)->pluck('id')->all());

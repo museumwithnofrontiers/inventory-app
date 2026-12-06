@@ -13,6 +13,9 @@ describe('TimelineImporter', () => {
   let context: ImportContext;
   let imageRows: ShLegacyHcrImage[];
   let imageTextRows: ShLegacyHcrImageText[];
+  let biblioLinks: Record<string, unknown>[];
+  let biblioEntries: Record<string, unknown>[];
+  let biblioLangs: Record<string, unknown>[];
 
   const logger: ILogger = {
     info: vi.fn(),
@@ -47,6 +50,9 @@ describe('TimelineImporter', () => {
     ];
 
     imageTextRows = [];
+    biblioLinks = [];
+    biblioEntries = [];
+    biblioLangs = [];
 
     legacyDb = {
       query: vi.fn(async (sql: string) => {
@@ -75,7 +81,15 @@ describe('TimelineImporter', () => {
         }
 
         if (sql.includes('FROM mwnf3_sharing_history.rel_sh_bibliography_hcr_country')) {
-          return [];
+          return biblioLinks;
+        }
+
+        if (sql.includes('FROM mwnf3_sharing_history.sh_bibliography_langs')) {
+          return biblioLangs;
+        }
+
+        if (sql.includes('FROM mwnf3_sharing_history.sh_bibliography')) {
+          return biblioEntries;
         }
 
         return [];
@@ -92,6 +106,7 @@ describe('TimelineImporter', () => {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
       imageExists: vi.fn().mockResolvedValue(null),
       updateTimelineExtra: vi.fn().mockResolvedValue(undefined),
+      writeTimelineTranslation: vi.fn().mockResolvedValue(undefined),
     } as unknown as IWriteStrategy;
 
     context = {
@@ -101,6 +116,40 @@ describe('TimelineImporter', () => {
       logger,
       dryRun: false,
     };
+  });
+
+  it("writes a timeline's bibliography as each language's text, a disabled entry in extra (B5)", async () => {
+    tracker.set('mwnf3_sharing_history:sh_hcr:country:tr:exhibition:6', 'timeline-tr-6', 'timeline');
+    imageRows = [];
+    biblioLinks = [
+      { country: 'tr', exhibition_id: 6, biblio_id: 2, sort_order: 2, sort_status: 'Y' },
+      { country: 'tr', exhibition_id: 6, biblio_id: 1, sort_order: 1, sort_status: 'Y' },
+      { country: 'tr', exhibition_id: 6, biblio_id: 3, sort_order: 3, sort_status: 'Y' },
+    ];
+    biblioEntries = [
+      { biblio_id: 1, status: 'A' },
+      { biblio_id: 2, status: 'A' },
+      { biblio_id: 3, status: 'D' },
+    ];
+    biblioLangs = [
+      { biblio_id: 1, lang: 'en', desc: 'Ágoston, Gábor, <i>Encyclopedia</i>, 2009.' },
+      { biblio_id: 2, lang: 'en', desc: 'Somel, Selcuk Akşin, 2010.' },
+      { biblio_id: 3, lang: 'fr', desc: 'Nom 7' },
+    ];
+
+    const result = await new TimelineImporter(context).import();
+
+    expect(result.errors).toEqual([]);
+    expect(strategy.writeTimelineTranslation).toHaveBeenCalledTimes(1);
+    expect(strategy.writeTimelineTranslation).toHaveBeenCalledWith({
+      timeline_id: 'timeline-tr-6',
+      language_id: 'eng',
+      bibliography: 'Ágoston, Gábor, *Encyclopedia*, 2009.\n\nSomel, Selcuk Akşin, 2010.',
+    });
+    expect(strategy.updateTimelineExtra).toHaveBeenCalledWith(
+      'timeline-tr-6',
+      JSON.stringify({ disabled_bibliography: { fra: ['Nom 7'] } })
+    );
   });
 
   it('writes standalone timeline event images with default-language alt text', async () => {

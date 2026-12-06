@@ -13,7 +13,7 @@ import {
   removeEndingPoint,
 } from '../../src/exporters/package-finisher.js'
 import { itemBibliography, itemSortKeys, naturalCompare } from '../../src/exporters/item-exporter.js'
-import { EVENT_TEXT_EXTRA_KEYS, pickKeys, timelineExtra } from '../../src/exporters/timeline-exporter.js'
+import { EVENT_TEXT_EXTRA_KEYS, pickKeys, timelineExtra, type TimelineTextRow } from '../../src/exporters/timeline-exporter.js'
 import { collectionCreditFields } from '../../src/exporters/collection-exporter.js'
 
 function pkg(overrides: Partial<PackageData> = {}): PackageData {
@@ -45,17 +45,28 @@ describe('item sort keys', () => {
   })
 })
 
-describe('timeline bibliography keys', () => {
-  it('keys a timeline bibliography by language code', () => {
-    const key = (id: string) => ({ eng: 'en', fra: 'fr' })[id] ?? id
-    expect(timelineExtra({ title: 'T', bibliography: { eng: ['A'], fra: ['B'] } }, key)).toEqual({ title: 'T', bibliography: { en: ['A'], fr: ['B'] } })
-    expect(timelineExtra(null, key)).toBeNull()
+describe('timeline texts (B5, pass 10)', () => {
+  const text = (language_id: string, fields: Partial<TimelineTextRow>): TimelineTextRow => ({
+    timeline_id: 't1',
+    language_id,
+    title: null,
+    subtitle: null,
+    bibliography: null,
+    ...fields,
   })
 
-  it('ships only the keys the site reads (N11)', () => {
+  it('ships each language bibliography split into its entries, keyed by language code', () => {
+    const key = (id: string) => ({ eng: 'en', fra: 'fr' })[id] ?? id
+    expect(
+      timelineExtra([text('fra', { bibliography: 'B' }), text('eng', { title: 'T', bibliography: 'A1\n\nA2' })], key)
+    ).toEqual({ title: 'T', bibliography: { en: ['A1', 'A2'], fr: ['B'] } })
+    expect(timelineExtra([], key)).toBeNull()
+  })
+
+  it('takes the title and subtitle from the English text only', () => {
     const key = (id: string) => ({ eng: 'en' })[id] ?? id
-    expect(timelineExtra({ title: 'T', sponsors: 'S', disabled_bibliography: { fra: ['x'] }, rea_from_year: '2010' }, key)).toEqual({ title: 'T' })
-    expect(timelineExtra({ disabled_bibliography: { fra: ['x'] } }, key)).toBeNull()
+    expect(timelineExtra([text('eng', { title: 'T', subtitle: 'S' })], key)).toEqual({ title: 'T', subtitle: 'S' })
+    expect(timelineExtra([text('fra', { title: 'Titre' })], key)).toBeNull()
   })
 })
 

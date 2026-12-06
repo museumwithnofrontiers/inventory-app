@@ -25168,7 +25168,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -25423,7 +25423,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -25624,6 +25624,514 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/PublicationEditionResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/publication-edition-translation/{publicationEditionTranslation}": {
+            "get": {
+                "operationId": "publication-edition-translation.show",
+                "summary": "Display the specified resource",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "publicationEditionTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The publication edition translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publicationEdition`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "publicationEdition,language"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`PublicationEditionTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicationEditionTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "publication-edition-translation.update",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "publicationEditionTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The publication edition translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePublicationEditionTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`PublicationEditionTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicationEditionTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "put": {
+                "operationId": "publication-edition-translation.update.put",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "publicationEditionTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The publication edition translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePublicationEditionTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`PublicationEditionTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicationEditionTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "publication-edition-translation.destroy",
+                "summary": "Remove the specified resource from storage",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "publicationEditionTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The publication edition translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/publication-edition-translation": {
+            "get": {
+                "operationId": "publication-edition-translation.index",
+                "summary": "Display a listing of the resource, optionally for one edition or\nlanguage",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publicationEdition`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "publicationEdition,language"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "publication_edition_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "language_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `PublicationEditionTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/PublicationEditionTranslationResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "publication-edition-translation.store",
+                "summary": "Store a newly created resource in storage",
+                "tags": [
+                    "PublicationEditionTranslation"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StorePublicationEditionTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`PublicationEditionTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/PublicationEditionTranslationResource"
                                         }
                                     },
                                     "required": [
@@ -27757,7 +28265,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -28006,7 +28514,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `country`, `collection`, `events`, `translations`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -29315,6 +29823,514 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/TimelineEventTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/timeline-translation/{timelineTranslation}": {
+            "get": {
+                "operationId": "timeline-translation.show",
+                "summary": "Display the specified resource",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "timeline,language"
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "patch": {
+                "operationId": "timeline-translation.update",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "put": {
+                "operationId": "timeline-translation.update.put",
+                "summary": "Update the specified resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            },
+            "delete": {
+                "operationId": "timeline-translation.destroy",
+                "summary": "Remove the specified resource from storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "timelineTranslation",
+                        "in": "path",
+                        "required": true,
+                        "description": "The timeline translation ID",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No content"
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/ModelNotFoundException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:write"
+                        ]
+                    }
+                ]
+            }
+        },
+        "/timeline-translation": {
+            "get": {
+                "operationId": "timeline-translation.index",
+                "summary": "Display a listing of the resource, optionally for one timeline or\nlanguage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1
+                        }
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 100
+                        }
+                    },
+                    {
+                        "name": "include",
+                        "in": "query",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "schema": {
+                            "type": "string",
+                            "examples": [
+                                "timeline,language"
+                            ]
+                        }
+                    },
+                    {
+                        "name": "timeline_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "language_id",
+                        "in": "query",
+                        "schema": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 3
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated set of `TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/TimelineTranslationResource"
+                                            }
+                                        },
+                                        "links": {
+                                            "type": "object",
+                                            "properties": {
+                                                "first": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "last": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "prev": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                },
+                                                "next": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "first",
+                                                "last",
+                                                "prev",
+                                                "next"
+                                            ]
+                                        },
+                                        "meta": {
+                                            "type": "object",
+                                            "properties": {
+                                                "current_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "from": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "minimum": 1
+                                                },
+                                                "last_page": {
+                                                    "type": "integer",
+                                                    "minimum": 1
+                                                },
+                                                "links": {
+                                                    "type": "array",
+                                                    "description": "Generated paginator links.",
+                                                    "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "url": {
+                                                                "type": [
+                                                                    "string",
+                                                                    "null"
+                                                                ]
+                                                            },
+                                                            "label": {
+                                                                "type": "string"
+                                                            },
+                                                            "active": {
+                                                                "type": "boolean"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "url",
+                                                            "label",
+                                                            "active"
+                                                        ]
+                                                    }
+                                                },
+                                                "path": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "Base path for paginator generated URLs."
+                                                },
+                                                "per_page": {
+                                                    "type": "integer",
+                                                    "description": "Number of items shown per page.",
+                                                    "minimum": 0
+                                                },
+                                                "to": {
+                                                    "type": [
+                                                        "integer",
+                                                        "null"
+                                                    ],
+                                                    "description": "Number of the last item in the slice.",
+                                                    "minimum": 1
+                                                },
+                                                "total": {
+                                                    "type": "integer",
+                                                    "description": "Total number of items being paginated.",
+                                                    "minimum": 0
+                                                }
+                                            },
+                                            "required": [
+                                                "current_page",
+                                                "from",
+                                                "last_page",
+                                                "links",
+                                                "path",
+                                                "per_page",
+                                                "to",
+                                                "total"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "data",
+                                        "links",
+                                        "meta"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/AuthorizationException"
+                    }
+                },
+                "security": [
+                    {
+                        "oauth2": [
+                            "api:read"
+                        ]
+                    }
+                ]
+            },
+            "post": {
+                "operationId": "timeline-translation.store",
+                "summary": "Store a newly created resource in storage",
+                "tags": [
+                    "TimelineTranslation"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StoreTimelineTranslationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`TimelineTranslationResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/TimelineTranslationResource"
                                         }
                                     },
                                     "required": [
@@ -35015,7 +36031,7 @@
                             "object",
                             "null"
                         ],
-                        "description": "Residual legacy values (holding area: legacy_texts, shop_links)"
+                        "description": "Residual legacy values (holding area)"
                     },
                     "created_at": {
                         "type": [
@@ -35051,6 +36067,13 @@
                         "items": {
                             "$ref": "#/components/schemas/LinkResource"
                         }
+                    },
+                    "translations": {
+                        "type": "array",
+                        "description": "The edition's own texts, where they are not its publication's (PublicationEditionTranslationResource[])",
+                        "items": {
+                            "$ref": "#/components/schemas/PublicationEditionTranslationResource"
+                        }
                     }
                 },
                 "required": [
@@ -35075,6 +36098,128 @@
                     "updated_at"
                 ],
                 "title": "PublicationEditionResource"
+            },
+            "PublicationEditionTranslationResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The unique identifier (GUID)"
+                    },
+                    "publication_edition_id": {
+                        "type": "string",
+                        "description": "The edition these texts belong to (PublicationEditionResource id)"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "description": "The language of these texts (LanguageResource id), the edition's own"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "About this edition (Markdown)"
+                    },
+                    "introduction": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "More about this edition (Markdown)"
+                    },
+                    "author_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The author credit line, as printed"
+                    },
+                    "photography_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The photography credit line, as printed"
+                    },
+                    "coordination_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The coordination credit line, as printed"
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A note on this edition, as written (Markdown)"
+                    },
+                    "backward_compatibility": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The Id(s) of matching resource in the legacy system (if any)."
+                    },
+                    "extra": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "Residual legacy values (holding area)"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of creation of the resource (managed by the system)"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of last modification of the resource (managed by the system)"
+                    },
+                    "publicationEdition": {
+                        "$ref": "#/components/schemas/PublicationEditionResource"
+                    },
+                    "language": {
+                        "$ref": "#/components/schemas/LanguageResource"
+                    }
+                },
+                "required": [
+                    "id",
+                    "publication_edition_id",
+                    "language_id",
+                    "title",
+                    "subtitle",
+                    "description",
+                    "introduction",
+                    "author_credit",
+                    "photography_credit",
+                    "coordination_credit",
+                    "note",
+                    "backward_compatibility",
+                    "extra",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "PublicationEditionTranslationResource"
             },
             "PublicationFormat": {
                 "type": "string",
@@ -35463,6 +36608,13 @@
                         ],
                         "description": "The coordination credit line, as printed"
                     },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "A note on the publication in this language, as written (Markdown)"
+                    },
                     "backward_compatibility": {
                         "type": [
                             "string",
@@ -35515,6 +36667,7 @@
                     "author_credit",
                     "photography_credit",
                     "coordination_credit",
+                    "note",
                     "backward_compatibility",
                     "extra",
                     "created_at",
@@ -38294,7 +39447,7 @@
                     },
                     "include": {
                         "type": "string",
-                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`, `translations`.",
                         "examples": [
                             "publication,language,publicationImages"
                         ]
@@ -38306,6 +39459,99 @@
                     "format"
                 ],
                 "title": "StorePublicationEditionRequest"
+            },
+            "StorePublicationEditionTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "publication_edition_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "introduction": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "author_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "photography_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "coordination_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "backward_compatibility": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "extra": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publicationEdition`, `language`.",
+                        "examples": [
+                            "publicationEdition,language"
+                        ]
+                    }
+                },
+                "required": [
+                    "publication_edition_id",
+                    "language_id",
+                    "title"
+                ],
+                "title": "StorePublicationEditionTranslationRequest"
             },
             "StorePublicationImageRequest": {
                 "type": "object",
@@ -38497,6 +39743,12 @@
                         ]
                     },
                     "coordination_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "note": {
                         "type": [
                             "string",
                             "null"
@@ -38768,6 +40020,55 @@
                     "country_id"
                 ],
                 "title": "StoreTimelineRequest"
+            },
+            "StoreTimelineTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "examples": [
+                            "timeline,language"
+                        ]
+                    }
+                },
+                "required": [
+                    "timeline_id",
+                    "language_id"
+                ],
+                "title": "StoreTimelineTranslationRequest"
             },
             "StoreVisitInformationRequest": {
                 "type": "object",
@@ -39304,6 +40605,13 @@
                             "$ref": "#/components/schemas/TimelineEventResource"
                         }
                     },
+                    "translations": {
+                        "type": "array",
+                        "description": "The timeline's texts, one per language (TimelineTranslationResource[])",
+                        "items": {
+                            "$ref": "#/components/schemas/TimelineTranslationResource"
+                        }
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -39330,6 +40638,77 @@
                     "updated_at"
                 ],
                 "title": "TimelineResource"
+            },
+            "TimelineTranslationResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "The unique identifier (GUID)"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "description": "The timeline these texts belong to (TimelineResource id)"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "description": "The language of these texts (LanguageResource id)"
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The timeline's display title, as written (optional)"
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The timeline's display subtitle, as written (optional)"
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The bibliography, as written: its entries in order, a blank line between two (optional, Markdown)"
+                    },
+                    "created_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of creation of the resource (managed by the system)"
+                    },
+                    "updated_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "The date of last modification of the resource (managed by the system)"
+                    },
+                    "timeline": {
+                        "$ref": "#/components/schemas/TimelineResource"
+                    },
+                    "language": {
+                        "$ref": "#/components/schemas/LanguageResource"
+                    }
+                },
+                "required": [
+                    "id",
+                    "timeline_id",
+                    "language_id",
+                    "title",
+                    "subtitle",
+                    "bibliography",
+                    "created_at",
+                    "updated_at"
+                ],
+                "title": "TimelineTranslationResource"
             },
             "UpdateArtistRequest": {
                 "type": "object",
@@ -42052,13 +43431,101 @@
                     },
                     "include": {
                         "type": "string",
-                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publication`, `language`, `publicationImages`, `links`, `translations`.",
                         "examples": [
                             "publication,language,publicationImages"
                         ]
                     }
                 },
                 "title": "UpdatePublicationEditionRequest"
+            },
+            "UpdatePublicationEditionTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "publication_edition_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "description": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "introduction": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "author_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "photography_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "coordination_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "backward_compatibility": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "extra": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `publicationEdition`, `language`.",
+                        "examples": [
+                            "publicationEdition,language"
+                        ]
+                    }
+                },
+                "title": "UpdatePublicationEditionTranslationRequest"
             },
             "UpdatePublicationImageRequest": {
                 "type": "object",
@@ -42256,6 +43723,12 @@
                         ]
                     },
                     "coordination_credit": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "note": {
                         "type": [
                             "string",
                             "null"
@@ -42528,6 +44001,51 @@
                     }
                 },
                 "title": "UpdateTimelineRequest"
+            },
+            "UpdateTimelineTranslationRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "timeline_id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "language_id": {
+                        "type": "string",
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
+                    "title": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "subtitle": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "maxLength": 255
+                    },
+                    "bibliography": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "include": {
+                        "type": "string",
+                        "description": "Comma-separated list of related resources to include. Valid values: `timeline`, `language`.",
+                        "examples": [
+                            "timeline,language"
+                        ]
+                    }
+                },
+                "title": "UpdateTimelineTranslationRequest"
             },
             "UpdateVisitInformationRequest": {
                 "type": "object",

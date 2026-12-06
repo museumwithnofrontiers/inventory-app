@@ -177,9 +177,15 @@
                 "urls": 0
             }
         },
+        "publication_edition_translations": {
+            "keys": {
+                "remarks_2": 1
+            }
+        },
         "publication_editions": {
             "keys": {
-                "legacy_texts": 76,
+                "count_images": 3,
+                "legacy_texts": 0,
                 "shop_links": 0
             }
         },
@@ -195,7 +201,7 @@
         },
         "publication_translations": {
             "keys": {
-                "remarks_1": 2
+                "remarks_1": 0
             }
         },
         "publications": {
@@ -225,7 +231,7 @@
         },
         "timelines": {
             "keys": {
-                "bibliography": 16,
+                "bibliography": 0,
                 "description": 1,
                 "disabled_bibliography": 1,
                 "organisers": 1,
@@ -233,7 +239,7 @@
                 "rea_from_year": 1,
                 "rea_to_year": 1,
                 "sponsors": 1,
-                "title": 1
+                "title": 0
             }
         }
     }
