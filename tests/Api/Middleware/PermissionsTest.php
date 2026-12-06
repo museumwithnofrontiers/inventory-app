@@ -28,6 +28,7 @@ use App\Models\Project;
 use App\Models\Publication;
 use App\Models\PublicationDocument;
 use App\Models\PublicationEdition;
+use App\Models\PublicationEditionTranslation;
 use App\Models\PublicationImage;
 use App\Models\PublicationTranslation;
 use App\Models\Tag;
@@ -263,6 +264,13 @@ class PermissionsTest extends TestCase
             ['GET', 'publication-translation.show', Permission::VIEW_DATA, PublicationTranslation::class],
             ['PATCH', 'publication-translation.update', Permission::UPDATE_DATA, PublicationTranslation::class],
             ['DELETE', 'publication-translation.destroy', Permission::DELETE_DATA, PublicationTranslation::class],
+
+            // PublicationEditionTranslation routes (M6, pass 10)
+            ['GET', 'publication-edition-translation.index', Permission::VIEW_DATA, null],
+            ['POST', 'publication-edition-translation.store', Permission::CREATE_DATA, null],
+            ['GET', 'publication-edition-translation.show', Permission::VIEW_DATA, PublicationEditionTranslation::class],
+            ['PATCH', 'publication-edition-translation.update', Permission::UPDATE_DATA, PublicationEditionTranslation::class],
+            ['DELETE', 'publication-edition-translation.destroy', Permission::DELETE_DATA, PublicationEditionTranslation::class],
 
             // PartnerContact routes (M16 D2)
             ['GET', 'partner-contact.index', Permission::VIEW_DATA, null],

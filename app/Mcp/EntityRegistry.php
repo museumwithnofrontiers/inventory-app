@@ -33,7 +33,7 @@ final class EntityRegistry
         'collection_item_explore_monument',
         'partner', 'partner_translation', 'partner_image', 'partner_logo', 'partner_translation_image', 'partner_contact',
         'contributor', 'contributor_translation', 'contributor_image',
-        'publication', 'publication_translation', 'publication_edition', 'publication_image',
+        'publication', 'publication_translation', 'publication_edition', 'publication_edition_translation', 'publication_image',
         'publication_document', 'visit_information',
         'timeline', 'timeline_event', 'timeline_event_translation', 'timeline_event_image',
         'glossary', 'glossary_translation', 'glossary_spelling',

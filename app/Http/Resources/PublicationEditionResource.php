@@ -43,7 +43,7 @@ class PublicationEditionResource extends BaseJsonResource
             'display_order' => $this->resource->display_order,
             // The Id(s) of matching resource in the legacy system (if any).
             'backward_compatibility' => $this->resource->backward_compatibility,
-            // Residual legacy values (holding area: legacy_texts, shop_links)
+            // Residual legacy values (holding area)
             'extra' => $this->resource->extra,
             // The date of creation of the resource (managed by the system)
             'created_at' => $this->resource->created_at,
@@ -55,6 +55,8 @@ class PublicationEditionResource extends BaseJsonResource
             // The covers of this edition (PublicationImageResource[])
             'publicationImages' => PublicationImageResource::collection($this->whenLoaded('publicationImages')),
             'links' => LinkResource::collection($this->whenLoaded('links')),
+            // The edition's own texts, where they are not its publication's (PublicationEditionTranslationResource[])
+            'translations' => PublicationEditionTranslationResource::collection($this->whenLoaded('translations')),
         ];
     }
 }

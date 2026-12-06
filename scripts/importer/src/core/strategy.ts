@@ -53,6 +53,7 @@ import type {
   PublicationData,
   PublicationTranslationData,
   PublicationEditionData,
+  PublicationEditionTranslationData,
   PublicationImageData,
   PublicationRelationData,
   PublicationRelationTable,
@@ -501,6 +502,9 @@ export interface IWriteStrategy {
 
   /** Write a publication edition; returns its UUID */
   writePublicationEdition(data: PublicationEditionData): Promise<string>;
+
+  /** Write a publication edition's own texts (M6, pass 10) */
+  writePublicationEditionTranslation(data: PublicationEditionTranslationData): Promise<void>;
 
   /** Write a publication image; returns its UUID */
   writePublicationImage(data: PublicationImageData): Promise<string>;

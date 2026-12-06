@@ -1,5 +1,5 @@
 import type { ExportResult } from '../core/types.js'
-import { BaseExporter, parseJson } from './base-exporter.js'
+import { BaseExporter } from './base-exporter.js'
 import { isServableDocument, toDocument, toImage, type DocumentRow, type ImageRow } from './publication-exporter.js'
 
 interface EditionRow {
@@ -18,26 +18,52 @@ interface EditionRow {
   binding: string | null
   display_order: number | null
   backward_compatibility: string | null
-  extra: unknown
 }
 
+/** An edition's own texts (M6, pass 10): `publication_edition_translations`. */
+export interface EditionTextRow {
+  publication_edition_id: string
+  language_id: string
+  title: string
+  subtitle: string | null
+  description: string | null
+  introduction: string | null
+  author_credit: string | null
+  photography_credit: string | null
+  coordination_credit: string | null
+  note: string | null
+}
+
+/** The fields of an edition's own texts, as the site view reads them. */
+export const EDITION_TEXT_FIELDS = [
+  'title',
+  'subtitle',
+  'description',
+  'introduction',
+  'author_credit',
+  'photography_credit',
+  'coordination_credit',
+  'note',
+] as const
+
 /**
- * An edition's own texts, when they differ from its publication's
- * (`extra.legacy_texts`, D-P9). The edition's shop links (`extra.shop_links`)
- * are never exported (D-P8).
+ * An edition's own texts, in its own language, every field as written (null
+ * where it has none), or null for an edition whose texts are its
+ * publication's.
  */
-export function editionTexts(extra: unknown): Record<string, unknown> | null {
-  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return null
-  const texts = (extra as Record<string, unknown>)['legacy_texts']
-  return texts && typeof texts === 'object' && !Array.isArray(texts) ? (texts as Record<string, unknown>) : null
+export function editionTexts(rows: EditionTextRow[], editionId: string, languageId: string): Record<string, string | null> | null {
+  const row = rows.find(r => r.publication_edition_id === editionId && r.language_id === languageId)
+  if (!row) return null
+  return Object.fromEntries(EDITION_TEXT_FIELDS.map(field => [field, row[field] ?? null]))
 }
 
 /**
  * editions.json: per publication, each version legacy shows (one language ×
  * publisher × format × edition): its format, edition, year, ISBN,
  * publisher, counts, dimensions and binding as printed, its cover rendition,
- * its sample and credits PDFs, and its own texts where they differ from the
- * publication's. A version legacy hides (`visible` false) is left out.
+ * its sample and credits PDFs, and its own texts (its translation in its
+ * language, M6) where they are not the publication's. The site view folds
+ * them into its `display` and drops `texts`. A version legacy hides (`visible` false) is left out.
  */
 export class EditionExporter extends BaseExporter {
   getName(): string {
@@ -54,13 +80,22 @@ export class EditionExporter extends BaseExporter {
     const ph = this.placeholders(ids.length)
     const langCodeMap = await this.buildLangCodeMap()
 
-    const [editions, covers, documents] = await Promise.all([
+    const [editions, texts, covers, documents] = await Promise.all([
       this.db.query<EditionRow>(
         `SELECT id, publication_id, language_id, format, edition, publish_year, isbn, publisher,
                 page_count, image_count, plan_count, dimensions, binding, display_order,
-                backward_compatibility, extra
+                backward_compatibility
          FROM publication_editions
          WHERE publication_id IN (${ph}) AND visible = 1`,
+        ids
+      ),
+      this.db.query<EditionTextRow>(
+        `SELECT t.publication_edition_id, t.language_id, t.title, t.subtitle, t.description, t.introduction,
+                t.author_credit, t.photography_credit, t.coordination_credit, t.note
+         FROM publication_edition_translations t
+         JOIN publication_editions e ON e.id = t.publication_edition_id
+         WHERE e.publication_id IN (${ph}) AND e.visible = 1
+         ORDER BY t.publication_edition_id, t.language_id`,
         ids
       ),
       this.db.query<ImageRow>(
@@ -113,7 +148,7 @@ export class EditionExporter extends BaseExporter {
         documents: documents
           .filter(d => d.publication_edition_id === e.id && isServableDocument(d.path))
           .map(d => toDocument(d, langCodeMap, path => this.documentUrl(path))),
-        texts: editionTexts(parseJson(e.extra)),
+        texts: editionTexts(texts, e.id, e.language_id),
       }
     })
 

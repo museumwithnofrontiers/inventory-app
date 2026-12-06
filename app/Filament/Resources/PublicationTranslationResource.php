@@ -107,6 +107,10 @@ class PublicationTranslationResource extends Resource
                             ->helperText('More about this publication (Markdown).')
                             ->minHeight('7.5rem')
                             ->columnSpanFull(),
+                        MarkdownEditor::make('note')
+                            ->helperText('A note on the publication in this language, as written (Markdown).')
+                            ->minHeight('4.5rem')
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
 
@@ -168,6 +172,7 @@ class PublicationTranslationResource extends Resource
                         TranslationInfolistSchema::rtlTextEntry('subtitle'),
                         TranslationInfolistSchema::markdownEntry('description', columnSpanFull: true),
                         TranslationInfolistSchema::markdownEntry('introduction', columnSpanFull: true),
+                        TranslationInfolistSchema::markdownEntry('note', columnSpanFull: true),
                     ])
                     ->columns(2),
 

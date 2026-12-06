@@ -58,7 +58,7 @@ const edition = (overrides: Partial<PackageEdition> = {}): PackageEdition => ({
 describe('the site view rules', () => {
   const e1 = edition()
   const e2 = edition({ id: 'e2', publish_year: 2010, display_order: 2, binding: 'Hardcover', cover: null })
-  const eFr = edition({ id: 'e-fr', language: 'fr', binding: 'Paperback', texts: { title: 'Les Omeyyades', author: 'A. Auteur' } })
+  const eFr = edition({ id: 'e-fr', language: 'fr', binding: 'Paperback', texts: { title: 'Les Omeyyades', author_credit: 'A. Auteur' } })
   const index = new Map([e1, e2, eFr].map(e => [e.id, e]))
   const p = book({ edition_ids: ['e1', 'e2', 'e-fr'] })
 
@@ -80,10 +80,21 @@ describe('the site view rules', () => {
     expect(editionsByYear(p, index, 'en').map(e => e.id)).toEqual(['e2', 'e1'])
   })
 
-  it("takes a version's own texts first, under display names", () => {
-    const text = displayText({ title: 'The Umayyads', description: 'About', author_credit: 'B' }, edition({ texts: { description2: 'Own about', remarks1: 'A note', count_pages: '868 + a DVD' } }))
-    expect(text).toMatchObject({ title: 'The Umayyads', about: 'Own about', note: 'A note', authors: 'B', pages: '868 + a DVD', images: 100 })
-    expect(displayText({ title: 'T', introduction: 'More' }, null)).toMatchObject({ title: 'T', more_about: 'More', note: null, pages: null })
+  it("prints a version's own texts as written, nothing where it has none, under display names", () => {
+    const own = { title: 'The Umayyads', subtitle: null, description: 'Own about', introduction: null, author_credit: null, photography_credit: null, coordination_credit: null, note: 'A note' }
+    const text = displayText({ title: 'The Umayyads', description: 'About', author_credit: 'B', note: 'Book note' }, edition({ texts: own }))
+    // '' where the book has a text the version has not (legacy printed the version's own row), null where neither has one.
+    expect(text).toMatchObject({ title: 'The Umayyads', about: 'Own about', note: 'A note', authors: '', photographers: null, pages: 200, images: 100 })
+    expect(displayText({ title: 'T', introduction: 'More', note: 'N' }, null)).toMatchObject({ title: 'T', more_about: 'More', note: 'N', pages: null })
+  })
+
+  it("prints the book's texts, its note included, for a version without texts of its own", () => {
+    expect(displayText({ title: 'T', author_credit: 'B', note: 'Translation into Farsi' }, edition())).toMatchObject({
+      title: 'T',
+      authors: 'B',
+      note: 'Translation into Farsi',
+      pages: 200,
+    })
   })
 
   it("draws a tile from the first version, the book's cover only with no version", () => {

@@ -69,7 +69,7 @@ describe('the Publications exporters', () => {
         'FROM publication_translations',
         [
           { publication_id: 'p1', language_id: 'eng', context_id: 'ctx-default', title: 'Wrong context', subtitle: null, description: null, introduction: null, author_credit: null, photography_credit: null, coordination_credit: null },
-          { publication_id: 'p1', language_id: 'eng', context_id: 'ctx-iam', title: 'The Umayyads', subtitle: 'Rise', description: 'About', introduction: null, author_credit: 'Ed. by A', photography_credit: 'B', coordination_credit: null },
+          { publication_id: 'p1', language_id: 'eng', context_id: 'ctx-iam', title: 'The Umayyads', subtitle: 'Rise', description: 'About', introduction: null, author_credit: 'Ed. by A', photography_credit: 'B', coordination_credit: null, note: 'A book note' },
         ],
       ],
       [
@@ -122,7 +122,7 @@ describe('the Publications exporters', () => {
     })
     expect(JSON.stringify(p)).not.toContain('hidden.jpg')
     expect(read('translations/publications.en.json')).toEqual({
-      p1: { title: 'The Umayyads', subtitle: 'Rise', description: 'About', author_credit: 'Ed. by A', photography_credit: 'B' },
+      p1: { title: 'The Umayyads', subtitle: 'Rise', description: 'About', author_credit: 'Ed. by A', photography_credit: 'B', note: 'A book note' },
     })
   })
 
@@ -137,7 +137,19 @@ describe('the Publications exporters', () => {
             isbn: '978-3-902782-00-0', publisher: 'MWNF', page_count: 200, image_count: 100, plan_count: 3,
             dimensions: '24 × 17 cm', binding: 'paperback', display_order: null,
             backward_compatibility: 'mwnf3:books:7:en:1:book:1',
-            extra: { legacy_texts: { title: 'Edition title' }, shop_links: [{ name: 'Shop', url: 'https://shop.test' }] },
+          },
+        ],
+      ],
+      [
+        'FROM publication_edition_translations',
+        [
+          {
+            publication_edition_id: 'e1', language_id: 'eng', title: 'Edition title', subtitle: null, description: null,
+            introduction: null, author_credit: 'A', photography_credit: null, coordination_credit: null, note: 'A note',
+          },
+          {
+            publication_edition_id: 'e1', language_id: 'fra', title: 'Not its language', subtitle: null, description: null,
+            introduction: null, author_credit: null, photography_credit: null, coordination_credit: null, note: null,
           },
         ],
       ],
@@ -159,7 +171,10 @@ describe('the Publications exporters', () => {
       isbn: '978-3-902782-00-0',
       cover: { url: 'https://example.test/pub/c.jpg' },
       documents: [{ kind: 'credits', url: `https://example.test/doc/${DOC}` }],
-      texts: { title: 'Edition title' },
+      texts: {
+        title: 'Edition title', subtitle: null, description: null, introduction: null,
+        author_credit: 'A', photography_credit: null, coordination_credit: null, note: 'A note',
+      },
     })
     expect(JSON.stringify(e)).not.toContain('shop')
   })

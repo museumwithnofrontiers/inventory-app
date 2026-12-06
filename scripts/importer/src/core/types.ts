@@ -728,6 +728,23 @@ export interface PublicationTranslationData {
   author_credit?: string | null;
   photography_credit?: string | null;
   coordination_credit?: string | null;
+  note?: string | null;
+  extra?: string | null; // JSON
+}
+
+/** A publication edition's own texts, in its language (M6, pass 10). */
+export interface PublicationEditionTranslationData {
+  publication_edition_id: string;
+  language_id: string;
+  backward_compatibility: string;
+  title: string;
+  subtitle?: string | null;
+  description?: string | null;
+  introduction?: string | null;
+  author_credit?: string | null;
+  photography_credit?: string | null;
+  coordination_credit?: string | null;
+  note?: string | null;
   extra?: string | null; // JSON
 }
 

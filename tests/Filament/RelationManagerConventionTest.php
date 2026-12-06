@@ -73,6 +73,8 @@ use App\Filament\Resources\ProjectResource\RelationManagers\CollectionsRelationM
 use App\Filament\Resources\ProjectResource\RelationManagers\ItemsRelationManager as ProjectItemsRelationManager;
 use App\Filament\Resources\ProjectResource\RelationManagers\PartnersRelationManager as ProjectPartnersRelationManager;
 use App\Filament\Resources\ProjectResource\RelationManagers\TranslationsRelationManager as ProjectTranslationsRelationManager;
+use App\Filament\Resources\PublicationEditionResource\Pages\ViewPublicationEdition;
+use App\Filament\Resources\PublicationEditionResource\RelationManagers\TranslationsRelationManager as PublicationEditionTranslationsRelationManager;
 use App\Filament\Resources\PublicationResource\Pages\EditPublication;
 use App\Filament\Resources\PublicationResource\RelationManagers\CollectionsRelationManager as PublicationCollectionsRelationManager;
 use App\Filament\Resources\PublicationResource\RelationManagers\DocumentsRelationManager as PublicationDocumentsRelationManager;
@@ -110,6 +112,7 @@ use App\Models\Partner;
 use App\Models\PartnerTranslation;
 use App\Models\Project;
 use App\Models\Publication;
+use App\Models\PublicationEdition;
 use App\Models\PublicationTranslation;
 use App\Models\Timeline;
 use App\Models\TimelineEvent;
@@ -381,6 +384,10 @@ class RelationManagerConventionTest extends TestCase
             'kind' => self::KIND_PINNED, 'owner' => 'project',
             'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
         ],
+        PublicationEditionTranslationsRelationManager::class => [
+            'kind' => self::KIND_PINNED, 'owner' => 'publicationedition',
+            'pinnedHeader' => ['create'], 'pinnedRow' => ['edit', 'delete'], 'pinnedBulk' => [],
+        ],
 
         // ── pinned: Project's rollup of the collections that appear via its own items — a derived,
         // read-only BelongsToMany over the items table (no collection_project pivot), not a real FK
@@ -600,13 +607,13 @@ class RelationManagerConventionTest extends TestCase
 
     public function test_the_admin_panel_registers_the_expected_number_of_relation_managers(): void
     {
-        // 8 has-many + 23 pivot + 4 translations + 8 inline + 26 pinned = 69.
+        // 8 has-many + 23 pivot + 4 translations + 8 inline + 28 pinned = 71.
         // A change here means a manager was added or removed on some Resource
         // registered on the admin panel — classify it in
         // self::CLASSIFICATION (and, if it isn't yet convention-compliant,
         // list it on self::PENDING or self::PINNED_PENDING) rather than
         // letting this count silently drift.
-        $this->assertCount(70, self::allManagers());
+        $this->assertCount(71, self::allManagers());
     }
 
     private function classify(string $class): array
@@ -1124,6 +1131,7 @@ class RelationManagerConventionTest extends TestCase
             'partnertranslation' => EditPartnerTranslation::class,
             'publication' => EditPublication::class,
             'publicationtranslation' => EditPublicationTranslation::class,
+            'publicationedition' => ViewPublicationEdition::class,
             default => throw new InvalidArgumentException("Unknown owner resource [{$owner}]."),
         };
 
@@ -1149,6 +1157,10 @@ class RelationManagerConventionTest extends TestCase
             'partnertranslation' => $this->makePartnerTranslation(),
             'publication' => $this->makePublication(),
             'publicationtranslation' => $this->makePublicationTranslation(),
+            'publicationedition' => PublicationEdition::factory()->create([
+                'language_id' => (Language::query()->find('eng')
+                    ?? Language::factory()->create(['id' => 'eng', 'internal_name' => 'English']))->id,
+            ]),
         };
 
         return [$this->ownerCache[$owner], $pageClass];

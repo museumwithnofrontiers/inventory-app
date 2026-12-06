@@ -45,6 +45,7 @@ use App\Http\Controllers\ProjectTranslationController;
 use App\Http\Controllers\PublicationController;
 use App\Http\Controllers\PublicationDocumentController;
 use App\Http\Controllers\PublicationEditionController;
+use App\Http\Controllers\PublicationEditionTranslationController;
 use App\Http\Controllers\PublicationImageController;
 use App\Http\Controllers\PublicationTranslationController;
 use App\Http\Controllers\TagController;
@@ -292,6 +293,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         // Publication Edition routes (read)
         Route::get('publication-edition/{publicationEdition}', [PublicationEditionController::class, 'show'])->name('publication-edition.show');
         Route::get('publication-edition', [PublicationEditionController::class, 'index'])->name('publication-edition.index');
+        Route::get('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'show'])->name('publication-edition-translation.show');
+        Route::get('publication-edition-translation', [PublicationEditionTranslationController::class, 'index'])->name('publication-edition-translation.index');
 
         // PublicationImage routes (read)
         Route::get('publication/{publication}/images', [PublicationImageController::class, 'index'])->name('publication.images.index');
@@ -364,6 +367,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('collection/{collection}/attach-image', [CollectionImageController::class, 'attachFromAvailable'])->name('collection.attachImage');
         Route::post('publication', [PublicationController::class, 'store'])->name('publication.store');
         Route::post('publication-translation', [PublicationTranslationController::class, 'store'])->name('publication-translation.store');
+        Route::post('publication-edition-translation', [PublicationEditionTranslationController::class, 'store'])->name('publication-edition-translation.store');
         Route::post('visit-information', [VisitInformationController::class, 'store'])->name('visit-information.store');
         Route::post('partner-contact', [PartnerContactController::class, 'store'])->name('partner-contact.store');
         Route::post('publication/{publication}/images', [PublicationImageController::class, 'store'])->name('publication.images.store');
@@ -534,6 +538,8 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
 
         Route::patch('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'update'])->name('publication-translation.update');
         Route::put('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'update'])->name('publication-translation.update.put');
+        Route::patch('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'update'])->name('publication-edition-translation.update');
+        Route::put('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'update'])->name('publication-edition-translation.update.put');
         Route::patch('visit-information/{visitInformation}', [VisitInformationController::class, 'update'])->name('visit-information.update');
         Route::put('visit-information/{visitInformation}', [VisitInformationController::class, 'update'])->name('visit-information.update.put');
         Route::patch('partner-contact/{partnerContact}', [PartnerContactController::class, 'update'])->name('partner-contact.update');
@@ -617,6 +623,7 @@ Route::middleware(['auth:api', EnsureAccountIsActive::class])->group(function ()
         Route::post('contributor-image/{contributorImage}/detach', [ContributorImageController::class, 'detachToAvailable'])->name('contributor-image.detach');
         Route::delete('publication/{publication}', [PublicationController::class, 'destroy'])->name('publication.destroy');
         Route::delete('publication-translation/{publicationTranslation}', [PublicationTranslationController::class, 'destroy'])->name('publication-translation.destroy');
+        Route::delete('publication-edition-translation/{publicationEditionTranslation}', [PublicationEditionTranslationController::class, 'destroy'])->name('publication-edition-translation.destroy');
         Route::delete('visit-information/{visitInformation}', [VisitInformationController::class, 'destroy'])->name('visit-information.destroy');
         Route::delete('partner-contact/{partnerContact}', [PartnerContactController::class, 'destroy'])->name('partner-contact.destroy');
         Route::delete('publication-image/{publicationImage}', [PublicationImageController::class, 'destroy'])->name('publication-image.destroy');

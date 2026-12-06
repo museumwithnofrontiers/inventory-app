@@ -77,6 +77,7 @@ import type {
   PublicationData,
   PublicationTranslationData,
   PublicationEditionData,
+  PublicationEditionTranslationData,
   PublicationImageData,
   PublicationRelationData,
   PublicationRelationTable,
@@ -1616,8 +1617,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
       `publication_translation:${sanitized.backward_compatibility.toLowerCase()}:${sanitized.context_id}`
     );
     await this.db.execute(
-      `INSERT INTO publication_translations (id, publication_id, language_id, context_id, title, subtitle, description, introduction, author_credit, photography_credit, coordination_credit, backward_compatibility, extra, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO publication_translations (id, publication_id, language_id, context_id, title, subtitle, description, introduction, author_credit, photography_credit, coordination_credit, note, backward_compatibility, extra, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         sanitized.publication_id,
@@ -1630,6 +1631,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
         sanitized.author_credit ?? null,
         sanitized.photography_credit ?? null,
         sanitized.coordination_credit ?? null,
+        sanitized.note ?? null,
         sanitized.backward_compatibility,
         sanitized.extra ?? null,
         this.now,
@@ -1637,6 +1639,34 @@ export class SqlWriteStrategy implements IWriteStrategy {
       ]
     );
     this.tracker.set(sanitized.backward_compatibility, id, 'publication_translation');
+  }
+
+  async writePublicationEditionTranslation(data: PublicationEditionTranslationData): Promise<void> {
+    const sanitized = sanitizeAllStrings(data);
+    const id = deterministicUuid(
+      `publication_edition_translation:${sanitized.backward_compatibility.toLowerCase()}:${sanitized.language_id}`
+    );
+    await this.db.execute(
+      `INSERT INTO publication_edition_translations (id, publication_edition_id, language_id, title, subtitle, description, introduction, author_credit, photography_credit, coordination_credit, note, backward_compatibility, extra, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        id,
+        sanitized.publication_edition_id,
+        sanitized.language_id,
+        sanitized.title,
+        sanitized.subtitle ?? null,
+        sanitized.description ?? null,
+        sanitized.introduction ?? null,
+        sanitized.author_credit ?? null,
+        sanitized.photography_credit ?? null,
+        sanitized.coordination_credit ?? null,
+        sanitized.note ?? null,
+        sanitized.backward_compatibility,
+        sanitized.extra ?? null,
+        this.now,
+        this.now,
+      ]
+    );
   }
 
   async writePublicationEdition(data: PublicationEditionData): Promise<string> {

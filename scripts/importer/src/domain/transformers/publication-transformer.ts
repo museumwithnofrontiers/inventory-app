@@ -99,7 +99,10 @@ export function pickReferenceEdition<T extends LegacyEdition>(rows: T[]): T | nu
   })[0]!;
 }
 
-/** Translation columns ← legacy books columns of the reference edition. */
+/**
+ * Translation columns ← legacy books columns: a work's translation reads its
+ * reference edition's row, a version's own texts (M6) read its own row.
+ */
 export const TRANSLATION_FIELDS = {
   title: 'title',
   subtitle: 'subtitle',
@@ -108,6 +111,7 @@ export const TRANSLATION_FIELDS = {
   author_credit: 'author',
   photography_credit: 'photographer',
   coordination_credit: 'local_coordinator',
+  note: 'remarks1',
 } as const;
 
 const TEXT_COLUMNS = [
@@ -128,45 +132,49 @@ function text(value: unknown): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-/** The translation's own fields, from its reference edition. */
-export function translationTexts(reference: LegacyEdition): Record<string, string | null> {
+/** A translation's fields, from one legacy row (the reference edition's, or a version's own). */
+export function translationTexts(row: LegacyEdition): Record<string, string | null> {
   const out: Record<string, string | null> = {};
   for (const [field, column] of Object.entries(TRANSLATION_FIELDS)) {
-    out[field] = text(reference[column]);
+    out[field] = text(row[column]);
   }
   return out;
 }
 
-/** The translation's residual columns (remarks), each under its own key. */
-export function translationExtra(reference: LegacyEdition): Record<string, string> | null {
-  const extra: Record<string, string> = {};
-  const remarks1 = text(reference.remarks1);
-  const remarks2 = text(reference.remarks2);
-  if (remarks1) extra.remarks_1 = remarks1;
-  if (remarks2) extra.remarks_2 = remarks2;
-  return Object.keys(extra).length > 0 ? extra : null;
+/** A translation's residual column (remarks2), under its own key. */
+export function translationExtra(row: LegacyEdition): Record<string, string> | null {
+  const remarks2 = text(row.remarks2);
+  return remarks2 ? { remarks_2: remarks2 } : null;
+}
+
+/** A version's own texts (M6): its translation's fields and residual columns. */
+export interface EditionTexts {
+  texts: Record<string, string | null>;
+  extra: Record<string, string> | null;
 }
 
 /**
- * An edition's texts that differ from its translation's reference edition
- * (D-P9: kept in extra.legacy_texts), keyed by legacy column. A column the
- * edition leaves empty where the reference has a text is kept as '': legacy
- * prints the version's own row, so that version shows nothing there.
+ * A version's own texts (M6, pass 10), as its legacy row has them, when any
+ * of its text columns differs from its book's reference edition; null for
+ * the reference edition and for a version whose texts are its book's. They
+ * are written whole, not as a difference: a field the row leaves empty is
+ * null, and that version's page shows nothing there.
  */
-export function legacyTexts(
-  edition: LegacyEdition,
-  reference: LegacyEdition
-): Record<string, string> | null {
+export function editionTexts(edition: LegacyEdition, reference: LegacyEdition): EditionTexts | null {
+  if (edition === reference) return null;
+  const differs = TEXT_COLUMNS.some((column) => text(edition[column]) !== text(reference[column]));
+  if (!differs) return null;
+  return { texts: translationTexts(edition), extra: translationExtra(edition) };
+}
+
+/**
+ * The counts legacy wrote as more than a number ("868 + a DVD with 55,000
+ * supplementary digital images"; 3 versions), whole, under their legacy
+ * column: the edition's count column holds the number, and the text stays in
+ * its `extra`, a one-off.
+ */
+export function countsAsWritten(edition: LegacyEdition): Record<string, string> | null {
   const out: Record<string, string> = {};
-  if (edition !== reference) {
-    for (const column of TEXT_COLUMNS) {
-      const mine = text(edition[column]);
-      if (mine !== text(reference[column])) out[column] = mine ?? '';
-    }
-  }
-  // The counts legacy keeps as text: the edition stores the number, and a value
-  // that is more than a number ("868 + a DVD with 55,000 supplementary digital
-  // images") is also kept whole, as legacy prints it.
   for (const column of ['count_pages', 'count_images', 'count_plans']) {
     const raw = text(edition[column]);
     if (raw !== null && !/^\d+$/.test(raw)) out[column] = raw;
