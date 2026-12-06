@@ -13,7 +13,7 @@ import {
   removeEndingPoint,
 } from '../../src/exporters/package-finisher.js'
 import { itemBibliography, itemSortKeys, naturalCompare } from '../../src/exporters/item-exporter.js'
-import { timelineExtra } from '../../src/exporters/timeline-exporter.js'
+import { EVENT_TEXT_EXTRA_KEYS, pickKeys, timelineExtra } from '../../src/exporters/timeline-exporter.js'
 import { collectionCreditFields } from '../../src/exporters/collection-exporter.js'
 
 function pkg(overrides: Partial<PackageData> = {}): PackageData {
@@ -50,6 +50,20 @@ describe('timeline bibliography keys', () => {
     const key = (id: string) => ({ eng: 'en', fra: 'fr' })[id] ?? id
     expect(timelineExtra({ title: 'T', bibliography: { eng: ['A'], fra: ['B'] } }, key)).toEqual({ title: 'T', bibliography: { en: ['A'], fr: ['B'] } })
     expect(timelineExtra(null, key)).toBeNull()
+  })
+
+  it('ships only the keys the site reads (N11)', () => {
+    const key = (id: string) => ({ eng: 'en' })[id] ?? id
+    expect(timelineExtra({ title: 'T', sponsors: 'S', disabled_bibliography: { fra: ['x'] }, rea_from_year: '2010' }, key)).toEqual({ title: 'T' })
+    expect(timelineExtra({ disabled_bibliography: { fra: ['x'] } }, key)).toBeNull()
+  })
+})
+
+describe('event text extra keys', () => {
+  it('keeps the chronology columns the site reads, in a fixed order', () => {
+    expect(pickKeys({ remarks: 'R', ongoing: '1', organisers: 'O', rea_cities: null }, EVENT_TEXT_EXTRA_KEYS)).toEqual({ organisers: 'O', remarks: 'R' })
+    expect(pickKeys({ ongoing: '1' }, EVENT_TEXT_EXTRA_KEYS)).toBeNull()
+    expect(pickKeys(['a'], EVENT_TEXT_EXTRA_KEYS)).toBeNull()
   })
 })
 
