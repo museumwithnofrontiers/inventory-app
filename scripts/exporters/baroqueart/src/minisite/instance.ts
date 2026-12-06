@@ -8,7 +8,10 @@ import { parseLanguages } from '../core/site-instance.js'
  * package is read from the database, narrowed to one collection subtree
  * (src/minisite/scope.ts): the instance names that collection and the
  * partners the mini-site credits itself (its curators) by their ids, as the
- * DXA instance files do, and the site that carried it on legacy.
+ * DXA instance files do, and the site that carried it on legacy. The
+ * format's `collections` (the importer's site configuration) is accepted and
+ * not read. A legacy setting such as `legacy_url` is refused: the exporter
+ * reads no legacy setting.
  */
 export interface MinisiteInstance {
   kind: 'minisite'
@@ -32,7 +35,6 @@ const KNOWN_FIELDS = new Set([
   'collection_id',
   'partner_ids',
   'package_name',
-  'legacy_url',
   'languages',
   'collections',
 ])

@@ -104,7 +104,19 @@ Other scoping rules, all on inventory concepts:
   keys the site reads (`detail_justification` → `justification`,
   `intro_text`) whatever the record's legacy key;
 - an item's `short_description` is its own text's Short description field
-  (legacy `description2`, decision A1); no other context's text is read.
+  (legacy `description2`, decision A1); no other context's text is read;
+- every text field is read from the model's own column, under the package's
+  field name (pass 8): an item text's columns (`itemColumnFields`, e.g.
+  `region` → `province`, `scribe` → `scriber`, `image_rights` → `copyright`,
+  `catalogue_link` → `catalogue_holding_link`), a monument's contact from its
+  visit information, a picture's photographer and credit (`pictureCredits`),
+  a partner's contacts (`partner_contacts`) and featured flag
+  (`partners.featured`), a placement's texts (`collection_item_translations`)
+  and a collection text's introduction (`introduction` → `intro_text`). No
+  legacy key is put back into `extra` first (`../shared/` legacy paths are
+  not called), and no instance file setting is read. What is left in a
+  text's `extra` is the inventory's (ADR 006): an object's binding
+  description, an exhibition's introduction header, a partner's region.
 
 ### Site fields
 
@@ -144,7 +156,7 @@ Two more ready parts:
 A mini-site's package (`--minisite`) gets its own ready fields from `MinisiteFieldsExporter` (`src/minisite/fields-exporter.ts`), the last step there:
 
 - `items[].export_filename` and `items[].show_country`, as above;
-- each collection text's `intro_text`, `intro_header` and `exhibition_credits` under their own names, and `title_placeholder: true` for the importer's placeholder titles ("Theme 5", "Artintro Page 15"). The text's `extra` is not shipped: what is left in it is the instance file's legacy settings (`legacy_exhibition`), which no site reads;
+- each collection text's `intro_text`, `intro_header` and `exhibition_credits` under their own names, and `title_placeholder: true` for the importer's placeholder titles ("Theme 5", "Artintro Page 15"). The text's `extra` is not shipped;
 - `manifest.site.parent.url`, the parent site's address, and `manifest.site.curators`, `[{ partner_id, url }]`: the instance file's partners, each with its partner page on the parent site. Both come from `../instances/` through `../shared/sites.mjs`.
 
 Every record keeps its `backward_compatibility` for comparison; no site logic reads it. Collections, partners and countries ship it as `null`.
