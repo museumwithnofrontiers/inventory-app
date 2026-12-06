@@ -6,7 +6,6 @@ import { itemShipped } from '../../../shared/drafts.mjs'
 interface CountryRow {
   id: string
   internal_name: string
-  backward_compatibility: string
 }
 
 interface CountryTranslationRow {
@@ -105,7 +104,7 @@ export class CountryExporter extends BaseExporter {
     const countryPh = this.placeholders(countryIds.length)
     const [countries, translations] = await Promise.all([
       this.db.query<CountryRow>(
-        `SELECT id, internal_name, backward_compatibility
+        `SELECT id, internal_name
          FROM countries WHERE id IN (${countryPh}) ORDER BY id`,
         countryIds
       ),
@@ -132,9 +131,9 @@ export class CountryExporter extends BaseExporter {
 
     const output = countries.map(country => ({
       id: country.id,
-      code: country.backward_compatibility,
       // ISO 3166-1 alpha-2, derived from the inventory's ISO-3 id (pass 1):
-      // what a site puts in its URLs instead of the legacy code.
+      // what a site puts in its URLs. The legacy `code` is no longer shipped
+      // (pass 8, W1r): old links resolve through the site's own fixed list.
       iso_code: isoCountryCode(country.id),
       internal_name: country.internal_name,
     }))
