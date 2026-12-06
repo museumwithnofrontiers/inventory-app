@@ -53,12 +53,8 @@ export interface ExhibitionChrome {
 export interface ExhibitionI18n {
   /** 'Y' / 'N' — whether this language is public; can disagree between languages. */
   enabled?: string
-  subtitle?: string
-  heading?: string
-  about?: string
   popup_logo?: string
   popup_logo_show?: string
-  exh_img_caption?: string
 }
 
 /** The resolved exhibition this exporter is pinned to. */
@@ -68,6 +64,8 @@ export interface Exhibition {
   backwardCompatibility: string
   /** The exhibition collection's context (`collections.context_id`): its own texts and links. */
   contextId: string | null
+  /** The exhibition's cover item (`collections.cover_item_id`): the banner's item. */
+  coverItemId?: string | null
   /** Legacy slug from `thg_gallery.link`, underscore form (legacy identity, kept verbatim). */
   slug: string | null
   /** Canonical public host from `thg_gallery_url`. */
@@ -143,6 +141,8 @@ export interface ExportContext {
    * (instance `timeline_collection_ids`); absent, the current selection.
    */
   timelineCollectionIds?: readonly string[]
+  /** The instance's `homepage_item_id`: the home page banner's item when it is not the cover item. */
+  homepageItemId?: string
 }
 
 export interface ExportResult {

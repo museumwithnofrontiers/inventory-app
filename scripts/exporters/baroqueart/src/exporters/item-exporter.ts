@@ -303,16 +303,7 @@ export class ItemExporter extends BaseExporter {
 
     // ── 1. Content translations (name, description, …) ──────────────────────
     // Filter by context_id so that explore-context translations (which may have
-    // extra=null) do not overwrite the canonical project translations. The
-    // context the instance file names for short descriptions
-    // (`short_description_context_id`) is read too: until the re-import moves
-    // them to the own text's `short_description`, the importer files the
-    // records' short descriptions there.
-    const shortContextId = this.context.shortDescriptionContextId
-    const translationContextIds =
-      shortContextId && !contextIds.includes(shortContextId)
-        ? [...contextIds, shortContextId]
-        : contextIds
+    // extra=null) do not overwrite the canonical project translations.
     const translations = restoreItemColumns(
       await this.db.query<ItemTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are
@@ -330,10 +321,10 @@ export class ItemExporter extends BaseExporter {
               ${creditList('translation_copy_editor')} AS translation_copy_editor_name
        FROM item_translations it
        WHERE it.item_id IN (${itemPh})
-         AND it.context_id IN (${this.placeholders(translationContextIds.length)})
+         AND it.context_id IN (${this.placeholders(contextIds.length)})
          AND ${textShipped('it')}
        ORDER BY it.item_id, it.context_id`,
-        [...itemIds, ...translationContextIds]
+        [...itemIds, ...contextIds]
       )
     )
 
@@ -489,12 +480,9 @@ export class ItemExporter extends BaseExporter {
     // item_id -> lang_code -> translation fields
     // Group rows by item_id+language first: an item can have more than one
     // context row for the same language (own project context + e.g. EPM).
-    // These are combined, not merged with overwrite — the own-context row
-    // supplies every field, and a second context's row (when present)
-    // contributes only its description, as `short_description` (by
-    // convention: the primary/own context holds the long description, a
-    // secondary context like EPM holds the short one). See Epic 11 in the
-    // islamicart parity backlog / memory `project_context_semantics`.
+    // The own-context row supplies every field, the short description
+    // included (decision A1: legacy description2 is the own text's
+    // `short_description`); another context's row gives nothing.
     const translationsByItemLang = new Map<string, ItemTranslationRow[]>()
     for (const t of translations) {
       const code = langCodeMap.get(t.language_id)
@@ -513,13 +501,6 @@ export class ItemExporter extends BaseExporter {
       const ownContext = itemOwnContext.get(itemId)
       const ownRow =
         (ownContext ? rows.find(r => r.context_id === ownContext) : undefined) ?? rows[0]!
-      // The importer files a Baroque Art record's short description
-      // (description2) under the short-description context. When that row is
-      // all a language has, its text is still the short description: legacy
-      // shows no long one.
-      const shortRow = shortContextId ? rows.find(r => r.context_id === shortContextId) : undefined
-      const ownIsShort = shortRow !== undefined && shortRow === ownRow
-      const otherRow = shortRow ?? rows.find(r => r !== ownRow)
 
       // Fields without a dedicated column live in item_translations.extra JSON.
       // Most keys are only ever set by the importer for the item type they
@@ -533,12 +514,10 @@ export class ItemExporter extends BaseExporter {
       translationMap.get(itemId)![code] = {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
-        description: ownIsShort ? null : ownRow.description,
-        // The Short description field (`short_description`, restored as
-        // `extra.description2`) wins; else the short-description context's
-        // row, where the importer filed Baroque Art's short texts until the
-        // re-import.
-        short_description: extra?.description2 ?? otherRow?.description ?? null,
+        description: ownRow.description,
+        // The text's Short description field (`short_description`, restored
+        // as `extra.description2`), as written.
+        short_description: extra?.description2 ?? null,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,

@@ -194,6 +194,7 @@ program
           gallery,
           siteKey: instance.slug,
           noticeProjectIds: instance.noticeProjectIds,
+          timelineCollectionIds: instance.timelineCollectionIds,
           memberItemIds: members.map(m => m.item_id),
           memberPlacementOrder: new Map(
             members.filter(m => m.placement_order != null).map(m => [m.item_id, Number(m.placement_order)])

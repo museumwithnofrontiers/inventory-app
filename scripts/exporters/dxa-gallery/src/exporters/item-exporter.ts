@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
+import { FACET_CATEGORIES } from './tag-exporter.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
@@ -221,13 +222,6 @@ export class ItemExporter extends BaseExporter {
       this.memberItemIds
     )
 
-    // EPM is not just another project: legacy stores the SHORT description in
-    // `objects.description2`, and the importer files that text as a translation
-    // in the EPM context (planTranslations in object-transformer.ts). So the EPM
-    // context row is the item's short description no matter which project owns
-    // the item — including EPM-native items, whose only row is that one.
-    const epmContextId = await this.resolveEpmContextId()
-
     const [
       translations,
       pictureItems,
@@ -395,12 +389,15 @@ export class ItemExporter extends BaseExporter {
       else translationsByItemLang.set(key, [row])
     }
 
-    // Only the THG tags are facets. The mwnf3 keyword and material tags are not
-    // read: the sheet prints the record's own columns (extra.keywords,
-    // extra.materials), which the shared tags can't stand in for.
+    // The facets are the tags of the five facet categories (the galleries' own
+    // labels, thg:tags). Keywords are not facets, and since the pass 6
+    // re-import no material tag comes from the record's Material(s) line (M4d):
+    // the sheet prints the record's own columns (extra.keywords,
+    // extra.materials), and the site's text search reads them.
+    const facetCategories = new Set(FACET_CATEGORIES)
     const facetTagIds = new Map<string, string[]>()
     for (const row of tagLinks) {
-      if (!row.backward_compatibility.includes('thg:tags:')) continue
+      if (!facetCategories.has(row.category)) continue
       const bucket = facetTagIds.get(row.item_id)
       if (bucket) {
         if (!bucket.includes(row.tag_id)) bucket.push(row.tag_id)
@@ -425,18 +422,13 @@ export class ItemExporter extends BaseExporter {
         (galleryContextId ? rows.find(r => r.context_id === galleryContextId) : undefined) ??
         (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ??
         rows[0]!
-      const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
 
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
 
-      // The short description is the own text's `short_description` (legacy
-      // description2, restored as `extra.description2`). Until the re-import
-      // of decision A1 (2026-12-05) it was filed as an EPM-context text, and
-      // an EPM-native item's own row held it as its description: both are
-      // still read for data imported before. To drop after the re-import.
-      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const description = ownIsEpm && !extra?.['description2'] ? null : ownRow.description
-      const shortDescription = extra?.['description2'] ?? (epmRow ? epmRow.description : null)
+      // The short description is the text's own `short_description` (legacy
+      // description2, decision A1; restored as `extra.description2`).
+      const description = ownRow.description
+      const shortDescription = extra?.['description2'] ?? null
 
       const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {
@@ -619,16 +611,14 @@ export class ItemExporter extends BaseExporter {
   /**
    * The gallery's default order (V3), as a rank from 0: legacy's dxa-api
    * listed a collection by country name, then partner name (English), and
-   * broke ties by MySQL's own order, the record's legacy key (numbers as
-   * numbers). The rank is cut here, at export, so the viewer orders without
-   * reading `backward_compatibility`. After the re-import it ranks by the
-   * placements' Display order, which the importer sets in legacy's order
-   * (pass 6, ORD), and stops reading the key. A record with no legacy key (one created
-   * in the inventory) comes after the keyed ones, by Display order, internal
-   * name and id. Without the key, half of today's same-country,
-   * same-partner ties would change order: no Display order separates them.
+   * broke ties by MySQL's own order, the record's legacy key. Since the pass 6
+   * re-import the importer keeps that order as the gallery placements' Display
+   * order (ORD), so ties go by it here: no legacy key is read. A record with no
+   * placement order (one an editor added below the gallery without one) comes
+   * after the ordered ones, by Display order, internal name and id.
    */
   private async buildSortKeys(items: ItemRow[]): Promise<Map<string, number>> {
+    const placementOrder = this.context.memberPlacementOrder ?? new Map<string, number>()
     const present = (ids: (string | null)[]): string[] =>
       [...new Set(ids.filter((id): id is string => id !== null))].sort()
     const englishNames = async (table: string, column: string, ids: string[]): Promise<Map<string, string>> => {
@@ -653,20 +643,12 @@ export class ItemExporter extends BaseExporter {
     const ranked = [...items].sort((a, b) =>
       collator.compare(nameOf(countryNames, a.country_id), nameOf(countryNames, b.country_id))
       || collator.compare(nameOf(partnerNames, a.partner_id), nameOf(partnerNames, b.partner_id))
-      || legacyKeyOrder(a.backward_compatibility, b.backward_compatibility)
+      || (placementOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (placementOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER)
       || (a.display_order ?? Number.MAX_SAFE_INTEGER) - (b.display_order ?? Number.MAX_SAFE_INTEGER)
       || plain(a.internal_name, b.internal_name)
       || plain(a.id, b.id)
     )
     return new Map(ranked.map((item, rank) => [item.id, rank]))
-  }
-
-  private async resolveEpmContextId(): Promise<string | null> {
-    const rows = await this.db.query<{ id: string }>(
-      `SELECT id FROM contexts WHERE backward_compatibility = ?`,
-      ['mwnf3:projects:EPM']
-    )
-    return rows[0]?.id ?? null
   }
 
   private async buildImageMap(
@@ -1022,26 +1004,6 @@ export function byName(a: string | undefined, b: string | undefined): number {
 function plainOrder(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
-
-/**
- * Two records' legacy keys in the order the gallery viewer compared them
- * before pass 3 (viewer-core `compareKeys`): segment by segment, numbers as
- * numbers, text in English collation. A record without a key comes last.
- */
-export function legacyKeyOrder(a: string | null, b: string | null): number {
-  if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1)
-  const left = a.split(':')
-  const right = b.split(':')
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const x = left[i] ?? ''
-    const y = right[i] ?? ''
-    if (x === y) continue
-    if (/^\d+$/.test(x) && /^\d+$/.test(y)) return Number(x) - Number(y)
-    return x.localeCompare(y, 'en')
-  }
-  return 0
-}
-
 
 /**
  * The item-level artist of a Sharing History record, which the sheets print

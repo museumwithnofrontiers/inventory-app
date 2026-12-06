@@ -15,6 +15,7 @@ interface CollectionRow {
   type: string
   draft?: number | boolean | null
   context_id?: string | null
+  cover_item_id?: string | null
   extra: unknown
 }
 
@@ -80,7 +81,7 @@ export class Database {
    */
   async resolveExhibition(collectionId: string): Promise<Exhibition> {
     const rows = await this.query<CollectionRow>(
-      `SELECT id, backward_compatibility, type, draft, context_id, extra
+      `SELECT id, backward_compatibility, type, draft, context_id, cover_item_id, extra
        FROM collections
        WHERE id = ?`,
       [collectionId]
@@ -120,6 +121,7 @@ export class Database {
       id: row.id,
       backwardCompatibility: row.backward_compatibility,
       contextId: row.context_id ?? null,
+      coverItemId: row.cover_item_id ?? null,
       slug: anchor.slug ?? null,
       host: anchor.host ?? null,
       mwnf3ProjectId,

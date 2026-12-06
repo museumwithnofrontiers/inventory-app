@@ -150,12 +150,14 @@ describe('ExhibitionExporter — languages_enabled override', () => {
 
   const dbWithLanguages = (
     languages: { id: string; backward_compatibility: string }[],
-    translations: { collection_id: string; language_id: string; title: string | null; description: string | null }[] = []
+    translations: Record<string, string | null>[] = [],
+    items: { id: string; shipped: number }[] = []
   ): Database =>
     ({
-      query: async (sql: string) => {
+      query: async (sql: string, params?: unknown[]) => {
         if (sql.includes('FROM languages')) return languages
         if (sql.includes('FROM collection_translations')) return translations
+        if (sql.includes('FROM items WHERE id = ?')) return items.filter(i => params?.includes(i.id))
         return []
       },
     }) as unknown as Database
@@ -226,5 +228,43 @@ describe('ExhibitionExporter — languages_enabled override', () => {
     await expect(
       new ExhibitionExporter({ ...context(db), languagesEnabled: ['xx'] }).export()
     ).rejects.toThrow('xx')
+  })
+
+  it("takes the subtitle, headline, introduction and banner caption from the collection's own columns (pass 6)", async () => {
+    const db = dbWithLanguages(
+      [{ id: 'eng', backward_compatibility: 'en' }],
+      [{
+        collection_id: 'exhibition-uuid', language_id: 'eng', title: 'Title',
+        subtitle: 'Memories', quote: 'Welcome', introduction: null, cover_caption: 'Bridal cushions',
+      }]
+    )
+
+    await new ExhibitionExporter(context(db)).export()
+
+    const out = readOutput()
+    expect(out.subtitles).toEqual({ en: 'Memories' })
+    expect(out.headlines).toEqual({ en: 'Welcome' })
+    expect(out.abouts).toEqual({})
+    expect(out.banner_captions).toEqual({ en: 'Bridal cushions' })
+  })
+
+  it("names the cover item as the banner's item, and the instance's home page item by id, never by a legacy key", async () => {
+    const db = dbWithLanguages(
+      [{ id: 'eng', backward_compatibility: 'en' }],
+      [],
+      [{ id: 'cover-uuid', shipped: 1 }, { id: 'home-uuid', shipped: 1 }, { id: 'draft-uuid', shipped: 0 }]
+    )
+
+    await new ExhibitionExporter({ ...context(db), exhibition: { ...exhibition, coverItemId: 'cover-uuid' } }).export()
+    expect(readOutput().banner_item_id).toBe('cover-uuid')
+    expect(readOutput().homepage_item_id).toBe('cover-uuid')
+
+    await new ExhibitionExporter({
+      ...context(db),
+      exhibition: { ...exhibition, coverItemId: 'draft-uuid', chrome: { homepage_item: 'mwnf#obj#DCA;hr;Mus31;25' } },
+      homepageItemId: 'home-uuid',
+    }).export()
+    expect(readOutput().banner_item_id).toBeNull()
+    expect(readOutput().homepage_item_id).toBe('home-uuid')
   })
 })

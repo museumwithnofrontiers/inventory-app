@@ -19,7 +19,9 @@ Everything that used to be a hardcoded constant in a forked exporter — which
 collection to export, the site slug, the display name, the npm package name —
 now lives in an "instance" file instead, passed with `--instance <name|path>`.
 No legacy id appears anywhere in this exporter's own source: the collection is
-resolved by UUID, supplied by the instance file.
+resolved by UUID, supplied by the instance file. So are the collections whose
+timelines make the worldwide country timeline (`timeline_collection_ids`,
+pass 6).
 
 See [`../instances/README.md`](../instances/README.md) for the instance file
 shape, how the five fields validate, and how to obtain a `collection_id` for a

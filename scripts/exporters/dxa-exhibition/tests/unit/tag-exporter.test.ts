@@ -1,31 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { legacyTagId } from '../../src/exporters/tag-exporter.js'
+import { FACET_CATEGORIES, isFacetTag } from '../../src/exporters/tag-exporter.js'
 
-/**
- * A THG tag that matched an existing mwnf3 tag was deduplicated by the importer
- * (ThgTagImporter), which appends the THG key to the one already there. So the
- * THG segment has to be searched for inside a semicolon-delimited value, not
- * assumed to be the whole thing — assuming would strip the facet id from every
- * deduplicated tag and break the legacy search deep links.
- */
-describe('legacyTagId', () => {
-  it('reads the tag id from a THG-only key', () => {
-    expect(legacyTagId('thg:tags:material_1a59')).toBe('material_1a59')
+// Pass 6, after the re-import: a facet tag is chosen by its category, never by
+// its legacy key, and the package ships no legacy tag id (the site maps old
+// facet values in its own list, as the galleries do, N6).
+describe('isFacetTag', () => {
+  it('takes the five facet categories', () => {
+    for (const category of FACET_CATEGORIES) expect(isFacetTag({ category })).toBe(true)
   })
 
-  it('finds the THG segment in a deduplicated multi-key value', () => {
-    expect(legacyTagId('mwnf3:tags:material:eng:carnelian;thg:tags:material_1ce4')).toBe(
-      'material_1ce4'
-    )
-  })
-
-  it('tolerates surrounding whitespace between segments', () => {
-    expect(legacyTagId('mwnf3:tags:type:eng:amulet ; thg:tags:type_1b81')).toBe('type_1b81')
-  })
-
-  it('returns null when no THG segment is present', () => {
-    expect(legacyTagId('mwnf3:tags:keyword:eng:talisman')).toBeNull()
-    expect(legacyTagId('')).toBeNull()
+  it('leaves keywords, image types and uncategorized tags out', () => {
+    expect(isFacetTag({ category: 'keyword' })).toBe(false)
+    expect(isFacetTag({ category: 'image-type' })).toBe(false)
+    expect(isFacetTag({ category: null })).toBe(false)
   })
 })
