@@ -1,7 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
-import { collectionColumnsSelect, restoreCollectionColumns } from '../../../shared/collection-columns.mjs'
-import { restoreCollectionFlags } from '../../../shared/collection-flags.mjs'
+import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
+import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
 import { exploreMonumentsSelect, restoreExploreMonuments } from '../../../shared/explore-monuments.mjs'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
@@ -150,6 +150,8 @@ interface CollectionTranslationRow {
   quote: string | null
   url: string | null
   extra: unknown
+  /** The text's own columns and visit information, under the model's names. */
+  fields?: Record<string, string>
 }
 
 interface CollectionGlossaryRow {
@@ -215,14 +217,25 @@ export class CollectionExporter extends BaseExporter {
       this.db.query<CollectionTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT collection_id, language_id, context_id, title, description, quote, url, extra,
-         ${collectionColumnsSelect('collection_translations')}
+         ${collectionColumnFieldsSelect('collection_translations')},
+         ${visitInformationSelect('collection_translations', 'collection_id')}
          FROM collection_translations
          WHERE collection_id IN (${colPh})
          ORDER BY collection_id, language_id, context_id`,
         collectionIds
-      ).then(restoreCollectionColumns)
-        .then(restoreSiteTranslations)
-        .then(rows => restoreCollectionFlags((sql, params) => this.db.query(sql, params), rows)),
+      ).then(rows =>
+        // Each text's own columns and visit information under the model's
+        // names (pass 8): no legacy key is selected or put back. A draft is
+        // left out by the scope, so no legacy flag ships (A7).
+        restoreSiteTranslations(
+          rows.map(row => {
+            const record = row as unknown as Record<string, unknown>
+            const fields = { ...collectionColumnFields(record), ...visitInformationFields(record) }
+            for (const column of [...Object.keys(collectionColumnFields(record)), VISIT_INFORMATION_COLUMN]) Reflect.deleteProperty(record, column)
+            return { ...row, fields }
+          })
+        )
+      ),
       this.db.query<CollectionImageRow>(
         `SELECT collection_id, path, alt_text, display_order
          FROM collection_images
@@ -239,7 +252,7 @@ export class CollectionExporter extends BaseExporter {
                AND ci.item_id IN (${itemPh})
              ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, ci.item_id`,
             [...collectionIds, ...this.scope.itemIds]
-          ).then(rows => restoreExploreMonuments(rows, { partnerIds: true })),
+          ).then(rows => restoreExploreMonuments(rows, { modelIds: true })),
       // The glossary terms each text links, per language and context (pass 3,
       // B4): the model's links (`collection_translation_spelling`), so the site
       // need not scan the whole glossary for spellings.
@@ -297,6 +310,7 @@ export class CollectionExporter extends BaseExporter {
         description: t.description,
         quote: t.quote,
         url: t.url,
+        ...(t.fields ?? {}),
         extra: collectionTextExtra(extra, languageKey, paths),
         ...(glossary ? { glossary_ids: glossary } : {}),
       })

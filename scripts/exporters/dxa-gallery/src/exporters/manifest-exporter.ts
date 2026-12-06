@@ -108,7 +108,6 @@ export class ManifestExporter extends BaseExporter {
         id: this.gallery.id,
         backward_compatibility: this.gallery.backwardCompatibility,
         slug: this.gallery.slug,
-        mwnf3_project_id: this.gallery.mwnf3ProjectId,
         project_id: this.gallery.projectId,
       },
       languages,

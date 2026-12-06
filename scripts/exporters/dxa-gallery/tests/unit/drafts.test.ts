@@ -39,8 +39,6 @@ describe('drafts in gallery.json (M17 B3)', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
     slug: 'carpets',
-    host: null,
-    mwnf3ProjectId: null,
     projectId: null,
     anchor: {},
     chrome: {},
