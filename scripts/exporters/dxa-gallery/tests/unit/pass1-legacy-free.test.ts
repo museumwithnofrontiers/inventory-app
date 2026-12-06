@@ -42,8 +42,6 @@ const gallery: Gallery = {
   id: 'self-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
   slug: 'carpets',
-  host: null,
-  mwnf3ProjectId: 'DCA',
   projectId: 'dca-project-uuid',
   contextId: 'gallery-context-uuid',
   anchor: {},

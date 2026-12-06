@@ -18,8 +18,6 @@ const gallery: Gallery = {
   id: SELF,
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
   slug: 'carpets',
-  host: 'https://carpets.museumwnf.org',
-  mwnf3ProjectId: 'DCA',
   projectId: 'dca-project-uuid',
   anchor: {},
   chrome: {},
@@ -43,7 +41,7 @@ const itemRow = {
   longitude: null,
 }
 
-const translationRow = (languageId: string, extra: Record<string, unknown>) => ({
+const translationRow = (languageId: string, columns: Record<string, unknown>) => ({
   item_id: 'item-a',
   language_id: languageId,
   context_id: 'awe-context-uuid',
@@ -63,7 +61,8 @@ const translationRow = (languageId: string, extra: Record<string, unknown>) => (
   provenance: null,
   obtention: null,
   bibliography: null,
-  extra,
+  extra: null,
+  ...columns,
   author_name: null,
   copy_editor_name: null,
   translator_name: null,
@@ -200,8 +199,8 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
   it("exports a Sharing History record's artist in each language and on the item", async () => {
     const db = stubDb({
       translations: [
-        translationRow('eng', { artist: 'Unknown', artist_birthdate: '1850', gallery_sheet: { description: 'EN' } }),
-        translationRow('fra', { artist: 'Inconnu', artist_birthdate: '1850', gallery_sheet: { description: 'FR' } }),
+        translationRow('eng', { artist: 'Unknown', artist_birth_date: '1850' }),
+        translationRow('fra', { artist: 'Inconnu', artist_birth_date: '1850' }),
       ],
     })
     await new ItemExporter(context(db)).export()

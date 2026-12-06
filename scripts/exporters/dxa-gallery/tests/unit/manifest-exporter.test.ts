@@ -35,8 +35,6 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
       id: 'gallery-uuid',
       backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
       slug: 'carpets',
-      host: 'https://carpets.museumwnf.org',
-      mwnf3ProjectId: 'DCA',
       projectId: null,
       anchor: {},
       chrome: {},
@@ -250,7 +248,7 @@ describe('ManifestExporter', () => {
   // Epic #1727 phase 2 follow-up: manifest.gallery carried only the legacy
   // mwnf3_project_id; consumers resolving projects by UUID (manifest.projects)
   // need the gallery's own project_id right there too.
-  it('carries the gallery own project_id (UUID) alongside the legacy mwnf3_project_id', async () => {
+  it('carries the gallery own project_id (UUID), and no legacy project code', async () => {
     const context = contextWith({ languages: [], translations: [], labels: [] })
     context.gallery.projectId = 'dca-uuid'
     const exporter = new ManifestExporter(context)
@@ -264,7 +262,7 @@ describe('ManifestExporter', () => {
     await exporter.export()
 
     const manifest = written[0] as { gallery: { mwnf3_project_id: string | null; project_id: string | null } }
-    expect(manifest.gallery.mwnf3_project_id).toBe('DCA')
+    expect(manifest.gallery).not.toHaveProperty('mwnf3_project_id')
     expect(manifest.gallery.project_id).toBe('dca-uuid')
   })
 
