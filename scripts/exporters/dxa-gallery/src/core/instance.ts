@@ -24,6 +24,12 @@ export interface Instance {
    * names none.
    */
   noticeProjectIds: string[]
+  /**
+   * The collections whose timelines are the worldwide chronology the gallery
+   * shows (`timeline_collection_ids`, collection UUIDs; pass 6, M5). Empty when
+   * the file names none: the gallery then ships no timeline.
+   */
+  timelineCollectionIds: string[]
 }
 
 const KNOWN_FIELDS = new Set([
@@ -35,6 +41,7 @@ const KNOWN_FIELDS = new Set([
   // The site's own project (shared/site-configuration.mjs `siteProjectId`).
   'project_id',
   'notice_project_ids',
+  'timeline_collection_ids',
   'collections',
 ])
 
@@ -254,5 +261,21 @@ export function loadInstance(ref: string): Instance {
     throw new Error(`Instance file ${path}: "notice_project_ids" must be an array of lowercase UUIDs.`)
   }
 
-  return { kind, slug, name, collectionId, packageName, noticeProjectIds: [...(noticeProjectIds as string[])].sort() }
+  const timelineCollectionIds = record['timeline_collection_ids'] ?? []
+  if (
+    !Array.isArray(timelineCollectionIds) ||
+    timelineCollectionIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))
+  ) {
+    throw new Error(`Instance file ${path}: "timeline_collection_ids" must be an array of lowercase UUIDs.`)
+  }
+
+  return {
+    kind,
+    slug,
+    name,
+    collectionId,
+    packageName,
+    noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
+    timelineCollectionIds: [...new Set(timelineCollectionIds as string[])].sort(),
+  }
 }

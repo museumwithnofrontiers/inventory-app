@@ -50,7 +50,17 @@ describe('loadInstance', () => {
       collectionId: '743fd119-f663-54ae-b92a-933fc1fdbfd8',
       packageName: '@museumwnf/carpets-data',
       noticeProjectIds: [],
+      timelineCollectionIds: [],
     })
+  })
+
+  it('reads timeline_collection_ids, sorted and without repeats, and rejects a non-UUID', () => {
+    const a = '0227731c-df1e-5f3e-8a97-45ca3e10bf2a'
+    const b = '800eafca-271f-5e32-b26c-35205b5d53db'
+    const path = write('timelines.json', { ...validInstance, timeline_collection_ids: [b, a, b] })
+    expect(loadInstance(path).timelineCollectionIds).toEqual([a, b])
+    const bad = write('bad-timelines.json', { ...validInstance, timeline_collection_ids: ['ISL'] })
+    expect(() => loadInstance(bad)).toThrow(/timeline_collection_ids/)
   })
 
   it('resolves a bare name against ../instances/<name>.json relative to cwd', () => {
