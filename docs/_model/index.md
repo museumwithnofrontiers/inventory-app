@@ -824,6 +824,7 @@ const UPDATED_AT = 'updated_at';
 | `description` | text | Unknown | Unknown |  |
 | `introduction` | text | Unknown | Unknown |  |
 | `quote` | text | Unknown | Unknown |  |
+| `bibliography` | text | Unknown | Unknown |  |
 | `duration` | varchar | Unknown | Unknown |  |
 | `url` | varchar | Unknown | Unknown |  |
 | `backward_compatibility` | varchar | Unknown | Unknown |  |
@@ -835,7 +836,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['collection_id', 'language_id', 'context_id', 'title', 'subtitle', 'description', 'introduction', 'quote', 'duration', 'cover_caption', 'url', 'backward_compatibility', 'extra']
+['collection_id', 'language_id', 'context_id', 'title', 'subtitle', 'description', 'introduction', 'quote', 'bibliography', 'duration', 'cover_caption', 'url', 'backward_compatibility', 'extra']
 ```
 
 ### Attribute Casting
@@ -1915,6 +1916,7 @@ const UPDATED_AT = 'updated_at';
 | `source_id` | char | Unknown | Unknown |  |
 | `target_id` | char | Unknown | Unknown |  |
 | `context_id` | char | Unknown | Unknown |  |
+| `display_order` | int | Unknown | Unknown |  |
 | `backward_compatibility` | varchar | Unknown | Unknown |  |
 | `created_at` | timestamp | Unknown | Unknown |  |
 | `updated_at` | timestamp | Unknown | Unknown |  |
@@ -1922,7 +1924,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['source_id', 'target_id', 'context_id']
+['source_id', 'target_id', 'context_id', 'display_order']
 ```
 
 ### Model Constants
@@ -2039,6 +2041,7 @@ const UPDATED_AT = 'updated_at';
 | `location` | text | Unknown | Unknown |  |
 | `region` | text | Unknown | Unknown |  |
 | `dimensions` | text | Unknown | Unknown |  |
+| `binding_desc` | text | Unknown | Unknown |  |
 | `materials` | text | Unknown | Unknown |  |
 | `dynasty` | text | Unknown | Unknown |  |
 | `keywords` | text | Unknown | Unknown |  |
@@ -2081,7 +2084,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['item_id', 'language_id', 'context_id', 'name', 'alternate_name', 'description', 'short_description', 'type', 'holder', 'owner', 'initial_owner', 'dates', 'location', 'region', 'dimensions', 'materials', 'dynasty', 'place_of_production', 'method_for_datation', 'method_for_provenance', 'provenance', 'obtention', 'bibliography', 'history', 'author_id', 'text_copy_editor_id', 'translator_id', 'translation_copy_editor_id', 'author_credit', 'copy_editor_credit', 'translator_credit', 'translation_copy_editor_credit', 'keywords', 'artist', 'artist_period_of_activity', 'artist_birth_date', 'artist_birth_place', 'artist_death_date', 'artist_death_place', 'workshop', 'scribe', 'patrons', 'architects', 'draft', 'catalogue_references', 'notice', 'external_notice', 'image_rights', 'external_sources', 'original_name', 'holder_original_name', 'archival_reference', 'backward_compatibility', 'extra']
+['item_id', 'language_id', 'context_id', 'name', 'alternate_name', 'description', 'short_description', 'type', 'holder', 'owner', 'initial_owner', 'dates', 'location', 'region', 'dimensions', 'binding_desc', 'materials', 'dynasty', 'place_of_production', 'method_for_datation', 'method_for_provenance', 'provenance', 'obtention', 'bibliography', 'history', 'author_id', 'text_copy_editor_id', 'translator_id', 'translation_copy_editor_id', 'author_credit', 'copy_editor_credit', 'translator_credit', 'translation_copy_editor_credit', 'keywords', 'artist', 'artist_period_of_activity', 'artist_birth_date', 'artist_birth_place', 'artist_death_date', 'artist_death_place', 'workshop', 'scribe', 'patrons', 'architects', 'draft', 'catalogue_references', 'notice', 'external_notice', 'image_rights', 'external_sources', 'original_name', 'holder_original_name', 'archival_reference', 'backward_compatibility', 'extra']
 ```
 
 ### Attribute Casting

@@ -66,7 +66,7 @@ An Item Translation holds the Item's text in one language and context. One table
 
 ### Item Link
 
-An Item Link is a directed relationship from a source Item to a target Item, in a Context. Its `display_order` places it among the source's related Items in that Context, from 1 (0: not ordered); the importer writes the order legacy listed them in. Its translations carry the readable explanation in each language: `description`, and `reciprocal_description` for the opposite direction. The meaning of the relationship is carried by these texts; there is no fixed list of link kinds. Both Items reach the link: one as an outgoing link, the other as an incoming one.
+An Item Link is a directed relationship from a source Item to a target Item, in a Context. Its `display_order` places it among the source's related Items in that Context, from 1 (0: not ordered); the importer writes the order legacy listed them in. Every exporter lists related Items in that order, then by name, then id. Its translations carry the readable explanation in each language: `description`, and `reciprocal_description` for the opposite direction. The meaning of the relationship is carried by these texts; there is no fixed list of link kinds. Both Items reach the link: one as an outgoing link, the other as an incoming one.
 
 ## Partner
 

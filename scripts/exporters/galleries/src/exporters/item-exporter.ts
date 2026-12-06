@@ -3,6 +3,7 @@ import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
 import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnFields, itemColumnFieldsSelect, pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
+import { orderRelatedLinks } from '../../../shared/related-order.mjs'
 import { FACET_CATEGORIES } from './tag-exporter.js'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { ownLinkContext } from '../../../shared/link-context.mjs'
@@ -154,6 +155,8 @@ interface ItemMediaRow {
 interface ItemItemLinkRow {
   source_id: string
   target_id: string
+  display_order: number
+  target_internal_name: string | null
   target_backward_compatibility: string | null
   target_project_id: string | null
   language_id: string | null
@@ -314,6 +317,7 @@ export class ItemExporter extends BaseExporter {
         // byte-identical — both the target order within `related_items` and the
         // language-key order within each target's `justifications`.
         `SELECT iil.source_id, iil.target_id,
+                iil.display_order, tgt.internal_name AS target_internal_name,
                 tgt.backward_compatibility AS target_backward_compatibility,
                 tgt.project_id AS target_project_id,
                 iilt.language_id, iilt.description AS justification
@@ -506,7 +510,7 @@ export class ItemExporter extends BaseExporter {
       const home = projectId ? homes.get(projectId) : undefined
       return home && home !== this.context.siteKey ? siteItemUrl(home, itemId) : null
     }
-    const relatedMap = this.buildRelatedMap(itemItemLinks, langCodeMap)
+    const relatedMap = this.buildRelatedMap(orderRelatedLinks(itemItemLinks), langCodeMap)
     for (const entries of relatedMap.values()) {
       for (const entry of entries as RelatedEntry[]) entry.url = entry.in_package ? null : homeItemUrl(entry.project_id, entry.id)
     }
