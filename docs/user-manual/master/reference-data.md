@@ -29,7 +29,7 @@ Which projects a site shows is decided by the site, not by the project record.
 
 ## Tags
 
-**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows, a one-line field), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter…) and, for some, a **language**.
+**Shared Data → Tags** lists every tag. A tag has an **internal name**, a **description** (the label a site shows, a one-line field), a **category** (keyword, material, artist, dynasty, subject, type, theme, filter, image type, region…) and, for some, a **language**.
 
 ![The Tags list]({{ '/user-manual/images/tags.png' | relative_url }})
 

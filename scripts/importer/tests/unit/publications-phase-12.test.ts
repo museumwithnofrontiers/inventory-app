@@ -12,13 +12,11 @@ import {
   translationTexts,
   type LegacyEdition,
 } from '../../src/domain/transformers/publication-transformer.js';
-import {
-  PublicationImporter,
-  publicationExtra,
-} from '../../src/importers/phase-12/publication-importer.js';
+import { PublicationImporter } from '../../src/importers/phase-12/publication-importer.js';
 import { PublicationEditionImporter } from '../../src/importers/phase-12/publication-edition-importer.js';
 import {
   PublicationItemImporter,
+  PublicationTagImporter,
   citations,
   recordBooksId,
 } from '../../src/importers/phase-12/publication-relation-importer.js';
@@ -169,11 +167,6 @@ describe('publication mappings', () => {
     expect(unparsed).toEqual(['IAM_X']);
   });
 
-  it('records a work’s region, and neither its record date nor its legacy category (M16 I6)', () => {
-    expect(publicationExtra({ region: ' North ' })).toEqual({ region: 'North' });
-    expect(publicationExtra({ region: null })).toBeNull();
-  });
-
   it('links a cover to the edition its number names, a page only when one edition fits', () => {
     const editions = [
       { book_id: 1, lang_id: 'en', type: 'book', edition: '1', publisher_id: 31 },
@@ -212,7 +205,7 @@ describe('publication mappings', () => {
 });
 
 describe('publication importers', () => {
-  it('writes a publication with its category, project and extra', async () => {
+  it('writes a publication with its category and project, nothing in extra (M16 I6, R1)', async () => {
     const tracker = new UnifiedTracker();
     tracker.set('en', 'eng', 'language');
     tracker.set('mwnf3:projects:IAM', 'project-iam', 'project');
@@ -230,8 +223,6 @@ describe('publication importers', () => {
                 country: 'pt',
                 display_lang_id: 'en',
                 category: 'mwnf',
-                region: null,
-                date: null,
               },
             ],
       { writePublication: write }
@@ -246,6 +237,40 @@ describe('publication importers', () => {
       status: 'published',
       extra: null,
     });
+  });
+
+  it('tags a work with its region, as written, in an English `region` tag (R1)', async () => {
+    const tracker = new UnifiedTracker();
+    tracker.set('mwnf3:bookbase:11', 'pub-11', 'publication');
+    tracker.set('mwnf3:bookbase:12', 'pub-12', 'publication');
+    let sql = '';
+    const writeTag = vi.fn().mockResolvedValue('tag-tyrol');
+    const writeRelation = vi.fn();
+    const context = makeContext(
+      tracker,
+      (query) => {
+        sql = query;
+        return [
+          { book_id: 11, name: 'Tyrol', category: 'region' },
+          { book_id: 12, name: 'Tyrol', category: 'region' },
+        ];
+      },
+      { writeTag, writePublicationRelation: writeRelation }
+    );
+    const result = await new PublicationTagImporter(context).import();
+    expect(result.errors).toEqual([]);
+    expect(sql).toContain("TRIM(b.region) AS name, 'region' AS category");
+    expect(sql).toContain("NULLIF(TRIM(b.region), '') IS NOT NULL");
+    expect(writeTag.mock.calls[0]![0]).toMatchObject({
+      internal_name: 'tyrol',
+      description: 'Tyrol',
+      category: 'region',
+      language_id: 'eng',
+    });
+    expect(writeRelation.mock.calls).toEqual([
+      ['publication_tag', { publication_id: 'pub-11', related_id: 'tag-tyrol' }],
+      ['publication_tag', { publication_id: 'pub-12', related_id: 'tag-tyrol' }],
+    ]);
   });
 
   it('writes every edition, hidden ones not visible, with their shop links in extra', async () => {

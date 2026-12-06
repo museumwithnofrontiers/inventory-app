@@ -253,7 +253,7 @@ A Link is a web resource owned by an Item, a Collection, a Partner or a Publicat
 
 ## Tag
 
-A Tag is a label with an optional `category` (such as material or keyword) and an optional language. Tags are attached to Items, Item Images, Collection Images and Publications. The API can select Items that have all of a set of tags or any of them.
+A Tag is a label with an optional `category` (such as material or keyword) and an optional language. Tags are attached to Items, Item Images, Collection Images and Publications. A publication's region (legacy Books' Tyrol, Sicily) is a tag of category `region`. The API can select Items that have all of a set of tags or any of them.
 
 ## Images and documents
 

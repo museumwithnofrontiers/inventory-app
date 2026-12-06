@@ -1,6 +1,12 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 
+/**
+ * The tag category of a book's region (R1, pass 10: legacy's bookbase.region,
+ * once `extra.region`). The package ships no region, as before.
+ */
+export const REGION_TAG_CATEGORY = 'region'
+
 interface TagRow {
   id: string
   internal_name: string
@@ -12,6 +18,8 @@ interface TagRow {
 /**
  * tags.json: the subjects, themes and target readers the publications carry
  * (`publication_tag`), as Tag records with their category and language.
+ * A book's `region` tag (R1, pass 10) is left out: no page reads a region, and
+ * the package has not shipped one since pass 3 (see REGION_TAG_CATEGORY).
  */
 export class TagExporter extends BaseExporter {
   getName(): string {
@@ -31,8 +39,9 @@ export class TagExporter extends BaseExporter {
              FROM publication_tag pt
              JOIN tags t ON t.id = pt.tag_id
              WHERE pt.publication_id IN (${this.placeholders(ids.length)})
+               AND (t.category IS NULL OR t.category <> ?)
              ORDER BY t.category, t.description, t.description COLLATE utf8mb4_bin, t.id`,
-            ids
+            [...ids, REGION_TAG_CATEGORY]
           )
     const output = tags.map(t => ({
       id: t.id,
