@@ -123,6 +123,10 @@ specification doc. It is prose for humans, read by nothing at export time.
   Islamic Art's root collection (its 18 country chronologies, attached by the
   pass-6 re-import) and Sharing History exhibition 2 (19). No legacy key is
   read. Absent, the hub ships no timeline.
+- `homepage_item_id` — `kind: "exhibition"` only, optional: the item the home
+  page banner links to when it is not the exhibition's cover item
+  (water-in-islam: the Qarawiyyin Mosque). Absent, the cover item. The legacy
+  item references in `collections` are not read.
 - `root_collection_ids`, `languages`, `thematic_gallery_root_ids`,
   `travel_books_project_id`, `unlinked_timelines`, `dynasty_glossary` —
   `islamicart.json` only: the site's scope by inventory ids, which the
@@ -190,7 +194,7 @@ Publications) shows no item.
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
 `name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`,
 `timeline_collection_ids`, `collections`;
-`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids` and `collections`) is rejected by that loader: an instance file is
+`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids`, `homepage_item_id` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`
