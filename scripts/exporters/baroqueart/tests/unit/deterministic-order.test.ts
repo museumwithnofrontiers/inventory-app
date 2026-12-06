@@ -97,7 +97,8 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     await new ItemExporter(context(db)).export()
     expect(
       queries.some(
-        sql => sql.includes('FROM item_translations') && sql.includes('ORDER BY item_id, context_id')
+        sql =>
+          sql.includes('FROM item_translations') && sql.includes('ORDER BY item_id, context_id')
       )
     ).toBe(true)
   })
@@ -114,7 +115,15 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
         queries.push(sql)
         if (sql.includes('ORDER BY type, display_order, internal_name')) return [itemRow]
         if (sql.includes("pic.type = 'picture'")) {
-          return [{ picture_id: 'pic-1', item_id: 'item-a', display_order: 1, path: 'x.jpg', alt_text: null }]
+          return [
+            {
+              picture_id: 'pic-1',
+              item_id: 'item-a',
+              display_order: 1,
+              path: 'x.jpg',
+              alt_text: null,
+            },
+          ]
         }
         return []
       },
@@ -150,9 +159,9 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
   it('orders the THG-gallery cross-reference query by item_id, internal_name, id', async () => {
     const db = stubDb()
     await new ItemExporter(context(db)).export()
-    expect(
-      queries.some(sql => sql.includes('ORDER BY ci.item_id, c.internal_name, c.id'))
-    ).toBe(true)
+    expect(queries.some(sql => sql.includes('ORDER BY ci.item_id, c.internal_name, c.id'))).toBe(
+      true
+    )
   })
 
   it('orders item_item_links by source_id, target_id, language_id', async () => {
@@ -161,5 +170,23 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     expect(
       queries.some(sql => sql.includes('ORDER BY iil.source_id, iil.target_id, iilt.language_id'))
     ).toBe(true)
+  })
+
+  it("keeps only the site's own item_item_links (link-context rule)", async () => {
+    const db = stubDb()
+    await new ItemExporter(context(db)).export()
+    const linkSql = queries.find(sql => sql.includes('FROM item_item_links iil'))
+    expect(linkSql).toMatch(/iil.context_id IS NULL/)
+    expect(linkSql).toMatch(/is_default = 1/)
+  })
+
+  it('orders pictures by Picture type tag: photos, then plans, then the rest', async () => {
+    const db = stubDb()
+    await new ItemExporter(context(db)).export()
+    const picSql = queries.find(sql => sql.includes("pic.type = 'picture'"))
+    expect(picSql).toContain("t.category = 'image-type'")
+    expect(picSql).toContain(
+      'ORDER BY pic.parent_id, picture_type IS NOT NULL, picture_type, pic.display_order, pic.id'
+    )
   })
 })
