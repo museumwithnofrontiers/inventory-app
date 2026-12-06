@@ -7,22 +7,21 @@ import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../share
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
 import { BaseExporter } from './base-exporter.js'
-import {
-  type LegacyPaths,
-  legacyPaths,
-  withCountryTextIds,
-  withItineraryCountryIds,
-  withScopeIds,
-} from '../core/legacy-paths.js'
+import { withCountryTextIds, withItineraryCountryIds, withScopeIds } from '../core/site-records.js'
 import { loadModelRelations } from '../core/model-relations.js'
 
 /**
  * A collection text's `extra` with the language of each theme's country text
  * (`country_texts[].langId`) as the package writes it (#2394), and, given the
- * legacy paths, each one's country collection (`countryCollectionId`, pass 3).
+ * country collections by ISO-3 id, each one's country collection
+ * (`countryCollectionId`, pass 3; by `country_id` since pass 8, D5).
  * Exported for unit tests.
  */
-export function collectionTextExtra(extra: unknown, languageKey: LanguageKey, paths?: LegacyPaths): unknown {
+export function collectionTextExtra(
+  extra: unknown,
+  languageKey: LanguageKey,
+  countryCollections?: ReadonlyMap<string, string>
+): unknown {
   if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return extra
   const texts = (extra as Record<string, unknown>).country_texts
   if (!Array.isArray(texts)) return extra
@@ -34,7 +33,7 @@ export function collectionTextExtra(extra: unknown, languageKey: LanguageKey, pa
         : entry
     ),
   }
-  return paths ? withCountryTextIds(keyed, paths) : keyed
+  return countryCollections ? withCountryTextIds(keyed, countryCollections) : keyed
 }
 
 /**
@@ -246,11 +245,9 @@ export class CollectionExporter extends BaseExporter {
       glossaryIds.get(key)!.push(link.glossary_id)
     }
     const byId = new Map(collections.map(c => [c.id, c]))
-    // The theme texts' country texts are keyed by legacy country code until
-    // they are child collections (D5): the one legacy lookup left.
-    const paths = legacyPaths(collectionIds.map(id => byId.get(id)).filter((c): c is CollectionRow => c !== undefined))
     // The site records name their pages by collection id, an itinerary its
-    // countries by ISO-3 id (pass 6, G3–G5): kept when they ship.
+    // countries and a theme its country texts by ISO-3 id (pass 6, G3–G5;
+    // pass 8, D5): kept when they ship.
     const shipped = new Set(collectionIds)
     const countryCollections = new Map<string, string>()
     for (const id of collectionIds) {
@@ -284,7 +281,7 @@ export class CollectionExporter extends BaseExporter {
         quote: t.quote,
         url: t.url,
         ...(t.fields ?? {}),
-        extra: collectionTextExtra(extra, languageKey, paths),
+        extra: collectionTextExtra(extra, languageKey, countryCollections),
         ...(glossary ? { glossary_ids: glossary } : {}),
       })
     }
