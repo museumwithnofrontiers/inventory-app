@@ -9,8 +9,8 @@ import type {
 import { partnerWebsites } from '../../../shared/partner-websites.mjs'
 import { partnerParents } from '../../../shared/partner-parents.mjs'
 import { BaseExporter } from './base-exporter.js'
-import { partnerColumnsSelect, restorePartnerColumns } from '../../../shared/partner-columns.mjs'
-import { restoreVisitInformation, visitInformationSelect } from '../../../shared/visit-information.mjs'
+import { dropPartnerContacts, partnerContacts, partnerContactsSelect } from '../../../shared/partner-columns.mjs'
+import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
 import { itemIdShipped } from '../../../shared/drafts.mjs'
 
 interface PartnerRow {
@@ -23,12 +23,14 @@ interface PartnerRow {
   longitude: string | null
   map_zoom: number | null
   monument_item_id: string | null
+  featured: number | boolean | null
 }
 
 interface PartnerTranslationRow {
   partner_id: string
   language_id: string
   name: string
+  also_known_as: string | null
   description: string | null
   city_display: string | null
   address_notes: string | null
@@ -39,25 +41,9 @@ interface PartnerTranslationRow {
   extra: unknown
 }
 
-// Shape written by the importer's museum/institution transformers into
-// partner_translations.extra. Contact persons, extra URLs and the portal flag
-// are legacy fields on the museum/institution row itself (not per-language),
-// so the same values are duplicated across every language row for a given
-// partner.
+// The partner's other websites before M16 F3, kept in its texts' extra.
 interface PartnerExtraFields {
-  contact_person_1?: PartnerContactPerson
-  contact_person_2?: PartnerContactPerson
   urls?: PartnerUrl[]
-  /** Legacy `museums.portal_display` / `institutions.portal_display` — 'y' drives the home page featured strip. */
-  portal_display?: string
-}
-
-// A museum's per-language texts the importer keeps in the same extra
-// (legacy `museumnames`): its other name, directions and opening hours.
-interface MuseumTextFields {
-  ex_name?: unknown
-  how_to_reach?: unknown
-  opening_hours?: unknown
 }
 
 function textOrNull(value: unknown): string | null {
@@ -138,7 +124,7 @@ export class PartnerExporter extends BaseExporter {
         ? []
         : await this.db.query<PartnerRow>(
             `SELECT p.id, p.type, p.internal_name, p.backward_compatibility,
-                    p.country_id, p.latitude, p.longitude, p.map_zoom,
+                    p.country_id, p.latitude, p.longitude, p.map_zoom, p.featured,
                     CASE WHEN ${itemIdShipped('p.monument_item_id', 'dr_monument')} THEN p.monument_item_id END AS monument_item_id
              FROM partners p
              WHERE ${reached.join(' OR ')}
@@ -160,11 +146,11 @@ export class PartnerExporter extends BaseExporter {
       this.db.query<PartnerTranslationRow>(
         // Row order is unspecified; sorted so two exports of one database are
         // byte-identical (also makes the "first row wins" extra-fields pick below deterministic).
-        // The visit information (M16 D1) goes back into extra under its legacy keys.
-        `SELECT partner_id, language_id, name, description, city_display, address_notes,
+        // The visit information (M16 D1), the contacts and the other name under the model's names (pass 8).
+        `SELECT partner_id, language_id, name, also_known_as, description, city_display, address_notes,
                 contact_website, contact_phone, contact_fax, contact_email_general, extra,
                 ${visitInformationSelect('partner_translations', 'partner_id')},
-                ${partnerColumnsSelect('partner_translations')}
+                ${partnerContactsSelect('partner_translations')}
          FROM partner_translations
          WHERE partner_id IN (${partnerPh})
          ORDER BY partner_id, language_id`,
@@ -219,7 +205,17 @@ export class PartnerExporter extends BaseExporter {
         [...itemIds, ...partnerIds]
       ),
     ])
-    const translations = restorePartnerColumns(restoreVisitInformation(visitTranslations))
+    // Per partner, its contacts (the same on every row); per row, its visit
+    // information under the model's names. No legacy key is read (pass 8).
+    const contactsMap = new Map<string, PartnerContactPerson[]>()
+    const visitMap = new Map<PartnerTranslationRow, Record<string, string>>()
+    for (const t of visitTranslations) {
+      const row = t as unknown as Record<string, unknown>
+      if (!contactsMap.has(t.partner_id)) contactsMap.set(t.partner_id, partnerContacts(row) as PartnerContactPerson[])
+      visitMap.set(t, visitInformationFields(row))
+      Reflect.deleteProperty(row, VISIT_INFORMATION_COLUMN)
+    }
+    const translations = dropPartnerContacts(visitTranslations)
 
     // The partner each member belongs to in these projects (legacy's associated
     // partners): the project-tier row's parent_partner_id (M16 J2).
@@ -234,8 +230,8 @@ export class PartnerExporter extends BaseExporter {
 
     // partner_id -> lang_code -> fields
     const translationMap = new Map<string, Record<string, Record<string, string | null>>>()
-    // partner_id -> extra JSON fields (contact persons, extra URLs, portal flag)
-    // — same across languages, so the first row seen wins.
+    // partner_id -> extra JSON fields (extra URLs) — same across languages,
+    // so the first row seen wins.
     // The partner's other websites: its links since M16 F3 (`extra.urls` before).
     const websites = await partnerWebsites((sql, params) => this.db.query(sql, params), partnerIds)
     const extraMap = new Map<string, PartnerExtraFields>()
@@ -245,15 +241,15 @@ export class PartnerExporter extends BaseExporter {
       if (code) {
         // A museum's other name, directions and opening hours: what legacy
         // shows when a monument is the museum (G19).
-        const museum = t.extra ? parseJson<MuseumTextFields>(t.extra) : null
+        const visit = visitMap.get(t) ?? {}
         translationMap.get(t.partner_id)![code] = {
           name: t.name,
-          also_known_as: textOrNull(museum?.ex_name),
+          also_known_as: textOrNull(t.also_known_as),
           description: t.description,
           city: t.city_display,
           address: t.address_notes,
-          how_to_reach: textOrNull(museum?.how_to_reach),
-          opening_hours: textOrNull(museum?.opening_hours),
+          how_to_reach: textOrNull(visit['how_to_reach']),
+          opening_hours: textOrNull(visit['opening_hours']),
           website: t.contact_website,
           phone: t.contact_phone,
           fax: t.contact_fax,
@@ -337,10 +333,10 @@ export class PartnerExporter extends BaseExporter {
       item_count: itemCountMap.get(p.id) ?? 0,
       // Legacy `showOnPortal`. The home page shows a random subset of the
       // featured partners, so the package ships the flag and the viewer picks.
-      featured: extraMap.get(p.id)?.portal_display?.toLowerCase() === 'y',
+      featured: Number(p.featured) === 1,
       // Same derivation as each item's languages in items.json
       languages: Object.keys(translationMap.get(p.id) ?? {}).sort(),
-      contact_persons: contactPersons(extraMap.get(p.id)),
+      contact_persons: contactsMap.get(p.id) ?? [],
       additional_urls: websites.get(p.id) ?? extraMap.get(p.id)?.urls ?? [],
       images: imageMap.get(p.id) ?? [],
       logos: logoMap.get(p.id) ?? [],
@@ -368,18 +364,6 @@ function parseJson<T>(raw: unknown): T | null {
   } catch {
     return null
   }
-}
-
-/**
- * The partner's contact persons in legacy order (person 1 first), leaving
- * out the ones it doesn't have - the way DXA's API builds `contactPerson`.
- * A list keeps that order visible once one of the two is missing, which two
- * nullable keys can't.
- */
-function contactPersons(extra: PartnerExtraFields | undefined): PartnerContactPerson[] {
-  return [extra?.contact_person_1, extra?.contact_person_2].filter(
-    (person): person is PartnerContactPerson => person != null
-  )
 }
 
 /**

@@ -117,10 +117,8 @@ Every collection record carries its relations as the model holds them, by id
 | an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171); `country_ids` is that list by country collection id, countries with no shipped country collection left out (pass 3, A4). The instance file writes `countries` as ISO-3 country ids (pass 6, G3) |
 | a location's membership | `explore_monument_ids` | the Explore monument ids the member stands for |
 | a location's membership | `explore_geo` | each of those monuments' position, by id: `{ latitude, longitude, map_zoom }` (G12, #2161). The member's own `latitude`/`longitude` are its own database's, when it has any: a map reads this |
-| a location's membership | `explore_museums` | the museums those monuments are, by id: their partners' keys (`backward_compatibility`), in legacy's order (G19, #2177). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own. Kept for comparison: read `explore_museum_ids` |
-| a location's membership | `explore_museum_ids` | the same museums by partner `id`, in the same order (pass 3, A2) |
-| an itinerary's membership | `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc` | the monument's texts in the itinerary; its place is the membership's `display_order` |
-| an itinerary's membership | `explore_monument_id`, `location_id` | the Explore monument the member (its Travels record) stands for, and the location legacy files it under in the itinerary (G17, #2171) |
+| a location's membership | `explore_museum_ids` | the museums those monuments are, by partner `id`, in legacy's order (pass 3, A2). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own. The legacy partner keys (`explore_museums`) no longer ship (pass 8) |
+| an itinerary's membership | `explore_monument_id`, `location_collection_id` | the Explore monument the member (its Travels record) stands for, and the location collection legacy files it under in the itinerary (G17, #2171; by collection id since pass 8, A14). Its place is the membership's `display_order`. The legacy location number (`location_id`) and the four description pointers (`desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc`) no longer ship (pass 8) |
 
 A country, a territory and a location carry their position in `latitude`,
 `longitude` and `map_zoom`: where legacy centres their map (a country's since
@@ -131,10 +129,13 @@ sub-itinerary has none: legacy's API shows the first picture of its first
 location's first monument instead.
 
 The translations (`translations/collections.<lang>.json`) carry the title and
-description and their `extra`: a location's `how_to_reach`, `info`, `contact`,
+description; the text columns under their own names (`subtitle`,
+`introduction`, `duration`, `cover_caption`) and the visit information under
+the model's names (`how_to_reach`, `practical_information`, `contact`,
+`opening_hours`, `address`, …; pass 8, no longer inside `extra`); and their `extra`: a location's
 `prepared_by`; a Travels location's `author`, `about` and `prepared_by`; a
 theme's `country_texts`, each naming its country by `countryCollectionId`
-too (pass 3, A3; `countryId` stays, legacy's code); an itinerary's `duration`, `local_team`, `author`,
+too (pass 3, A3; `countryId` stays, legacy's code); an itinerary's `local_team`, `author`,
 `introd_type`, `et_title`, `et_introduction` (G11, #2160).
 
 Each translation also carries `glossary_ids`: the glossary entries the
@@ -188,18 +189,22 @@ A monument's content is its own record's:
 - the Travels context for a Travels record, which belongs to no project;
 - the Explore context for a monument native to Explore.
 
-`short_description` is the own text's `short_description` (legacy
-`description2`, decision A1). No other context's text stands in for it
-(pass 6, after the re-import). Like every column that left `extra` (M16), it
-also ships under its legacy key, `description2`. The site shows it only as a
+`short_description` is the own text's `short_description` column (decision
+A1). No other context's text stands in for it (pass 6, after the re-import).
+
+Every column that left `extra` (M16) ships under the column's name, never its
+legacy key (pass 8): `short_description`, `region`, `history`, `materials`,
+`catalogue_references`, `original_name`, `alternate_name`, `image_rights`, …,
+and the visit information as `how_to_reach`, `practical_information`,
+`contact`, `opening_hours`, `address`, `institution`, `phone`, `fax`, `email`,
+`website`. The keys left in a text's `extra` ship as they are. The site shows it only as a
 Sharing History record's description where that is empty, as legacy's
 explore-api did.
 
 The credits are the text's own lines as written (inventory-app#2936):
 `author`, `copy_editor`, `translator` and `translation_copy_editor`, from
 the four `*_credit` columns, with no Author names and no fallback to them.
-On an Explore or Travels text the author line also ships as `prepared_by`,
-its legacy key. `credit_cvs` lists the linked Authors' CVs
+`credit_cvs` lists the linked Authors' CVs
 (`[{ name, curriculum }]`, in the text's language, in credit order). The
 site reads it on Sharing History records only, as legacy did: hovering a
 credit line that is exactly one of those names shows that CV.
@@ -207,14 +212,14 @@ credit line that is exactly one of those names shows that CV.
 Explore's own row for a monument that is another database's record ships
 apart, as `explore`: Explore's `name` for it (legacy lists monuments by that
 name) and, now and then, Explore's own texts (`description`, `how_to_reach`,
-`info`, `prepared_by`, `further_readings`). It is never mixed into the
+`practical_information`, `further_readings`). It is never mixed into the
 record's own fields.
 
 ## partners.json
 
 Explore has no partner directory: its partners are the holders of the
 shipped items, which a sheet names, and the museums the monuments are
-(`explore_museums`, G19, #2177), whose texts and pictures a sheet shows. The shape
+(`explore_museum_ids`, G19, #2177), whose texts and pictures a sheet shows. The shape
 is the shared one (decision D4); `level`, `parent_id` and `project_uuids`
 come from the curated hierarchy of the items' projects, where it has them.
 A partner's translation also carries a museum's `also_known_as`,

@@ -20,8 +20,6 @@ describe('ItemExporter — related objects outside the gallery', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:1',
     slug: 'ceramics',
-    host: 'https://ceramics.museumwnf.org',
-    mwnf3ProjectId: 'DGA',
     projectId: 'dga-project-uuid',
     anchor: {},
     chrome: {},

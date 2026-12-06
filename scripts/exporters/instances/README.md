@@ -180,21 +180,28 @@ and the coming search exporter. Each kind has its rule: a standalone site's
 first) or `item_scope`; a gallery's or an exhibition's collection members; a
 mini-site's subtree placements. A site with neither (the galleries hub,
 Publications) shows no item.
-- `languages_enabled` — `kind: "exhibition"` only, optional: a non-empty array
-  of lowercase, de-duplicated 2-char language codes (e.g. `["en", "de"]`).
-  When present, it overrides `exhibition.json`'s `languages_enabled` and
-  `manifest.site.languages`, which otherwise derive from legacy's
-  per-language `exhibition_i18n.enabled` flag. Use it only when that legacy
-  flag is wrong for this site — for example, a record under development that
-  legacy currently enables no language for, but that should still ship a
-  working build. Each code must be one `dxa-exhibition` already knows about
-  the exhibition's languages (i.e. present in the `languages` table); an
-  unrecognised code fails the export rather than silently shipping nothing.
+- `languages_enabled` — `kind: "exhibition"` only, **required** (pass 8,
+  E2a): a non-empty array of lowercase, de-duplicated 2-char language codes
+  (e.g. `["en", "de"]`), the languages the site publishes:
+  `exhibition.json`'s `languages_enabled` and `manifest.site.languages`.
+  Legacy's per-language `exhibition_i18n.enabled` flag is not read. Each code
+  must be one the `languages` table knows; an unrecognised code fails the
+  export rather than silently shipping nothing.
+- The exhibition site's other settings, `kind: "exhibition"` only, optional,
+  written once on 2026-12-06 from legacy's `thg_gallery` and `exhibition_i18n`
+  rows and kept here by hand (pass 8, E2a; the exporter no longer reads the
+  importer-written `collections` blocks for the exhibition itself):
+  `hidden_partner_ids` (partner UUIDs the site never lists or links, default
+  `[]`), `has_timeline` and `has_country_timeline` (booleans, default
+  `false`), `banner_image_path` and `homepage_image_path` (the chrome file's
+  legacy media path, which the site keeps under `theme/assets/chrome/`, or
+  `null`), and `popup` (`{ "<code>": { "text": "…", "show": true } }`, the
+  welcome pop-up per language, default `{}`).
 
 Any field not in the list a loader knows (`dxa-gallery`: `kind`, `slug`,
 `name`, `collection_id`, `package_name`, `project_id`, `notice_project_ids`,
 `timeline_collection_ids`, `collections`;
-`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids`, `homepage_item_id` and `collections`) is rejected by that loader: an instance file is
+`dxa-exhibition`: the first five plus `languages_enabled`, `project_id`, `notice_project_ids`, `timeline_collection_ids`, `text_context_ids`, `homepage_item_id`, `hidden_partner_ids`, `has_timeline`, `has_country_timeline`, `banner_image_path`, `homepage_image_path`, `popup` and `collections`) is rejected by that loader: an instance file is
 hand-authored, so a typo in a field name (`"sulg"` for `"slug"`) must fail the
 load rather than silently produce an instance with a missing field. This is
 also why a `standalone` file's `exporter` field — and `kind: "standalone"`

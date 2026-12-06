@@ -5,6 +5,37 @@
   "collection_id": "8635ee08-9015-5583-8d09-526c932e8d36",
   "package_name": "@museumwnf/water-in-islam-data",
   "project_id": "21cccf03-49f5-55d3-96f5-eddeee7a989d",
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
+  "homepage_item_id": "7ac3ea27-a8cb-553d-b1c3-19067190a3c3",
+  "languages_enabled": [
+    "en"
+  ],
+  "hidden_partner_ids": [
+    "2fdf7845-02a0-5dee-822f-aa31efdd3b52",
+    "983b0e8b-33f6-5a33-9cb9-713086b20365",
+    "ce3247b9-66e0-5f8a-8a89-84331a2ec436",
+    "2199ae06-0841-5113-9fe0-9d189579a6cf",
+    "58c8172d-fae1-5f16-b902-72c508fa89ca",
+    "77df4de0-b517-5d99-a1f5-e81c745d07d5",
+    "af4615a8-3b32-5dd1-982c-aa0295c74353",
+    "b9805a0c-521a-5023-8e4f-f310f1b27296"
+  ],
+  "has_timeline": false,
+  "has_country_timeline": false,
+  "banner_image_path": "thematic_gallery/thg_galleries/56/banner.jpg",
+  "homepage_image_path": "thematic_gallery/thg_galleries/56/home_image.jpg",
+  "popup": {
+    "en": {
+      "text": "**Welcome to the MWNF online exhibition platform!**\n\nFor more than 30 years, Museum With No Frontiers has promoted mutual understanding through the knowledge of cultural heritage and history.\n\nAll MWNF projects are transnational collaborations and are based on a multilateral approach to the topic, combining the different perspectives to a joint narrative.\n\n**If you believe that what we do is important, please consider making a donation via PayPal or a bank transfer.** Contact us at this [email](<mailto: management@museumwnf.net>) for further details.\n\n**Thank you**\n\n**The MWNF Team**",
+      "show": true
+    }
+  },
   "collections": {
     "8635ee08-9015-5583-8d09-526c932e8d36": {
       "extra": {
@@ -89,8 +120,5 @@
         }
       }
     }
-  },
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"],
-  "homepage_item_id": "7ac3ea27-a8cb-553d-b1c3-19067190a3c3"
+  }
 }

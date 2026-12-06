@@ -1,61 +1,6 @@
 import type { Database } from './database.js'
 import type { Logger } from './logger.js'
-import type { ExhibitionSite, HomeSites } from './instance.js'
-
-/**
- * The site anchor stored on `collections.extra.thg_gallery` by the importer's
- * ThgGalleryImporter — the attributes that identify the site itself rather than
- * one of its language rows.
- *
- * The key is `thg_gallery` for exhibitions too: legacy keeps galleries and
- * exhibitions in the same `thg_gallery` table and tells them apart by
- * `thg_project_id` ('EXH' for the six exhibitions), so the importer writes one
- * shape for both.
- */
-export interface ExhibitionAnchor {
-  mwnf3_project_id?: string
-  slug?: string
-  host?: string
-  i18n_group_id?: number
-  i18n_common_group_id?: number
-}
-
-/**
- * The per-language `thg_gallery` fields the importer copies onto every
- * `collection_translations.extra.thg_gallery` row. They describe the site, not
- * the language, so the exporter reads them once from any language row.
- */
-export interface ExhibitionChrome {
-  image?: string
-  banner_image?: string
-  banner_item?: string
-  homepage_image?: string
-  homepage_item?: string
-  has_timeline?: unknown
-  has_country_timeline?: unknown
-  /** Legacy 'A'/'H' flag — see Exhibition.isFeatured for the mapping. */
-  featured?: string
-  live_date?: string
-}
-
-/**
- * `collection_translations.extra.exhibition_i18n` — the curated per-language
- * chrome an exhibition has and a gallery does not.
- *
- * `subtitle` / `heading` / `about` are the three legacy `exhibition_i18n`
- * columns the sheet renders separately. The importer originally joined them
- * into the single `collection_translations.description` with blank lines
- * between, which is lossy: `about` itself contains blank lines, so the join
- * cannot be undone. They are preserved individually here as of
- * museumwithnofrontiers/inventory-app#1546 — see ExhibitionExporter for what the exporter
- * does on a database imported before that.
- */
-export interface ExhibitionI18n {
-  /** 'Y' / 'N' — whether this language is public; can disagree between languages. */
-  enabled?: string
-  popup_logo?: string
-  popup_logo_show?: string
-}
+import type { ExhibitionSite, ExhibitionSiteSettings, HomeSites } from './instance.js'
 
 /** The resolved exhibition this exporter is pinned to. */
 export interface Exhibition {
@@ -66,12 +11,6 @@ export interface Exhibition {
   contextId: string | null
   /** The exhibition's cover item (`collections.cover_item_id`): the banner's item. */
   coverItemId?: string | null
-  /** Legacy slug from `thg_gallery.link`, underscore form (legacy identity, kept verbatim). */
-  slug: string | null
-  /** Canonical public host from `thg_gallery_url`. */
-  host: string | null
-  /** Legacy mwnf3 project the exhibition was created under. */
-  mwnf3ProjectId: string | null
   /**
    * The exhibition's own project: `project_id` in its instance file
    * (shared/site-configuration.mjs `siteProjectId`), or null when the file
@@ -79,10 +18,6 @@ export interface Exhibition {
    * legacy's MWNF-384 partner branch — see PartnerExporter.
    */
   projectId: string | null
-  anchor: ExhibitionAnchor
-  chrome: ExhibitionChrome
-  /** Language id ('eng', 'deu') → that language's `exhibition_i18n` block. */
-  i18n: Map<string, ExhibitionI18n>
 }
 
 /**
@@ -125,13 +60,10 @@ export interface ExportContext {
   logger: Logger
   /** The instance's site slug — `manifest.site.key`. Not always `exhibition.slug`. */
   siteKey: string
-  /**
-   * The instance's `languages_enabled` override (2-char codes), when set.
-   * Authoritative over legacy's per-language `enabled` flag: legacy may
-   * enable no language for an exhibition whose content is under
-   * development, and the instance can then say what the site offers.
-   */
-  languagesEnabled?: string[]
+  /** The languages the site publishes (instance `languages_enabled`, 2-char codes; pass 8, E2a). */
+  languagesEnabled: string[]
+  /** The site's own settings (instance named fields; pass 8, E2a). */
+  site: ExhibitionSiteSettings
   /** The projects whose sheets carry the Explore-partner notice (instance `notice_project_ids`). */
   noticeProjectIds?: readonly string[]
   /** Contexts an item's text may come from after the exhibition's and its project's (instance `text_context_ids`). */

@@ -17,8 +17,6 @@ const gallery: Gallery = {
   id: 'gallery-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:1',
   slug: 'ceramics',
-  host: null,
-  mwnf3ProjectId: null,
   projectId: 'galleries-project-uuid',
   anchor: {},
   chrome: {},

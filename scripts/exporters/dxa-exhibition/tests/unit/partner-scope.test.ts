@@ -27,13 +27,7 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'the_use_of_colours_in_art',
-    host: 'https://exhibitions.museumwnf.org',
-    mwnf3ProjectId: projectId === null ? null : 'EXHCOLOUR',
     projectId,
-    anchor: {},
-    i18n: new Map(),
-    chrome: {},
   })
 
   /** Two partners: one holding two members, one holding nothing (MWNF-384). */
@@ -106,6 +100,8 @@ describe('PartnerExporter — MWNF-384 scope and legacy exclusions', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   const readOutput = () =>

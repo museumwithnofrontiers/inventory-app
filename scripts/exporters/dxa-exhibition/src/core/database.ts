@@ -1,13 +1,7 @@
 import mysql from 'mysql2/promise'
 import { MYSQL_CONNECTION_OPTIONS } from '../../../shared/mysql-options.mjs'
-import { restoreSiteTranslations, siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
-import type {
-  Exhibition,
-  ExhibitionAnchor,
-  ExhibitionChrome,
-  ExhibitionI18n,
-  Theme,
-} from './types.js'
+import { siteProjectId } from '../../../shared/site-configuration.mjs'
+import type { Exhibition, Theme } from './types.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface CollectionRow {
@@ -77,9 +71,9 @@ export class Database {
    * by its UUID — the instance file is the only place a legacy id appears, and
    * it is resolved to this UUID ahead of time, once, via `php artisan
    * importer:find-collection`. Everything the site shows hangs off the row:
-   * the anchor in `extra.thg_gallery`, the per-language chrome and
-   * `exhibition_i18n` block in `collection_translations.extra`, the membership
-   * union in `collection_item`, and the curated theme tree in child collections.
+   * the membership union in `collection_item` and the curated theme tree in
+   * child collections. The site's own settings are its instance file's named
+   * fields (pass 8, E2a), read by the CLI, not here.
    */
   async resolveExhibition(collectionId: string): Promise<Exhibition> {
     const rows = await this.query<CollectionRow>(
@@ -110,70 +104,15 @@ export class Database {
       throw new Error(`Exhibition ${collectionId} is a draft (collections.draft): it ships nowhere`)
     }
 
-    // The anchor is site configuration, in the instance files (M16 E4b).
-    const extra = (parseJson<{ thg_gallery?: ExhibitionAnchor }>(withSiteCollectionExtra(row.extra, row.id)) ?? {}) as {
-      thg_gallery?: ExhibitionAnchor
-    }
-    const anchor = extra.thg_gallery ?? {}
-    const mwnf3ProjectId = anchor.mwnf3_project_id ?? null
-
-    const { chrome, i18n } = await this.loadExhibitionTranslationExtras(row.id)
-
     return {
       id: row.id,
       backwardCompatibility: row.backward_compatibility,
       contextId: row.context_id ?? null,
       coverItemId: row.cover_item_id ?? null,
-      slug: anchor.slug ?? null,
-      host: anchor.host ?? null,
-      mwnf3ProjectId,
       // The exhibition's own project: `project_id` in its instance file
       // (developer configuration), not the anchor's legacy project code.
       projectId: siteProjectId(row.id),
-      anchor,
-      chrome,
-      i18n,
     }
-  }
-
-  /**
-   * The two blocks the importer writes into `collection_translations.extra`.
-   *
-   * `thg_gallery` is identical across languages (it describes the site, not the
-   * language), so the first row wins. `exhibition_i18n` is genuinely
-   * per-language — `enabled` disagrees between languages on more than one
-   * exhibition — so it is kept as a map keyed by language id.
-   */
-  private async loadExhibitionTranslationExtras(collectionId: string): Promise<{
-    chrome: ExhibitionChrome
-    i18n: Map<string, ExhibitionI18n>
-  }> {
-    // The chrome and exhibition_i18n are site configuration, in the instance
-    // files (M16 E4b), the featured flag and live date included (M17 A2):
-    // each row gets them back, so every text counts, whatever its own `extra`.
-    const rows = restoreSiteTranslations(
-      await this.query<{ collection_id: string; language_id: string; extra: unknown }>(
-        `SELECT collection_id, language_id, extra FROM collection_translations
-         WHERE collection_id = ?
-         ORDER BY language_id`,
-        [collectionId]
-      )
-    )
-
-    let chrome: ExhibitionChrome = {}
-    const i18n = new Map<string, ExhibitionI18n>()
-
-    for (const row of rows) {
-      const parsed = parseJson<{
-        thg_gallery?: ExhibitionChrome
-        exhibition_i18n?: ExhibitionI18n
-      }>(row.extra)
-      if (!parsed) continue
-      if (parsed.thg_gallery && Object.keys(chrome).length === 0) chrome = parsed.thg_gallery
-      if (parsed.exhibition_i18n) i18n.set(row.language_id, parsed.exhibition_i18n)
-    }
-
-    return { chrome, i18n }
   }
 
   /**
@@ -290,20 +229,5 @@ export class Database {
     }
 
     return { projectKeys, ownContextIds }
-  }
-}
-
-/**
- * Parses a MySQL JSON column value. mysql2 auto-decodes native JSON columns
- * into JS objects already, so `raw` is usually an object/array, not a string
- * — only fall back to JSON.parse for the (defensive) string case.
- */
-function parseJson<T>(raw: unknown): T | null {
-  if (raw == null) return null
-  if (typeof raw === 'object') return raw as T
-  try {
-    return JSON.parse(raw as string) as T
-  } catch {
-    return null
   }
 }

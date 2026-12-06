@@ -23,8 +23,6 @@ describe('GalleryExporter — project_id', () => {
     id: 'gallery-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
     slug: 'carpets',
-    host: 'https://carpets.museumwnf.org',
-    mwnf3ProjectId: 'DCA',
     projectId: 'dca-project-uuid',
     anchor: {},
     chrome: {},
@@ -64,12 +62,14 @@ describe('GalleryExporter — project_id', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('carries the gallery own project_id (UUID) alongside the legacy mwnf3_project_id', async () => {
+  it('carries the gallery own project_id (UUID), and no legacy project code or portal flags', async () => {
     const db = stubDb()
     await new GalleryExporter(context(db)).export()
 
     const output = readOutput()
-    expect(output.mwnf3_project_id).toBe('DCA')
+    for (const key of ['mwnf3_project_id', 'legacy_host', 'featured', 'live_date', 'has_timeline', 'has_country_timeline']) {
+      expect(output).not.toHaveProperty(key)
+    }
     expect(output.project_id).toBe('dca-project-uuid')
   })
 
@@ -104,16 +104,17 @@ describe('GalleryExporter — project_id', () => {
     expect(output.hidden).toBe(false)
     const siblings = output.sibling_galleries as Array<Record<string, unknown>>
     expect(siblings.map(s => s.id)).toEqual(['glass-uuid'])
-    expect(siblings[0]).toMatchObject({ hidden: false, featured: true })
+    expect(siblings[0]).toMatchObject({ hidden: false })
+    expect(siblings[0]).not.toHaveProperty('featured')
+    expect(siblings[0]).not.toHaveProperty('legacy_host')
   })
 
   it('reports null project_id for a gallery with no mwnf3 project', async () => {
-    const noProjectGallery: Gallery = { ...gallery, mwnf3ProjectId: null, projectId: null }
+    const noProjectGallery: Gallery = { ...gallery, projectId: null }
     const db = stubDb()
     await new GalleryExporter({ ...context(db), gallery: noProjectGallery }).export()
 
     const output = readOutput()
-    expect(output.mwnf3_project_id).toBeNull()
     expect(output.project_id).toBeNull()
   })
 })
