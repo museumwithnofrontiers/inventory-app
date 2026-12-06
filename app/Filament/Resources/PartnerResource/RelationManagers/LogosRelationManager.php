@@ -4,11 +4,14 @@ namespace App\Filament\Resources\PartnerResource\RelationManagers;
 
 use App\Filament\Concerns\AuthorizesRelationMutations;
 use App\Filament\Support\MarkdownState;
+use App\Models\AvailableImage;
 use App\Models\PartnerLogo;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -16,8 +19,10 @@ use Filament\Tables\Table;
 
 /**
  * A partner's logos (PartnerLogo, in the attached image registry). The panel
- * shows the original, as for the partner's images. Logos have no upload here:
- * they come only through the import, so there is no attach.
+ * shows the original, as for the partner's images. A logo is attached from
+ * the Available Images pool and detached back to it, through the model's own
+ * attachFromAvailableImage() / detachToAvailableImage() row swaps, as the
+ * *Image managers do (BaseImagesRelationManager). A logo is never burned.
  */
 class LogosRelationManager extends RelationManager
 {
@@ -61,6 +66,70 @@ class LogosRelationManager extends RelationManager
                     ->label('MIME type')
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->headerActions([
+                Action::make('attach')
+                    ->label('Attach logo')
+                    ->icon('heroicon-o-paper-clip')
+                    ->visible(fn (): bool => $this->hostRecordCanBeUpdated())
+                    ->authorize(fn (): bool => $this->hostRecordCanBeUpdated())
+                    ->schema([
+                        Select::make('available_image_id')
+                            ->label('Available image')
+                            ->required()
+                            ->getSearchResultsUsing(fn (string $search): array => AvailableImage::query()
+                                ->where('path', 'like', "%{$search}%")
+                                ->orWhere('original_name', 'like', "%{$search}%")
+                                ->orWhere('comment', 'like', "%{$search}%")
+                                ->orderBy('created_at', 'desc')
+                                ->limit(50)
+                                ->get()
+                                ->mapWithKeys(fn (AvailableImage $img): array => [
+                                    $img->id => $img->path.($img->comment ? ' — '.$img->comment : ''),
+                                ])
+                                ->all()
+                            )
+                            ->getOptionLabelUsing(fn (mixed $value): string => is_string($value) ? (AvailableImage::find($value)->path ?? $value) : '')
+                            ->searchable(),
+                        TextInput::make('logo_type')
+                            ->label('Type')
+                            ->required()
+                            ->default('primary')
+                            ->maxLength(50),
+                        TextInput::make('alt_text')
+                            ->label('Alt text')
+                            ->maxLength(255)
+                            ->nullable(),
+                    ])
+                    ->action(function (array $data): void {
+                        $availableImage = AvailableImage::find($data['available_image_id']);
+
+                        if (! $availableImage) {
+                            Notification::make()
+                                ->danger()
+                                ->title('Image not found')
+                                ->body('The selected image is no longer available.')
+                                ->send();
+
+                            return;
+                        }
+
+                        $ownerKey = $this->getOwnerRecord()->getKey();
+                        $altText = $data['alt_text'] ?? null;
+                        $logoType = $data['logo_type'] ?? null;
+
+                        PartnerLogo::attachFromAvailableImage(
+                            $availableImage,
+                            is_scalar($ownerKey) ? (string) $ownerKey : '',
+                            is_string($altText) && $altText !== '' ? $altText : null,
+                            is_string($logoType) && $logoType !== '' ? $logoType : 'primary',
+                        );
+
+                        Notification::make()
+                            ->success()
+                            ->title('Logo attached')
+                            ->send();
+                    }),
+            ])
             ->recordActions([
                 Action::make('view_image')
                     ->label('View image')
@@ -94,6 +163,23 @@ class LogosRelationManager extends RelationManager
                             ->nullable()
                             ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
                     ]),
+                Action::make('detach')
+                    ->label('Detach')
+                    ->icon('heroicon-o-arrow-path')
+                    ->color('warning')
+                    ->visible(fn (): bool => $this->hostRecordCanBeUpdated())
+                    ->authorize(fn (): bool => $this->hostRecordCanBeUpdated())
+                    ->requiresConfirmation()
+                    ->modalHeading('Detach logo')
+                    ->modalDescription('This will move the logo back to the available image pool. You can re-attach it later.')
+                    ->action(function (PartnerLogo $record): void {
+                        $record->detachToAvailableImage();
+
+                        Notification::make()
+                            ->success()
+                            ->title('Logo detached and returned to pool')
+                            ->send();
+                    }),
                 DeleteAction::make()
                     ->label('Delete permanently')
                     ->requiresConfirmation()

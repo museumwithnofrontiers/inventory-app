@@ -131,7 +131,6 @@ class CollectionRelationsTest extends TestCase
         Livewire::actingAs($user)
             ->test(LogosRelationManager::class, ['ownerRecord' => $partner, 'pageClass' => ViewPartner::class])
             ->assertCanSeeTableRecords([$logo])
-            ->assertTableActionDoesNotExist('attach')
             ->mountTableAction('edit', $logo)
             ->setTableActionData(['logo_type' => 'primary', 'alt_text' => 'The museum', 'display_order' => 1])
             ->callMountedTableAction()

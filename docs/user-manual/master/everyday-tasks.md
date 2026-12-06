@@ -120,8 +120,7 @@ Background: [Draft for items]({{ '/user-manual/master/items' | relative_url }}#d
 4. **Website, shop, virtual visit:** **Links** tab: **Edit** a link, or **New link**.
 5. **Opening hours and directions:** see [Change visit information](#change-visit-information).
 6. **Pictures of the building:** **Images** tab, as for an item ([Images]({{ '/user-manual/master/images' | relative_url }}#attaching-an-image-to-a-record)).
-
-A new **logo** can't be added in the panel: send the file to the team.
+7. **A new logo:** upload the file to the **Available Images** pool, then **Logos** tab, **Attach logo** ([Partner logos]({{ '/user-manual/master/images' | relative_url }}#partner-logos)).
 
 Background: [Partners]({{ '/user-manual/master/partners' | relative_url }}).
 

@@ -289,10 +289,10 @@ class RelationManagerConventionTest extends TestCase
             'kind' => self::KIND_PINNED, 'owner' => 'partner',
             'pinnedHeader' => ['attach'], 'pinnedRow' => ['view_image', 'download', 'edit', 'detach', 'delete'], 'pinnedBulk' => [],
         ],
-        // A partner's logos (M16 E3, #2649): no upload, so no attach; view and download the original, as the images
+        // A partner's logos (M16 E3, #2649; attach from Available Images, P4 pass 10): the images' shape
         PartnerLogosRelationManager::class => [
             'kind' => self::KIND_PINNED, 'owner' => 'partner',
-            'pinnedHeader' => [], 'pinnedRow' => ['view_image', 'download', 'edit', 'delete'], 'pinnedBulk' => [],
+            'pinnedHeader' => ['attach'], 'pinnedRow' => ['view_image', 'download', 'edit', 'detach', 'delete'], 'pinnedBulk' => [],
         ],
         OutgoingLinksRelationManager::class => [
             'kind' => self::KIND_PINNED, 'owner' => 'item',
