@@ -3,7 +3,8 @@
  * Drafts (M17 B3, inventory-app#2746): a record not ready for any site.
  *
  * - `items.draft`: a draft item ships nowhere, and neither do its details and
- *   pictures (its descendants by `items.parent_id`). No reference to it ships
+ *   pictures (its descendants by `items.parent_id`; an Explore complex's parts,
+ *   monuments of their own, still ship, pass 10 M2). No reference to it ships
  *   either: not as a member, a related or see-also link, a cover, a banner,
  *   a homepage or monument item, in dynasty images, partner lists, timelines,
  *   tag counts or the glossary.
@@ -52,9 +53,10 @@ export function publicationShipped(alias) {
 
 /**
  * The SQL condition that the item row `alias` ships: it is not a draft and
- * has no draft ancestor. The item hierarchy is at most three levels deep
- * (an object or monument, its details, their pictures), so checking the
- * parent and the grandparent is enough. The subquery aliases derive from
+ * has no draft ancestor. Only details and pictures follow their parent (an
+ * Explore complex's parts are monuments of their own, pass 10 M2), and that
+ * hierarchy is at most three levels deep (an object or monument, its details,
+ * their pictures), so checking the parent and the grandparent is enough. The subquery aliases derive from
  * `alias`, so two uses in one query don't collide.
  *
  * @param {string} alias the items alias (or table name) in the query
@@ -65,7 +67,8 @@ export function itemShipped(alias) {
   const g = `dr_g_${subAlias(alias)}`
   return (
     `(${alias}.draft = 0 AND NOT EXISTS (SELECT 1 FROM items ${p} WHERE ${p}.id = ${alias}.parent_id` +
-    ` AND (${p}.draft = 1 OR EXISTS (SELECT 1 FROM items ${g} WHERE ${g}.id = ${p}.parent_id AND ${g}.draft = 1))))`
+    ` AND ${alias}.type IN ('detail', 'picture')` +
+    ` AND (${p}.draft = 1 OR (${p}.type IN ('detail', 'picture') AND EXISTS (SELECT 1 FROM items ${g} WHERE ${g}.id = ${p}.parent_id AND ${g}.draft = 1)))))`
   )
 }
 
@@ -144,8 +147,12 @@ export async function loadDraftCollectionIds(query) {
 export async function loadDraftItemIds(query) {
   const drafts = /** @type {{ id: string }[]} */ (await query('SELECT id FROM items WHERE draft = 1 ORDER BY id'))
   if (drafts.length === 0) return new Set()
+  // Only details and pictures follow their parent: the parts of an Explore
+  // complex (pass 10 M2) are records of their own.
   const rows = /** @type {{ id: string, parent_id: string | null, draft: unknown }[]} */ (
-    await query('SELECT id, parent_id, draft FROM items ORDER BY id')
+    await query(
+      "SELECT id, CASE WHEN type IN ('detail', 'picture') THEN parent_id END AS parent_id, draft FROM items ORDER BY id"
+    )
   )
   return withDescendants(rows)
 }

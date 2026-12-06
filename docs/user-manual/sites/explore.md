@@ -41,6 +41,8 @@ The other row (Islamic Art, Baroque Art, Sharing History or Travels) belongs to 
 
 The Explore monuments of a placement came with the import. One added in the panel doesn't reach the site: ask the team.
 
+A complex, such as the Haram al-Sharif in Jerusalem, is a monument of its own whose parts (the Dome of the Rock, the Aqsa Mosque…) are its children: open it and see its **Child items** tab. A part keeps its own record in its own project. Records of one monument from different projects (an Islamic Art monument and its Exhibition Trails record) are linked instead: the item's **Outgoing links** in the Explore context.
+
 ### Reorder the locations of an itinerary
 
 1. Open the itinerary, **Related collections** tab.

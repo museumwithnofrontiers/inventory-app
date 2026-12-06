@@ -83,6 +83,26 @@ describe('planExploreMonumentStructures', () => {
     ]);
   });
 
+  it("gives a complex's position, museum and building to its own item, and links no parts (pass 10 M2)", () => {
+    const bardo = 'mwnf3_explore:monument:1081';
+    const at = { latitude: 36.809386, longitude: 10.134508, map_zoom: 16, partner_ids: ['bardo-museum'] };
+    const plan = planExploreMonumentStructures([
+      row({ item_id: 'own', item_key: bardo, monument_key: bardo, ...at }),
+      row({ item_id: 'palace', item_key: 'sh:tn:1', monument_key: bardo, ...at }),
+      row({ item_id: 'school', item_key: 'sh:tn:19', monument_key: bardo, ...at }),
+      row({ item_id: 'museum', item_key: 'tr:tn:II:5:a', monument_key: bardo, ...at }),
+      // A part also standing for a monument of its own keeps that monument's.
+      row({ item_id: 'school', item_key: 'sh:tn:19', monument_key: 'mwnf3_explore:monument:9', latitude: 1, longitude: 2 }),
+    ]);
+    expect(plan.positions).toEqual([
+      { item_id: 'own', latitude: 36.809386, longitude: 10.134508, map_zoom: 16 },
+      { item_id: 'school', latitude: 1, longitude: 2, map_zoom: null },
+    ]);
+    expect(plan.partners).toEqual([{ item_id: 'own', partner_id: 'bardo-museum' }]);
+    expect(plan.buildings).toEqual([{ partner_id: 'bardo-museum', item_id: 'own' }]);
+    expect(plan.sameMonument).toEqual([]);
+  });
+
   it("links a museum's Explore items with its building where it is another item", () => {
     const links = buildingLinks(
       new Map([

@@ -163,6 +163,31 @@ describe('ExploreMonumentTranslationImporter', () => {
     expect(result.imported).toBe(1);
   });
 
+  it("writes a complex's text on its own item only, never on its parts (pass 10 M2)", async () => {
+    // Monument 150 lists two stops of one Travels location: a complex.
+    tracker.set('mwnf3_travels:monument:IAM:pt:1:I:1:c', 'second-stop-uuid', 'item');
+    tracker.set('mwnf3_explore:monument:150', 'complex-own-uuid', 'item');
+    const baseQuery = queryMock.getMockImplementation() as (sql: string) => Promise<unknown>;
+    queryMock.mockImplementation(async (sql: string) => {
+      const rows = (await baseQuery(sql)) as Array<Record<string, unknown>>;
+      return sql.includes('FROM mwnf3_explore.exploremonument_tr')
+        ? [...rows, { ...rows[0], REF_tr_monuments_number: 'c' }]
+        : rows;
+    });
+
+    const result = await new ExploreMonumentTranslationImporter(context).import();
+
+    expect(result.success).toBe(true);
+    expect(writeItemTranslationMock).toHaveBeenCalledTimes(1);
+    expect(writeItemTranslationMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        item_id: 'complex-own-uuid',
+        backward_compatibility: 'mwnf3_explore:monument:150:translation:eng',
+        name: 'Travel-linked monument',
+      })
+    );
+  });
+
   it('links a plain prepared_by as the author and keeps it as written in extra', async () => {
     const baseQuery = queryMock.getMockImplementation() as (sql: string) => Promise<unknown>;
     queryMock.mockImplementation(async (sql: string) => {

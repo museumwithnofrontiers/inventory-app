@@ -6,6 +6,8 @@
  * The locationId in the PK is redundant (structurally implicit) and not stored.
  *
  * BC: mwnf3_explore:monument_theme:{cycleId}:{monumentId}
+ * (`…:{source}` on each record of a monument that resolves to several; a
+ * complex's own item takes the plain key, pass 10 M2)
  *
  * Dependencies:
  * - ExploreThematicCycleImporter (thematic cycles must exist)
@@ -61,6 +63,15 @@ export class ExploreMonumentThemeLinkImporter extends BaseImporter {
           // Resolve monument item
           const monumentResolution = await this.monumentResolver.resolve(link.monumentId);
           if (monumentResolution.mode === 'resolvedCandidates') {
+            // A complex's own item is the monument the cycle names (pass 10 M2).
+            const ownItemId = monumentResolution.complex?.itemId;
+            if (ownItemId && !this.isDryRun && !this.isSampleOnlyMode) {
+              await this.context.strategy.writeCollectionItem({
+                collection_id: collectionId,
+                item_id: ownItemId,
+                backward_compatibility: `mwnf3_explore:monument_theme:${link.cycleId}:${link.monumentId}`,
+              });
+            }
             for (const candidate of monumentResolution.resolvedCandidates ?? []) {
               if (!this.isDryRun && !this.isSampleOnlyMode) {
                 const linkBC2 = `mwnf3_explore:monument_theme:${link.cycleId}:${link.monumentId}:${candidate.source}`;

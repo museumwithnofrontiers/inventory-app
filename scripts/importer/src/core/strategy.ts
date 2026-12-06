@@ -81,6 +81,11 @@ import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
  */
 export interface ExploreMonumentStructureRow {
   item_id: string;
+  /**
+   * The placed item's own legacy key: equal to `monument_key` on an Explore
+   * monument's own item (a native monument, or a complex's own record).
+   */
+  item_key?: string | null;
   /** The row's Explore monument key, `mwnf3_explore:monument:<id>`. */
   monument_key: string | null;
   latitude: number | null;
@@ -254,6 +259,14 @@ export interface IWriteStrategy {
    * @returns The number of rows updated (0 or 1).
    */
   setItemCountryIdIfUnset(itemId: string, countryId: string): Promise<number>;
+
+  /**
+   * Make an item a child of another, at a place among its siblings, unless it
+   * has another parent (an Explore complex's part, pass 10 M2). A rerun with
+   * the same parent counts as done.
+   * @returns 1 when the item is that parent's child, 0 when it has another parent.
+   */
+  setItemParentIfUnset(itemId: string, parentId: string, displayOrder: number): Promise<number>;
 
   /**
    * Enumerate items whose OWN backward_compatibility starts with `prefix` and
