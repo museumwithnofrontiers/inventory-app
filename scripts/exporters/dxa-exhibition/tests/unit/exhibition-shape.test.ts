@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { bitToBoolean, isFeatured, isHidden } from '../../src/exporters/exhibition-exporter.js'
+import { isHidden } from '../../src/exporters/exhibition-exporter.js'
 import { placementTheme } from '../../src/exporters/theme-exporter.js'
 import type { Theme } from '../../src/core/types.js'
 import {
@@ -9,70 +9,13 @@ import {
   relatedContentLegacyId,
 } from '../../src/exporters/related-content-exporter.js'
 
-/**
- * `featured` is legacy's portal-strip flag; visibility is whether the site
- * exists (isHidden), not legacy's `status`, which is not imported.
- * dxa-api inverts `featured` — `WithTHGTemporaryTables.php` builds it from
- * the `hidden` projection without flipping the polarity — so the live API
- * reports `featured: false` for this exhibition even though its record says
- * 'A'. The package ships the documented meaning; these cases pin which one.
- */
-describe('isFeatured / isHidden', () => {
-  it('reads featured as "is it in the featured strip"', () => {
-    expect(isFeatured('A')).toBe(true)
-    expect(isFeatured('H')).toBe(false)
-  })
-
+// Visibility is whether the site exists, not legacy's `status`, which is
+// not imported. Legacy's `featured` flag no longer ships (pass 8, E2a).
+describe('isHidden', () => {
   it('hides a gallery or exhibition only when it has no website', () => {
     const sites = new Set(['water-uuid'])
     expect(isHidden('water-uuid', sites)).toBe(false)
     expect(isHidden('doubts-uuid', sites)).toBe(true)
-  })
-
-  /**
-   * Arts in Dialogue (54) is status='H' + featured='A' in the legacy data. It
-   * has a site, so it is shown, and its featured flag is read on its own.
-   */
-  it('keeps featured independent of visibility', () => {
-    expect(isFeatured('A')).toBe(true)
-    expect(isHidden('arts-in-dialogue-uuid', new Set(['arts-in-dialogue-uuid']))).toBe(false)
-  })
-
-  it('treats an absent featured flag as not featured', () => {
-    expect(isFeatured(null)).toBe(false)
-    expect(isFeatured(undefined)).toBe(false)
-  })
-})
-
-/**
- * `has_timeline` is a MySQL bit(1). Rows written before the importer normalised
- * it still hold a serialized Node Buffer, and `if (buffer)` is truthy for BOTH
- * `[0]` and `[1]` — so a naive read reports every exhibition as having a
- * timeline.
- */
-describe('bitToBoolean', () => {
-  it('accepts the normalised JSON booleans', () => {
-    expect(bitToBoolean(true)).toBe(true)
-    expect(bitToBoolean(false)).toBe(false)
-  })
-
-  it('unwraps a serialized mysql2 Buffer instead of reading it as truthy', () => {
-    expect(bitToBoolean({ type: 'Buffer', data: [1] })).toBe(true)
-    expect(bitToBoolean({ type: 'Buffer', data: [0] })).toBe(false)
-  })
-
-  it('accepts the numeric and string spellings', () => {
-    expect(bitToBoolean(1)).toBe(true)
-    expect(bitToBoolean(0)).toBe(false)
-    expect(bitToBoolean('1')).toBe(true)
-    expect(bitToBoolean('true')).toBe(true)
-    expect(bitToBoolean('0')).toBe(false)
-  })
-
-  it('defaults to false for anything it does not recognise', () => {
-    expect(bitToBoolean(null)).toBe(false)
-    expect(bitToBoolean(undefined)).toBe(false)
-    expect(bitToBoolean({})).toBe(false)
   })
 })
 

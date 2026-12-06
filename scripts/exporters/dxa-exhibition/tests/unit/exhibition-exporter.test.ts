@@ -9,12 +9,9 @@ import type { ExportContext, Exhibition } from '../../src/core/types.js'
 import type { Logger } from '../../src/core/logger.js'
 
 /**
- * Epic #1727 phase 2 follow-up: `exhibition.json` is the site anchor —
- * itself a `collections` row — and carried only the legacy
- * `mwnf3_project_id`. `manifest.projects` and every other consumer resolving
- * a project by UUID need the exhibition's own `project_id` right here too,
- * next to the legacy key (the UUID was already resolved onto
- * `Exhibition.projectId`, just never copied onto this output).
+ * Epic #1727 phase 2 follow-up: `exhibition.json` carries the exhibition's own
+ * `project_id` (UUID). The legacy `mwnf3_project_id`, slug and host no longer
+ * ship (pass 8, E2a); the site's settings are its instance file's named fields.
  */
 describe('ExhibitionExporter — project_id', () => {
   let outputDir: string
@@ -23,13 +20,7 @@ describe('ExhibitionExporter — project_id', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'the_use_of_colours_in_art',
-    host: 'https://the-use-of-colours-in-art.museumwnf.org',
-    mwnf3ProjectId: 'EXHCOLOUR',
     projectId: 'exhcolour-project-uuid',
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const stubDb = (): Database =>
@@ -55,6 +46,15 @@ describe('ExhibitionExporter — project_id', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: [],
+    site: {
+      hiddenPartnerIds: [],
+      hasTimeline: true,
+      hasCountryTimeline: false,
+      bannerImagePath: 'thematic_gallery/thg_galleries/47/banner.jpg',
+      homepageImagePath: null,
+      popup: { en: { text: 'Welcome', show: true } },
+    },
   })
 
   const readOutput = (): Record<string, unknown> =>
@@ -68,13 +68,27 @@ describe('ExhibitionExporter — project_id', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('carries the exhibition own project_id (UUID) alongside the legacy mwnf3_project_id', async () => {
+  it('carries the exhibition own project_id (UUID) and no legacy site setting', async () => {
     const db = stubDb()
     await new ExhibitionExporter(context(db)).export()
 
     const output = readOutput()
-    expect(output.mwnf3_project_id).toBe('EXHCOLOUR')
     expect(output.project_id).toBe('exhcolour-project-uuid')
+    for (const key of ['mwnf3_project_id', 'slug', 'legacy_host', 'featured', 'live_date', 'image_path']) {
+      expect(output).not.toHaveProperty(key)
+    }
+  })
+
+  it("takes the site's settings from its instance file's named fields (pass 8, E2a)", async () => {
+    await new ExhibitionExporter(context(stubDb())).export()
+
+    const output = readOutput()
+    expect(output.has_timeline).toBe(true)
+    expect(output.has_country_timeline).toBe(false)
+    expect(output.banner_image_path).toBe('thematic_gallery/thg_galleries/47/banner.jpg')
+    expect(output.homepage_image_path).toBeNull()
+    expect(output.popup_logos).toEqual({ en: 'Welcome' })
+    expect(output.popup_logo_show).toEqual({ en: true })
   })
 
   it('shows every sibling site that exists, Arts in Dialogue (legacy status H) included', async () => {
@@ -82,7 +96,6 @@ describe('ExhibitionExporter — project_id', () => {
       id,
       backward_compatibility: `mwnf3_thematic_gallery:thg_gallery:${legacyId}`,
       type,
-      extra: { thg_gallery: { slug: id } },
     })
     const db = {
       query: async (sql: string) => {
@@ -90,13 +103,6 @@ describe('ExhibitionExporter — project_id', () => {
           return [
             sibling('doubts-uuid', 43, 'gallery'),
             sibling('arts-in-dialogue-uuid', 54, 'exhibition'),
-          ]
-        }
-        if (sql.includes('SELECT collection_id, extra')) {
-          // A database imported before status was dropped still holds it: not read.
-          return [
-            { collection_id: 'doubts-uuid', extra: { thg_gallery: { status: 'A' } } },
-            { collection_id: 'arts-in-dialogue-uuid', extra: { thg_gallery: { status: 'H', featured: 'A' } } },
           ]
         }
         return []
@@ -113,39 +119,34 @@ describe('ExhibitionExporter — project_id', () => {
     expect(output.hidden).toBe(false)
     const siblings = output.sibling_sites as Array<Record<string, unknown>>
     expect(siblings.map(s => s.id)).toEqual(['arts-in-dialogue-uuid'])
-    expect(siblings[0]).toMatchObject({ kind: 'exhibition', hidden: false, featured: true })
+    expect(siblings[0]).toMatchObject({ kind: 'exhibition', hidden: false })
+    for (const key of ['slug', 'legacy_host', 'image_path', 'featured', 'live_date']) {
+      expect(siblings[0]).not.toHaveProperty(key)
+    }
   })
 
-  it('reports null project_id for an exhibition with no mwnf3 project', async () => {
-    const noProjectExhibition: Exhibition = { ...exhibition, mwnf3ProjectId: null, projectId: null }
+  it('reports null project_id for an exhibition whose instance file names no project', async () => {
+    const noProjectExhibition: Exhibition = { ...exhibition, projectId: null }
     const db = stubDb()
     await new ExhibitionExporter({ ...context(db), exhibition: noProjectExhibition }).export()
 
     const output = readOutput()
-    expect(output.mwnf3_project_id).toBeNull()
     expect(output.project_id).toBeNull()
   })
 })
 
 /**
- * Story #1943: an instance's `languagesEnabled` override is authoritative
- * over `exhibition_i18n.enabled` when set, for a site whose legacy record
- * enables the wrong (or no) languages.
+ * Story #1943, pass 8 (E2a): the instance file's `languages_enabled` is the
+ * site's languages; legacy's per-language `enabled` flag is not read.
  */
-describe('ExhibitionExporter — languages_enabled override', () => {
+describe('ExhibitionExporter — languages_enabled', () => {
   let outputDir: string
 
   const exhibition: Exhibition = {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:55',
     contextId: null,
-    slug: 'lost_memories',
-    host: 'https://exhibitions.museumwnf.org',
-    mwnf3ProjectId: 'GalEx5',
     projectId: null,
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const dbWithLanguages = (
@@ -180,6 +181,8 @@ describe('ExhibitionExporter — languages_enabled override', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-hijaz-railway',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   const readOutput = (): Record<string, unknown> =>
@@ -193,32 +196,18 @@ describe('ExhibitionExporter — languages_enabled override', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('derives languages_enabled from exhibition_i18n.enabled when no override is set', async () => {
+  it('takes languages_enabled from the instance file', async () => {
     const db = dbWithLanguages(
-      [{ id: 'eng', backward_compatibility: 'en' }],
-      [{ collection_id: 'exhibition-uuid', language_id: 'eng', title: 'Title', description: null }]
+      [{ id: 'eng', backward_compatibility: 'en' }, { id: 'deu', backward_compatibility: 'de' }],
+      [
+        { collection_id: 'exhibition-uuid', language_id: 'deu', title: 'Titel', description: null },
+        { collection_id: 'exhibition-uuid', language_id: 'eng', title: 'Title', description: null },
+      ]
     )
-    const enabledExhibition: Exhibition = { ...exhibition, i18n: new Map([['eng', { enabled: 'Y' }]]) }
 
-    await new ExhibitionExporter({ ...context(db), exhibition: enabledExhibition }).export()
+    await new ExhibitionExporter(context(db)).export()
 
-    expect(readOutput().languages_enabled).toEqual(['en'])
-  })
-
-  it('takes languages_enabled from the instance override, ignoring the legacy enabled flag', async () => {
-    const db = dbWithLanguages(
-      [{ id: 'eng', backward_compatibility: 'en' }],
-      [{ collection_id: 'exhibition-uuid', language_id: 'eng', title: 'Title', description: null }]
-    )
-    // Legacy enables nothing for this record — the override still ships 'en'.
-    const noneEnabledExhibition: Exhibition = { ...exhibition, i18n: new Map([['eng', { enabled: 'N' }]]) }
-
-    await new ExhibitionExporter({
-      ...context(db),
-      exhibition: noneEnabledExhibition,
-      languagesEnabled: ['en'],
-    }).export()
-
+    expect(readOutput().languages).toEqual(['de', 'en'])
     expect(readOutput().languages_enabled).toEqual(['en'])
   })
 
@@ -261,7 +250,7 @@ describe('ExhibitionExporter — languages_enabled override', () => {
 
     await new ExhibitionExporter({
       ...context(db),
-      exhibition: { ...exhibition, coverItemId: 'draft-uuid', chrome: { homepage_item: 'mwnf#obj#DCA;hr;Mus31;25' } },
+      exhibition: { ...exhibition, coverItemId: 'draft-uuid' },
       homepageItemId: 'home-uuid',
     }).export()
     expect(readOutput().banner_item_id).toBeNull()

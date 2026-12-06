@@ -26,13 +26,7 @@ describe('PartnerExporter — shared partner shape', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
     contextId: null,
-    slug: 'the_use_of_colours_in_art',
-    host: 'https://colours.museumwnf.org',
-    mwnf3ProjectId: projectId === null ? null : 'EXHCOLOUR',
     projectId,
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   })
 
   const partnerRow = (id: string, itemCount: number) => ({
@@ -111,6 +105,8 @@ describe('PartnerExporter — shared partner shape', () => {
       error: () => {},
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   })
 
   const readOutput = (): Partner[] =>

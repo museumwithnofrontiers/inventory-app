@@ -10,7 +10,6 @@ import {
   pictureCreditsSelect,
 } from '../../../shared/item-columns.mjs'
 import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
-import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
 
@@ -211,7 +210,6 @@ interface ItemGalleryRow {
   backward_compatibility: string
   internal_name: string
   title: string | null
-  extra: unknown
 }
 
 /**
@@ -365,7 +363,7 @@ export class ItemExporter extends BaseExporter {
       this.db.query<ItemGalleryRow>(
         // Row order is unspecified; sorted so two exports of one database are byte-identical.
         `SELECT ci.item_id, c.id AS collection_id, c.type AS collection_type,
-                c.backward_compatibility, c.internal_name, ct.title, c.extra
+                c.backward_compatibility, c.internal_name, ct.title
          FROM collection_item ci
          JOIN collections c ON c.id = ci.collection_id
          LEFT JOIN collection_translations ct
@@ -980,9 +978,6 @@ export class ItemExporter extends BaseExporter {
     const result = new Map<string, unknown[]>()
     for (const row of rows) {
       if (row.collection_id === this.exhibition.id) continue
-      const anchor =
-        parseJson<{ thg_gallery?: Record<string, unknown> }>(withSiteCollectionExtra(row.extra, row.collection_id))
-          ?.thg_gallery ?? {}
       // Only a gallery or exhibition that has a website of its own is listed:
       // a link to one that has none (e.g. Carpets' "Doubts") leads nowhere.
       // Legacy's live/hidden status is the old sites' runtime state, which the
@@ -993,8 +988,6 @@ export class ItemExporter extends BaseExporter {
         id: row.collection_id,
         backward_compatibility: row.backward_compatibility,
         kind: row.collection_type,
-        slug: (anchor['slug'] as string | undefined) ?? null,
-        legacy_host: (anchor['host'] as string | undefined) ?? null,
         // The English title; never the internal name in its place (pass 6).
         name: row.title ?? null,
         // The website's own slug, its home page and the item's page there,
