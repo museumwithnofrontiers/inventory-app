@@ -1,6 +1,7 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { trailsByItem } from '../core/exhibition-trails.js'
+import { ownLinkContext } from '../../../shared/link-context.mjs'
 import {
   itemColumnFields,
   itemColumnFieldsSelect,
@@ -108,6 +109,7 @@ interface PictureItemRow {
   display_order: number | null
   path: string
   alt_text: string | null
+  picture_type: string | null
 }
 
 interface PictureTranslationRow {
@@ -353,7 +355,10 @@ export class ItemExporter extends BaseExporter {
     const itemAndDetailIds = [...itemIds, ...detailIds]
     const pictureItems = await this.db.query<PictureItemRow>(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
-              pic.display_order, ii.path, ii.alt_text
+              pic.display_order, ii.path, ii.alt_text,
+              -- The picture's Picture type tag (plan, security; null for a photo).
+              (SELECT MIN(t.internal_name) FROM item_tag pt JOIN tags t ON t.id = pt.tag_id
+                WHERE pt.item_id = pic.id AND t.category = 'image-type') AS picture_type
        FROM items pic
        JOIN item_images ii ON ii.item_id = pic.id
        JOIN items parent ON parent.id = pic.parent_id
@@ -366,7 +371,8 @@ export class ItemExporter extends BaseExporter {
          AND pic.project_id <=> parent.project_id
          AND pic.parent_id IN (${this.placeholders(itemAndDetailIds.length)})
          AND ${itemShipped('pic')}
-       ORDER BY pic.parent_id, pic.display_order, pic.id`,
+       -- Legacy's order: the photos, then the plans, then the rest, each by number.
+       ORDER BY pic.parent_id, picture_type IS NOT NULL, picture_type, pic.display_order, pic.id`,
       itemAndDetailIds
     )
 
@@ -386,6 +392,8 @@ export class ItemExporter extends BaseExporter {
     }
 
     // ── 3. Dynasty, tag, glossary, artist, THG gallery, media, and item-item links ──
+    // The site's own links (shared/link-context.mjs).
+    const linkContext = ownLinkContext('iil.context_id', contextIds)
     const [
       dynastyLinks,
       tagLinks,
@@ -482,8 +490,10 @@ export class ItemExporter extends BaseExporter {
          LEFT JOIN item_item_link_translations iilt ON iilt.item_item_link_id = iil.id
          WHERE iil.source_id IN (${itemPh})
            AND ${itemIdShipped('iil.target_id', 'dr_target')}
+           -- This site's links only (shared/link-context.mjs): its own contexts, the default one, or none.
+           AND ${linkContext.sql}
          ORDER BY iil.source_id, iil.target_id, iilt.language_id`,
-        itemIds
+        [...itemIds, ...linkContext.params]
       ),
     ])
 
@@ -651,6 +661,8 @@ export class ItemExporter extends BaseExporter {
       imageMap.get(pic.item_id)!.push({
         url: this.imageUrl(pic.path),
         display_order: pic.display_order,
+        // The picture's type tag: 'plan', 'security', or null for a photo.
+        picture_type: pic.picture_type,
         // The languages the picture has a row in, empty or not: legacy's sheet
         // lists a picture on a page only where it has one.
         languages: Object.keys(perLang).sort(),
@@ -802,6 +814,7 @@ export class ItemExporter extends BaseExporter {
 interface ImageEntry {
   url: string
   display_order: number | null
+  picture_type: string | null
   languages: string[]
   captions: Record<string, string>
   photographers: Record<string, string>
