@@ -142,9 +142,10 @@ model links its text to (`collection_translation_spelling`, pass 3, B4),
 in that text's language and context. The site marks those terms in an
 itinerary's and a sub-itinerary's description, as legacy did.
 
-A translation is shipped as the model holds it, its empty fields included:
-a reader that wants English for a field the language lacks merges the two
-field by field (viewer-core `trFields`, pass 3, B2).
+A translation is shipped as the model holds it, its empty fields included.
+A reader takes a record's row whole, in its language or else in English,
+and never mixes the two inside one record (viewer-core `tr`, pass 6;
+the site no longer uses `trFields`).
 
 Only legacy's texts are shipped (G14, #2163): the root's title is its
 dictionary word, it has no description, and the three sections have no
@@ -188,8 +189,20 @@ A monument's content is its own record's:
 - the Explore context for a monument native to Explore.
 
 `short_description` is the own text's `short_description` (legacy
-`description2`). For data imported before decision A1 (2026-12-05), a second
-source context (EPM next to ISL) gives it, as in `islamicart`.
+`description2`, decision A1). No other context's text stands in for it
+(pass 6, after the re-import). Like every column that left `extra` (M16), it
+also ships under its legacy key, `description2`. The site shows it only as a
+Sharing History record's description where that is empty, as legacy's
+explore-api did.
+
+The credits are the text's own lines as written (inventory-app#2936):
+`author`, `copy_editor`, `translator` and `translation_copy_editor`, from
+the four `*_credit` columns, with no Author names and no fallback to them.
+On an Explore or Travels text the author line also ships as `prepared_by`,
+its legacy key. `credit_cvs` lists the linked Authors' CVs
+(`[{ name, curriculum }]`, in the text's language, in credit order). The
+site reads it on Sharing History records only, as legacy did: hovering a
+credit line that is exactly one of those names shows that CV.
 
 Explore's own row for a monument that is another database's record ships
 apart, as `explore`: Explore's `name` for it (legacy lists monuments by that

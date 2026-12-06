@@ -104,6 +104,8 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 | On the site | In the panel |
 |---|---|
 | A monument's page | The monument's own text (its Islamic Art, Baroque Art, Sharing History or Travels translation) **and** its *explore* translation, which Explore shows apart: name, description, how to reach, information, "prepared by" (the **Author, as printed** line). |
+| A Sharing History record with no description | Its **Short description**, shown as the description, as legacy did. |
+| An author's CV over a credit line | On a Sharing History record: the linked **Author**'s curriculum, in the text's language, when the credit line is exactly the author's name. |
 | How to reach a monument, opening hours | The monument's **Visit** tab, in the *explore* context ([Visit information]({{ '/user-manual/master/partners' | relative_url }}#visit-information)). |
 | The monuments of a location | The location's **Items** tab. A placement can stand for several Explore monuments: the appearance page's **Explore monuments** button lists them, with their position on the map and their museums. |
 | The order of an itinerary's monuments | The placements' **Display order**. |
