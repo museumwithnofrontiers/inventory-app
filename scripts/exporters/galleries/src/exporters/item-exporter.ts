@@ -3,6 +3,7 @@ import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
 import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import { FACET_CATEGORIES } from './tag-exporter.js'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
@@ -74,6 +75,8 @@ interface ItemTranslationRow {
   name: string
   alternate_name: string | null
   description: string | null
+  /** The text's own `short_description` column (legacy description2; decision A1). */
+  own_short_description: string | null
   type: string | null
   holder: string | null
   owner: string | null
@@ -212,13 +215,6 @@ export class ItemExporter extends BaseExporter {
       this.memberItemIds
     )
 
-    // EPM is not just another project: legacy stores the SHORT description in
-    // `objects.description2`, and the importer files that text as a translation
-    // in the EPM context (planTranslations in object-transformer.ts). So the EPM
-    // context row is the item's short description no matter which project owns
-    // the item — including EPM-native items, whose only row is that one.
-    const epmContextId = await this.resolveShortDescriptionContextId()
-
     const [
       translations,
       pictureItems,
@@ -236,6 +232,7 @@ export class ItemExporter extends BaseExporter {
         // item's own context is not among its translation rows).
         `SELECT it.id, it.item_id, it.language_id, it.context_id,
                 it.name, it.alternate_name, it.description,
+                it.short_description AS own_short_description,
                 it.type, it.holder, it.owner, it.initial_owner, it.dates,
                 it.location, it.dimensions, it.place_of_production,
                 it.method_for_datation, it.method_for_provenance,
@@ -378,12 +375,13 @@ export class ItemExporter extends BaseExporter {
       else translationsByItemLang.set(key, [row])
     }
 
-    // Only the THG tags are facets. The mwnf3 keyword and material tags are not
-    // read: the sheet prints the record's own columns (extra.keywords,
-    // extra.materials), which the shared tags can't stand in for.
+    // The facets are the tags of the five facet categories (pass 6, A7), by
+    // category alone. Since the re-import of M4d the objects carry no mwnf3
+    // material tag, so these are the THG tags. The mwnf3 keyword tags are not
+    // facets: the sheet prints the record's own columns (keywords, materials).
     const facetTagIds = new Map<string, string[]>()
     for (const row of tagLinks) {
-      if (!row.backward_compatibility.includes('thg:tags:')) continue
+      if (!FACET_CATEGORIES.includes(row.category)) continue
       const bucket = facetTagIds.get(row.item_id)
       if (bucket) {
         if (!bucket.includes(row.tag_id)) bucket.push(row.tag_id)
@@ -400,25 +398,19 @@ export class ItemExporter extends BaseExporter {
 
       const ownContextId = this.context.itemOwnContextIds.get(itemId)
       const ownRow = (ownContextId ? rows.find(r => r.context_id === ownContextId) : undefined) ?? rows[0]!
-      const epmRow = epmContextId ? rows.find(r => r.context_id === epmContextId) : undefined
 
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
 
-      // The short description is the own text's `short_description` (legacy
-      // description2, restored as `extra.description2`). Until the re-import
-      // of decision A1 (2026-12-05) it was filed as an EPM-context text, and
-      // an EPM-native item's own row held it as its description: both are
-      // still read for data imported before. To drop after the re-import.
-      const ownIsEpm = epmRow !== undefined && epmRow === ownRow
-      const description = ownIsEpm && !extra?.['description2'] ? null : ownRow.description
-      const shortDescription = extra?.['description2'] ?? (epmRow ? epmRow.description : null)
+      // Both texts are the own text's columns (decision A1): `description`,
+      // and `short_description` (legacy description2). No other context's
+      // text is read.
 
       const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {
         name: ownRow.name,
         alternate_name: ownRow.alternate_name,
-        description,
-        short_description: shortDescription,
+        description: ownRow.description,
+        short_description: ownRow.own_short_description,
         type: ownRow.type,
         holder: ownRow.holder,
         owner: ownRow.owner,
@@ -604,14 +596,6 @@ export class ItemExporter extends BaseExporter {
       || plain(a.id, b.id)
     )
     return new Map(ranked.map((item, rank) => [item.id, rank]))
-  }
-
-  private async resolveShortDescriptionContextId(): Promise<string | null> {
-    const id = this.context.shortDescriptionContextId
-    if (!id) return null
-    const rows = await this.db.query<{ id: string }>(`SELECT id FROM contexts WHERE id = ?`, [id])
-    if (!rows[0]) this.logger.warning(`Short-description context ${id} not found: no short descriptions`)
-    return rows[0]?.id ?? null
   }
 
   private async buildImageMap(

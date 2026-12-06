@@ -272,8 +272,8 @@ the shared viewer no longer reads it.
 From 1.0.21 the exporter finds nothing by a legacy key, except the country
 timelines (`timelines.json`, picked by key pattern until the model can mark a
 worldwide timeline) and the facet tags (`thg:tags:`, waiting on a decision,
-I10). `backward_compatibility` still ships everywhere, for comparison; no
-logic reads it.
+I10); both go in 1.0.24 (Pass 6). `backward_compatibility` still ships
+everywhere, for comparison; no logic reads it.
 
 - **`items.json` `exhibition_references`**: each entry gains `url`, the
   page's address (`<site origin>/#<path>`, from the instance files), and
@@ -293,10 +293,8 @@ logic reads it.
   missing object gives `null`. `homepage_item_id` is `null`: the hub has
   none.
 - **Short descriptions**: the own text's `short_description` (legacy
-  `description2`, decision A1, 2026-12-05). For data imported before, the
-  context they were filed in (the EPM project's) is named by its UUID in
-  `src/cli/export.ts` (`SHORT_DESCRIPTION_CONTEXT_ID`) and read when the own
-  text has none.
+  `description2`, decision A1, 2026-12-05). From 1.0.24 no other context's
+  text is read (see Pass 6).
 - **`countries.json`** and **`manifest.projects[].home_site`**: see above.
 - **The dxa-gallery packages' pass 3 fields** (from 1.0.22, inventory-app#2883's rules, `src/core/project-homes.ts`): `manifest.projects[].tone` and `partners.json` `own_project.tone` (the project's colour token: `galleries` for MWNF Galleries, which has no home site); on `items.json`, `sort_key` (the default order's rank from 0: English country name, English partner name, then a tiebreak that 1.0.23 changes, see Pass 6), `notice` (the item's project is in the hub instance file's `notice_project_ids`; none today), `source_url` (the item's page on its project's home site; null for the hub's objects) and `related_items[].url` (an outside related item's page on its home site). `legacy_paths.json` keeps the hub's own shape.
 
@@ -306,7 +304,11 @@ From 1.0.23:
 - `galleries.json` drops `image_path`, `featured` and `live_date`; `gallery.json` drops `image_path`, `banner_image_path`, `homepage_image_path`, `featured` and `live_date`; `partners.json` drops `featured`. The website keeps the pictures under the galleries' UUIDs and draws its featured galleries and partners at random.
 - `legacy_paths.json` is no longer exported: the website keeps a fixed list (see "Old addresses").
 - `items.json` `sort_key` breaks ties between two objects of the same country and partner by Display order, internal name and UUID, no longer by the legacy key.
-- **Timelines by collection (M5):** when the hub's instance file names `timeline_collections` (`[{ "collection_id": "<uuid>", "source": "mwnf3" | "sharing_history" }]`), `timelines.json` and the timeline countries in `countries.json` come from the timelines attached to those collections, and each timeline's `source` is its collection's, as the file names it; no legacy key is read. While the file names none, the exporter keeps the key-pattern selection. The file will name Sharing History exhibition 2 and the collection the 18 `mwnf3:hcr` chronologies are linked to, once that link exists (after the re-import; which collection is a pending user decision, D6). Then the key-pattern path goes.
+From 1.0.24 (after the pass-6 re-import, 2026-12-06), the exporter's logic reads no legacy key at all; `backward_compatibility` still ships, for comparison:
+- **Timelines by collection (M5):** the hub's instance file names `timeline_collections` (`[{ "collection_id": "<uuid>", "source": "mwnf3" | "sharing_history" }]`): Discover Islamic Art's root collection (`0227731c-…`, its 18 country chronologies, attached by the re-import, D6) and Sharing History exhibition 2 (`800eafca-…`, 19). `timelines.json` and the timeline countries in `countries.json` come from the timelines attached to those collections, and each timeline's `source` is its collection's, as the file names it. The key-pattern selection is gone; a file that names no collection ships no timeline. Timelines are ordered by country, collection and UUID. Staging: the same 37 timelines and 1,390 events; within the 11 countries that have both, Discover Islamic Art's timeline now comes first (`timeline_events.json` is unchanged, and the viewer orders events by year).
+- **Short descriptions (decision A1):** `items.json` `description` and `short_description` are the own text's columns; the EPM-context lookup (`SHORT_DESCRIPTION_CONTEXT_ID`) is gone, since the re-import made no EPM-context copies. Staging: `items.json` identical.
+- **Facets by category (A7):** `tags.json` and each item's `tag_ids` hold the members' tags of the five facet categories (`artist`, `dynasty`, `material`, `subject`, `type`), chosen by category alone, no longer by the `thg:tags:` key. Since the re-import of M4d the objects carry no mwnf3 material tag, and the mwnf3 subject tags tag no object, so these are the THG tags. Staging: the same 211 tags.
+- **`tags.json` drops `legacy_tag_id` (N6):** the shared viewer keys a facet by the tag's `id` from viewer-core 2.32.0, which the hub runs from galleries#125. Legacy's hub addresses carry no tag value, so the hub needs no tag redirect list.
 
 ## languages.json
 

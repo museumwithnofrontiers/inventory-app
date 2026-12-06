@@ -57,10 +57,7 @@ const PARTNER_PROJECT_ID = 'a0817323-79ca-53fc-95ac-9f65ee2fcbac'
 // exporter looked them up by (pass 3, A2):
 //  - The object the hub's banner shows and captions (Document chest, legacy
 //    `mwnf#obj#GALLERIES;sw;Mus01;42`). null: no banner object.
-//  - The EPM project's context, where the importer files every object's short
-//    description (legacy `objects.description2`), whichever project owns it.
 const HUB_BANNER_ITEM_ID: string | null = 'bf743b8c-3b55-5eca-9558-3f933909bf96'
-const SHORT_DESCRIPTION_CONTEXT_ID: string | null = 'bba8dd42-7f53-5c86-84af-381717b9508b'
 
 /**
  * Each site collection's website home page, from the instance files
@@ -218,7 +215,6 @@ program
           itemUrlOf: itemUrls(homeSites.bySiteCollection),
           pageUrlOf: pageUrls(),
           bannerItemId: HUB_BANNER_ITEM_ID,
-          shortDescriptionContextId: SHORT_DESCRIPTION_CONTEXT_ID,
           projectHomes: homeSiteByProject(homeSites),
           noticeProjectIds: loadNoticeProjectIds(SITE_KEY),
           timelineCollections: loadTimelineCollections(SITE_KEY),
