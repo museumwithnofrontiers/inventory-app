@@ -1,12 +1,20 @@
 # Dataset Exporters
 
-One exporter per public website ("dataset"). Each exporter reads the
-inventory-app MySQL database (read-only) and produces a static, denormalized
+One exporter per product or family of products; a parameterised exporter
+serves each of its sites through an instance file. Each exporter reads the
+inventory-app MySQL database (read-only) and produces, per site, a static
 JSON **data-package**, published as a public npm package on npmjs
 (`registry.npmjs.org`), under the `@museumwnf` scope, from
-[data-packages](https://github.com/museumwithnofrontiers/data-packages). The matching viewer
-(see [`../viewers/`](../viewers/README.md)) consumes that package at build
+[data-packages](https://github.com/museumwithnofrontiers/data-packages). The
+website (its own repository, on the shared viewers; a few older viewers are
+in [`../viewers/`](../viewers/README.md)) consumes that package at build
 time — the public websites never talk to the database or the Laravel API.
+
+An exporter shapes the content to what its product needs: it may reorganize,
+group and denormalize it, so a website needs no knowledge of the inventory's
+structure. It reads the inventory model only (no legacy key, no legacy
+setting), never invents content, and leaves drafts out. See
+[Inventory Principles](../../docs/understanding/inventory-principles.md).
 
 > These packages used to be private packages on GitHub Packages, under the
 > `@metanull` scope. They moved to npmjs as part of milestone M1 (epics
@@ -14,7 +22,7 @@ time — the public websites never talk to the database or the Laravel API.
 > them with no credential at all.
 
 ```
-legacy DBs ──(importer, run once)──▶ inventory-app DB ──(exporter, per dataset)──▶ @museumwnf/<dataset>-data ──▶ viewer
+legacy DBs ──(importer, development tool)──▶ inventory-app DB ──(exporter, per product)──▶ @museumwnf/<site>-data ──▶ website
 ```
 
 ## Datasets

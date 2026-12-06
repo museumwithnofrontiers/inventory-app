@@ -7,9 +7,18 @@ nav_order: 1
 
 # Inventory Principles
 
-MWNF Inventory is one content base for several MWNF websites that each had their own legacy database. It keeps museum content in a stable model that every MWNF application uses, instead of reproducing each legacy application.
+MWNF Inventory holds the curatorial content of Museum With No Frontiers: one content base, in one model, for every MWNF website. Four parts handle that content, and each has its own job:
 
-## Content, not application concerns
+| Part | Its job |
+|---|---|
+| **The Inventory** | Holds the curatorial content, for every product. |
+| **The importer** | A development tool that fits the legacy content into the Inventory. |
+| **The exporters** | Each serves one product or one family of products with the data it needs. |
+| **The websites** | Each defines its own needs and shows the data its package gives it. |
+
+The [Core Model]({{ '/understanding/core-model' | relative_url }}) describes the records, and the [System Architecture]({{ '/understanding/system-architecture' | relative_url }}) shows how the parts connect.
+
+## The Inventory holds curatorial content
 
 The Inventory stores content:
 
@@ -18,69 +27,63 @@ The Inventory stores content:
 - collections: projects, exhibitions, galleries, themes, trails, itineraries, regions and locations;
 - translations, glossary entries, timelines, item links, links, tags, images, documents and publications.
 
-It does not store what belongs to an application: website layout and navigation, a site's own settings, server configuration or temporary operational data. A site's settings live in its instance file under `scripts/exporters/instances/`.
+It does not store what belongs to an application: website layout and navigation, a site's own settings or business rules, server configuration or temporary operational data.
 
-## Global and curatorial, never one site's rules
+### Global, not one site's
 
-The Inventory is global and curatorial. It holds no configuration or business rule that matters to only one website or one family of websites.
+The Inventory serves every MWNF product, so it holds only what is true whatever the website. A value, setting or rule that matters to one site or to one family of sites belongs to that site: its instance file under `scripts/exporters/instances/` or its own repository ([ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }}), rule 4). This applies even when the panel then can't edit it.
 
-- When a value or setting matters to one site or one family only, it goes in that site: its instance file, its own configuration, texts or assets. It never gets a column, a flag or a model in the Inventory, even if that means the panel can't edit it.
-- Only a concern that most sites share is a candidate for the Inventory. Even then, use the structures that already exist before adding one: the collection tree, translation fields, tags and tag categories, contributors, collection partners, item links and picture children.
-- "Featured" items or partners are a random pick made by the site, not an Inventory flag.
-- A timeline belongs to a collection: a gallery's collection or the collection above it. The site config names which collections' timelines it shows. No site-specific timeline flag.
-- Special products, such as the Galleries hub (a front page for the galleries) and the global Search, never drive a model or panel change. What they need on their own goes in their site config, with Inventory ids where needed.
+A concern that most sites share can become part of the model. The structures the model already has come first: the collection tree, translation fields, tags, contributors, partners in a collection, item links and picture items. A new column or model comes only when none of them fits.
 
-## Structure is a tree of collections
-
-Every legacy site's structure, whether themes, sub-themes, countries, regions, locations or itineraries, is reproduced as a tree of collections and child collections. Items sit in collections and are ordered there. No site family gets its own placement table or a record type of its own for its structure.
-
-## Pictures
-
-Every object, monument and detail carries its main picture directly, often legacy picture "1". Every picture, the main one included, is also a child Item of type `picture`, with its own caption and order. A book's covers belong to the book.
-
-## Import: put legacy data where it fits
-
-- The importer places each legacy value where it best fits in the model. A field never stores unrelated data, because that degrades the Inventory.
-- `extra` is for rare data only (see [ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }})).
-- Data that is not rare, and has no proper field or model, triggers an assessment: should the whole Inventory gain that field or model? If it should, the importer and the exporters are reviewed to use it.
-
-## Never invent data
-
-The importer and the exporters copy what exists; they never make up content. A text missing in a language is not filled in from another language: the website falls back at runtime, for the whole record.
-
-## Interface labels
-
-Legacy interface labels are imported where they existed. A global label goes to viewer-i18n, a site-specific one to the site's own translations. A site offers its interface only in the languages its legacy site offered; no translation is invented.
-
-## One content base, many applications
-
-The same record serves the back-office, the management API, the MCP server and the public websites. Each website is built from a data package that its exporter produces from the Inventory.
-
-When you validate the import, check whether the content is right in the Inventory model, not whether the legacy tables were copied one by one.
-
-## One record, many places
+### One record, many places
 
 An object can belong to a project collection and also appear in a gallery, an itinerary, an Explore theme or a related-content list. The Inventory keeps one Item and connects it to those places through Collections, placements, Item Links, Tags and parent-child relationships. This removes duplication and keeps the editorial structure.
 
-## Text depends on language and context
+Every structure of the legacy websites, whether themes, sub-themes, countries, regions, locations, trails or itineraries, is a tree of Collections, with Items placed in them in order.
+
+### Text depends on language and context
 
 The same content can have different texts for different languages and editorial uses. Language answers "which language is this?". Context answers "for which use is this text written?": the default context, a project's context, Explore, Travels or a gallery's context.
 
-## Ready or not
+### Ready or not
 
 A record that is not ready for any website is a draft. No exporter publishes a draft Item, a draft Item text, or a draft Collection and what is under it. Each website decides what else it shows.
 
-## Legacy identity stays visible
+### Legacy identity stays visible
 
-An imported record keeps a `backward_compatibility` value naming the source database, table and key values. It is the bridge between the Inventory and the legacy systems during validation, and the panel turns it into links to the legacy pages.
+An imported record keeps a `backward_compatibility` value naming the source database, table and key values. It is the bridge between the Inventory and the legacy systems during validation, and the panel turns it into links to the legacy pages. The data packages carry it too, so a package can be compared with legacy. No exporter, viewer or website chooses, orders, filters or names anything by it.
 
-The data packages keep shipping it, because it makes comparison with legacy easier. No logic may read it: no exporter, viewer or site chooses, orders, filters or names anything from a legacy key. Old website addresses are kept as a frozen redirect list in each site, not rebuilt from legacy keys.
+## The importer is a development tool
 
-## The goal is the Inventory alone
+The importer exists while the system is in development, to fit the legacy content into the Inventory model ([Legacy Import]({{ '/understanding/legacy-import' | relative_url }})). It serves the model; the model is not shaped after it or after legacy.
 
-The target is websites that run on the Inventory alone. "Keep the legacy behaviour for now" is not a valid option for a site's design.
+- Each legacy value goes where it fits best in the model. A field never holds data that doesn't belong to it, because that degrades the content.
+- Text is kept as written: no legacy field is merged into another, and nothing is reworded on the way in.
+- `extra` keeps only true one-offs ([ADR 006]({{ '/adr/006-what-goes-in-extra' | relative_url }}), rule 5). Legacy data that is not rare and has no home in the model is a question for the whole Inventory: does it need a new field or model? If so, the importer and the exporters are reviewed to use it.
+- Records are imported as legacy shows them; a hidden legacy record becomes a draft.
 
-`comics-library` and `pilot-stations-of-the-levant` are test instances, not MWNF products, and have no legacy site. Leave them out of legacy comparisons and readiness work. `comics-library` is always left out, of the global Search too, and its pictures never go online.
+When you validate the import, check whether the content is right in the Inventory model, not whether the legacy tables were copied one by one.
+
+## The exporters serve products
+
+An exporter feeds one product, or one family of products, with the data that product needs, as a data package published on npm. One site's own settings come from its instance file.
+
+- An exporter shapes the content for its product. It may reorganize, group, denormalize and resolve relations, and pick the context a text is read from. A package is not a copy of the model.
+- It reads the Inventory model only: no legacy key, no legacy setting. The [collection site exporter](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/exporters/collection-site/README.md) works this way.
+- It never invents content. It ships the texts that exist as they are: it doesn't fill a missing text from another language or another record.
+- It leaves drafts out.
+
+## The websites define their own needs
+
+A website knows neither the Inventory's structure and rules nor legacy's. It defines what it needs, and its own logic where it needs some, and gets its data from its data package only. It never reads the Inventory, its API or a legacy database.
+
+- **Its own settings** live in its own repository or its instance file.
+- **A missing translation** falls back at runtime, and the whole record falls back together, so that one page never mixes two languages within a record.
+- **Interface labels** are imported from legacy where legacy had them: in viewer-i18n when every site uses them, in the site's own translations otherwise. A site offers its interface in the languages its legacy site offered, and no translation is invented.
+- **Old legacy addresses** are redirected from a fixed list kept in the site.
+- **Special products**, such as the Galleries hub (the front page of the galleries) and the global search, keep their own logic in their own code and configuration. They do not drive changes to the model or the panel.
+
+The goal is websites that run on the Inventory alone. Keeping a legacy behaviour "for now" is not a design option.
 
 ## The back-office is Filament
 
