@@ -40,7 +40,10 @@ import {
   type ExploreMonumentPeriodRow,
 } from '../../domain/transformers/explore-monument-transformer.js';
 import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
-import { ExploreMonumentResolver } from './explore-monument-resolver.js';
+import {
+  ExploreMonumentResolver,
+  type ExploreMonumentResolution,
+} from './explore-monument-resolver.js';
 
 export class ExploreMonumentImporter extends BaseImporter {
   private exploreContextId: string | null = null;
@@ -165,6 +168,7 @@ export class ExploreMonumentImporter extends BaseImporter {
           // today), reported.
           if (
             (resolution.mode === 'resolvedCandidates' || resolution.mode === 'referenced') &&
+            !resolution.complex &&
             periodsByMonumentId.has(legacy.monumentId)
           ) {
             this.logWarning(
@@ -181,8 +185,21 @@ export class ExploreMonumentImporter extends BaseImporter {
               resolution.message ??
                 `Explore monument ${backwardCompat} resolves to multiple source items`
             );
+            if (resolution.complex) {
+              await this.importComplex(
+                legacy,
+                resolution.complex,
+                collectionId,
+                translationsByMonumentId.get(legacy.monumentId),
+                defaultLanguageId,
+                periodsByMonumentId.get(legacy.monumentId) ?? []
+              );
+            }
             for (const candidate of resolution.resolvedCandidates ?? []) {
-              this.context.tracker.set(backwardCompat, candidate.itemId, 'item');
+              // A complex's own key names its own item (importComplex), never a part.
+              if (!resolution.complex) {
+                this.context.tracker.set(backwardCompat, candidate.itemId, 'item');
+              }
               if (!this.isDryRun && !this.isSampleOnlyMode && collectionId) {
                 await this.writeLocationLink(collectionId, candidate.itemId, legacy);
               }
@@ -274,6 +291,60 @@ export class ExploreMonumentImporter extends BaseImporter {
     }
 
     return result;
+  }
+
+  /**
+   * A complex (explore-complexes.ts, pass 10 M2): its own record becomes a
+   * monument item, from legacy Explore's monument as written (name, position,
+   * period, country by its location), placed in its location like a native
+   * monument; its parts become that item's children, in order. A part that
+   * already has a parent keeps it, reported. A rerun finds the item and
+   * changes nothing.
+   */
+  private async importComplex(
+    legacy: ExploreLegacyMonument,
+    complex: NonNullable<ExploreMonumentResolution['complex']>,
+    collectionId: string | null,
+    translations: ExploreMonumentNameTranslation[] | undefined,
+    defaultLanguageId: string,
+    periods: ExploreMonumentPeriodRow[]
+  ): Promise<void> {
+    const backwardCompat = `mwnf3_explore:monument:${legacy.monumentId}`;
+    this.logInfo(
+      `Explore monument ${backwardCompat} is a complex of ${complex.parts.length} part(s): its own record becomes their parent`
+    );
+    if (this.isDryRun || this.isSampleOnlyMode) {
+      this.registerEntity(complex.itemId ?? '', backwardCompat, 'item');
+      return;
+    }
+
+    let itemId = complex.itemId;
+    if (!itemId) {
+      if (!translations) {
+        throw new Error(
+          `Explore complex ${backwardCompat} missing translation rows required for internal_name selection`
+        );
+      }
+      const transformed = transformExploreMonument(legacy, translations, defaultLanguageId, periods);
+      for (const w of transformed.warnings) this.logWarning(w);
+      itemId = await this.context.strategy.writeItem({
+        ...transformed.data,
+        collection_id: null,
+        partner_id: null,
+        project_id: null,
+      });
+      this.registerEntity(itemId, backwardCompat, 'item');
+    }
+    if (collectionId) await this.writeLocationLink(collectionId, itemId, legacy);
+
+    for (const [index, part] of complex.parts.entries()) {
+      const changed = await this.context.strategy.setItemParentIfUnset(part.itemId, itemId, index + 1);
+      if (changed === 0) {
+        this.logWarning(
+          `Explore complex ${backwardCompat}: part ${part.itemBackwardCompatibility} already has a parent, kept`
+        );
+      }
+    }
   }
 
   /**

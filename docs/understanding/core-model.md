@@ -43,7 +43,7 @@ An Item holds:
 - `partner_id`: the Partner that owns or provides it (optional);
 - `country_id` and `project_id` (optional);
 - `collection_id`: its primary Collection (optional);
-- `parent_id` and `display_order`: Items form a tree, such as a monument, its details and their pictures, ordered among siblings;
+- `parent_id` and `display_order`: Items form a tree, such as a monument, its details and their pictures, ordered among siblings; a complex's parts are monuments under the complex's own monument Item (see Explore monuments below);
 - `start_date` and `end_date`: the dating, as years;
 - `latitude`, `longitude` and `map_zoom`;
 - `owner_reference` and `mwnf_reference`: the holder's inventory number and the MWNF catalogue reference;
@@ -162,7 +162,12 @@ A placement holds:
 
 A placement has its own translations (`CollectionItemTranslation`), one per language, because the same Item can carry different texts on two themes: `title` (a detail view's name), `description`, `curator_justification`, `partner_justification`, `justification`, `caption`, and the caption fields `item_name`, `item_date`, `item_location`, `item_museum`, `item_dynasty`, `item_artist`, `item_material`. The panel edits them on the placement's page, opened from the collection's Items list with **View appearance**.
 
-On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed. The importer also writes what these rows hold into the model's own columns, so the rows can later go: the coordinates onto the Item when it has none and its Explore monuments agree, the museum as the Item's Partner when it has none, and the Item as the museum's building (`monument_item_id`) when the Partner has none. The Items one Explore monument stands for are linked to each other in the Explore context, both ways (Item links), as is an Explore Item with its museum's building when that is another Item: legacy grouped them under one monument number, whether they are one monument recorded twice or the parts of a complex.
+On Explore, a placement can also stand for one or more **Explore monuments** (`CollectionItemExploreMonument`). Explore lists monuments by its own ids, and one placed Item can stand for several of them. Each one has its position, its legacy key (`mwnf3_explore:monument:<id>`), its coordinates and the museums Explore shows it with; on an itinerary, also the location where it is visited and the references to the texts it showed. The importer also writes what these rows hold into the model's own columns, so the rows can later go: the coordinates onto the Item when it has none and its Explore monuments agree, the museum as the Item's Partner when it has none, and the Item as the museum's building (`monument_item_id`) when the Partner has none. Legacy grouped several records under one monument number, and they are one of two things (pass 10, M2):
+
+- **One monument recorded several times** (an Islamic Art monument and its Exhibition Trails record): the Items are linked to each other in the Explore context, both ways (Item links), as is an Explore Item with its museum's building when that is another Item.
+- **A complex** (840 Haram al-Sharif, 1747 Yıldız Palace): the records are distinct parts of one place. The complex's own Explore record is a monument Item of its own (its name, position and period as legacy Explore has them), and its parts are that Item's children (`parent_id`, `display_order`), whichever family they come from. A part keeps its own texts, position and partner, and still ships in its own family. Only details and pictures follow a draft parent; a complex's parts do not.
+
+A group is a complex when one source lists two or more of its records in it: two Virtual Museum or two Sharing History monuments of one project, or two Exhibition Trails stops at one location of one itinerary. A record two candidate complexes both list is left out of that test, since legacy lists a neighbouring Travels stop under some monuments. The rule finds 11 complexes in legacy (303, 331, 529, 767, 774, 791, 840, 1081, 1264, 1425, 1747), with 53 parts (`scripts/importer/src/importers/phase-06/explore-complexes.ts`).
 
 ### Partners in a collection
 

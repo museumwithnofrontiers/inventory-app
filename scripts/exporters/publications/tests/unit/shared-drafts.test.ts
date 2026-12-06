@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { resolveReferences } from '../../../shared/references.mjs'
 import { trailLinks } from '../../../shared/links.mjs'
-import { itemIdShipped, itemShipped, textShipped } from '../../../shared/drafts.mjs'
+import { itemIdShipped, itemShipped, loadDraftItemIds, textShipped } from '../../../shared/drafts.mjs'
 import { SITES } from './support.js'
 
 /** The shared modules and drafts (M17 B3): no reference to a draft item or a draft trail. */
@@ -40,6 +40,24 @@ describe('drafts in the shared modules', () => {
       return []
     }
     expect((await trailLinks(query, ['t1', 't2'], SITES)).map(link => link.id)).toEqual(['t1'])
+  })
+
+  it("leaves an Explore complex's parts out of its draft, but not its details and pictures (pass 10 M2)", async () => {
+    const asked: string[] = []
+    const drafts = await loadDraftItemIds(async (sql: string) => {
+      asked.push(sql)
+      if (sql.includes('WHERE draft = 1')) return [{ id: 'complex' }]
+      // What the database answers: a monument's parent is not followed.
+      return [
+        { id: 'complex', parent_id: null, draft: 1 },
+        { id: 'complex-picture', parent_id: 'complex', draft: 0 },
+        { id: 'part', parent_id: null, draft: 0 },
+        { id: 'part-detail', parent_id: 'part', draft: 0 },
+      ]
+    })
+    expect([...drafts].sort()).toEqual(['complex', 'complex-picture'])
+    expect(asked[1]).toContain("CASE WHEN type IN ('detail', 'picture') THEN parent_id END")
+    expect(itemShipped('i')).toContain("i.type IN ('detail', 'picture')")
   })
 
   it('passes a null, unknown or shipped reference', () => {

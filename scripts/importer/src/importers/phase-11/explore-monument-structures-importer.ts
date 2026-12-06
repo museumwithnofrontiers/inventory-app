@@ -25,13 +25,15 @@
  *   resolves to (259 monument numbers) are linked: `item_item_links` in the
  *   Explore context, written both ways, so no record is the main one. Legacy
  *   Explore grouped these records under one monument number; the link states
- *   that and no more. A group may be one monument recorded several times
- *   (Santarém, an ISL and a Travels record) or the parts of a complex (840
- *   Haram al-Sharif, 13 items; 1747 Yıldız Palace, 7 kiosks). An Explore item
- *   and its museum's building, where DIA set the building on another record,
- *   are linked the same way. Interim (user, 2026-12-05): a link type for the
- *   whole inventory (same monument vs part of), or a complex as a parent item
- *   or a collection, is a model question, (c).
+ *   that and no more: one monument recorded several times (Santarém, two
+ *   Travels records; Alandroal Castle, an ISL and a Travels record). An
+ *   Explore item and its museum's building, where DIA set the building on
+ *   another record, are linked the same way.
+ * - **Complexes** (pass 10 M2; user, 2026-12-06): a monument whose records are
+ *   distinct parts of one place (840 Haram al-Sharif, 1747 Yıldız Palace;
+ *   explore-complexes.ts) has an item of its own, the parts' parent. Its key
+ *   stands for that item alone (`ownRecordRows`): its position, museum and
+ *   building are that item's, and its parts are not linked as one monument.
  *
  * It reads the placements' Explore monuments, which carry legacy's values as
  * written (ExploreMonumentImporter, then CollectionItemExploreMonumentsImporter),
@@ -90,12 +92,31 @@ export function buildingLinks(
 }
 
 /**
+ * The rows that stand for their Explore monument. A monument with an item of
+ * its own (its key on the item: a complex's own record, pass 10 M2) is that
+ * item alone: its parts' rows say only where legacy listed them, so they give
+ * the parts no position, museum or same-monument link of the complex's.
+ */
+export function ownRecordRows(rows: ExploreMonumentStructureRow[]): ExploreMonumentStructureRow[] {
+  const owned = new Set(
+    rows
+      .filter((row) => row.monument_key !== null && row.item_key === row.monument_key)
+      .map((row) => row.monument_key)
+  );
+  return rows.filter(
+    (row) =>
+      row.monument_key === null || !owned.has(row.monument_key) || row.item_key === row.monument_key
+  );
+}
+
+/**
  * The writes, from the placements' Explore monument rows. Rows come in
  * placement order (position), each row's museums in legacy's order.
  */
 export function planExploreMonumentStructures(
-  rows: ExploreMonumentStructureRow[]
+  allRows: ExploreMonumentStructureRow[]
 ): ExploreMonumentStructurePlan {
+  const rows = ownRecordRows(allRows);
   const places = new Map<
     string,
     Map<string, { latitude: number; longitude: number; zooms: Set<number | null> }>

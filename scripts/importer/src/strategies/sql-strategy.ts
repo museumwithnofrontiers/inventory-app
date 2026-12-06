@@ -764,6 +764,21 @@ export class SqlWriteStrategy implements IWriteStrategy {
     return result.affectedRows;
   }
 
+  async setItemParentIfUnset(itemId: string, parentId: string, displayOrder: number): Promise<number> {
+    const [match] = await this.db.execute<RowDataPacket[]>(
+      `SELECT parent_id FROM items WHERE id = ?`,
+      [itemId]
+    );
+    const current = match[0]?.['parent_id'] ?? null;
+    if (current !== null && current !== parentId) return 0;
+    if (current === parentId) return 1;
+    const [result] = await this.db.execute<ResultSetHeader>(
+      `UPDATE items SET parent_id = ?, display_order = ?, updated_at = ? WHERE id = ? AND parent_id IS NULL`,
+      [parentId, displayOrder, this.now, itemId]
+    );
+    return result.affectedRows;
+  }
+
   async findItemsWithoutCountryByBackwardCompatibilityPrefix(
     prefix: string
   ): Promise<Array<{ id: string; backward_compatibility: string }>> {
@@ -3079,9 +3094,10 @@ export class SqlWriteStrategy implements IWriteStrategy {
     // Rows sorted so the first museum of an item is legacy's first (ISL, BAR,
     // DGA, kept as display_order by CollectionItemExploreMonumentsImporter).
     const [rows] = await this.db.execute<RowDataPacket[]>(
-      `SELECT ci.item_id, m.id AS row_id, m.backward_compatibility AS monument_key, m.latitude, m.longitude, m.map_zoom, mp.partner_id
+      `SELECT ci.item_id, i.backward_compatibility AS item_key, m.id AS row_id, m.backward_compatibility AS monument_key, m.latitude, m.longitude, m.map_zoom, mp.partner_id
        FROM collection_item_explore_monuments m
        JOIN collection_item ci ON ci.id = m.collection_item_id
+       JOIN items i ON i.id = ci.item_id
        LEFT JOIN collection_item_explore_monument_partner mp ON mp.collection_item_explore_monument_id = m.id
        ORDER BY ci.collection_id, ci.item_id, m.position, mp.display_order`
     );
@@ -3090,6 +3106,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
       const key = String(row['row_id']);
       const existing = byRow.get(key) ?? {
         item_id: String(row['item_id']),
+        item_key: row['item_key'] === null ? null : String(row['item_key']),
         monument_key: row['monument_key'] === null ? null : String(row['monument_key']),
         latitude: row['latitude'] === null ? null : Number(row['latitude']),
         longitude: row['longitude'] === null ? null : Number(row['longitude']),
