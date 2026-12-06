@@ -1,10 +1,12 @@
 import mysql from 'mysql2/promise'
+import { MYSQL_CONNECTION_OPTIONS } from '../../../shared/mysql-options.mjs'
 
 export class Database {
   private connection: mysql.Connection | null = null
 
   async connect(): Promise<void> {
     this.connection = await mysql.createConnection({
+      ...MYSQL_CONNECTION_OPTIONS,
       host: process.env['DB_HOST'] ?? 'localhost',
       port: parseInt(process.env['DB_PORT'] ?? '3306', 10),
       user: process.env['DB_USERNAME'] ?? 'root',

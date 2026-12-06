@@ -1,4 +1,5 @@
 import mysql from 'mysql2/promise'
+import { MYSQL_CONNECTION_OPTIONS } from '../../../shared/mysql-options.mjs'
 import { restoreSiteTranslations, siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import type { Gallery, GalleryAnchor, GalleryChrome } from './types.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
@@ -30,6 +31,7 @@ export class Database {
 
   async connect(): Promise<void> {
     this.connection = await mysql.createConnection({
+      ...MYSQL_CONNECTION_OPTIONS,
       host: process.env['DB_HOST'] ?? 'localhost',
       port: parseInt(process.env['DB_PORT'] ?? '3306', 10),
       user: process.env['DB_USERNAME'] ?? 'root',

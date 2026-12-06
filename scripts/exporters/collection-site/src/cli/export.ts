@@ -20,6 +20,7 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Command } from 'commander'
 import mysql from 'mysql2/promise'
+import { MYSQL_CONNECTION_OPTIONS } from '../../../shared/mysql-options.mjs'
 import { exportCollectionSite } from '../core/export.js'
 import type { Query } from '../core/export.js'
 import { instancePath, loadInstance } from '../core/instance.js'
@@ -63,6 +64,7 @@ async function main(): Promise<void> {
     assertDataPackagesCheckout(dataPackagesDir)
   }
   const connection = await mysql.createConnection({
+    ...MYSQL_CONNECTION_OPTIONS,
     host: process.env['DB_HOST'] ?? 'localhost',
     port: parseInt(process.env['DB_PORT'] ?? '3306', 10),
     user: process.env['DB_USERNAME'] ?? 'root',
