@@ -4,6 +4,16 @@
   "name": "MWNF Galleries",
   "exporter": "galleries",
   "package_name": "@museumwnf/galleries-data",
+  "timeline_collections": [
+    {
+      "collection_id": "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+      "source": "mwnf3"
+    },
+    {
+      "collection_id": "800eafca-271f-5e32-b26c-35205b5d53db",
+      "source": "sharing_history"
+    }
+  ],
   "collections": {
     "0f1ef31f-a917-5b2f-a526-928ef270163d": {
       "extra": {
