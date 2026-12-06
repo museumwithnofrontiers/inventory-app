@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { byName, rankItems, textContextOf } from '../../src/exporters/item-exporter.js'
-import { hiddenPartnerIds } from '../../src/exporters/exhibition-exporter.js'
 import { EXCLUDED_PARTNER_IDS, partnerLanguages } from '../../src/exporters/partner-exporter.js'
 import { projectTone, siteHomeUrl } from '../../src/core/site-urls.js'
 import { selectTimelines } from '../../src/exporters/timeline-exporter.js'
@@ -58,20 +57,6 @@ describe('related items by name (rule M3)', () => {
     const names = new Map([['x', 'élan'], ['y', 'Arch'], ['z', 'arch']])
     const sorted = [{ id: 'n' }, { id: 'x' }, { id: 'z' }, { id: 'y' }].sort(byName(names))
     expect(sorted.map(e => e.id)).toEqual(['y', 'z', 'x', 'n'])
-  })
-})
-
-describe('hidden partners', () => {
-  it("reads each entry's partner_id, in order, once, never the legacy key", () => {
-    expect(
-      hiddenPartnerIds([
-        { partner_id: 'b', backward_compatibility: 'mwnf3:museums:B:x' },
-        { backward_compatibility: 'mwnf3:museums:C:x' },
-        { partner_id: 'a' },
-        { partner_id: 'b' },
-      ])
-    ).toEqual(['b', 'a'])
-    expect(hiddenPartnerIds(undefined)).toEqual([])
   })
 })
 

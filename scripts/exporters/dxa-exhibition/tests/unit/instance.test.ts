@@ -12,6 +12,7 @@ const VALID = {
   name: 'The Use of Colours in Art',
   collection_id: '3854e510-66bb-5f9a-a6b8-dd1193551c88',
   package_name: '@museumwnf/the-use-of-colours-in-art-data',
+  languages_enabled: ['en'],
 }
 
 describe('resolveInstancePath', () => {
@@ -62,6 +63,15 @@ describe('loadInstance', () => {
       name: 'The Use of Colours in Art',
       collectionId: '3854e510-66bb-5f9a-a6b8-dd1193551c88',
       packageName: '@museumwnf/the-use-of-colours-in-art-data',
+      languagesEnabled: ['en'],
+      site: {
+        hiddenPartnerIds: [],
+        hasTimeline: false,
+        hasCountryTimeline: false,
+        bannerImagePath: null,
+        homepageImagePath: null,
+        popup: {},
+      },
       noticeProjectIds: [],
       textContextIds: [],
     })
@@ -195,10 +205,43 @@ describe('loadInstance', () => {
     expect(() => loadInstance(path)).toThrow("'package_name'")
   })
 
-  it('omits languagesEnabled when the field is absent', () => {
-    const path = write(VALID)
-    const instance = loadInstance(path)
-    expect(instance.languagesEnabled).toBeUndefined()
+  it("requires languages_enabled (pass 8, E2a: legacy's enabled flag is not read)", () => {
+    const { languages_enabled: _omitted, ...withoutLanguages } = VALID
+    const path = write(withoutLanguages)
+    expect(() => loadInstance(path)).toThrow("'languages_enabled'")
+  })
+
+  it("reads the site's named settings, with their defaults when absent (pass 8, E2a)", () => {
+    expect(loadInstance(write(VALID)).site).toEqual({
+      hiddenPartnerIds: [],
+      hasTimeline: false,
+      hasCountryTimeline: false,
+      bannerImagePath: null,
+      homepageImagePath: null,
+      popup: {},
+    })
+    const site = loadInstance(
+      write({
+        ...VALID,
+        hidden_partner_ids: ['2fdf7845-02a0-5dee-822f-aa31efdd3b52'],
+        has_timeline: true,
+        has_country_timeline: false,
+        banner_image_path: 'thematic_gallery/thg_galleries/47/banner.jpg',
+        homepage_image_path: 'thematic_gallery/thg_galleries/47/home_image.jpg',
+        popup: { en: { text: 'Welcome', show: true } },
+      })
+    ).site
+    expect(site.hiddenPartnerIds).toEqual(['2fdf7845-02a0-5dee-822f-aa31efdd3b52'])
+    expect(site.hasTimeline).toBe(true)
+    expect(site.bannerImagePath).toBe('thematic_gallery/thg_galleries/47/banner.jpg')
+    expect(site.popup).toEqual({ en: { text: 'Welcome', show: true } })
+  })
+
+  it('rejects malformed site settings', () => {
+    expect(() => loadInstance(write({ ...VALID, hidden_partner_ids: ['Mus82'] }))).toThrow("'hidden_partner_ids'")
+    expect(() => loadInstance(write({ ...VALID, has_timeline: 'Y' }))).toThrow("'has_timeline'")
+    expect(() => loadInstance(write({ ...VALID, banner_image_path: '' }))).toThrow("'banner_image_path'")
+    expect(() => loadInstance(write({ ...VALID, popup: { en: { text: 'x', show: 'Y' } } }))).toThrow("'popup.en'")
   })
 
   it('accepts an explicit languages_enabled override', () => {

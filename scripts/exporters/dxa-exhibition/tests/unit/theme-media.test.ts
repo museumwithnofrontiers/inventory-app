@@ -23,13 +23,7 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     id: 'exhibition-uuid',
     backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:52',
     contextId: null,
-    slug: 'the_table_is_set',
-    host: 'https://exhibitions.museumwnf.org/the_table_is_set',
-    mwnf3ProjectId: 'EXH',
     projectId: 'exh-project-uuid',
-    anchor: {},
-    chrome: {},
-    i18n: new Map(),
   }
 
   const themes: Theme[] = [
@@ -58,6 +52,8 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     baseUrl: 'https://example.test',
     logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
     siteKey: 'the-table-is-set',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
   }) as unknown as ExportContext
 
   let mediaSql = ''

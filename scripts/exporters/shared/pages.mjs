@@ -9,7 +9,8 @@
  *   location's records are grouped by `explore_monument_ids` (on their
  *   membership), and the group opens on its main record, the one from the
  *   best-ranked source (Travels, then a Virtual Museum, Sharing History,
- *   Explore's own), records of one source in membership order. Any other
+ *   Explore's own; `record-source.mjs`, the rule Explore's package ships as
+ *   each item's `source`), records of one source in membership order. Any other
  *   record of the group is shown there as related content. The page is
  *   `/monument/<main>?location=<location>`, as Explore's `findMonument()`
  *   reads it. A detail opens on its monument's page.
@@ -39,12 +40,20 @@
 import { itemShipped } from './drafts.mjs'
 import { exploreMonumentsSelect, restoreExploreMonuments } from './explore-monuments.mjs'
 import { exhibitionLinks, introductionLinks } from './minisite-links.mjs'
+import { loadHomeSites, recordSourceRank, recordSources } from './record-source.mjs'
 import { siteLink } from './sites.mjs'
 
-/** Explore's source order, by legacy key prefix (explore `sourceOf`). */
+/**
+ * Explore's source order by legacy key prefix. Deprecated (Explore pass 8):
+ * `resolveItemPages` ranks by `record-source.mjs`; kept for callers that
+ * still pass `key` to `exploreMonuments`, until none is left.
+ */
 export const EXPLORE_SOURCES = ['mwnf3_travels:', 'mwnf3:', 'mwnf3_sharing_history:', 'mwnf3_explore:']
 
-/** @param {string | null} key */
+/**
+ * Deprecated, see `EXPLORE_SOURCES`.
+ * @param {string | null} key
+ */
 export function sourceRank(key) {
   const rank = EXPLORE_SOURCES.findIndex(prefix => (key ?? '').startsWith(prefix))
   return rank === -1 ? EXPLORE_SOURCES.length : rank
@@ -82,8 +91,9 @@ function monumentIds(extra) {
  * Explore's monuments of some locations: for every record, the
  * `{ location, main }` pairs it belongs to, in location order.
  *
- * @param {{ location: string, item: string, order: number | null, key: string | null, extra: unknown }[]} members
- *   every membership of those locations, in any order
+ * @param {{ location: string, item: string, order: number | null, source?: string | null, key?: string | null, extra: unknown }[]} members
+ *   every membership of those locations, in any order; each record's `source`
+ *   (`record-source.mjs`), or, deprecated, its legacy `key`
  * @returns {Map<string, { location: string, main: string }[]>}
  */
 export function exploreMonuments(members) {
@@ -94,13 +104,13 @@ export function exploreMonuments(members) {
       (a.order ?? 0) - (b.order ?? 0) ||
       (a.item < b.item ? -1 : a.item > b.item ? 1 : 0)
   )
-  /** @type {Map<string, { location: string, records: { item: string, key: string | null }[] }>} */
+  /** @type {Map<string, { location: string, records: { item: string, rank: number }[] }>} */
   const groups = new Map()
   for (const m of sorted) {
     for (const id of monumentIds(m.extra)) {
       const key = `${m.location}\u0000${id}`
       const group = groups.get(key) ?? { location: m.location, records: [] }
-      group.records.push({ item: m.item, key: m.key })
+      group.records.push({ item: m.item, rank: m.source !== undefined ? recordSourceRank(m.source) : sourceRank(m.key ?? null) })
       groups.set(key, group)
     }
   }
@@ -108,7 +118,7 @@ export function exploreMonuments(members) {
   const out = new Map()
   for (const group of groups.values()) {
     // A stable sort, as Explore's: records of one source keep the membership's order.
-    const [main] = [...group.records].sort((a, b) => sourceRank(a.key) - sourceRank(b.key))
+    const [main] = [...group.records].sort((a, b) => a.rank - b.rank)
     for (const record of group.records) {
       const list = out.get(record.item) ?? []
       if (!list.some(p => p.location === group.location && p.main === main.item)) list.push({ location: group.location, main: main.item })
@@ -125,10 +135,12 @@ export function exploreMonuments(members) {
  * @param {Map<string, import('./sites.d.mts').SiteLink[]>} links what `resolveItemSites()` returned
  * @param {import('./sites.d.mts').Site[]} sites
  * @param {Map<string, string | null>} parents item id → its parent item (a detail's monument)
- * @param {{ minisitePages?: boolean }} [options] minisitePages: open a mini-site link on its page (see above)
+ * @param {{ minisitePages?: boolean, sourcesOf?: (itemIds: string[]) => Promise<Map<string, string>> }} [options]
+ *   minisitePages: open a mini-site link on its page (see above); sourcesOf: each record's source
+ *   (`record-source.mjs`), by default from the database and the instance files
  * @returns {Promise<Map<string, import('./sites.d.mts').SiteLink[]>>}
  */
-export async function resolveItemPages(query, links, sites, parents, { minisitePages = false } = {}) {
+export async function resolveItemPages(query, links, sites, parents, { minisitePages = false, sourcesOf } = {}) {
   const explore = sites.find(s => s.rule?.type === 'tree' && s.rule.rootPurpose === 'explore-root') ?? null
   const travels = sites.find(s => s.rule?.type === 'tree' && s.rule.rootPurpose === 'travels-root') ?? null
 
@@ -166,14 +178,14 @@ export async function resolveItemPages(query, links, sites, parents, { minisiteP
       )
       for (const r of rows) if (under(r.collection_id, 'explore-root')) locations.add(r.collection_id)
     }
-    /** @type {{ location: string, item: string, order: number | null, key: string | null, extra: unknown }[]} */
+    /** @type {{ location: string, item: string, order: number | null, source: string | null, extra: unknown }[]} */
     const members = []
     for (const part of chunks([...locations].sort())) {
-      const rows = /** @type {{ collection_id: string, item_id: string, display_order: number | null, backward_compatibility: string | null, extra: unknown }[]} */ (
+      const rows = /** @type {{ collection_id: string, item_id: string, display_order: number | null, extra: unknown }[]} */ (
         restoreExploreMonuments(
           /** @type {{ extra?: unknown }[]} */ (
             await query(
-              `SELECT ci.collection_id, ci.item_id, ci.display_order, i.backward_compatibility, ci.extra, ${exploreMonumentsSelect('ci')}
+              `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${exploreMonumentsSelect('ci')}
                FROM collection_item ci JOIN items i ON i.id = ci.item_id
                WHERE ci.collection_id IN (${marks(part)}) AND ${itemShipped('i')} ORDER BY ci.collection_id, ci.item_id`,
               part
@@ -181,8 +193,11 @@ export async function resolveItemPages(query, links, sites, parents, { minisiteP
           )
         )
       )
-      for (const r of rows) members.push({ location: r.collection_id, item: r.item_id, order: r.display_order, key: r.backward_compatibility, extra: r.extra })
+      for (const r of rows) members.push({ location: r.collection_id, item: r.item_id, order: r.display_order, source: null, extra: r.extra })
     }
+    const ids = members.map(m => m.item)
+    const sources = sourcesOf ? await sourcesOf(ids) : await recordSources(query, ids, sites, loadHomeSites())
+    for (const m of members) m.source = sources.get(m.item) ?? null
     monuments = exploreMonuments(members)
   }
 

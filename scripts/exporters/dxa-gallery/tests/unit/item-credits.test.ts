@@ -18,8 +18,6 @@ const gallery: Gallery = {
   id: 'self-uuid',
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:9',
   slug: 'carpets',
-  host: 'https://carpets.museumwnf.org',
-  mwnf3ProjectId: 'DCA',
   projectId: 'dca-project-uuid',
   anchor: {},
   chrome: {},
@@ -179,8 +177,16 @@ describe('ItemExporter — credits and Sharing History fields as the galleries p
           'item-c',
           'eng',
           // Its dimensions are in the column since M16 I1 (#2657), like a mwnf3 record's.
-          { description: 'The museum of Ancient Egyptian Agriculture…', alternate_name: 'Agricultural Museum', dimensions: '47 x 30cm' },
-          { description2: 'A short text.', history: 'King Fu`ad I chose the palace…' }
+          {
+            description: 'The museum of Ancient Egyptian Agriculture…',
+            // Its second name; the "Also known as" the sheet prints is in extra.
+            alternate_name: 'Second name',
+            dimensions: '47 x 30cm',
+            // The text's own columns (pass 8: no legacy extra keys).
+            short_description: 'A short text.',
+            history: 'King Fu`ad I chose the palace…',
+          },
+          { name2: 'Agricultural Museum' }
         ),
       ],
     })

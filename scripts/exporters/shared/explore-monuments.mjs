@@ -15,6 +15,14 @@
  * - On an itinerary (`mwnf3_explore:itinerary:…`): `explore_monument_id`,
  *   `location_id`, and `desc_types`, `tr_mn_desc`, `explore_mn_desc`,
  *   `vm_mn_desc` where set.
+ * - With `{ modelIds: true }` (Explore pass 8, A14): no legacy key or legacy
+ *   pointer ships. An itinerary's placement names its location by collection
+ *   id, `location_collection_id`, not `location_id`, and drops the four
+ *   description pointers; a location's placement keeps its museums by partner
+ *   id (`explore_museum_ids`) and drops `explore_museums`. The Explore
+ *   monument number itself stays (`explore_monument_id(s)`): the model has
+ *   no other way to say which records legacy showed as one monument until the
+ *   link type is decided (C1).
  *
  * Each object is in the key order MySQL gives a JSON object.
  *
@@ -54,6 +62,7 @@ export function exploreMonumentsSelect(alias) {
   return (
     "(SELECT JSON_ARRAYAGG(JSON_OBJECT('position', em_m.position, 'key', em_m.backward_compatibility," +
     " 'latitude', em_m.latitude, 'longitude', em_m.longitude, 'map_zoom', em_m.map_zoom," +
+    " 'location_collection_id', em_m.location_collection_id," +
     ' \'location\', (SELECT em_l.backward_compatibility FROM collections em_l WHERE em_l.id = em_m.location_collection_id),' +
     ` ${references},` +
     " 'museums', (SELECT JSON_ARRAYAGG(JSON_OBJECT('order', em_mp.display_order, 'key', em_p.backward_compatibility, 'id', em_p.id))" +
@@ -97,7 +106,8 @@ function museumsOf(value) {
  *
  * @param {unknown} value the selected JSON list (a string, a list or null)
  * @param {unknown} source the collection's legacy key
- * @param {{ partnerIds?: boolean }} [options] `partnerIds`: also ship `explore_museum_ids`
+ * @param {{ partnerIds?: boolean, modelIds?: boolean }} [options] `partnerIds`: also ship
+ *   `explore_museum_ids`; `modelIds`: ship ids only, no legacy key (see above)
  * @returns {Record<string, unknown>}
  */
 export function exploreMonumentKeys(value, source, options = {}) {
@@ -108,10 +118,19 @@ export function exploreMonumentKeys(value, source, options = {}) {
   if (rows.length === 0) return {}
   const collection = typeof source === 'string' ? source : ''
 
-  if (collection.startsWith(ITINERARY_PREFIX)) {
+  // An itinerary's placement names the location legacy files it under; a
+  // location's does not. With `modelIds` that says which, not the collection's key.
+  const onItinerary = options.modelIds
+    ? typeof rows[0].location_collection_id === 'string'
+    : collection.startsWith(ITINERARY_PREFIX)
+  if (onItinerary) {
     const row = rows[0]
     /** @type {Record<string, unknown>} */
     const keys = { explore_monument_id: lastNumber(row.key) }
+    if (options.modelIds) {
+      if (typeof row.location_collection_id === 'string') keys.location_collection_id = row.location_collection_id
+      return keys
+    }
     if (typeof row.location === 'string' && row.location.startsWith(LOCATION_PREFIX)) keys.location_id = lastNumber(row.location)
     for (const { column, key } of DESCRIPTION_REFERENCES) {
       if (typeof row[column] === 'string') keys[key] = row[column]
@@ -138,8 +157,8 @@ export function exploreMonumentKeys(value, source, options = {}) {
     if (ids.length > 0) museumIds[id] = ids
   }
   if (Object.keys(geo).length > 0) keys.explore_geo = mysqlJsonOrder(geo)
-  if (Object.keys(museums).length > 0) keys.explore_museums = mysqlJsonOrder(museums)
-  if (options.partnerIds && Object.keys(museumIds).length > 0) keys.explore_museum_ids = mysqlJsonOrder(museumIds)
+  if (!options.modelIds && Object.keys(museums).length > 0) keys.explore_museums = mysqlJsonOrder(museums)
+  if ((options.partnerIds || options.modelIds) && Object.keys(museumIds).length > 0) keys.explore_museum_ids = mysqlJsonOrder(museumIds)
   return keys
 }
 
@@ -150,7 +169,7 @@ export function exploreMonumentKeys(value, source, options = {}) {
  *
  * @param {unknown} extra the row's `extra`: a JSON string, an object or null
  * @param {Record<string, unknown>} row the row, holding the selected rows
- * @param {{ partnerIds?: boolean }} [options] as `exploreMonumentKeys`
+ * @param {{ partnerIds?: boolean, modelIds?: boolean }} [options] as `exploreMonumentKeys`
  * @returns {unknown}
  */
 export function withExploreMonuments(extra, row, options = {}) {
@@ -168,7 +187,7 @@ export function withExploreMonuments(extra, row, options = {}) {
  *
  * @template {{ extra?: unknown }} T
  * @param {T[]} rows
- * @param {{ partnerIds?: boolean }} [options] as `exploreMonumentKeys`
+ * @param {{ partnerIds?: boolean, modelIds?: boolean }} [options] as `exploreMonumentKeys`
  * @returns {T[]}
  */
 export function restoreExploreMonuments(rows, options = {}) {

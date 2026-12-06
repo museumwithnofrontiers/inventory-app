@@ -18,13 +18,7 @@ const exhibition: Exhibition = {
   id: SELF,
   backwardCompatibility: 'mwnf3_thematic_gallery:thg_gallery:47',
   contextId: null,
-  slug: 'the_use_of_colours_in_art',
-  host: 'https://exhibitions.museumwnf.org',
-  mwnf3ProjectId: 'EXHCOLOUR',
   projectId: 'exhcolour-project-uuid',
-  anchor: {},
-  chrome: {},
-  i18n: new Map(),
 }
 
 const itemRow = {
@@ -107,6 +101,8 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     db,
     outputDir,
     siteKey: 'the-use-of-colours-in-art',
+    languagesEnabled: ['en'],
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
     exhibition,
     themes: [],
     memberItemIds: ['item-a'],
@@ -209,7 +205,9 @@ describe('ItemExporter — gallery_references read every placement on display', 
     const dir = mkdtempSync(join(tmpdir(), 'item-gallery-sql-'))
     try {
       await new ItemExporter({
-        db, outputDir: dir, siteKey: 's', exhibition, themes: [], memberItemIds: ['item-a'],
+        db, outputDir: dir, siteKey: 's', languagesEnabled: ['en'],
+        site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+        exhibition, themes: [], memberItemIds: ['item-a'],
         itemOwnContextIds: new Map(), siteCollectionIds: new Set(), exhibitionSites: new Map(),
         homeSites: { byProject: new Map(), bySiteCollection: new Map() }, baseUrl: 'https://example.test',
         logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,

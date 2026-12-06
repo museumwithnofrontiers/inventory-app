@@ -3,6 +3,8 @@
 export interface ExploreMonumentOptions {
   /** Also ship `explore_museum_ids`: each monument's museums by partner id (Explore pass 3). */
   partnerIds?: boolean
+  /** Ship ids only, no legacy key or pointer (Explore pass 8, A14): an itinerary placement's `location_collection_id`, a location placement's `explore_museum_ids`. */
+  modelIds?: boolean
 }
 
 export function exploreMonumentsSelect(alias: string): string

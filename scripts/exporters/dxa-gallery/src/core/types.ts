@@ -8,9 +8,7 @@ import type { Logger } from './logger.js'
  * than one of its language rows.
  */
 export interface GalleryAnchor {
-  mwnf3_project_id?: string
   slug?: string
-  host?: string
   i18n_group_id?: number
   i18n_common_group_id?: number
 }
@@ -26,11 +24,6 @@ export interface GalleryChrome {
   banner_item?: string
   homepage_image?: string
   homepage_item?: string
-  has_timeline?: unknown
-  has_country_timeline?: unknown
-  /** Legacy 'A'/'H' flag — see Gallery.isFeatured for the mapping. */
-  featured?: string
-  live_date?: string
 }
 
 /** The resolved gallery this exporter is pinned to. */
@@ -47,13 +40,9 @@ export interface Gallery {
    * see `Instance` in `./instance.js`.
    */
   slug: string | null
-  /** Canonical public host from `thg_gallery_url`. */
-  host: string | null
-  /** Legacy mwnf3 project the gallery was created under. */
-  mwnf3ProjectId: string | null
   /**
-   * Inventory UUID of that same project, or null when the gallery has no
-   * mwnf3 project, or the project was never imported.
+   * Inventory UUID of the gallery's own project (`project_id` in its
+   * instance file), or null when the file names none.
    * `partners.project_id` is compared against this to reproduce legacy's
    * MWNF-384 partner branch — see PartnerExporter.
    */
@@ -175,11 +164,9 @@ export interface Partner {
   own_project: PartnerOwnProject | null
   /** Exported items this partner holds. */
   item_count: number
-  /** Legacy `portal_display === 'y'` — drives the home page featured strip. */
-  featured: boolean
   /** Languages the partner has a translation in (codes, sorted): its entries across `translations/partners.<lang>.json`. */
   languages: string[]
-  /** Contact persons in legacy order (person 1 first); `[]` for none. */
+  /** Contact persons in display order; `[]` for none. */
   contact_persons: PartnerContactPerson[]
   additional_urls: PartnerUrl[]
   images: PartnerImage[]

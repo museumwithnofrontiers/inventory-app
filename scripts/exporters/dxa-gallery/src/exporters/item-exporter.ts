@@ -2,7 +2,13 @@ import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
 import { buildExhibitionReferences } from './exhibition-references.js'
 import { FACET_CATEGORIES } from './tag-exporter.js'
-import { itemColumnsSelect, restoreItemColumns } from '../../../shared/item-columns.mjs'
+import {
+  dropItemColumnFields,
+  itemColumnFields,
+  itemColumnFieldsSelect,
+  pictureCredits,
+  pictureCreditsSelect,
+} from '../../../shared/item-columns.mjs'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
@@ -10,16 +16,29 @@ import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, si
 // A Sharing History record shown in a gallery or exhibition: the fields the
 // galleries' sheet (dxa-api) reads from it that a mwnf3 record keeps elsewhere.
 // Its second description is the sheet's short description; its materials and
-// artist line sit in extra. Its dimensions are in the column, like a mwnf3 record's.
-function sharingHistorySheet(extra: Record<string, unknown> | null): Record<string, unknown> {
-  const text = (key: string) => (typeof extra?.[key] === 'string' ? (extra[key] as string) : null)
+// artist line are the text's own columns (pass 8: read from the model's
+// columns, never rebuilt into legacy `extra` keys). Its dimensions are in the
+// column, like a mwnf3 record's.
+function sharingHistorySheet(columns: Record<string, string>): Record<string, unknown> {
   return {
-    short_description: text('description2'),
+    short_description: columns['short_description'] ?? null,
     // The artist as this language writes it ("Unknown", "Inconnu"). The
     // record has no artist entity, so the name lives on the translation.
-    artist: text('artist'),
-    materials: text('materials') ? [text('materials')] : [],
+    artist: columns['artist'] ?? null,
+    materials: columns['materials'] ? [columns['materials']] : [],
   }
+}
+
+// The text's model columns (shared itemColumnFields), read off each row, then
+// the selected columns dropped (pass 8: no legacy key selected or read).
+function withTextColumns<T extends object>(rows: T[]): (T & { columns: Record<string, string> })[] {
+  const out = rows.map(row => {
+    const record = row as T & { columns: Record<string, string> }
+    record.columns = itemColumnFields(row as Record<string, unknown>)
+    return record
+  })
+  dropItemColumnFields(out)
+  return out
 }
 
 // The credit roles: item_translation_author's role → the package's key.
@@ -104,6 +123,8 @@ interface ItemTranslationRow {
   obtention: string | null
   bibliography: string | null
   extra: unknown
+  /** The text's model columns (shared itemColumnFields), set by withTextColumns. */
+  columns: Record<string, string>
 }
 
 interface CreditRow {
@@ -242,12 +263,12 @@ export class ItemExporter extends BaseExporter {
                 it.type, it.holder, it.owner, it.initial_owner, it.dates,
                 it.location, it.dimensions, it.place_of_production,
                 it.method_for_datation, it.method_for_provenance,
-                it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnsSelect('it')}
+                it.provenance, it.obtention, it.bibliography, it.extra, ${itemColumnFieldsSelect('it')}
          FROM item_translations it
          WHERE it.item_id IN (${itemPh}) AND ${textShipped('it')}
          ORDER BY it.item_id, it.context_id`,
         this.memberItemIds
-      ).then(restoreItemColumns),
+      ).then(withTextColumns),
       this.db.query<PictureItemRow>(
         `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
                 pic.display_order, ii.path, ii.alt_text
@@ -392,8 +413,8 @@ export class ItemExporter extends BaseExporter {
     // The facets are the tags of the five facet categories (the galleries' own
     // labels, thg:tags). Keywords are not facets, and since the pass 6
     // re-import no material tag comes from the record's Material(s) line (M4d):
-    // the sheet prints the record's own columns (extra.keywords,
-    // extra.materials), and the site's text search reads them.
+    // the sheet prints the record's own columns (keywords,
+    // materials), and the site's text search reads them.
     const facetCategories = new Set(FACET_CATEGORIES)
     const facetTagIds = new Map<string, string[]>()
     for (const row of tagLinks) {
@@ -424,16 +445,20 @@ export class ItemExporter extends BaseExporter {
         rows[0]!
 
       const extra = ownRow.extra ? (parseJson<Record<string, string>>(ownRow.extra) ?? null) : null
+      const columns = ownRow.columns
 
       // The short description is the text's own `short_description` (legacy
-      // description2, decision A1; restored as `extra.description2`).
+      // description2, decision A1).
       const description = ownRow.description
-      const shortDescription = extra?.['description2'] ?? null
+      const shortDescription = columns['short_description'] ?? null
 
       const byLang = translationMap.get(itemId) ?? {}
       byLang[code] = {
         name: ownRow.name,
-        alternate_name: ownRow.alternate_name,
+        // A Sharing History text's `alternate_name` column is its second name;
+        // its "Also known as", which the sheet prints, stays in `extra` (as
+        // dxa-exhibition reads it).
+        alternate_name: sharingHistoryIds.has(itemId) ? (extra?.['name2'] ?? null) : (columns['alternate_name'] ?? ownRow.alternate_name),
         description,
         short_description: shortDescription,
         type: ownRow.type,
@@ -444,7 +469,7 @@ export class ItemExporter extends BaseExporter {
         location: ownRow.location,
         // Its own key: the item sheet prints the location alone, the exhibition's
         // banner caption the location and the province.
-        province: extra?.['province'] ?? null,
+        province: columns['region'] ?? null,
         dimensions: ownRow.dimensions,
         place_of_production: ownRow.place_of_production,
         method_for_datation: ownRow.method_for_datation,
@@ -452,39 +477,39 @@ export class ItemExporter extends BaseExporter {
         provenance: ownRow.provenance,
         obtention: ownRow.obtention,
         bibliography: ownRow.bibliography,
-        history: extra?.['history'] ?? null,
-        patrons: extra?.['patrons'] ?? null,
-        architects: extra?.['architects'] ?? null,
-        workshop: extra?.['workshop'] ?? null,
+        history: columns['history'] ?? null,
+        patrons: columns['patrons'] ?? null,
+        architects: columns['architects'] ?? null,
+        workshop: columns['workshop'] ?? null,
         // The free-text Period / Dynasty line legacy prints on the sheet.
-        dynasty: extra?.['dynasty'] ?? null,
+        dynasty: columns['dynasty'] ?? null,
         // The artist line as this language's sheet prints it. The record's
         // `artist_names` come from one language row and stand for none.
-        artist: extra?.['artist'] ?? null,
+        artist: columns['artist'] ?? null,
         // The artist's life data, per language, as this sheet prints it after the artist line.
-        artist_birthdate: extra?.['artist_birthdate'] ?? null,
-        artist_birthplace: extra?.['artist_birthplace'] ?? null,
-        artist_deathdate: extra?.['artist_deathdate'] ?? null,
-        artist_deathplace: extra?.['artist_deathplace'] ?? null,
-        scriber: extra?.['scriber'] ?? null,
+        artist_birthdate: columns['artist_birth_date'] ?? null,
+        artist_birthplace: columns['artist_birth_place'] ?? null,
+        artist_deathdate: columns['artist_death_date'] ?? null,
+        artist_deathplace: columns['artist_death_place'] ?? null,
+        scriber: columns['scribe'] ?? null,
         binding_desc: extra?.['binding_desc'] ?? null,
         // The item's rights statement ("Copyright image: <institution>"), which
         // legacy shows below the sheet. Not to be confused with the picture
         // `copyright` read further down — different record, per-image credit.
-        copyright: extra?.['copyright'] ?? null,
-        catalogue_holding_link: extra?.['catalogue_holding_link'] ?? null,
-        linkcatalogs: extra?.['linkcatalogs'] ?? null,
+        copyright: columns['image_rights'] ?? null,
+        catalogue_holding_link: columns['catalogue_link'] ?? null,
+        linkcatalogs: columns['catalogue_references'] ?? null,
         ...creditFields(ownRow.id, credits),
         // The Material(s) / Technique(s) line and the keywords as the record
         // writes them, which legacy prints: one entry each, so the language's
         // own spelling and separators ("؛" in Arabic) survive. The material and
         // keyword tags are shared across records.
-        keywords: extra?.['keywords'] ? [extra['keywords']] : [],
-        materials: extra?.['materials'] ? [extra['materials']] : [],
+        keywords: columns['keywords'] ? [columns['keywords']] : [],
+        materials: columns['materials'] ? [columns['materials']] : [],
       }
       if (sharingHistoryIds.has(itemId)) {
-        Object.assign(byLang[code]!, sharingHistorySheet(extra))
-        const artist = extra?.['artist']
+        Object.assign(byLang[code]!, sharingHistorySheet(columns))
+        const artist = columns['artist']
         if (artist) {
           const byCode = sharingHistoryArtists.get(itemId) ?? new Map<string, string>()
           byCode.set(code, artist)
@@ -659,15 +684,15 @@ export class ItemExporter extends BaseExporter {
     if (pictureItems.length === 0) return imageMap
 
     const pictureIds = [...new Set(pictureItems.map(p => p.picture_id))]
-    const pictureTranslations = restoreItemColumns(await this.db.query<PictureTranslationRow>(
+    const pictureTranslations = await this.db.query<PictureTranslationRow>(
       // Row order is unspecified; sorted so the `captions` key order below is
       // byte-identical across two exports of one database.
-      `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${itemColumnsSelect('item_translations')}
+      `SELECT item_id AS picture_id, language_id, description AS caption, extra, ${pictureCreditsSelect('item_translations')}
        FROM item_translations
        WHERE item_id IN (${this.placeholders(pictureIds.length)}) AND ${textShipped('item_translations')}
        ORDER BY picture_id, language_id`,
       pictureIds
-    ))
+    )
 
     const byPicture = new Map<
       string,
@@ -676,13 +701,9 @@ export class ItemExporter extends BaseExporter {
     for (const row of pictureTranslations) {
       const code = langCodeMap.get(row.language_id)
       if (!code) continue
-      const extra = parseJson<Record<string, string>>(row.extra)
+      const { photographer, copyright } = pictureCredits(row as unknown as Record<string, unknown>)
       const bucket = byPicture.get(row.picture_id) ?? {}
-      bucket[code] = {
-        caption: row.caption,
-        photographer: extra?.['photographer'] ?? null,
-        copyright: extra?.['copyright'] ?? null,
-      }
+      bucket[code] = { caption: row.caption, photographer, copyright }
       byPicture.set(row.picture_id, bucket)
     }
 
@@ -950,7 +971,6 @@ export class ItemExporter extends BaseExporter {
         backward_compatibility: row.backward_compatibility,
         kind: row.collection_type,
         slug: (anchor['slug'] as string | undefined) ?? null,
-        legacy_host: (anchor['host'] as string | undefined) ?? null,
         // The website's own slug (its instance file's), which a site links to
         // as a sibling of its own address.
         site: this.context.homeSites.bySiteCollection.get(row.collection_id) ?? null,
