@@ -43,6 +43,8 @@ A result shows the item's texts. Correct them in the item's translation:
 
 So there is nothing to place for the search: an item is searchable when it is on a site.
 
+Sharing History's items that legacy used only to illustrate its Historical Background and timeline pages (legacy's "HB/HCR only" items) are searched too, also from Sharing History's own Database page once it uses the global search, although legacy's database search left them out (the user's decision of 2026-12-06).
+
 ## What is searched
 
 Per language:
@@ -57,7 +59,13 @@ Per language:
 
 The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
+## The search form
+
+The search site and the Database page of each site that uses the global search show the same form, legacy's Database search: up to three rows, each a text and the field it searches (**Keyword(s)**, every field; or **Name**, **Location**, **Provenance**, **Period / Dynasty**, **Patron**, **Artist**, **Material** or **Other**), joined by **AND** or **OR**, then the filters below. A result shows the item's name as written, with its italics, its dates, partner and country, and a link to each site that shows it. On the search site a result also shows its type and first picture.
+
 ## Filters
+
+On the search site, a visitor can also narrow a search to one **Type** (object, monument, detail) and one **Site** (the sites at least one result opens in). A site that links to the search can start it on its own items; the visitor widens it there.
 
 A visitor can narrow a search by the item's **Country**, **Partner**, **Dynasty** (the Dynasty records linked to the item, not the dynasty line), its **tags** of any category, and a range of years. The names shown are those of the records in the panel, in the visitor's language when they have one. A tag is offered in the language it was written in; a category with no tag in the visitor's language offers the English ones. The **material** tags are the Thematic galleries vocabulary; the materials line of every record is searched by the **Material / Technique** field.
 
