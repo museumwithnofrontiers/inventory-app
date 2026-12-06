@@ -46,6 +46,8 @@ export interface LinkPlan {
   updates: ExtraUpdate[];
   /** Rows left as they are, with the reason. */
   kept: Array<{ id: string; reason: string }>;
+  /** List entries left out on purpose (MWNF's own legacy partner pages). */
+  dropped?: Array<{ backward_compatibility: string; url: string }>;
 }
 
 export interface CatalogueRow {
@@ -120,9 +122,33 @@ function entries(
   return out;
 }
 
-/** A partner's website list (the same on each of its translations) → its website links. */
+/**
+ * MWNF's own legacy page of a partner, e.g.
+ * `https://islamicart.museumwnf.org/pm_partner.php?id=Mus01;de&type=museum&theme=ISL&`
+ * or Explore's `https://explore.museumwnf.org/museum.php?…&mid=Mus21…`.
+ */
+export function isMwnfLegacyPartnerPage(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url.trim());
+  } catch {
+    return false;
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'museumwnf.org' && !host.endsWith('.museumwnf.org')) return false;
+  const path = parsed.pathname.toLowerCase();
+  return path === '/pm_partner.php' || (host === 'explore.museumwnf.org' && path === '/museum.php');
+}
+
+/**
+ * A partner's website list (the same on each of its translations) → its website
+ * links. Links to MWNF's own legacy partner pages are left out (pass 10, PL):
+ * legacy never showed them, and the pages go with the legacy sites. A link keeps
+ * its position in the legacy list in its key; the display order counts the
+ * links kept.
+ */
 export function planPartnerUrlLinks(rows: readonly PartnerUrlRow[]): LinkPlan {
-  const plan: LinkPlan = { links: [], updates: [], kept: [] };
+  const plan: LinkPlan = { links: [], updates: [], kept: [], dropped: [] };
   const byPartner = new Map<string, PartnerUrlRow[]>();
   for (const row of rows)
     byPartner.set(row.partner_id, [...(byPartner.get(row.partner_id) ?? []), row]);
@@ -143,7 +169,13 @@ export function planPartnerUrlLinks(rows: readonly PartnerUrlRow[]): LinkPlan {
       continue;
     }
     const key = group[0]!.partner_key ?? `partner:${partnerId}`;
+    let order = 0;
     list.forEach((entry, index) => {
+      const backwardCompatibility = `${key}:url:${index + 1}`;
+      if (isMwnfLegacyPartnerPage(entry.url)) {
+        plan.dropped?.push({ backward_compatibility: backwardCompatibility, url: entry.url });
+        return;
+      }
       plan.links.push({
         linkable_type: 'partner',
         linkable_id: partnerId,
@@ -151,8 +183,8 @@ export function planPartnerUrlLinks(rows: readonly PartnerUrlRow[]): LinkPlan {
         type: 'website',
         title: entry.title,
         url: entry.url,
-        display_order: index + 1,
-        backward_compatibility: `${key}:url:${index + 1}`,
+        display_order: ++order,
+        backward_compatibility: backwardCompatibility,
       });
     });
     for (const row of group) plan.updates.push({ id: row.id, extra: without(row.extra, 'urls') });

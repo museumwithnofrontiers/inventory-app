@@ -108,9 +108,10 @@ The import creates the image records with a placeholder size. `image-sync` then 
 
 - A relationship between two content records becomes an Item Link.
 - Placement in an exhibition, gallery, theme, trail, itinerary, region or location becomes Collection structure or a placement.
+- An Explore monument that stands for records of other databases is placed through them. When one stands for both a Virtual Museum or Sharing History record and a Travels record, a gallery listing it holds the Virtual Museum or Sharing History record only: legacy's galleries listed those and Explore monuments, never a Travels record beside them. Explore's own locations and thematic cycles hold every record, since Explore's pages show the Travels description beside the Virtual Museum one; Explore itineraries, legacy's Travels trails, take the Travels record.
 - A classification label becomes a Tag.
 - A line that legacy printed and searched as text stays text. The `mwnf3` objects' Material(s) / Technique(s) line is the translation's `materials` field and makes no Tag: Discover Islamic Art and Discover Baroque Art printed it as written and searched it with `LIKE`. The `material` Tags are the galleries' own material labels (`thg:tags`), the ones the gallery and exhibition filters offered.
-- An audio, video, catalogue, website or shop reference becomes a Link.
+- An audio, video, catalogue, website or shop reference becomes a Link. A partner's link to MWNF's own legacy page of that partner (`pm_partner.php` on a museumwnf.org site, Explore's `museum.php`) is left out: legacy never showed it, and the page goes with the legacy sites.
 - A chronology belongs to the Collection whose pages printed it. The 18 `mwnf3` HCR country timelines belong to the Discover Islamic Art root collection (`mwnf3:projects:ISL`). The Baroque Art country timelines belong to Discover Baroque Art (`mwnf3:projects:BAR`), and each Sharing History timeline to its exhibition.
 
 ### Visibility

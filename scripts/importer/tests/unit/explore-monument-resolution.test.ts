@@ -2,7 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ILegacyDatabase } from '../../src/core/base-importer.js';
-import { ExploreMonumentResolver } from '../../src/importers/phase-06/explore-monument-resolver.js';
+import {
+  ExploreMonumentResolver,
+  membershipTargets,
+} from '../../src/importers/phase-06/explore-monument-resolver.js';
 
 describe('ExploreMonumentResolver', () => {
   let tracker: UnifiedTracker;
@@ -381,5 +384,85 @@ describe('ExploreMonumentResolver', () => {
       source: 'native',
       itemId: 'native-item-uuid',
     });
+  });
+});
+
+describe('membershipTargets (pass 10, I1)', () => {
+  const base = {
+    monumentId: 869,
+    nativeBackwardCompatibility: 'mwnf3_explore:monument:869',
+    message: null,
+  };
+  const vm = {
+    source: 'vm' as const,
+    itemBackwardCompatibility: 'mwnf3:monuments:ISL:pa:Mon01:4',
+    itemId: 'vm-item',
+  };
+  const travels = {
+    source: 'travels' as const,
+    itemBackwardCompatibility: 'mwnf3_travels:monument:IAM:pa:1:I:1:c',
+    itemId: 'travels-item',
+  };
+  const sh = {
+    source: 'sharing-history' as const,
+    itemBackwardCompatibility: 'mwnf3_sharing_history:sh_monuments:awe:pt:2',
+    itemId: 'sh-item',
+  };
+  const several = (candidates: Array<typeof vm | typeof travels | typeof sh>) => ({
+    ...base,
+    mode: 'resolvedCandidates' as const,
+    itemBackwardCompatibility: null,
+    itemId: null,
+    source: 'mixed' as const,
+    resolvedCandidates: candidates,
+  });
+
+  it('leaves out the Travels record beside a Virtual Museum record', () => {
+    expect(membershipTargets(several([vm, travels])).map((t) => t.itemId)).toEqual(['vm-item']);
+  });
+
+  it('leaves out the Travels record beside a Sharing History record, keeping every other record', () => {
+    expect(membershipTargets(several([travels, sh, vm])).map((t) => t.itemId)).toEqual([
+      'sh-item',
+      'vm-item',
+    ]);
+  });
+
+  it('keeps Travels records when they are all the monument has', () => {
+    const other = { ...travels, itemId: 'travels-2', itemBackwardCompatibility: 'x' };
+    expect(membershipTargets(several([travels, other])).map((t) => t.itemId)).toEqual([
+      'travels-item',
+      'travels-2',
+    ]);
+  });
+
+  it('keeps the one record of a monument that resolves to a single Travels record', () => {
+    expect(
+      membershipTargets({
+        ...base,
+        mode: 'referenced',
+        itemBackwardCompatibility: travels.itemBackwardCompatibility,
+        itemId: travels.itemId,
+        source: 'travels',
+      })
+    ).toEqual([
+      {
+        itemId: 'travels-item',
+        itemBackwardCompatibility: travels.itemBackwardCompatibility,
+        source: 'travels',
+      },
+    ]);
+  });
+
+  it('gives nothing for a missing target', () => {
+    expect(
+      membershipTargets({
+        ...base,
+        mode: 'missing-target',
+        itemBackwardCompatibility: null,
+        itemId: null,
+        source: 'vm',
+      })
+    ).toEqual([]);
   });
 });

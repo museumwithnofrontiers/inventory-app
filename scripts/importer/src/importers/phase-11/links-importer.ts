@@ -79,6 +79,11 @@ export class LinksImporter extends BaseImporter {
       this.logWarning(`${label} ${kept.id}: ${kept.reason}, left in extra`);
       result.skipped++;
     }
+    if (plan.dropped && plan.dropped.length > 0) {
+      this.logInfo(
+        `${plan.dropped.length} link(s) to MWNF's own legacy partner pages left out (legacy never showed them)`
+      );
+    }
     this.logInfo(`${plan.links.length} link(s) from ${plan.updates.length} row(s)`);
 
     // Two links with one legacy key would share an id, and the second would
