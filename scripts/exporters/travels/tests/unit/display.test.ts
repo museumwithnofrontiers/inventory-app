@@ -177,7 +177,8 @@ describe('the display stage', () => {
       number: 'I',
       previous_id: null,
       next_id: 'it-2',
-      cover_url: 'https://x/loc.jpg',
+      // No cover item and no image of its own: no main picture (pass 10, N9).
+      cover_url: null,
     })
     expect(first['gallery']).toEqual([
       { url: 'https://x/loc.jpg', captions: {}, alt_text: 'Location' },
