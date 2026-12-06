@@ -45,6 +45,12 @@ Every structure of the legacy websites, whether themes, sub-themes, countries, r
 
 The same content can have different texts for different languages and editorial uses. Language answers "which language is this?". Context answers "for which use is this text written?": the default context, a project's context, Explore, Travels or a gallery's context.
 
+A link between two records (an Item Link) has a context too: the editorial use it was made for. A site's related items are the links made in its own projects' contexts, in the default context, or with no context. A link another family made, such as Explore's records of one monument or a thematic gallery's related items, is not another site's related item. Exporters apply this rule through `scripts/exporters/shared/link-context.mjs` (`ownLinkContext`).
+
+### What a picture is
+
+A picture's type is a global **Picture type** tag (tag category `image-type`, for example `plan`) on the picture item; a picture with no such tag is a photo. Exporters and sites read the tag, never the legacy key, to tell a plan from a photo. Legacy listed a record's photos first, then its plans, each by number.
+
 ### Ready or not
 
 A record that is not ready for any website is a draft. No exporter publishes a draft Item, a draft Item text, or a draft Collection and what is under it. Each website decides what else it shows.
