@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import { legacyMediaUrl } from '../../../shared/legacy-media.mjs'
 import { newSiteUrl, withNewSiteLinks } from '../../../shared/new-site-links.mjs'
 import { withCountryTextIds, withItineraryCountryIds } from '../../src/core/site-records.js'
 import { recordSource } from '../../src/core/sources.js'
@@ -46,17 +45,7 @@ describe('new-site links (B1)', () => {
   })
 })
 
-describe('legacy media addresses (B3)', () => {
-  it('joins a path to the legacy media server in a size, and keeps an address', () => {
-    expect(legacyMediaUrl('travels/37/120.jpg')).toBe('https://images.museumwnf.org/hi_res/travels/37/120.jpg')
-    expect(legacyMediaUrl('/books/3/en/31/book/2.jpg', 'small')).toBe(
-      'https://images.museumwnf.org/small/books/3/en/31/book/2.jpg'
-    )
-    expect(legacyMediaUrl('https://example.test/a.jpg')).toBe('https://example.test/a.jpg')
-    expect(legacyMediaUrl('')).toBeNull()
-    expect(legacyMediaUrl(null)).toBeNull()
-  })
-
+describe('the travel layer (B3)', () => {
   it('ships the travel layer with named categories and picture paths only (S12; pass 8, D4)', () => {
     const extra = {
       explore_home: { banners: [] },

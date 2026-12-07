@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   VISIT_INFORMATION_COLUMN,
-  restoreVisitInformation,
   visitInformationSelect,
   withVisitInformation,
 } from '../../../shared/visit-information.mjs'
@@ -63,12 +62,6 @@ describe('withVisitInformation (M16 D1)', () => {
   })
 })
 
-describe('restoreVisitInformation', () => {
-  it('restores in place and drops the column', () => {
-    const rows = restoreVisitInformation([{ extra: null, [VISIT_INFORMATION_COLUMN]: visit({ contact: 'x' }) }])
-    expect(rows).toEqual([{ extra: { contact: 'x' } }])
-  })
-})
 
 describe('visitInformationSelect', () => {
   it("selects the owner's row in the translation's language and context", () => {

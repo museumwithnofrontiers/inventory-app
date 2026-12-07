@@ -29,8 +29,7 @@ legacy behaviour it reproduces in
   address table (`@museumwnf/viewer-core/legacy-addresses`, a dependency of
   this exporter); the container reinstalls dependencies when
   `package-lock.json` changes.
-- **Display fields.** Travel pictures ship as addresses
-  (`shared/legacy-media.mjs`), accommodations with their category's names,
+- **Display fields.** Accommodations ship with their category's names,
   each item with its `source`, and collection texts with the glossary entries
   they link to.
 - **No dynasty and no timeline** exporter.
