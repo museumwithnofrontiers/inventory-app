@@ -101,7 +101,7 @@ describe('ItemExporter — materials and keywords as the record writes them', ()
     outputDir,
     siteKey: 'the-use-of-colours-in-art',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
     exhibition,
     themes: [],
     memberItemIds,

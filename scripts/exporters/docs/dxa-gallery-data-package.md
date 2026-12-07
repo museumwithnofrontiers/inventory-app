@@ -126,9 +126,6 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
   "names": { "en": "Amulets and Talismans", "ar": "…", "es": "…", "fr": "…" },
   "banner_item_id": "<item uuid|null>",   // the collection's cover_item_id (legacy banner_item, pass 6 D1)
   "homepage_item_id": null,                // no gallery had a home-page item
-  "image_path": "thematic_gallery/thg_galleries/4/1.jpg",       // legacy media path
-  "banner_image_path": "thematic_gallery/thg_galleries/4/banner.jpg",
-  "homepage_image_path": null,
   "hidden": false,                         // false: an instance file names it
   "sibling_galleries": [                   // the featured-galleries strip
     { "id": "<collection uuid>",
@@ -137,11 +134,17 @@ The per-site identity legacy spread across `.env`, `thg_gallery`,
       "site": "ceramics",                  // the sibling website's slug (instance file)
       "url": "https://museumwithnofrontiers.github.io/ceramics/#/",  // ready to link
       "names": { "en": "…" },
-      "image_path": "…",
       "hidden": false }
   ]
 }
 ```
+
+The gallery's banner and the tile its siblings show it with are the site
+family's own pictures (pass 12, E2g): viewer-layout's gallery chrome table,
+keyed by `site`, names each gallery's files under `theme/assets/chrome/`.
+`gallery.json` ships no `image_path`, `banner_image_path` or
+`homepage_image_path`, and no sibling `image_path`; the instance file's
+`thg_gallery` block holds the legacy `slug` only.
 
 Three things a fork must not get wrong, all verified against the live legacy
 API while building the amulets exporter:

@@ -37,7 +37,6 @@ function contextWith(rows: Record<string, unknown[]>): ExportContext {
       slug: 'carpets',
       projectId: null,
       anchor: {},
-      chrome: {},
     },
     memberItemIds: ['a', 'b'],
     itemOwnContextIds: new Map(),

@@ -25,7 +25,6 @@ describe('GalleryExporter — project_id', () => {
     slug: 'carpets',
     projectId: 'dca-project-uuid',
     anchor: {},
-    chrome: {},
   }
 
   const stubDb = (): Database =>
@@ -62,12 +61,14 @@ describe('GalleryExporter — project_id', () => {
     rmSync(outputDir, { recursive: true, force: true })
   })
 
-  it('carries the gallery own project_id (UUID), and no legacy project code or portal flags', async () => {
+  it('carries the gallery own project_id (UUID), and no legacy project code, portal flags or site pictures', async () => {
     const db = stubDb()
     await new GalleryExporter(context(db)).export()
 
     const output = readOutput()
-    for (const key of ['mwnf3_project_id', 'legacy_host', 'featured', 'live_date', 'has_timeline', 'has_country_timeline']) {
+    for (const key of ['mwnf3_project_id', 'legacy_host', 'featured', 'live_date', 'has_timeline', 'has_country_timeline',
+      // The banner and tile are the site family's (viewer-layout; pass 12, E2g).
+      'image_path', 'banner_image_path', 'homepage_image_path']) {
       expect(output).not.toHaveProperty(key)
     }
     expect(output.project_id).toBe('dca-project-uuid')
@@ -83,13 +84,6 @@ describe('GalleryExporter — project_id', () => {
       query: async (sql: string) => {
         if (sql.includes('FROM collections')) {
           return [sibling('glass-uuid', 18), sibling('doubts-uuid', 43)]
-        }
-        if (sql.includes('SELECT collection_id, extra')) {
-          // A database imported before status was dropped still holds it: not read.
-          return [
-            { collection_id: 'glass-uuid', extra: { thg_gallery: { status: 'H', featured: 'A' } } },
-            { collection_id: 'doubts-uuid', extra: { thg_gallery: { status: 'A' } } },
-          ]
         }
         return []
       },
@@ -107,6 +101,7 @@ describe('GalleryExporter — project_id', () => {
     expect(siblings[0]).toMatchObject({ hidden: false })
     expect(siblings[0]).not.toHaveProperty('featured')
     expect(siblings[0]).not.toHaveProperty('legacy_host')
+    expect(siblings[0]).not.toHaveProperty('image_path')
   })
 
   it('reports null project_id for a gallery with no mwnf3 project', async () => {

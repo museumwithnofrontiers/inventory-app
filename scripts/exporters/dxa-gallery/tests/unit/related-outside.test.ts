@@ -22,7 +22,6 @@ describe('ItemExporter — related objects outside the gallery', () => {
     slug: 'ceramics',
     projectId: 'dga-project-uuid',
     anchor: {},
-    chrome: {},
   }
 
   const itemRow = (id: string) => ({

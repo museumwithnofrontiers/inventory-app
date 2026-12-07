@@ -1,6 +1,6 @@
 import type { ExportResult } from '../core/types.js'
 import { BaseExporter } from './base-exporter.js'
-import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { itemShipped, loadDraftCollectionIds } from '../../../shared/drafts.mjs'
 import { GALLERIES_ROOT_PURPOSE, siteHomeUrl } from '../core/site-urls.js'
 
@@ -13,11 +13,6 @@ interface GalleryTranslationRow {
 interface SiblingRow {
   id: string
   backward_compatibility: string
-  extra: unknown
-}
-
-interface SiblingChromeRow {
-  collection_id: string
   extra: unknown
 }
 
@@ -37,7 +32,6 @@ export class GalleryExporter extends BaseExporter {
     this.logger.info('Exporting gallery.json...')
 
     const langCodeMap = await this.buildLangCodeMap()
-    const chrome = this.gallery.chrome
 
     const translations = await this.db.query<GalleryTranslationRow>(
       `SELECT collection_id, language_id, title
@@ -73,13 +67,9 @@ export class GalleryExporter extends BaseExporter {
       banner_item_id: bannerItemId,
       // Legacy's home-page item: no gallery had one (exhibitions only).
       homepage_item_id: null,
-      // Gallery chrome images live on the legacy media server and were never
-      // imported, so the package carries the legacy path only — the viewer
-      // supplies the host, exactly as the legacy client did through
-      // VUE_APP_IMAGES_URL.
-      image_path: chrome.image ?? null,
-      banner_image_path: chrome.banner_image ?? null,
-      homepage_image_path: chrome.homepage_image ?? null,
+      // The gallery's banner and tile are the site family's own pictures
+      // (viewer-layout's gallery chrome table, by `site`; pass 12, E2g): the
+      // package names none.
       hidden: isHidden(this.gallery.id, this.context.siteCollectionIds),
       sibling_galleries: await this.exportSiblings(langCodeMap),
     }
@@ -144,8 +134,7 @@ export class GalleryExporter extends BaseExporter {
     const siblingIds = siblings.map(s => s.id)
     const placeholders = this.placeholders(siblingIds.length)
 
-    const [titles, chromeRows] = await Promise.all([
-      this.db.query<GalleryTranslationRow>(
+    const titles = await this.db.query<GalleryTranslationRow>(
         // Row order is unspecified; sorted so each sibling's `names` key order
         // is byte-identical across two exports of one database.
         `SELECT collection_id, language_id, title
@@ -153,17 +142,7 @@ export class GalleryExporter extends BaseExporter {
          WHERE collection_id IN (${placeholders})
          ORDER BY collection_id, language_id`,
         siblingIds
-      ),
-      this.db.query<SiblingChromeRow>(
-        // Row order is unspecified; sorted so the "first row wins" pick below is deterministic.
-        `SELECT collection_id, extra
-         FROM collection_translations
-         WHERE collection_id IN (${placeholders})
-         ORDER BY collection_id, language_id`,
-        siblingIds
-      )
-        .then(restoreSiteTranslations),
-    ])
+    )
 
     const namesById = new Map<string, Record<string, string>>()
     for (const row of titles) {
@@ -173,18 +152,10 @@ export class GalleryExporter extends BaseExporter {
       namesById.get(row.collection_id)![code] = row.title
     }
 
-    const chromeById = new Map<string, Record<string, unknown>>()
-    for (const row of chromeRows) {
-      if (chromeById.has(row.collection_id)) continue
-      const parsed = parseJson<{ thg_gallery?: Record<string, unknown> }>(row.extra)
-      if (parsed?.thg_gallery) chromeById.set(row.collection_id, parsed.thg_gallery)
-    }
-
     return siblings
       .map(sibling => {
         const anchor =
           parseJson<{ thg_gallery?: Record<string, unknown> }>(withSiteCollectionExtra(sibling.extra, sibling.id))?.thg_gallery ?? {}
-        const chrome = chromeById.get(sibling.id) ?? {}
         const site = this.context.homeSites.bySiteCollection.get(sibling.id) ?? null
         return {
           id: sibling.id,
@@ -194,7 +165,6 @@ export class GalleryExporter extends BaseExporter {
           site,
           url: siteHomeUrl(site),
           names: namesById.get(sibling.id) ?? {},
-          image_path: (chrome['image'] as string | undefined) ?? null,
           hidden: isHidden(sibling.id, this.context.siteCollectionIds),
         }
       })

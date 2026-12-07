@@ -137,10 +137,8 @@ under `translations/`. Image URLs are absolute, built from `BASE_URL`. A file
 is absent when that entity has no translation in that language — viewers must
 tolerate this.
 
-Gallery chrome images (`image_path`, `banner_image_path`) are the exception to
-the absolute-URL rule: they live on the legacy media server and were never
-imported, so the package carries the legacy path only and the viewer supplies
-the host, exactly as the legacy client did through `VUE_APP_IMAGES_URL`.
+The gallery's banner and tile are not in the package: the website keeps them
+in its own assets, named by viewer-layout's gallery chrome table (pass 12, E2g).
 
 ## Naming
 

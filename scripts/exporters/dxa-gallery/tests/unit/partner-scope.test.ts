@@ -28,7 +28,6 @@ describe('PartnerExporter — MWNF-384 scope', () => {
     slug: 'carpets',
     projectId,
     anchor: {},
-    chrome: {},
   })
 
   /** Two partners: one holding two members, one holding nothing (MWNF-384). */

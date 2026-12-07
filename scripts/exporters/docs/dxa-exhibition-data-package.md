@@ -57,11 +57,7 @@ translations/
   "abouts":    { "de": "…", "en": "…" },  // its introduction (legacy about: empty everywhere)
   "banner_captions": { "en": "…" },       // its cover caption
   "banner_item_id": "<uuid>",             // its cover item
-  "homepage_item_id": "<uuid>",           // the instance's homepage_item_id, else the cover item
-  "popup_logos": { "en": "…" },           // the instance's popup.<code>.text
-  "popup_logo_show": { "en": true },      // the instance's popup.<code>.show
-  "banner_image_path": "thematic_gallery/…/banner.jpg",     // the instance's: a chrome file of the site
-  "homepage_image_path": "thematic_gallery/…/home_image.jpg",
+  "homepage_item_id": "<uuid>",           // its cover item, as banner_item_id
   "has_timeline": true,                   // the instance's has_timeline
   "has_country_timeline": false,          // the instance's has_country_timeline
   "partners": [                            // exhibition_partner: bottom-banner strip
@@ -77,8 +73,7 @@ translations/
 its instance file (`scripts/exporters/instances/<slug>.json`), written once
 on 2026-12-06 from legacy's `thg_gallery` and `exhibition_i18n` rows and kept
 there by hand: `languages_enabled` (required), `hidden_partner_ids`,
-`has_timeline`, `has_country_timeline`, `banner_image_path`,
-`homepage_image_path` and `popup` (`{ "<code>": { "text", "show" } }`). The
+`has_timeline` and `has_country_timeline`. The
 exporter reads these names only; the importer-written `collections` blocks
 (`thg_gallery`, `exhibition_i18n`) are no longer read for the exhibition
 itself. The legacy settings no page reads no longer ship: the legacy `slug`,
@@ -88,13 +83,22 @@ each sibling and each `gallery_references` entry the legacy `slug` and
 `legacy_host` (and a sibling's `image_path`, `featured`, `live_date`): a
 page links by `url` / `item_url`.
 
+**The site's pictures and notice are its own (pass 12, E2b/E3).** The banner
+and home pictures, the item that captions one when it is not the cover item,
+and the welcome notice live in the site's `dataset.config.js`
+(viewer-layout's `exhibitionConfig({ banner, home, popup })`) and its locale,
+not in the instance file: `exhibition.json` ships no `banner_image_path`,
+`homepage_image_path`, `popup_logos` or `popup_logo_show`, and the instance
+file has no `banner_image_path`, `homepage_image_path`, `popup` or
+`homepage_item_id` (the loader rejects them).
+
 Since the pass 6 re-import (2026-12-06) the texts are the exhibition
 collection's own columns, written by the importer (#2917): `subtitle`,
 `quote` (legacy exhibition_i18n heading), `introduction` (legacy `about`)
 and `cover_caption` (legacy exh_img_caption). The banner's item is the collection's cover item
-(`cover_item_id`, dxa-gallery D1 importer); the home page's is the instance
-file's `homepage_item_id` when it differs (water-in-islam), else the same.
-The legacy item references (`banner_item`, `homepage_item`) are not read.
+(`cover_item_id`, dxa-gallery D1 importer), and the home page's the same: a
+site whose home picture another item captions names it in its own config
+(water-in-islam). The legacy item references (`banner_item`, `homepage_item`) are not read.
 
 Two things about the language fields, both learned from Colours:
 
@@ -380,7 +384,7 @@ The items pass 6 left for the re-import, done: no logic reads a legacy key.
 | File | Field | Change |
 |---|---|---|
 | `exhibition.json` | `subtitles`, `headlines`, `abouts`, `banner_captions` | The collection's own `subtitle`, `quote`, `introduction` and `cover_caption` (X17); the site settings are the instance's named fields (pass 8, E2a) |
-| `exhibition.json` | `banner_item_id`, `homepage_item_id` | The collection's `cover_item_id`; the home page's, the instance's `homepage_item_id`, else the cover item. No legacy item reference |
+| `exhibition.json` | `banner_item_id`, `homepage_item_id` | The collection's `cover_item_id`, both. A site names another item in its own config. No legacy item reference |
 | `items.json` (translations) | `short_description` | The own text's column only (X18, decision A1); no EPM context |
 | `items.json` | `tag_ids` | The tags of the five facet categories, by category |
 | `tags.json` | `legacy_tag_id` | **Removed.** The tags are chosen by category (artist, dynasty, material, subject, type), not by a `thg:tags:` key. A facet value is the tag id; an old link's legacy facet value is the site's to map, in its own `legacyPaths.tags` (viewer-core 2.33.0 or later), as the galleries' (N6) |
@@ -581,9 +585,9 @@ permanent link.
 set in its `exhibitionConfig`. The viewer reads the config first, and
 `exhibition.json` only for the legacy packages that carry them:
 
-- the banner and home picture (`banner_item_id`, `homepage_item_id`, or an
-  image of the site's own);
-- the welcome popup (`popup_logo`);
+- the banner and home picture and the item that captions each (the package's
+  `banner_item_id` / `homepage_item_id` when the config names no item);
+- the welcome popup (a locale entry of the site's);
 - the timeline page and the country timeline (`has_timeline`,
   `has_country_timeline`);
 - the partners the lists hide (`hidden_partner_ids`);

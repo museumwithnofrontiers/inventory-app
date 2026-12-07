@@ -4,29 +4,19 @@
   "name": "Glass",
   "collection_id": "44587d84-d4bb-5db4-8fd3-bdaf8bbcb30a",
   "package_name": "@museumwnf/glass-data",
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
   "project_id": "ad963031-4a8c-5d06-b797-b7cfc772e3c0",
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
   "collections": {
     "44587d84-d4bb-5db4-8fd3-bdaf8bbcb30a": {
       "extra": {
         "thg_gallery": {
-          "host": "https://glass.museumwnf.org",
-          "slug": "glass",
-          "i18n_group_id": 17,
-          "mwnf3_project_id": "DGA",
-          "i18n_common_group_id": 59
-        }
-      },
-      "translation_extra": {
-        "thg_gallery": {
-          "image": "thematic_gallery/thg_galleries/18/1.jpg",
-          "featured": "A",
-          "live_date": "2022-12-01T00:00:00.000Z",
-          "banner_item": "mwnf#obj#EPM;qt;Mus21;14",
-          "banner_image": "thematic_gallery/thg_galleries/18/banner.jpg",
-          "has_timeline": false,
-          "has_country_timeline": false
+          "slug": "glass"
         }
       }
     }

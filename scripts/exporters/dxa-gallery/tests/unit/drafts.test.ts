@@ -41,7 +41,6 @@ describe('drafts in gallery.json (M17 B3)', () => {
     slug: 'carpets',
     projectId: null,
     anchor: {},
-    chrome: {},
   }
   const context = (db: Database): ExportContext => ({
     db,
