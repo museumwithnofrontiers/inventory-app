@@ -19,11 +19,9 @@ import { mapLanguageCode } from '../../utils/code-mappings.js';
 import { sanitizeJsonField } from '../../utils/html-to-markdown.js';
 import { jsonValuesEqual } from '../../utils/json-equal.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
-import { AuthorHelper } from '../../helpers/author-helper.js';
 
 export class MonumentImporter extends BaseImporter {
   private tagHelper!: TagHelper;
-  private authorHelper!: AuthorHelper;
 
   getName(): string {
     return 'MonumentImporter';
@@ -34,11 +32,6 @@ export class MonumentImporter extends BaseImporter {
 
     // Initialize helpers
     this.tagHelper = new TagHelper(
-      this.context.strategy,
-      this.context.tracker,
-      this.context.logger
-    );
-    this.authorHelper = new AuthorHelper(
       this.context.strategy,
       this.context.tracker,
       this.context.logger
@@ -212,28 +205,10 @@ export class MonumentImporter extends BaseImporter {
           result.warnings?.push(...translationResult.warnings);
         }
 
-        // Resolve authors
-        const authorId = translationResult.authorName
-          ? await this.authorHelper.findOrCreate(translationResult.authorName)
-          : null;
-        const textCopyEditorId = translationResult.textCopyEditorName
-          ? await this.authorHelper.findOrCreate(translationResult.textCopyEditorName)
-          : null;
-        const translatorId = translationResult.translatorName
-          ? await this.authorHelper.findOrCreate(translationResult.translatorName)
-          : null;
-        const translationCopyEditorId = translationResult.translationCopyEditorName
-          ? await this.authorHelper.findOrCreate(translationResult.translationCopyEditorName)
-          : null;
-
         await this.context.strategy.writeItemTranslation({
           ...translationResult.data,
           item_id: itemId,
           context_id: contextId,
-          author_id: authorId,
-          text_copy_editor_id: textCopyEditorId,
-          translator_id: translatorId,
-          translation_copy_editor_id: translationCopyEditorId,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

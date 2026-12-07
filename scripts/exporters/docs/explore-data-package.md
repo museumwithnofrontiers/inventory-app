@@ -220,7 +220,7 @@ explore-api did.
 The credits are the text's own lines as written (inventory-app#2936):
 `author`, `copy_editor`, `translator` and `translation_copy_editor`, from
 the four `*_credit` columns, with no Author names and no fallback to them.
-`credit_cvs` lists the linked Authors' CVs
+`credit_cvs` lists the CVs of the Authors in the text's credits list
 (`[{ name, curriculum }]`, in the text's language, in credit order). The
 site reads it on Sharing History records only, as legacy did: hovering a
 credit line that is exactly one of those names shows that CV.

@@ -272,20 +272,16 @@ class ItemTranslationResource extends Resource
 
                 Section::make('Contributors')
                     ->schema([
-                        TranslationFormSchema::authorSelectField('author_id', 'Author'),
                         MarkdownEditor::make('author_credit')
                             ->label('Author, as printed')
                             ->helperText('The credit line as the sheet prints it')
                             ->minHeight('4.5rem'),
-                        TranslationFormSchema::authorSelectField('text_copy_editor_id', 'Text copy editor'),
                         MarkdownEditor::make('copy_editor_credit')
                             ->label('Text copy editor, as printed')
                             ->minHeight('4.5rem'),
-                        TranslationFormSchema::authorSelectField('translator_id', 'Translator'),
                         MarkdownEditor::make('translator_credit')
                             ->label('Translator, as printed')
                             ->minHeight('4.5rem'),
-                        TranslationFormSchema::authorSelectField('translation_copy_editor_id', 'Translation copy editor'),
                         MarkdownEditor::make('translation_copy_editor_credit')
                             ->label('Translation copy editor, as printed')
                             ->minHeight('4.5rem'),
@@ -415,28 +411,18 @@ class ItemTranslationResource extends Resource
 
                 Section::make('Contributors')
                     ->schema([
-                        TextEntry::make('author.name')
+                        TextEntry::make('authorCredits.name')
                             ->label('Author')
-                            ->url(fn (ItemTranslation $record): ?string => $record->author
-                                ? (auth()->user()?->can('view', $record->author) ? AuthorResource::getUrl('view', ['record' => $record->author]) : null)
-                                : null),
-                        TextEntry::make('textCopyEditor.name')
-                            ->formatStateUsing(MarkdownState::inline())
+                            ->formatStateUsing(MarkdownState::inline()),
+                        TextEntry::make('textCopyEditorCredits.name')
                             ->label('Text copy editor')
-                            ->url(fn (ItemTranslation $record): ?string => $record->textCopyEditor
-                                ? (auth()->user()?->can('view', $record->textCopyEditor) ? AuthorResource::getUrl('view', ['record' => $record->textCopyEditor]) : null)
-                                : null),
-                        TextEntry::make('translator.name')
+                            ->formatStateUsing(MarkdownState::inline()),
+                        TextEntry::make('translatorCredits.name')
                             ->label('Translator')
-                            ->url(fn (ItemTranslation $record): ?string => $record->translator
-                                ? (auth()->user()?->can('view', $record->translator) ? AuthorResource::getUrl('view', ['record' => $record->translator]) : null)
-                                : null),
-                        TextEntry::make('translationCopyEditor.name')
-                            ->formatStateUsing(MarkdownState::inline())
+                            ->formatStateUsing(MarkdownState::inline()),
+                        TextEntry::make('translationCopyEditorCredits.name')
                             ->label('Translation copy editor')
-                            ->url(fn (ItemTranslation $record): ?string => $record->translationCopyEditor
-                                ? (auth()->user()?->can('view', $record->translationCopyEditor) ? AuthorResource::getUrl('view', ['record' => $record->translationCopyEditor]) : null)
-                                : null),
+                            ->formatStateUsing(MarkdownState::inline()),
                         TranslationInfolistSchema::rtlTextEntry('author_credit', 'Author, as printed'),
                         TranslationInfolistSchema::rtlTextEntry('copy_editor_credit', 'Text copy editor, as printed'),
                         TranslationInfolistSchema::rtlTextEntry('translator_credit', 'Translator, as printed'),

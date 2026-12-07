@@ -2,6 +2,7 @@
 
 namespace Tests\Api\Resources;
 
+use App\Models\Author;
 use App\Models\ItemTranslation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Api\Traits\AuthenticatesApiRequests;
@@ -179,5 +180,53 @@ class ItemTranslationTest extends TestCase
         $this->putJson(route('item-translation.update', $resource), ['draft' => 'maybe'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors('draft');
+    }
+
+    /**
+     * The people credited are the credits list only: an update that gives
+     * `credits` replaces the list, one that leaves it out keeps it.
+     */
+    public function test_credits_are_written_and_read_through_the_credits_list(): void
+    {
+        $resource = ItemTranslation::factory()->create();
+        $first = Author::factory()->create();
+        $second = Author::factory()->create();
+        $translator = Author::factory()->create();
+
+        $this->putJson(route('item-translation.update', $resource), [
+            'credits' => [
+                ['role' => 'author', 'author_id' => $first->id],
+                ['role' => 'author', 'author_id' => $second->id],
+                ['role' => 'translator', 'author_id' => $translator->id],
+            ],
+        ])
+            ->assertOk()
+            ->assertJsonMissingPath('data.author_id')
+            ->assertJsonCount(3, 'data.credits')
+            ->assertJsonPath('data.credits.0.role', 'author')
+            ->assertJsonPath('data.credits.0.author.id', $first->id)
+            ->assertJsonPath('data.credits.1.author.id', $second->id)
+            ->assertJsonPath('data.credits.1.display_order', 1)
+            ->assertJsonPath('data.credits.2.role', 'translator');
+
+        $this->putJson(route('item-translation.update', $resource), ['name' => 'Renamed'])
+            ->assertOk()
+            ->assertJsonCount(3, 'data.credits');
+
+        $this->putJson(route('item-translation.update', $resource), ['credits' => []])
+            ->assertOk()
+            ->assertJsonCount(0, 'data.credits');
+        $this->assertDatabaseMissing('item_translation_author', ['item_translation_id' => $resource->id]);
+    }
+
+    public function test_a_credit_needs_a_known_role_and_author(): void
+    {
+        $resource = ItemTranslation::factory()->create();
+
+        $this->putJson(route('item-translation.update', $resource), [
+            'credits' => [['role' => 'illustrator', 'author_id' => '00000000-0000-0000-0000-000000000000']],
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['credits.0.role', 'credits.0.author_id']);
     }
 }

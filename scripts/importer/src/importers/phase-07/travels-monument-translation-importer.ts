@@ -34,8 +34,6 @@
 import { BaseImporter } from '../../core/base-importer.js';
 import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
 import type { ImportResult } from '../../core/types.js';
-import { AuthorHelper } from '../../helpers/author-helper.js';
-import { parseExplorePreparedBy } from '../../helpers/explore-prepared-by-parser.js';
 
 /**
  * Legacy travel monument translation structure
@@ -57,19 +55,9 @@ interface LegacyTravelMonumentTranslation {
 }
 
 /**
- * The author `prepared_by` names, when it is a plain name: a text with role
- * labels ("Author:", "Translator:") is not one, and stays as written.
- */
-export function plainAuthorName(preparedBy: string | null | undefined): string | null {
-  const raw = preparedBy?.trim();
-  if (!raw) return null;
-  return parseExplorePreparedBy(raw) ? null : raw;
-}
-
-/**
  * The monument's visitor texts and `prepared_by`, each only when set, as
- * written. `prepared_by` is kept even when the translation also links its
- * author.
+ * written. `prepared_by` is the credit as written (`author_credit`); no
+ * Author is made from it (pass 12, D6).
  */
 export function monumentTextExtra(
   legacy: Pick<LegacyTravelMonumentTranslation, 'how_to_reach' | 'info' | 'contact' | 'prepared_by'>
@@ -88,7 +76,6 @@ function monumentDescription(legacy: LegacyTravelMonumentTranslation): string | 
 
 export class TravelsMonumentTranslationImporter extends BaseImporter {
   private travelsContextId!: string;
-  private authorHelper!: AuthorHelper;
 
   getName(): string {
     return 'TravelsMonumentTranslationImporter';
@@ -113,11 +100,6 @@ export class TravelsMonumentTranslationImporter extends BaseImporter {
         );
       }
       this.travelsContextId = travelsContextId;
-      this.authorHelper = new AuthorHelper(
-        this.context.strategy,
-        this.context.tracker,
-        this.logger
-      );
 
       this.logInfo('Importing travel monument translations...');
 
@@ -190,8 +172,6 @@ export class TravelsMonumentTranslationImporter extends BaseImporter {
             continue;
           }
 
-          const authorName = plainAuthorName(legacy.prepared_by);
-          const authorId = authorName ? await this.authorHelper.findOrCreateAsWritten(authorName) : null;
           const extra = monumentTextExtra(legacy);
           await this.context.strategy.writeItemTranslation({
             item_id: monumentId,
@@ -200,7 +180,6 @@ export class TravelsMonumentTranslationImporter extends BaseImporter {
             backward_compatibility: translationBackwardCompat,
             name: legacy.title || '',
             description: monumentDescription(legacy) ?? '',
-            author_id: authorId,
             extra: extra ? JSON.stringify(extra) : null,
           });
 

@@ -48,15 +48,7 @@ export interface TransformedObjectTranslation {
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   >;
-  authorName: string | null;
-  textCopyEditorName: string | null;
-  translatorName: string | null;
-  translationCopyEditorName: string | null;
   warnings: string[];
 }
 
@@ -315,10 +307,6 @@ export function transformObjectTranslation(obj: LegacyObject): TransformedObject
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   > = {
     language_id: languageId,
     backward_compatibility: backwardCompatibility,
@@ -343,10 +331,6 @@ export function transformObjectTranslation(obj: LegacyObject): TransformedObject
 
   return {
     data,
-    authorName: obj.preparedby?.trim() || null,
-    textCopyEditorName: obj.copyeditedby?.trim() || null,
-    translatorName: obj.translationby?.trim() || null,
-    translationCopyEditorName: obj.translationcopyeditedby?.trim() || null,
     warnings,
   };
 }

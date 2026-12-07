@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TravelsMonumentTranslationImporter,
   monumentTextExtra,
-  plainAuthorName,
 } from '../../src/importers/phase-07/travels-monument-translation-importer.js';
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
@@ -25,24 +24,6 @@ describe('monumentTextExtra', () => {
     expect(
       monumentTextExtra({ how_to_reach: '', info: null, contact: null, prepared_by: '' })
     ).toBeNull();
-  });
-});
-
-describe('plainAuthorName (M16 I1)', () => {
-  it('reads a plain name as written', () => {
-    expect(plainAuthorName('  Yusuf Natsheh ')).toBe('Yusuf Natsheh');
-  });
-
-  it('reads no author in a text with role labels, or in no text', () => {
-    expect(plainAuthorName('Author: Comité scientifique<br>Translator: Jane Doe')).toBeNull();
-    expect(plainAuthorName('  ')).toBeNull();
-    expect(plainAuthorName(null)).toBeNull();
-  });
-
-  it('keeps prepared_by in extra as written, also when it names the linked author', () => {
-    const legacy = { how_to_reach: null, info: null, contact: null, prepared_by: ' Yusuf Natsheh ' };
-    expect(plainAuthorName(legacy.prepared_by)).toBe('Yusuf Natsheh');
-    expect(monumentTextExtra(legacy)).toEqual({ prepared_by: 'Yusuf Natsheh' });
   });
 });
 
@@ -96,7 +77,7 @@ describe('TravelsMonumentTranslationImporter', () => {
       getItemTranslationExtraByContext: vi.fn().mockResolvedValue({ note: 'kept' }),
       setItemTranslationExtraByContext: vi.fn().mockResolvedValue(undefined),
       findAuthorByName: vi.fn().mockResolvedValue(null),
-      writeAuthor: vi.fn(async (data: { name: string }) => `author:${data.name}`),
+      writeAuthor: vi.fn().mockResolvedValue('author-uuid'),
     } as unknown as IWriteStrategy;
 
     context = {
@@ -130,41 +111,19 @@ describe('TravelsMonumentTranslationImporter', () => {
     );
   });
 
-  it('links a plain prepared_by as the author and keeps it as written in extra', async () => {
+  it('keeps prepared_by as written in extra and makes no author from it', async () => {
     (context.legacyDb.query as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
       { ...castle, prepared_by: 'Mário Pereira' },
     ]);
 
     await new TravelsMonumentTranslationImporter(context).import();
 
-    expect(strategy.writeItemTranslation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        author_id: 'author:Mário Pereira',
-        extra: JSON.stringify({ how_to_reach: castle.how_to_reach, info: castle.info, prepared_by: 'Mário Pereira' }),
-      })
-    );
-  });
-
-  it('keeps prepared_by as written when an author spells the name with other accents', async () => {
-    (context.legacyDb.query as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
-      { ...castle, prepared_by: 'Comité cientifico' },
-    ]);
-    (strategy.findAuthorByName as ReturnType<typeof vi.fn>).mockImplementation(
-      async (_name: string, exact?: boolean) => (exact ? null : 'comite-cientifico-uuid')
-    );
-
-    await new TravelsMonumentTranslationImporter(context).import();
-
+    expect(strategy.findAuthorByName).not.toHaveBeenCalled();
     expect(strategy.writeAuthor).not.toHaveBeenCalled();
-    expect(strategy.writeItemTranslation).toHaveBeenCalledWith(
-      expect.objectContaining({
-        author_id: null,
-        extra: JSON.stringify({
-          how_to_reach: castle.how_to_reach,
-          info: castle.info,
-          prepared_by: 'Comité cientifico',
-        }),
-      })
+    const written = (strategy.writeItemTranslation as ReturnType<typeof vi.fn>).mock.calls[0]?.[0];
+    expect(written).not.toHaveProperty('author_id');
+    expect(written.extra).toBe(
+      JSON.stringify({ how_to_reach: castle.how_to_reach, info: castle.info, prepared_by: 'Mário Pereira' })
     );
   });
 

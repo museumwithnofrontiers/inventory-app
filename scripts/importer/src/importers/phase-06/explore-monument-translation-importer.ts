@@ -11,10 +11,9 @@
  * - date → dates
  * - styles → type
  * - prepared_by → extra, always, as written (it becomes `author_credit` in
- *   phase 11), and → author_id via AuthorHelper (the name, or the parsed
- *   author of a structured line). The link is curatorial data; the line as
- *   written is what legacy printed (pass 6 credits rule: Legacy Import keeps
- *   text as written)
+ *   phase 11). No Author is made from it: the credits list holds legacy's
+ *   credit tables only (pass 12, D6), and the line as written is what legacy
+ *   printed (pass 6 credits rule: Legacy Import keeps text as written)
  * - Extras: how_to_reach, info, contact, history, note, abstract, further_reading,
  *   url_prog_pdf, pdf_text, url_prog_doc, monument_contact object
  *
@@ -31,8 +30,6 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
-import { AuthorHelper } from '../../helpers/author-helper.js';
-import { parseExplorePreparedBy } from '../../helpers/explore-prepared-by-parser.js';
 import { sanitizeJsonField } from '../../utils/html-to-markdown.js';
 import { jsonValuesEqual } from '../../utils/json-equal.js';
 import { ExploreMonumentResolver, ownRecord } from './explore-monument-resolver.js';
@@ -75,7 +72,6 @@ interface LegacyFurtherReading {
 
 export class ExploreMonumentTranslationImporter extends BaseImporter {
   private exploreContextId!: string;
-  private authorHelper!: AuthorHelper;
   private monumentResolver!: ExploreMonumentResolver;
 
   getName(): string {
@@ -94,11 +90,6 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
       }
       this.exploreContextId = exploreContextId;
 
-      this.authorHelper = new AuthorHelper(
-        this.context.strategy,
-        this.context.tracker,
-        this.logger
-      );
       this.monumentResolver = new ExploreMonumentResolver({
         legacyDb: this.context.legacyDb,
         tracker: this.context.tracker,
@@ -193,10 +184,6 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
                   bibliography: text.related_bibliography ?? null,
                   dates: text.date ?? null,
                   type: text.styles ?? null,
-                  author_id: null,
-                  text_copy_editor_id: null,
-                  translator_id: null,
-                  translation_copy_editor_id: null,
                   extra: null,
                 });
               }
@@ -226,8 +213,6 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
 
           const translationBC = `mwnf3_explore:monument:${text.monumentId}:translation:${languageId}`;
           const alreadyExists = await this.entityExistsAsync(translationBC, 'item_translation');
-
-          const parsedPreparedBy = parseExplorePreparedBy(text.prepared_by);
 
           // Build extra JSON — needed whether the row is new or already
           // exists. writeItemTranslation is a plain INSERT (no upsert), so a
@@ -350,33 +335,6 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
             continue;
           }
 
-          const authorName = parsedPreparedBy?.authorName ?? text.prepared_by?.trim() ?? null;
-
-          // Resolve author roles
-          let authorId: string | null = null;
-          if (authorName) {
-            authorId = await this.authorHelper.findOrCreate(authorName);
-          }
-
-          let textCopyEditorId: string | null = null;
-          if (parsedPreparedBy?.textCopyEditorName) {
-            textCopyEditorId = await this.authorHelper.findOrCreate(
-              parsedPreparedBy.textCopyEditorName
-            );
-          }
-
-          let translatorId: string | null = null;
-          if (parsedPreparedBy?.translatorName) {
-            translatorId = await this.authorHelper.findOrCreate(parsedPreparedBy.translatorName);
-          }
-
-          let translationCopyEditorId: string | null = null;
-          if (parsedPreparedBy?.translationCopyEditorName) {
-            translationCopyEditorId = await this.authorHelper.findOrCreate(
-              parsedPreparedBy.translationCopyEditorName
-            );
-          }
-
           const extraJson = Object.keys(extra).length > 0 ? JSON.stringify(extra) : null;
 
           if (this.isDryRun || this.isSampleOnlyMode) {
@@ -398,10 +356,6 @@ export class ExploreMonumentTranslationImporter extends BaseImporter {
             bibliography: text.related_bibliography ?? null,
             dates: text.date ?? null,
             type: text.styles ?? null,
-            author_id: authorId,
-            text_copy_editor_id: textCopyEditorId,
-            translator_id: translatorId,
-            translation_copy_editor_id: translationCopyEditorId,
             extra: extraJson,
           });
 

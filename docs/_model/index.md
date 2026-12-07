@@ -2005,10 +2005,6 @@ const UPDATED_AT = 'updated_at';
 | `catalogue_references` | text | Unknown | Unknown |  |
 | `notice` | text | Unknown | Unknown |  |
 | `external_notice` | text | Unknown | Unknown |  |
-| `author_id` | char | Unknown | Unknown |  |
-| `text_copy_editor_id` | char | Unknown | Unknown |  |
-| `translator_id` | char | Unknown | Unknown |  |
-| `translation_copy_editor_id` | char | Unknown | Unknown |  |
 | `author_credit` | text | Unknown | Unknown |  |
 | `copy_editor_credit` | text | Unknown | Unknown |  |
 | `translator_credit` | text | Unknown | Unknown |  |
@@ -2021,7 +2017,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['item_id', 'language_id', 'context_id', 'name', 'alternate_name', 'description', 'short_description', 'type', 'holder', 'owner', 'initial_owner', 'dates', 'location', 'region', 'dimensions', 'binding_desc', 'materials', 'dynasty', 'place_of_production', 'method_for_datation', 'method_for_provenance', 'provenance', 'obtention', 'bibliography', 'history', 'author_id', 'text_copy_editor_id', 'translator_id', 'translation_copy_editor_id', 'author_credit', 'copy_editor_credit', 'translator_credit', 'translation_copy_editor_credit', 'keywords', 'artist', 'artist_period_of_activity', 'artist_birth_date', 'artist_birth_place', 'artist_death_date', 'artist_death_place', 'workshop', 'scribe', 'patrons', 'architects', 'draft', 'catalogue_references', 'notice', 'external_notice', 'image_rights', 'external_sources', 'original_name', 'holder_original_name', 'archival_reference', 'backward_compatibility', 'extra']
+['item_id', 'language_id', 'context_id', 'name', 'alternate_name', 'description', 'short_description', 'type', 'holder', 'owner', 'initial_owner', 'dates', 'location', 'region', 'dimensions', 'binding_desc', 'materials', 'dynasty', 'place_of_production', 'method_for_datation', 'method_for_provenance', 'provenance', 'obtention', 'bibliography', 'history', 'author_credit', 'copy_editor_credit', 'translator_credit', 'translation_copy_editor_credit', 'keywords', 'artist', 'artist_period_of_activity', 'artist_birth_date', 'artist_birth_place', 'artist_death_date', 'artist_death_place', 'workshop', 'scribe', 'patrons', 'architects', 'draft', 'catalogue_references', 'notice', 'external_notice', 'image_rights', 'external_sources', 'original_name', 'holder_original_name', 'archival_reference', 'backward_compatibility', 'extra']
 ```
 
 ### Attribute Casting
@@ -2044,10 +2040,6 @@ const UPDATED_AT = 'updated_at';
 - **`item()`**: BelongsTo [Item](#item)
 - **`language()`**: BelongsTo [Language](#language)
 - **`context()`**: BelongsTo [Context](#context)
-- **`author()`**: BelongsTo [Author](#author)
-- **`textCopyEditor()`**: BelongsTo [Author](#author)
-- **`translator()`**: BelongsTo [Author](#author)
-- **`translationCopyEditor()`**: BelongsTo [Author](#author)
 
 #### Has Many
 - **`siblingTranslations()`**: HasMany [ItemTranslation](#itemtranslation)

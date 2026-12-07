@@ -232,10 +232,6 @@ export class MonumentDetailImporter extends BaseImporter {
           ...translationResult.data,
           item_id: itemId,
           context_id: defaultContextId,
-          author_id: null,
-          text_copy_editor_id: null,
-          translator_id: null,
-          translation_copy_editor_id: null,
         });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

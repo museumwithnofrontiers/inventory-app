@@ -202,12 +202,6 @@ export interface IWriteStrategy {
    */
   deleteProjectShells(dryRun?: boolean): Promise<ProjectShellCleanup>;
 
-  /**
-   * Delete the authors with no legacy key that no row refers to (M16 J4,
-   * #2711). With `dryRun` the deletes are rolled back.
-   */
-  deleteOrphanFreeTextAuthors(dryRun?: boolean): Promise<Array<{ id: string; name: string }>>;
-
   // =========================================================================
   // Partners
   // ========================================================================="},{
@@ -350,8 +344,7 @@ export interface IWriteStrategy {
   writeAuthor(data: AuthorData): Promise<string>;
 
   /**
-   * Find an author by exact name match.
-   * Used by AuthorHelper for free-text author references that have no legacy ID.
+   * Find an author by name.
    * @returns The author UUID or null if not found
    */
   /** With `exact`, only a name equal byte for byte: the column's collation ignores accents and case. */
@@ -562,38 +555,18 @@ export interface IWriteStrategy {
   // =========================================================================
 
   /**
-   * Set an author FK on every item_translations row for an (item, language)
-   * pair — one legacy credit covers the item in that language, and
-   * inventory-app may hold several context rows for it.
-   * @param itemId The item UUID
-   * @param languageId The language ID
-   * @param fkColumn The FK column name (author_id, text_copy_editor_id, translator_id, translation_copy_editor_id)
-   * @param authorId The author UUID to set
-   * @param overwrite Replace an existing value. The legacy junction tables are
-   *   authoritative over the denormalised free-text credits, so callers
-   *   resolving a junction row pass true. Leave false to fill only NULLs.
-   */
-  updateItemTranslationAuthorFk(
-    itemId: string,
-    languageId: string,
-    fkColumn: string,
-    authorId: string,
-    overwrite?: boolean
-  ): Promise<void>;
-
-  /**
    * Replace the people credited in one role on every item_translations row
-   * for an (item, language) pair, in the given order. Legacy credits several
-   * people per role; the FK column keeps only the first.
+   * for an (item, language) pair, in the given order. The credits list
+   * (item_translation_author) is the only home of an item text's credits.
    * @param itemId The item UUID
    * @param languageId The language ID
-   * @param fkColumn The role, named by its FK column (author_id, text_copy_editor_id, translator_id, translation_copy_editor_id)
+   * @param role The credit role (inventory-app CreditRole: author, text_copy_editor, translator, translation_copy_editor)
    * @param authorIds The author UUIDs, first credited first
    */
   replaceItemTranslationCredits(
     itemId: string,
     languageId: string,
-    fkColumn: string,
+    role: string,
     authorIds: string[]
   ): Promise<void>;
 
@@ -603,7 +576,9 @@ export interface IWriteStrategy {
    * @param languageId The language ID
    * @param fkColumn The FK column name (author_id, text_copy_editor_id, translator_id, translation_copy_editor_id)
    * @param authorId The author UUID to set
-   * @param overwrite Replace an existing value — see updateItemTranslationAuthorFk.
+   * @param overwrite Replace an existing value: the legacy junction tables are
+   *   authoritative, so callers resolving a junction row pass true. Leave
+   *   false to fill only NULLs.
    */
   updateDynastyTranslationAuthorFk(
     dynastyId: string,

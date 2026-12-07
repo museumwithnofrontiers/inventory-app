@@ -132,14 +132,13 @@ function mapTableToEntityType(table: string): EntityType | null {
   return tableEntityMap[table] ?? null;
 }
 
-// item_translation_author roles, keyed by the item_translations FK column
-// each role also fills with its first person (inventory-app CreditRole).
-const CREDIT_ROLE_BY_FK_COLUMN: Record<string, string> = {
-  author_id: 'author',
-  text_copy_editor_id: 'text_copy_editor',
-  translator_id: 'translator',
-  translation_copy_editor_id: 'translation_copy_editor',
-};
+// item_translation_author roles (inventory-app CreditRole).
+const CREDIT_ROLES: readonly string[] = [
+  'author',
+  'text_copy_editor',
+  'translator',
+  'translation_copy_editor',
+];
 
 /**
  * True if `error` is a MySQL duplicate-key error (ER_DUP_ENTRY / errno 1062).
@@ -604,39 +603,6 @@ export class SqlWriteStrategy implements IWriteStrategy {
     }
   }
 
-  async deleteOrphanFreeTextAuthors(dryRun = false): Promise<Array<{ id: string; name: string }>> {
-    const authorRefs = await this.referencingColumns('authors');
-
-    await this.db.beginTransaction();
-    try {
-      // AuthorHelper writes the authors it makes from credit text with no
-      // legacy key; every legacy author has one.
-      const [rows] = await this.db.execute<RowDataPacket[]>(
-        `SELECT id, name FROM authors
-         WHERE backward_compatibility IS NULL OR backward_compatibility = ''
-         ORDER BY name, id`
-      );
-
-      const deleted: Array<{ id: string; name: string }> = [];
-      for (const row of rows as RowDataPacket[]) {
-        const id = String(row.id);
-        if ((await this.referencesTo(id, authorRefs)).length > 0) continue;
-        await this.db.execute(`DELETE FROM authors WHERE id = ?`, [id]);
-        deleted.push({ id, name: String(row.name) });
-      }
-
-      if (dryRun) {
-        await this.db.rollback();
-      } else {
-        await this.db.commit();
-      }
-      return deleted;
-    } catch (err) {
-      await this.db.rollback();
-      throw err;
-    }
-  }
-
   // =========================================================================
   // Partners
   // ========================================================================="},{
@@ -806,8 +772,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
     // Convert undefined values to null for SQL compatibility
     const safeNull = (val: string | null | undefined): string | null => val ?? null;
     await this.db.execute(
-      `INSERT INTO item_translations (id, item_id, language_id, context_id, name, alternate_name, description, type, holder, owner, initial_owner, dates, location, dimensions, place_of_production, method_for_datation, method_for_provenance, provenance, obtention, bibliography, author_id, text_copy_editor_id, translator_id, translation_copy_editor_id, extra, backward_compatibility, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO item_translations (id, item_id, language_id, context_id, name, alternate_name, description, type, holder, owner, initial_owner, dates, location, dimensions, place_of_production, method_for_datation, method_for_provenance, provenance, obtention, bibliography, extra, backward_compatibility, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         id,
         sanitized.item_id,
@@ -829,21 +795,18 @@ export class SqlWriteStrategy implements IWriteStrategy {
         safeNull(sanitized.provenance),
         safeNull(sanitized.obtention),
         safeNull(sanitized.bibliography),
-        safeNull(sanitized.author_id),
-        safeNull(sanitized.text_copy_editor_id),
-        safeNull(sanitized.translator_id),
-        safeNull(sanitized.translation_copy_editor_id),
         safeNull(sanitized.extra),
         sanitized.backward_compatibility,
         this.now,
         this.now,
       ]
     );
-    // item_translation_author holds legacy's credit tables only, written by
-    // the junction step (replaceItemTranslationCredits). The row's own credit
-    // text stays in its FK columns and, as written, in extra.credits_as_written:
-    // seeding the list with it made a role legacy's table has nobody for print
-    // that text on sites whose legacy sheet never did.
+    // item_translation_author, the only home of the credits, holds legacy's
+    // credit tables only, written by the junction step
+    // (replaceItemTranslationCredits). The row's own credit text stays as
+    // written, in extra.credits_as_written (the *_credit columns): seeding the
+    // list with it made a role legacy's table has nobody for print that text on
+    // sites whose legacy sheet never did.
   }
 
   async attachTagsToItem(itemId: string, tagIds: string[]): Promise<void> {
@@ -978,9 +941,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
   async writeAuthor(data: AuthorData): Promise<string> {
     const sanitized = sanitizeAllStrings(data);
     const bc = sanitized.backward_compatibility || null;
-    // A free-text author (no legacy ID) is keyed by its name: AuthorHelper
-    // dedupes those by name, so the name gives the same id at every import
-    // (a random one changed every credit pointing at it in the packages).
+    // An author with no legacy ID is keyed by its name, so the name gives the
+    // same id at every import.
     const id = bc
       ? deterministicUuid(`author:${bc.toLowerCase()}`)
       : deterministicUuid(`author:name:${sanitized.name.trim().toLowerCase()}`);
@@ -1012,8 +974,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
         if (existing) {
           return existing;
         }
-        // BC lookup failed — the existing record may have been created without BC
-        // (e.g., by AuthorHelper from free-text fields). Find by name and adopt.
+        // BC lookup failed — the existing record may have been created without
+        // BC (an older import made authors from credit text). Find by name and adopt.
         const byName = await this.findAuthorByName(sanitized.name);
         if (byName) {
           // Update the existing record with the proper BC so future lookups work.
@@ -1863,46 +1825,16 @@ export class SqlWriteStrategy implements IWriteStrategy {
   }
 
   // Fills every translation row for the (item, language) pair — one legacy
-  // credit covers the object in that language, and inventory-app may hold
+  // credit covers the item in that language, and inventory-app may hold
   // several context rows for it.
-  //
-  // With overwrite, an existing value is replaced: the junction tables are the
-  // authoritative source and the objects.preparedby free text is a
-  // denormalised leftover. Callers keep first-wins across several junction
-  // rows for the same (item, language, role) themselves, in legacy priority
-  // order — this method cannot, since every call looks the same to it.
-  async updateItemTranslationAuthorFk(
-    itemId: string,
-    languageId: string,
-    fkColumn: string,
-    authorId: string,
-    overwrite = false
-  ): Promise<void> {
-    const allowedColumns = [
-      'author_id',
-      'text_copy_editor_id',
-      'translator_id',
-      'translation_copy_editor_id',
-    ];
-    if (!allowedColumns.includes(fkColumn)) {
-      throw new Error(`Invalid FK column: ${fkColumn}`);
-    }
-    const guard = overwrite ? '' : ` AND ${fkColumn} IS NULL`;
-    await this.db.execute(
-      `UPDATE item_translations SET ${fkColumn} = ? WHERE item_id = ? AND language_id = ?${guard}`,
-      [authorId, itemId, languageId]
-    );
-  }
-
   async replaceItemTranslationCredits(
     itemId: string,
     languageId: string,
-    fkColumn: string,
+    role: string,
     authorIds: string[]
   ): Promise<void> {
-    const role = CREDIT_ROLE_BY_FK_COLUMN[fkColumn];
-    if (!role) {
-      throw new Error(`Invalid FK column: ${fkColumn}`);
+    if (!CREDIT_ROLES.includes(role)) {
+      throw new Error(`Invalid credit role: ${role}`);
     }
     await this.db.execute(
       `DELETE FROM item_translation_author WHERE role = ? AND item_translation_id IN
@@ -1918,7 +1850,9 @@ export class SqlWriteStrategy implements IWriteStrategy {
     }
   }
 
-  // Same all-context and overwrite semantics as updateItemTranslationAuthorFk.
+  // With overwrite, an existing value is replaced: the junction table is the
+  // authoritative source. Callers keep first-wins across several junction rows
+  // for the same (dynasty, language, role) themselves.
   async updateDynastyTranslationAuthorFk(
     dynastyId: string,
     languageId: string,
