@@ -161,4 +161,39 @@ describe('ManifestExporter', () => {
     expect(written[0]).not.toHaveProperty('trail_projects')
     expect(written[0]).not.toHaveProperty('legacy_paths')
   })
+
+  it('writes the manifest project addresses on the new sites (pass 12, item 2)', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const { withNewSiteLinks } = await import('../../../shared/new-site-links.mjs')
+    const { legacyAddressTarget } = await import('@museumwnf/viewer-core/legacy-addresses')
+    const sites = [
+      { slug: 'islamicart', origin: 'https://islamicart.example' },
+      { slug: 'sharinghistory', origin: 'https://sharinghistory.example' },
+    ]
+    const dir = mkdtempSync(join(tmpdir(), 'explore-links-'))
+    try {
+      const context = contextWith({} as ExportContext['db'], dir, scopeWith({ collectionIds: ['root'] }))
+      context.newSiteLinks = value => withNewSiteLinks(value, sites, legacyAddressTarget)
+      const exporter = new ManifestExporter(context) as unknown as { writeJson: (f: string, d: unknown) => Promise<void> }
+      await exporter.writeJson('manifest.json', {
+        projects: {
+          'isl-uuid': { related_database_url: 'https://islamicart.museumwnf.org/database.php' },
+          'sh-uuid': { related_database_url: 'https://sharinghistory.museumwnf.org/database.php' },
+          // No new page for it: it stays as it is.
+          'epm-uuid': { site_url: 'https://www.museumwnf.org/' },
+        },
+      })
+      expect(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))).toEqual({
+        projects: {
+          'isl-uuid': { related_database_url: 'https://islamicart.example/#/database' },
+          'sh-uuid': { related_database_url: 'https://sharinghistory.example/#/database' },
+          'epm-uuid': { site_url: 'https://www.museumwnf.org/' },
+        },
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })
