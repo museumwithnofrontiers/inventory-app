@@ -102,7 +102,7 @@ describe('ItemExporter — other galleries and Sharing History artists', () => {
     outputDir,
     siteKey: 'the-use-of-colours-in-art',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
     exhibition,
     themes: [],
     memberItemIds: ['item-a'],
@@ -206,7 +206,7 @@ describe('ItemExporter — gallery_references read every placement on display', 
     try {
       await new ItemExporter({
         db, outputDir: dir, siteKey: 's', languagesEnabled: ['en'],
-        site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+        site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
         exhibition, themes: [], memberItemIds: ['item-a'],
         itemOwnContextIds: new Map(), siteCollectionIds: new Set(), exhibitionSites: new Map(),
         homeSites: { byProject: new Map(), bySiteCollection: new Map() }, baseUrl: 'https://example.test',

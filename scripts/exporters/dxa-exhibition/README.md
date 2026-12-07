@@ -17,7 +17,7 @@ per-site notes live beside each instance file (`../instances/<slug>.md`).
 
 Since pass 6 (2026-12-05) it reads the Inventory model only: site
 configuration from the instance files (`project_id`, `notice_project_ids`,
-`timeline_collection_ids`, `text_context_ids`, `homepage_item_id`) and site addresses from the shared `sites.mjs`;
+`timeline_collection_ids`, `text_context_ids`) and site addresses from the shared `sites.mjs`;
 contexts, projects, Display orders and ids, never a legacy key, to choose,
 order, filter, name or link anything (`backward_compatibility` still ships as
 a passthrough); the text columns, partner contacts and placement texts through

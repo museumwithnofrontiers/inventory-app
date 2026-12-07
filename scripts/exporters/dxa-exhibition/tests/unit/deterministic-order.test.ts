@@ -76,7 +76,7 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   })
 
   beforeEach(() => {
@@ -185,9 +185,6 @@ describe('ExhibitionExporter — deterministic list order (#1916)', () => {
       hiddenPartnerIds: ['partner-b-uuid', 'partner-a-uuid', 'partner-b-uuid'],
       hasTimeline: false,
       hasCountryTimeline: false,
-      bannerImagePath: null,
-      homepageImagePath: null,
-      popup: {},
     },
   })
 
@@ -279,7 +276,7 @@ describe('ThemeExporter — deterministic list order (#1916)', () => {
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   })
 
   beforeEach(() => {

@@ -20,7 +20,6 @@ const gallery: Gallery = {
   slug: 'carpets',
   projectId: 'dca-project-uuid',
   anchor: {},
-  chrome: {},
 }
 
 const itemRow = {

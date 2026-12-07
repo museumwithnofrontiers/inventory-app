@@ -68,9 +68,6 @@ describe('loadInstance', () => {
         hiddenPartnerIds: [],
         hasTimeline: false,
         hasCountryTimeline: false,
-        bannerImagePath: null,
-        homepageImagePath: null,
-        popup: {},
       },
       noticeProjectIds: [],
       textContextIds: [],
@@ -97,13 +94,6 @@ describe('loadInstance', () => {
     expect(loadInstance(write({ ...VALID, text_context_ids: [T, E, T] })).textContextIds).toEqual([T, E])
     expect(() => loadInstance(write({ ...VALID, text_context_ids: ['travels'] }))).toThrow(/text_context_ids/)
     expect(() => loadInstance(write({ ...VALID, text_context_ids: T }))).toThrow(/text_context_ids/)
-  })
-
-  it('reads homepage_item_id, absent when the file names none (pass 6)', () => {
-    const H = '7ac3ea27-a8cb-553d-b1c3-19067190a3c3'
-    expect(loadInstance(write(VALID)).homepageItemId).toBeUndefined()
-    expect(loadInstance(write({ ...VALID, homepage_item_id: H })).homepageItemId).toBe(H)
-    expect(() => loadInstance(write({ ...VALID, homepage_item_id: 'mwnf#mon#ISL;ma;Mon01;1' }))).toThrow(/homepage_item_id/)
   })
 
   it("names the worldwide timelines' two collections in all six exhibitions (X7)", () => {
@@ -216,9 +206,6 @@ describe('loadInstance', () => {
       hiddenPartnerIds: [],
       hasTimeline: false,
       hasCountryTimeline: false,
-      bannerImagePath: null,
-      homepageImagePath: null,
-      popup: {},
     })
     const site = loadInstance(
       write({
@@ -226,22 +213,21 @@ describe('loadInstance', () => {
         hidden_partner_ids: ['2fdf7845-02a0-5dee-822f-aa31efdd3b52'],
         has_timeline: true,
         has_country_timeline: false,
-        banner_image_path: 'thematic_gallery/thg_galleries/47/banner.jpg',
-        homepage_image_path: 'thematic_gallery/thg_galleries/47/home_image.jpg',
-        popup: { en: { text: 'Welcome', show: true } },
       })
     ).site
     expect(site.hiddenPartnerIds).toEqual(['2fdf7845-02a0-5dee-822f-aa31efdd3b52'])
     expect(site.hasTimeline).toBe(true)
-    expect(site.bannerImagePath).toBe('thematic_gallery/thg_galleries/47/banner.jpg')
-    expect(site.popup).toEqual({ en: { text: 'Welcome', show: true } })
+  })
+
+  it("rejects the site's pictures, notice and home item, which live in its own config now (pass 12)", () => {
+    for (const key of ['banner_image_path', 'homepage_image_path', 'popup', 'homepage_item_id']) {
+      expect(() => loadInstance(write({ ...VALID, [key]: null }))).toThrow(/Unknown|unknown/)
+    }
   })
 
   it('rejects malformed site settings', () => {
     expect(() => loadInstance(write({ ...VALID, hidden_partner_ids: ['Mus82'] }))).toThrow("'hidden_partner_ids'")
     expect(() => loadInstance(write({ ...VALID, has_timeline: 'Y' }))).toThrow("'has_timeline'")
-    expect(() => loadInstance(write({ ...VALID, banner_image_path: '' }))).toThrow("'banner_image_path'")
-    expect(() => loadInstance(write({ ...VALID, popup: { en: { text: 'x', show: 'Y' } } }))).toThrow("'popup.en'")
   })
 
   it('accepts an explicit languages_enabled override', () => {

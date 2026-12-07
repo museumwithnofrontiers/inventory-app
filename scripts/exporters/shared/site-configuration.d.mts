@@ -27,10 +27,6 @@ export function restoreSiteTranslations<T extends { collection_id: string; langu
   rows: T[]
 ): T[]
 
-export function restoreSiteCollections<T extends { id: string; extra?: unknown }>(rows: T[]): T[]
-
-export function galleryProjectCode(collectionId: string): string | null
-
 export function loadSiteProjects(directory?: string): Map<string, string>
 
 export function siteProjectId(collectionId: string, directory?: string): string | null

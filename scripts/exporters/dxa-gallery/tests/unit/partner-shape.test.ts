@@ -28,7 +28,6 @@ describe('PartnerExporter — shared partner shape', () => {
     slug: 'carpets',
     projectId,
     anchor: {},
-    chrome: {},
   })
 
   const partnerRow = (id: string, itemCount: number) => ({

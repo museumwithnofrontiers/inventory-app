@@ -49,8 +49,6 @@ describe('Database.resolveGallery', () => {
     const querySpy = vi
       .spyOn(db, 'query')
       .mockResolvedValueOnce([galleryRow])
-      // loadGalleryChrome
-      .mockResolvedValueOnce([{ extra: { thg_gallery: { featured: 'A', status: 'A' } } }])
 
     const gallery = await db.resolveGallery(collectionId)
 
@@ -62,9 +60,11 @@ describe('Database.resolveGallery', () => {
     expect(gallery).not.toHaveProperty('mwnf3ProjectId')
 
     // The project UUID is the instance file's project_id: no lookup by the
-    // legacy code, so the gallery row and the chrome are the only queries.
+    // legacy code, and no chrome (the site's own; pass 12): the gallery row
+    // is the only query.
     expect(gallery.projectId).toBe('project-dca-uuid')
-    expect(querySpy).toHaveBeenCalledTimes(2)
+    expect(gallery).not.toHaveProperty('chrome')
+    expect(querySpy).toHaveBeenCalledTimes(1)
   })
 
   it('leaves projectId null when the instance file names no project', async () => {
@@ -75,20 +75,6 @@ describe('Database.resolveGallery', () => {
     const gallery = await db.resolveGallery(collectionId)
 
     expect(gallery.projectId).toBeNull()
-  })
-
-  it('skips language rows with no thg_gallery chrome rather than returning empty', async () => {
-    const db = new Database()
-    vi.spyOn(db, 'query')
-      .mockResolvedValueOnce([galleryRow])
-      .mockResolvedValueOnce([
-        { extra: { something_else: true } },
-        { extra: { thg_gallery: { banner_item: 'mwnf#obj#DCA;uk;Mus31;19' } } },
-      ])
-
-    const gallery = await db.resolveGallery(collectionId)
-
-    expect(gallery.chrome.banner_item).toBe('mwnf#obj#DCA;uk;Mus31;19')
   })
 
   it('fails loudly when the gallery is absent', async () => {

@@ -91,28 +91,16 @@ export class ExhibitionExporter extends BaseExporter {
       if (row.cover_caption) bannerCaptions[code] = row.cover_caption
     }
 
-    // The banner's item is the exhibition's cover item; the home page's, the
-    // one the instance file names (`homepage_item_id`), else the same. The
-    // legacy item references kept in the site configuration are not read.
+    // The banner's and the home page's item is the exhibition's cover item.
+    // A site that captions a picture with another item names it in its own
+    // config (viewer-layout's exhibitionConfig; pass 12, E2b/E3), as it names
+    // its banner and home pictures and its welcome notice.
     const bannerItemId = await this.shippedItemId(this.exhibition.coverItemId, 'cover item')
-    const homepageItemId = this.context.homepageItemId
-      ? await this.shippedItemId(this.context.homepageItemId, 'home page item')
-      : bannerItemId
 
     // The sponsors' logos are not the package's: each website keeps the ones
     // it shows in its own assets (inventory-app#2463), and the inventory keeps
     // legacy's values in the collection's `extra.logos`.
     const partners = await this.exportPartnerStrip()
-
-    // The welcome pop-up, per language: its text and whether it opens (the
-    // instance file's `popup`).
-    const popupLogos: Record<string, string> = {}
-    const popupLogoShow: Record<string, boolean> = {}
-    for (const code of Object.keys(site.popup).sort()) {
-      const entry = site.popup[code]!
-      if (entry.text) popupLogos[code] = entry.text
-      popupLogoShow[code] = entry.show
-    }
 
     const output = {
       id: this.exhibition.id,
@@ -130,15 +118,9 @@ export class ExhibitionExporter extends BaseExporter {
       subtitles,
       headlines,
       abouts,
-      popup_logos: popupLogos,
-      popup_logo_show: popupLogoShow,
       banner_captions: bannerCaptions,
       banner_item_id: bannerItemId,
-      homepage_item_id: homepageItemId,
-      // The site's chrome pictures, by their legacy media path: each website
-      // keeps the files in its own assets (theme/assets/chrome/<path>).
-      banner_image_path: site.bannerImagePath,
-      homepage_image_path: site.homepageImagePath,
+      homepage_item_id: bannerItemId,
       has_timeline: site.hasTimeline,
       has_country_timeline: site.hasCountryTimeline,
       hidden: isHidden(this.exhibition.id, this.context.siteCollectionIds),

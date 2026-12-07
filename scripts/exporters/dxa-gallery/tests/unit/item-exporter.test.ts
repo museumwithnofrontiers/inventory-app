@@ -27,7 +27,6 @@ describe('ItemExporter — project_id', () => {
     slug: 'carpets',
     projectId: 'dca-project-uuid',
     anchor: {},
-    chrome: {},
   }
 
   const itemRow = (overrides: Record<string, unknown> = {}) => ({

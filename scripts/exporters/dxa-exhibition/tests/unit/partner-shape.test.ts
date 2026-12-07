@@ -106,7 +106,7 @@ describe('PartnerExporter — shared partner shape', () => {
     } as unknown as Logger,
     siteKey: 'the-use-of-colours-in-art',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   })
 
   const readOutput = (): Partner[] =>
