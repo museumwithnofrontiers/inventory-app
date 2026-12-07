@@ -20,7 +20,7 @@
  * `et_introduction`, `showOnMonument`, `hb_type`, `hb_general_type`,
  * `territory_level`.
  *
- * The exporters give the flags back (`scripts/exporters/shared/collection-flags.mjs`).
+ * The exporters ship `draft` as it is and give no legacy flag back (pass 12).
  */
 
 export const DROPPED_CODE_KEYS: readonly string[] = [
