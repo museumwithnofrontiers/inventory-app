@@ -364,7 +364,7 @@ not an exhaustive enumeration:
 | 7 | `mwnf3_travels` | Travels: contexts, trails, itineraries, locations, monuments, and their images/translations |
 | 8 | `mwnf3` | Item media and documents |
 | 10 | `mwnf3_thematic_gallery` | Thematic Galleries: galleries, themes, contributors, tags, timelines, gallery content, and cross-schema links from galleries to items originating in every other legacy schema above |
-| 11 | (post-import) | Collection media (needs THG collections), partner-monument linking, project exhibition-root keying (see below), project cleanup (drops projects left with no items), then the project-shell and orphan-author cleanups (see below) |
+| 11 | (post-import) | Collection media (needs THG collections), partner-monument linking, project exhibition-root keying (see below), project cleanup (drops projects left with no items), then the project-shell cleanup (see below) |
 
 **A record's main image** (phases 2, 3 and 7: `mwnf3` and Sharing History objects, monuments and details, Travels monuments): its lowest-numbered picture of type `''`, the one legacy showed first (`... AND type='' ORDER BY image_number`), which is not always number 1. A plan or a security picture is never the main image: legacy listed them apart. Every picture, the main one included, is also a child item (type `picture`).
 
@@ -401,20 +401,22 @@ of this step (#1464, #1465).
 
 Every legacy project gets a context, a root collection and a project
 (`project`, `sh-project`). `project-cleanup` deletes the projects with neither
-items nor publications, but only their `projects` row. Two post-import steps
-then remove the rows no site uses. Both run last, read nothing from legacy,
-and are idempotent:
+items nor publications, but only their `projects` row. A post-import step
+then removes the rows no site uses. It runs last, reads nothing from legacy,
+and is idempotent:
 
 - `project-shell-cleanup` (#2708) removes the root collection of every deleted
   project, with its translations, when no row refers to it any more. It then
   removes the project's context when no row of any table refers to that. A root
   with children (Sharing History rus and usa) or a context that still holds a
   row (CLO's author CVs) is kept and reported.
-- `orphan-author-cleanup` (#2711) deletes the authors with no legacy key that
-  nothing refers to: the ones made from credit text that the credit junction
-  later replaced with legacy's own author.
-
-Two more rows are no longer written at all:
+Three more rows are no longer written at all:
+- an Author made from a text's credit line (objects, monuments, Explore and
+  Travels texts; pass 12, D6). The credits list (`item_translation_author`)
+  is the only home of an item text's credits and holds legacy's credit tables
+  only; the credit line stays as written in the `*_credit` columns. The
+  `orphan-author-cleanup` step (#2711) that deleted those Authors once the
+  credit tables had replaced them went with them;
 - the `collection_item` row that repeated each item's `items.collection_id`
   on its project's root collection (#2710);
 - the `partner_group:*` collections (#2709). The partner a legacy associated

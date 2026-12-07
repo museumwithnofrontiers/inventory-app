@@ -533,7 +533,6 @@ class TranslationResourceTest extends TestCase
         $language = Language::factory()->create(['id' => 'eng', 'internal_name' => 'English', 'is_default' => true]);
         $context = Context::factory()->create(['internal_name' => 'Catalogue', 'is_default' => true]);
         $item = Item::factory()->Object()->create(['internal_name' => 'Temple relief']);
-        $author = Author::factory()->create(['name' => 'Jane Author']);
 
         $this->setCurrentPanel();
 
@@ -564,7 +563,6 @@ class TranslationResourceTest extends TestCase
                 'dynasty' => 'Classical period',
                 'region' => 'Attica',
                 'history' => 'Removed from the Parthenon in 1801.',
-                'author_id' => $author->id,
                 'author_credit' => 'Jane Author (text).',
                 'translator_credit' => 'From the Greek.',
                 'keywords' => 'Relief; frieze',
@@ -601,7 +599,6 @@ class TranslationResourceTest extends TestCase
             'provenance' => 'Elgin Collection',
             'obtention' => 'Acquired 1801',
             'bibliography' => 'Smith, J. (1900). Ancient Reliefs.',
-            'author_id' => $author->id,
             'backward_compatibility' => 'legacy-123',
         ]);
 
@@ -611,47 +608,47 @@ class TranslationResourceTest extends TestCase
         $this->assertArrayHasKey('notes', $extra);
     }
 
-    public function test_item_translation_contributor_fields_persist(): void
+    public function test_item_translation_credit_texts_persist_and_people_are_credited_in_the_list_only(): void
     {
         $user = $this->createCrudUser();
         $language = Language::factory()->create(['id' => 'eng', 'internal_name' => 'English', 'is_default' => true]);
         $context = Context::factory()->create(['internal_name' => 'Catalogue', 'is_default' => true]);
         $item = Item::factory()->Object()->create(['internal_name' => 'Temple relief']);
         $author = Author::factory()->create(['name' => 'Jane Author']);
-        $editor = Author::factory()->create(['name' => 'Bob Editor']);
-        $translator = Author::factory()->create(['name' => 'Alice Translator']);
-        $copyEditor = Author::factory()->create(['name' => 'Carol Copy']);
 
         $translation = ItemTranslation::factory()->create([
             'item_id' => $item->id,
             'language_id' => $language->id,
             'context_id' => $context->id,
             'name' => 'Original translation',
-            'author_id' => null,
-            'text_copy_editor_id' => null,
-            'translator_id' => null,
-            'translation_copy_editor_id' => null,
         ]);
+        $translation->authorCredits()->attach($author->id, ['display_order' => 0]);
 
         $this->setCurrentPanel();
 
         Livewire::actingAs($user)
             ->test(EditItemTranslation::class, ['record' => $translation->getRouteKey()])
             ->fillForm([
-                'author_id' => $author->id,
-                'text_copy_editor_id' => $editor->id,
-                'translator_id' => $translator->id,
-                'translation_copy_editor_id' => $copyEditor->id,
+                'author_credit' => 'Jane Author',
+                'copy_editor_credit' => 'Bob Editor',
+                'translator_credit' => 'Alice Translator',
+                'translation_copy_editor_credit' => 'Carol Copy',
             ])
             ->call('save')
             ->assertHasNoFormErrors();
 
         $this->assertDatabaseHas('item_translations', [
             'id' => $translation->id,
+            'author_credit' => 'Jane Author',
+            'copy_editor_credit' => 'Bob Editor',
+            'translator_credit' => 'Alice Translator',
+            'translation_copy_editor_credit' => 'Carol Copy',
+        ]);
+        // Saving the form leaves the credits list alone.
+        $this->assertDatabaseHas('item_translation_author', [
+            'item_translation_id' => $translation->id,
+            'role' => 'author',
             'author_id' => $author->id,
-            'text_copy_editor_id' => $editor->id,
-            'translator_id' => $translator->id,
-            'translation_copy_editor_id' => $copyEditor->id,
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\CreditRole;
 use App\Models\ItemTranslation;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
@@ -72,10 +73,11 @@ class UpdateItemTranslationRequest extends FormRequest
             'obtention' => ['nullable', 'string'],
             'bibliography' => ['nullable', 'string'],
             'history' => ['nullable', 'string'],
-            'author_id' => ['nullable', 'uuid', 'exists:authors,id'],
-            'text_copy_editor_id' => ['nullable', 'uuid', 'exists:authors,id'],
-            'translator_id' => ['nullable', 'uuid', 'exists:authors,id'],
-            'translation_copy_editor_id' => ['nullable', 'uuid', 'exists:authors,id'],
+            // Every person credited, per role and in order: replaces the whole list when given
+            'credits' => ['sometimes', 'array'],
+            'credits.*.role' => ['required', Rule::enum(CreditRole::class)],
+            'credits.*.author_id' => ['required', 'uuid', 'exists:authors,id'],
+            'credits.*.display_order' => ['sometimes', 'integer', 'min:0', 'max:65535'],
             'author_credit' => ['nullable', 'string'],
             'copy_editor_credit' => ['nullable', 'string'],
             'translator_credit' => ['nullable', 'string'],

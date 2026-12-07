@@ -85,10 +85,6 @@ export const ITEM_TEXT_COLUMNS = [
   'catalogue_references',
   'notice',
   'external_notice',
-  'author_id',
-  'text_copy_editor_id',
-  'translator_id',
-  'translation_copy_editor_id',
 ] as const
 
 const COLLECTION_TEXT_COLUMNS = ['title', 'subtitle', 'description', 'introduction', 'quote', 'cover_caption', 'duration', 'url'] as const
@@ -783,18 +779,8 @@ export async function exportCollectionSite(
     )).map(a => compact(a))
   )
 
-  const authorIds = [
-    ...new Set([
-      ...textAuthors.map(a => a.author_id),
-      ...[...chosenTexts.values()].flatMap(m =>
-        [...m.values()].flatMap(t =>
-          ['author_id', 'text_copy_editor_id', 'translator_id', 'translation_copy_editor_id']
-            .map(k => t[k])
-            .filter((v): v is string => typeof v === 'string')
-        )
-      ),
-    ]),
-  ].sort()
+  // The people the shipped texts credit: the credits list only.
+  const authorIds = [...new Set(textAuthors.map(a => a.author_id))].sort()
   write(
     'authors.json',
     (await query<Row>(

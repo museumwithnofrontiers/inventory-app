@@ -310,10 +310,6 @@ export interface ItemTranslationData {
   provenance?: string | null;
   obtention?: string | null;
   bibliography?: string | null;
-  author_id?: string | null;
-  text_copy_editor_id?: string | null;
-  translator_id?: string | null;
-  translation_copy_editor_id?: string | null;
   extra?: string | null;
 }
 

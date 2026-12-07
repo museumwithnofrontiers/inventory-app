@@ -58,7 +58,7 @@ An Item Translation holds the Item's text in one language and context. One table
 - Names and description: `name`, `alternate_name`, `original_name`, `description`, `short_description`.
 - Sheet fields: `type` (the kind of work, as written), `holder`, `holder_original_name`, `owner`, `initial_owner`, `dates`, `location`, `region`, `dimensions`, `binding_desc` (an object's binding, as written), `materials`, `dynasty`, `place_of_production`, `method_for_datation`, `method_for_provenance`, `provenance`, `obtention`, `bibliography`, `history`, `keywords`, `archival_reference`, `catalogue_references`, `image_rights`, `external_sources`, `notice`, `external_notice`.
 - Creator lines, as the sheet prints them: `artist`, `artist_period_of_activity`, `artist_birth_date`, `artist_birth_place`, `artist_death_date`, `artist_death_place`, `workshop`, `scribe`, `patrons`, `architects`. They sit next to the Artist links; neither is derived from the other.
-- Editorial credits, in two forms: links to Author records (`author_id`, `text_copy_editor_id`, `translator_id`, `translation_copy_editor_id`) and the credit lines as written (`author_credit`, `copy_editor_credit`, `translator_credit`, `translation_copy_editor_credit`).
+- Editorial credits, in two forms: the credits list, the Author records credited per role and in order (`item_translation_author`: `author`, `text_copy_editor`, `translator`, `translation_copy_editor`), and the credit lines as written (`author_credit`, `copy_editor_credit`, `translator_credit`, `translation_copy_editor_credit`). The credits list is the only link to Authors.
 - `draft`: this text is not ready for any site, while the Item's other texts can be.
 - `extra`: legacy data with no column (see [`extra`](#extra)).
 

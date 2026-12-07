@@ -208,7 +208,7 @@ describe('transformObjectTranslation', () => {
     expect(result?.data.alternate_name).toBe(longName);
   });
 
-  it('should extract author names', () => {
+  it('makes no author from the credit text, and keeps it as written', () => {
     const obj: LegacyObject = {
       project_id: 'EPM',
       country: 'eg',
@@ -223,8 +223,12 @@ describe('transformObjectTranslation', () => {
 
     const result = transformObjectTranslation(obj);
 
-    expect(result?.authorName).toBe('John Doe');
-    expect(result?.textCopyEditorName).toBe('Jane Doe');
+    expect(result).not.toHaveProperty('authorName');
+    expect(result?.data).not.toHaveProperty('author_id');
+    expect(JSON.parse(result?.data.extra ?? '{}').credits_as_written).toEqual({
+      author: 'John Doe',
+      copy_editor: 'Jane Doe',
+    });
   });
 
   it('should include provenance in translation data', () => {

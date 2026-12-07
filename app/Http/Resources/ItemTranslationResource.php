@@ -74,16 +74,7 @@ class ItemTranslationResource extends JsonResource
             'bibliography' => $this->bibliography,
             // A monument's history, as written
             'history' => $this->history,
-            // The author of the item (AuthorResource id)
-            'author_id' => $this->author_id,
-            // The copy-editor of the item (AuthorResource id)
-            'text_copy_editor_id' => $this->text_copy_editor_id,
-            // The translator of the item translation (AuthorResource id)
-            'translator_id' => $this->translator_id,
-            // The copy-editor of the item translation (AuthorResource id)
-            'translation_copy_editor_id' => $this->translation_copy_editor_id,
-            // The Id(s) of matching resource in the legacy system (if any).
-            // The credits as legacy wrote them (the Author links are author_id and the others)
+            // The credits as legacy wrote them (the people credited are `credits`)
             'author_credit' => $this->author_credit,
             'copy_editor_credit' => $this->copy_editor_credit,
             'translator_credit' => $this->translator_credit,
@@ -129,14 +120,6 @@ class ItemTranslationResource extends JsonResource
             'language' => new LanguageResource($this->whenLoaded('language')),
             // The context relationship (ContextResource)
             'context' => new ContextResource($this->whenLoaded('context')),
-            // The author relationship (AuthorResource)
-            'author' => new AuthorResource($this->whenLoaded('author')),
-            // The copy-editor relationship (AuthorResource)
-            'text_copy_editor' => new AuthorResource($this->whenLoaded('textCopyEditor')),
-            // The translator relationship (AuthorResource)
-            'translator' => new AuthorResource($this->whenLoaded('translator')),
-            // The translation copy-editor relationship (AuthorResource)
-            'translation_copy_editor' => new AuthorResource($this->whenLoaded('translationCopyEditor')),
             // Every person credited, per role and in order (role, display_order, AuthorResource)
             'credits' => $this->whenLoaded('credits', fn (): array => $this->resource->credits
                 ->map(function (Author $author): array {

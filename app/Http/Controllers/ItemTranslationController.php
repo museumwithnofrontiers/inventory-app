@@ -10,6 +10,7 @@ use App\Http\Resources\ItemTranslationResource;
 use App\Models\ItemTranslation;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @tags Item Translations
@@ -42,7 +43,7 @@ class ItemTranslationController extends Controller
         }
 
         $pagination = $request->getPaginationParams();
-        $translations = $query->with(['item', 'language', 'context', 'author', 'textCopyEditor', 'translator', 'translationCopyEditor'])
+        $translations = $query->with(['item', 'language', 'context', 'credits'])
             ->paginate($pagination['per_page'], ['*'], 'page', $pagination['page']);
 
         return ItemTranslationResource::collection($translations);
@@ -54,9 +55,18 @@ class ItemTranslationController extends Controller
     public function store(StoreItemTranslationRequest $request): ItemTranslationResource
     {
         $data = $request->validated();
-        $translation = ItemTranslation::create($data);
+        $credits = $data['credits'] ?? null;
+        unset($data['credits']);
+        $translation = DB::transaction(function () use ($data, $credits): ItemTranslation {
+            $translation = ItemTranslation::create($data);
+            if (is_array($credits)) {
+                $translation->replaceCredits($credits);
+            }
+
+            return $translation;
+        });
         $translation->refresh();
-        $translation->load(['item', 'language', 'context', 'author', 'textCopyEditor', 'translator', 'translationCopyEditor']);
+        $translation->load(['item', 'language', 'context', 'credits']);
 
         return new ItemTranslationResource($translation);
     }
@@ -80,9 +90,16 @@ class ItemTranslationController extends Controller
     public function update(UpdateItemTranslationRequest $request, ItemTranslation $itemTranslation): ItemTranslationResource
     {
         $data = $request->validated();
-        $itemTranslation->update($data);
+        $credits = $data['credits'] ?? null;
+        unset($data['credits']);
+        DB::transaction(function () use ($itemTranslation, $data, $credits): void {
+            $itemTranslation->update($data);
+            if (is_array($credits)) {
+                $itemTranslation->replaceCredits($credits);
+            }
+        });
         $itemTranslation->refresh();
-        $itemTranslation->load(['item', 'language', 'context', 'author', 'textCopyEditor', 'translator', 'translationCopyEditor']);
+        $itemTranslation->load(['item', 'language', 'context', 'credits']);
 
         return new ItemTranslationResource($itemTranslation);
     }

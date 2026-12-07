@@ -31,10 +31,6 @@ export interface TransformedMonumentDetailTranslation {
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   >;
   warnings: string[];
 }
@@ -210,10 +206,6 @@ export function transformMonumentDetailTranslation(
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   > = {
     language_id: languageId,
     backward_compatibility: backwardCompatibility,

@@ -30,7 +30,15 @@ import type {
   LegacyAuthorDynasty,
 } from '../../domain/types/index.js';
 
-/** Maps legacy junction role type to inventory-app FK column on item_translations / dynasty_translations */
+/** Maps legacy junction role type to the item credits list's role (inventory-app CreditRole) */
+const CREDIT_ROLE_MAP: Record<string, string> = {
+  writer: 'author',
+  copyEditor: 'text_copy_editor',
+  translator: 'translator',
+  translationCopyEditor: 'translation_copy_editor',
+};
+
+/** Maps legacy junction role type to inventory-app FK column on dynasty_translations */
 const ROLE_FK_MAP: Record<string, string> = {
   writer: 'author_id',
   copyEditor: 'text_copy_editor_id',
@@ -40,25 +48,24 @@ const ROLE_FK_MAP: Record<string, string> = {
 
 export class AuthorImporter extends BaseImporter {
   /**
-   * (target, language, role) triples already credited from the junction during
-   * this step, as `${targetId}|${languageId}|${fkColumn}`.
+   * (dynasty, language, role) triples already credited from the junction
+   * during the dynasty step, as `${dynastyId}|${languageId}|${fkColumn}`.
    *
-   * The junction now overwrites whatever a translation row already holds, so
-   * the database can no longer act as the first-wins guard the way the old
-   * `IS NULL` clause did. Legacy can credit several people for one
-   * (item, language, role) and lists them by priority; the queries are
-   * ordered to match, and this set keeps the role's FK column on the first.
+   * The junction overwrites whatever a translation row already holds, so the
+   * database cannot act as the first-wins guard; this set keeps the role's FK
+   * column on the first person.
    */
   private readonly creditedTargets = new Set<string>();
 
   /**
    * Every person credited per (item, language, role), in legacy's priority
-   * order, keyed like {@link creditedTargets}. Legacy prints them all, so the
-   * whole list goes to item_translation_author once the junctions are read.
+   * order, as `${itemId}|${languageId}|${role}`. Legacy prints them all, so
+   * the whole list goes to item_translation_author, the only home of an item
+   * text's credits, once the junctions are read.
    */
   private readonly creditLists = new Map<
     string,
-    { itemId: string; languageId: string; fkColumn: string; authorIds: string[] }
+    { itemId: string; languageId: string; role: string; authorIds: string[] }
   >();
 
   getName(): string {
@@ -523,15 +530,13 @@ export class AuthorImporter extends BaseImporter {
 
   private async importAuthorItemAssignments(): Promise<ImportResult> {
     const result = this.createResult();
-    this.creditedTargets.clear();
     this.creditLists.clear();
 
     // Legacy resolves credits per (item, language, role) ordered by priority
     // (see .legacy-code/dxa-api/app/MWNF/SQL/mwnf3/ObjectsAuthors.blade.php:
-    // ORDER BY NVL(priority, 0) ASC) and prints every one of them. The role's
-    // FK column on item_translations takes the lowest-priority author; ties
-    // break on author_id, which matches the junction PK order legacy falls
-    // back to.
+    // ORDER BY NVL(priority, 0) ASC) and prints every one of them, in that
+    // order; ties break on author_id, which matches the junction PK order
+    // legacy falls back to.
     const ORDER_BY_PRIORITY = 'ORDER BY IFNULL(priority, 0) ASC, author_id ASC';
 
     // 3a. mwnf3.authors_objects
@@ -635,7 +640,7 @@ export class AuthorImporter extends BaseImporter {
 
   /**
    * Write every (item, language, role) credit list collected from the
-   * junctions, replacing the single free-text credit the item importers left.
+   * junctions.
    */
   private async writeCreditLists(result: ImportResult): Promise<void> {
     if (this.isDryRun || this.isSampleOnlyMode) return;
@@ -645,13 +650,13 @@ export class AuthorImporter extends BaseImporter {
         await this.context.strategy.replaceItemTranslationCredits(
           credit.itemId,
           credit.languageId,
-          credit.fkColumn,
+          credit.role,
           credit.authorIds
         );
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         result.errors.push(
-          `credits ${credit.fkColumn} for item ${credit.itemId} (${credit.languageId}): ${message}`
+          `credits ${credit.role} for item ${credit.itemId} (${credit.languageId}): ${message}`
         );
         this.showError();
       }
@@ -659,8 +664,8 @@ export class AuthorImporter extends BaseImporter {
   }
 
   /**
-   * Resolve a single author-item assignment by updating the appropriate FK
-   * on the item_translations row.
+   * Resolve a single author-item assignment into the (item, language, role)
+   * credit list it belongs to.
    */
   private async resolveAuthorItemAssignment(
     legacyAuthorId: number,
@@ -670,8 +675,8 @@ export class AuthorImporter extends BaseImporter {
     itemBackwardCompat: string,
     result: ImportResult
   ): Promise<void> {
-    const fkColumn = ROLE_FK_MAP[role];
-    if (!fkColumn) {
+    const creditRole = CREDIT_ROLE_MAP[role];
+    if (!creditRole) {
       this.logWarning(`Unknown author role type '${role}' for author ${legacyAuthorId}`);
       result.skipped++;
       this.showSkipped();
@@ -699,50 +704,15 @@ export class AuthorImporter extends BaseImporter {
       return;
     }
 
-    const target = `${itemId}|${languageId}|${fkColumn}`;
+    const target = `${itemId}|${languageId}|${creditRole}`;
     const credit = this.creditLists.get(target);
     if (!credit) {
-      this.creditLists.set(target, { itemId, languageId, fkColumn, authorIds: [authorId] });
+      this.creditLists.set(target, { itemId, languageId, role: creditRole, authorIds: [authorId] });
     } else if (!credit.authorIds.includes(authorId)) {
       credit.authorIds.push(authorId);
     }
-
-    // The role's FK column holds the first person only; later rows are
-    // credited through the list above.
-    if (this.creditedTargets.has(target)) {
-      result.imported++;
-      this.showProgress();
-      return;
-    }
-
-    if (this.isDryRun || this.isSampleOnlyMode) {
-      this.creditedTargets.add(target);
-      result.imported++;
-      this.showProgress();
-      return;
-    }
-
-    // Update the item_translations rows to set the author FK. The junction is
-    // authoritative, so this replaces any credit derived from the free text.
-    try {
-      await this.context.strategy.updateItemTranslationAuthorFk(
-        itemId,
-        languageId,
-        fkColumn,
-        authorId,
-        true
-      );
-      this.creditedTargets.add(target);
-      result.imported++;
-      this.showProgress();
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logWarning(
-        `Failed to update item_translation ${fkColumn} for item ${itemId}: ${message}`
-      );
-      result.skipped++;
-      this.showSkipped();
-    }
+    result.imported++;
+    this.showProgress();
   }
 
   // ===========================================================================

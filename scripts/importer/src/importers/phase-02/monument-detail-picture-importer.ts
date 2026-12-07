@@ -416,10 +416,6 @@ export class MonumentDetailPictureImporter extends BaseImporter {
       method_for_provenance: null,
       obtention: null,
       bibliography: null,
-      author_id: null,
-      text_copy_editor_id: null,
-      translator_id: null,
-      translation_copy_editor_id: null,
       extra: Object.keys(translationExtra).length > 0 ? JSON.stringify(translationExtra) : null,
       backward_compatibility: this.getPictureBackwardCompatibility({
         project_id: translation.project_id,

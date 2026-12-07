@@ -13397,7 +13397,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `item`, `language`, `context`, `author`, `textCopyEditor`, `translator`, `translationCopyEditor`, `credits`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `item`, `language`, `context`, `credits`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -13493,10 +13493,7 @@
                                                         "item",
                                                         "language",
                                                         "context",
-                                                        "author",
-                                                        "text_copy_editor",
-                                                        "translator",
-                                                        "translation_copy_editor"
+                                                        "credits"
                                                     ]
                                                 }
                                             ]
@@ -13577,10 +13574,7 @@
                                                         "item",
                                                         "language",
                                                         "context",
-                                                        "author",
-                                                        "text_copy_editor",
-                                                        "translator",
-                                                        "translation_copy_editor"
+                                                        "credits"
                                                     ]
                                                 }
                                             ]
@@ -13733,10 +13727,7 @@
                                                             "item",
                                                             "language",
                                                             "context",
-                                                            "author",
-                                                            "text_copy_editor",
-                                                            "translator",
-                                                            "translation_copy_editor"
+                                                            "credits"
                                                         ]
                                                     }
                                                 ]
@@ -13922,10 +13913,7 @@
                                                         "item",
                                                         "language",
                                                         "context",
-                                                        "author",
-                                                        "text_copy_editor",
-                                                        "translator",
-                                                        "translation_copy_editor"
+                                                        "credits"
                                                     ]
                                                 }
                                             ]
@@ -32336,6 +32324,17 @@
                 ],
                 "title": "CountryTranslationResource"
             },
+            "CreditRole": {
+                "type": "string",
+                "description": "Credit Role Enum The roles a person is credited with on an item translation, in the credits list (item_translation_author), the only home of the credits.\n",
+                "enum": [
+                    "author",
+                    "text_copy_editor",
+                    "translator",
+                    "translation_copy_editor"
+                ],
+                "title": "CreditRole"
+            },
             "DynastyResource": {
                 "type": "object",
                 "properties": {
@@ -33662,40 +33661,12 @@
                         ],
                         "description": "A monument's history, as written"
                     },
-                    "author_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "The author of the item (AuthorResource id)"
-                    },
-                    "text_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "The copy-editor of the item (AuthorResource id)"
-                    },
-                    "translator_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "The translator of the item translation (AuthorResource id)"
-                    },
-                    "translation_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "description": "The copy-editor of the item translation (AuthorResource id)"
-                    },
                     "author_credit": {
                         "type": [
                             "string",
                             "null"
                         ],
-                        "description": "The Id(s) of matching resource in the legacy system (if any).\nThe credits as legacy wrote them (the Author links are author_id and the others)"
+                        "description": "The credits as legacy wrote them (the people credited are `credits`)"
                     },
                     "copy_editor_credit": {
                         "type": [
@@ -33880,50 +33851,6 @@
                         "description": "The context relationship (ContextResource)",
                         "$ref": "#/components/schemas/ContextResource"
                     },
-                    "author": {
-                        "anyOf": [
-                            {
-                                "description": "The author relationship (AuthorResource)",
-                                "$ref": "#/components/schemas/AuthorResource"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "text_copy_editor": {
-                        "anyOf": [
-                            {
-                                "description": "The copy-editor relationship (AuthorResource)",
-                                "$ref": "#/components/schemas/AuthorResource"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "translator": {
-                        "anyOf": [
-                            {
-                                "description": "The translator relationship (AuthorResource)",
-                                "$ref": "#/components/schemas/AuthorResource"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "translation_copy_editor": {
-                        "anyOf": [
-                            {
-                                "description": "The translation copy-editor relationship (AuthorResource)",
-                                "$ref": "#/components/schemas/AuthorResource"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
                     "credits": {
                         "type": "array",
                         "description": "Every person credited, per role and in order (role, display_order, AuthorResource)",
@@ -33975,10 +33902,6 @@
                     "obtention",
                     "bibliography",
                     "history",
-                    "author_id",
-                    "text_copy_editor_id",
-                    "translator_id",
-                    "translation_copy_editor_id",
                     "author_credit",
                     "copy_editor_credit",
                     "translator_credit",
@@ -37654,33 +37577,30 @@
                             "null"
                         ]
                     },
-                    "author_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "text_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "translator_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "translation_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
+                    "credits": {
+                        "type": "array",
+                        "description": "Every person credited, per role and in order: replaces the whole list when given",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "role": {
+                                    "$ref": "#/components/schemas/CreditRole"
+                                },
+                                "author_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "display_order": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 65535
+                                }
+                            },
+                            "required": [
+                                "role",
+                                "author_id"
+                            ]
+                        }
                     },
                     "author_credit": {
                         "type": [
@@ -41585,33 +41505,30 @@
                             "null"
                         ]
                     },
-                    "author_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "text_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "translator_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
-                    },
-                    "translation_copy_editor_id": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "uuid"
+                    "credits": {
+                        "type": "array",
+                        "description": "Every person credited, per role and in order: replaces the whole list when given",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "role": {
+                                    "$ref": "#/components/schemas/CreditRole"
+                                },
+                                "author_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                },
+                                "display_order": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 65535
+                                }
+                            },
+                            "required": [
+                                "role",
+                                "author_id"
+                            ]
+                        }
                     },
                     "author_credit": {
                         "type": [

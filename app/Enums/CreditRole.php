@@ -5,8 +5,8 @@ namespace App\Enums;
 /**
  * Credit Role Enum
  *
- * The roles a person is credited with on an item translation. The values
- * match the item_translations FK column each role used to live in alone.
+ * The roles a person is credited with on an item translation, in the
+ * credits list (item_translation_author), the only home of the credits.
  */
 enum CreditRole: string
 {

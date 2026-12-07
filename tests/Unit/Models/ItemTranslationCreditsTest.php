@@ -7,6 +7,7 @@ use App\Models\Author;
 use App\Models\ItemTranslation;
 use App\Models\ItemTranslationAuthor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class ItemTranslationCreditsTest extends TestCase
@@ -91,5 +92,45 @@ class ItemTranslationCreditsTest extends TestCase
 
         $this->assertDatabaseMissing('item_translation_author', ['author_id' => $author->id]);
         $this->assertModelExists($author);
+    }
+
+    public function test_replace_credits_writes_the_list_in_order_and_once_per_role(): void
+    {
+        $translation = ItemTranslation::factory()->create();
+        $old = Author::factory()->create();
+        $first = Author::factory()->create();
+        $second = Author::factory()->create();
+        $translation->authorCredits()->attach($old->id, ['display_order' => 0]);
+
+        $translation->replaceCredits([
+            ['role' => 'author', 'author_id' => $first->id],
+            ['role' => CreditRole::AUTHOR, 'author_id' => $second->id],
+            ['role' => 'author', 'author_id' => $first->id],
+            ['role' => 'translator', 'author_id' => $first->id, 'display_order' => 4],
+        ]);
+
+        $this->assertSame([$first->id, $second->id], $translation->authorCredits()->pluck('authors.id')->all());
+        $this->assertDatabaseHas('item_translation_author', [
+            'item_translation_id' => $translation->id,
+            'role' => 'author',
+            'author_id' => $second->id,
+            'display_order' => 1,
+        ]);
+        $this->assertDatabaseHas('item_translation_author', [
+            'item_translation_id' => $translation->id,
+            'role' => 'translator',
+            'author_id' => $first->id,
+            'display_order' => 4,
+        ]);
+        $this->assertDatabaseMissing('item_translation_author', ['author_id' => $old->id]);
+    }
+
+    public function test_the_credits_list_is_the_only_home_of_the_credits(): void
+    {
+        $columns = Schema::getColumnListing('item_translations');
+
+        foreach (['author_id', 'text_copy_editor_id', 'translator_id', 'translation_copy_editor_id'] as $column) {
+            $this->assertNotContains($column, $columns);
+        }
     }
 }

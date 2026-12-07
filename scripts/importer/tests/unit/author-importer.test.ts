@@ -16,7 +16,6 @@ describe('AuthorImporter — SH author-item assignments', () => {
   let legacyDb: ILegacyDatabase;
   let strategy: IWriteStrategy;
   let context: ImportContext;
-  let updateFkMock: ReturnType<typeof vi.fn>;
   let replaceCreditsMock: ReturnType<typeof vi.fn>;
 
   const logger: ILogger = {
@@ -68,12 +67,10 @@ describe('AuthorImporter — SH author-item assignments', () => {
       disconnect: vi.fn(),
     };
 
-    updateFkMock = vi.fn().mockResolvedValue(undefined);
     replaceCreditsMock = vi.fn().mockResolvedValue(undefined);
 
     strategy = {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
-      updateItemTranslationAuthorFk: updateFkMock,
       replaceItemTranslationCredits: replaceCreditsMock,
     } as unknown as IWriteStrategy;
 
@@ -90,8 +87,8 @@ describe('AuthorImporter — SH author-item assignments', () => {
     const importer = new AuthorImporter(context);
     const result = await importer.import();
 
-    expect(updateFkMock).toHaveBeenCalledWith('item-obj-gr1', 'eng', 'author_id', 'author-4', true);
-    expect(updateFkMock).toHaveBeenCalledWith('item-obj-gr1', 'eng', 'translator_id', 'author-7', true);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-obj-gr1', 'eng', 'author', ['author-4']);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-obj-gr1', 'eng', 'translator', ['author-7']);
     expect(result.success).toBe(true);
   });
 
@@ -99,10 +96,10 @@ describe('AuthorImporter — SH author-item assignments', () => {
     const importer = new AuthorImporter(context);
     const result = await importer.import();
 
-    expect(updateFkMock).toHaveBeenCalledWith('item-mon-eg1', 'eng', 'author_id', 'author-5', true);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-mon-eg1', 'eng', 'author', ['author-5']);
     expect(result.success).toBe(true);
     // All three fixture assignments resolved — nothing skipped for key reasons.
-    expect(updateFkMock).toHaveBeenCalledTimes(3);
+    expect(replaceCreditsMock).toHaveBeenCalledTimes(3);
   });
 
   it('performs no writes in dry-run mode', async () => {
@@ -110,7 +107,7 @@ describe('AuthorImporter — SH author-item assignments', () => {
     const importer = new AuthorImporter(context);
     const result = await importer.import();
 
-    expect(updateFkMock).not.toHaveBeenCalled();
+    expect(replaceCreditsMock).not.toHaveBeenCalled();
     expect(result.success).toBe(true);
   });
 });
@@ -127,7 +124,6 @@ describe('AuthorImporter — mwnf3 author-item assignments', () => {
   let legacyDb: ILegacyDatabase;
   let strategy: IWriteStrategy;
   let context: ImportContext;
-  let updateFkMock: ReturnType<typeof vi.fn>;
   let replaceCreditsMock: ReturnType<typeof vi.fn>;
   let updateDynastyFkMock: ReturnType<typeof vi.fn>;
   let queryMock: ReturnType<typeof vi.fn>;
@@ -188,13 +184,11 @@ describe('AuthorImporter — mwnf3 author-item assignments', () => {
       disconnect: vi.fn(),
     };
 
-    updateFkMock = vi.fn().mockResolvedValue(undefined);
     replaceCreditsMock = vi.fn().mockResolvedValue(undefined);
     updateDynastyFkMock = vi.fn().mockResolvedValue(undefined);
 
     strategy = {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
-      updateItemTranslationAuthorFk: updateFkMock,
       replaceItemTranslationCredits: replaceCreditsMock,
       updateDynastyTranslationAuthorFk: updateDynastyFkMock,
     } as unknown as IWriteStrategy;
@@ -205,40 +199,33 @@ describe('AuthorImporter — mwnf3 author-item assignments', () => {
   it('credits the language the legacy junction names, not just the free-text one', async () => {
     const result = await new AuthorImporter(context).import();
 
-    expect(updateFkMock).toHaveBeenCalledWith('item-epm-51', 'eng', 'author_id', 'author-456', true);
-    expect(updateFkMock).toHaveBeenCalledWith(
-      'item-epm-51',
-      'eng',
-      'text_copy_editor_id',
-      'author-527',
-      true
-    );
-    expect(updateFkMock).toHaveBeenCalledWith('item-epm-51', 'deu', 'author_id', 'author-536', true);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-epm-51', 'eng', 'author', ['author-456']);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-epm-51', 'eng', 'text_copy_editor', ['author-527']);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-epm-51', 'deu', 'author', ['author-536', 'author-535']);
     expect(result.success).toBe(true);
   });
 
   it('never builds an item key containing an undefined segment', async () => {
     await new AuthorImporter(context).import();
 
-    for (const [itemId] of updateFkMock.mock.calls) {
+    for (const [itemId] of replaceCreditsMock.mock.calls) {
       expect(itemId).not.toContain('undefined');
     }
-    expect(updateFkMock).toHaveBeenCalled();
+    expect(replaceCreditsMock).toHaveBeenCalled();
   });
 
   it('resolves mwnf3 monument assignments with the 4-part institution key', async () => {
     await new AuthorImporter(context).import();
 
-    expect(updateFkMock).toHaveBeenCalledWith('item-isl-mon-7', 'eng', 'author_id', 'author-456', true);
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-isl-mon-7', 'eng', 'author', ['author-456']);
   });
 
-  it('orders junction rows by legacy priority so the lowest-priority author wins', async () => {
+  it('orders junction rows by legacy priority, the order the credits list keeps', async () => {
     await new AuthorImporter(context).import();
 
-    // item_translations holds one FK per role and the strategy only fills a
-    // NULL column, so the first row offered for a (item, language, role) is the
-    // one that sticks. That order has to come from the query, matching
-    // legacy's ORDER BY NVL(priority, 0) ASC.
+    // The credits list keeps the people of a (item, language, role) in the
+    // order the rows are offered. That order has to come from the query,
+    // matching legacy's ORDER BY NVL(priority, 0) ASC.
     const objectQuery = queryMock.mock.calls
       .map(([sql]) => sql as string)
       .find((sql) => sql.includes('mwnf3.authors_objects'));
@@ -305,7 +292,6 @@ describe('AuthorImporter — dynasty assignments and step failure reporting', ()
 
     strategy = {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
-      updateItemTranslationAuthorFk: vi.fn().mockResolvedValue(undefined),
       replaceItemTranslationCredits: vi.fn().mockResolvedValue(undefined),
       updateDynastyTranslationAuthorFk: updateDynastyFkMock,
     } as unknown as IWriteStrategy;
@@ -390,7 +376,6 @@ describe('AuthorImporter — junction is authoritative over free text', () => {
   let tracker: UnifiedTracker;
   let strategy: IWriteStrategy;
   let context: ImportContext;
-  let updateFkMock: ReturnType<typeof vi.fn>;
   let replaceCreditsMock: ReturnType<typeof vi.fn>;
   let updateDynastyFkMock: ReturnType<typeof vi.fn>;
 
@@ -429,13 +414,11 @@ describe('AuthorImporter — junction is authoritative over free text', () => {
     tracker.set('mwnf3:objects:EPM:at:Mus22:51', 'item-epm-51', 'item');
     tracker.set('mwnf3:dynasties:3', 'dynasty-3', 'dynasty');
 
-    updateFkMock = vi.fn().mockResolvedValue(undefined);
     replaceCreditsMock = vi.fn().mockResolvedValue(undefined);
     updateDynastyFkMock = vi.fn().mockResolvedValue(undefined);
 
     strategy = {
       findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
-      updateItemTranslationAuthorFk: updateFkMock,
       replaceItemTranslationCredits: replaceCreditsMock,
       updateDynastyTranslationAuthorFk: updateDynastyFkMock,
     } as unknown as IWriteStrategy;
@@ -458,38 +441,11 @@ describe('AuthorImporter — junction is authoritative over free text', () => {
     };
   });
 
-  it('overwrites an existing credit rather than filling only NULLs', async () => {
-    await new AuthorImporter(context).import();
-
-    expect(updateFkMock).toHaveBeenCalledWith(
-      'item-epm-51',
-      'deu',
-      'author_id',
-      'author-536',
-      true
-    );
-  });
-
-  it('keeps the first author in the role FK column', async () => {
-    await new AuthorImporter(context).import();
-
-    const authorIdWrites = updateFkMock.mock.calls.filter(([, , column]) => column === 'author_id');
-    expect(authorIdWrites).toHaveLength(1);
-    expect(authorIdWrites[0][3]).toBe('author-536');
-    expect(updateFkMock).not.toHaveBeenCalledWith(
-      'item-epm-51',
-      'deu',
-      'author_id',
-      'author-535',
-      expect.anything()
-    );
-  });
-
   it('credits every author for a role, in priority order', async () => {
     await new AuthorImporter(context).import();
 
     expect(replaceCreditsMock).toHaveBeenCalledTimes(1);
-    expect(replaceCreditsMock).toHaveBeenCalledWith('item-epm-51', 'deu', 'author_id', [
+    expect(replaceCreditsMock).toHaveBeenCalledWith('item-epm-51', 'deu', 'author', [
       'author-536',
       'author-535',
     ]);
@@ -508,23 +464,21 @@ describe('AuthorImporter — junction is authoritative over free text', () => {
     );
   });
 
-  it('is idempotent — a second run writes the same author', async () => {
+  it('is idempotent — a second run writes the same credits', async () => {
     await new AuthorImporter(context).import();
-    const first = updateFkMock.mock.calls.filter(([, , column]) => column === 'author_id');
+    const first = [...replaceCreditsMock.mock.calls];
 
-    updateFkMock.mockClear();
+    replaceCreditsMock.mockClear();
 
     await new AuthorImporter(context).import();
-    const second = updateFkMock.mock.calls.filter(([, , column]) => column === 'author_id');
 
-    expect(second).toEqual(first);
+    expect(replaceCreditsMock.mock.calls).toEqual(first);
   });
 
   it('writes nothing in dry-run mode', async () => {
     context.dryRun = true;
     const result = await new AuthorImporter(context).import();
 
-    expect(updateFkMock).not.toHaveBeenCalled();
     expect(replaceCreditsMock).not.toHaveBeenCalled();
     expect(updateDynastyFkMock).not.toHaveBeenCalled();
     expect(result.success).toBe(true);
@@ -594,7 +548,6 @@ describe('AuthorImporter — SH authors bridged to an mwnf3 author', () => {
       exists: vi.fn().mockResolvedValue(false),
       writeAuthor,
       writeAuthorTranslation: vi.fn(),
-      updateItemTranslationAuthorFk: vi.fn(),
     } as unknown as IWriteStrategy;
     context = { legacyDb, strategy, tracker, logger, dryRun: false };
   });

@@ -152,10 +152,6 @@ class ItemTranslation extends Model
         'obtention',
         'bibliography',
         'history',
-        'author_id',
-        'text_copy_editor_id',
-        'translator_id',
-        'translation_copy_editor_id',
         'author_credit',
         'copy_editor_credit',
         'translator_credit',
@@ -237,46 +233,6 @@ class ItemTranslation extends Model
     }
 
     /**
-     * Get the author of the translation.
-     *
-     * @return BelongsTo<Author, $this>
-     */
-    public function author(): BelongsTo
-    {
-        return $this->belongsTo(Author::class, 'author_id');
-    }
-
-    /**
-     * Get the text copy editor.
-     *
-     * @return BelongsTo<Author, $this>
-     */
-    public function textCopyEditor(): BelongsTo
-    {
-        return $this->belongsTo(Author::class, 'text_copy_editor_id');
-    }
-
-    /**
-     * Get the translator.
-     *
-     * @return BelongsTo<Author, $this>
-     */
-    public function translator(): BelongsTo
-    {
-        return $this->belongsTo(Author::class, 'translator_id');
-    }
-
-    /**
-     * Get the translation copy editor.
-     *
-     * @return BelongsTo<Author, $this>
-     */
-    public function translationCopyEditor(): BelongsTo
-    {
-        return $this->belongsTo(Author::class, 'translation_copy_editor_id');
-    }
-
-    /**
      * Get every person credited on this translation, in each role, in order.
      *
      * @return BelongsToMany<Author, $this, ItemTranslationAuthor>
@@ -329,6 +285,36 @@ class ItemTranslation extends Model
     public function translationCopyEditorCredits(): BelongsToMany
     {
         return $this->creditsAs(CreditRole::TRANSLATION_COPY_EDITOR);
+    }
+
+    /**
+     * Replace every credit with the given list. A credit without a
+     * display_order takes its position among the given credits of its role;
+     * a person listed twice in one role is credited once.
+     *
+     * @param  array<int, array{role: CreditRole|string, author_id: string, display_order?: int|null}>  $credits
+     */
+    public function replaceCredits(array $credits): void
+    {
+        DB::transaction(function () use ($credits): void {
+            DB::table('item_translation_author')->where('item_translation_id', $this->getKey())->delete();
+
+            $positions = [];
+            $seen = [];
+            foreach ($credits as $credit) {
+                $role = $credit['role'] instanceof CreditRole ? $credit['role'] : CreditRole::from($credit['role']);
+                $position = $positions[$role->value] ?? 0;
+                $positions[$role->value] = $position + 1;
+                $key = $role->value.'|'.$credit['author_id'];
+                if (isset($seen[$key])) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $this->creditsAs($role)->attach($credit['author_id'], [
+                    'display_order' => $credit['display_order'] ?? $position,
+                ]);
+            }
+        });
     }
 
     /**

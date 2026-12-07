@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\CreditRole;
 use App\Models\Author;
 use App\Models\Context;
 use App\Models\Item;
@@ -54,10 +55,6 @@ class ItemTranslationFactory extends Factory
             'obtention' => $this->faker->optional()->sentence,
             'bibliography' => $this->faker->optional()->paragraph,
             'history' => $this->faker->optional()->paragraph,
-            'author_id' => $this->faker->optional()->randomElement([Author::factory(), null]),
-            'text_copy_editor_id' => $this->faker->optional()->randomElement([Author::factory(), null]),
-            'translator_id' => $this->faker->optional()->randomElement([Author::factory(), null]),
-            'translation_copy_editor_id' => $this->faker->optional()->randomElement([Author::factory(), null]),
             'author_credit' => $this->faker->optional()->name,
             'copy_editor_credit' => $this->faker->optional()->name,
             'translator_credit' => $this->faker->optional()->name,
@@ -163,17 +160,14 @@ class ItemTranslationFactory extends Factory
     }
 
     /**
-     * Create a translation with all author fields filled.
+     * Credit one person in every role (the credits list).
      */
     public function withAllAuthors(): static
     {
-        return $this->state(function (array $attributes) {
-            return [
-                'author_id' => Author::factory(),
-                'text_copy_editor_id' => Author::factory(),
-                'translator_id' => Author::factory(),
-                'translation_copy_editor_id' => Author::factory(),
-            ];
+        return $this->afterCreating(function (ItemTranslation $translation): void {
+            foreach (CreditRole::cases() as $role) {
+                $translation->creditsAs($role)->attach(Author::factory()->create(), ['display_order' => 0]);
+            }
         });
     }
 }

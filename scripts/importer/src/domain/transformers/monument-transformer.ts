@@ -45,15 +45,7 @@ export interface TransformedMonumentTranslation {
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   >;
-  authorName: string | null;
-  textCopyEditorName: string | null;
-  translatorName: string | null;
-  translationCopyEditorName: string | null;
   warnings: string[];
 }
 
@@ -281,10 +273,6 @@ export function transformMonumentTranslation(
     ItemTranslationData,
     | 'item_id'
     | 'context_id'
-    | 'author_id'
-    | 'text_copy_editor_id'
-    | 'translator_id'
-    | 'translation_copy_editor_id'
   > = {
     language_id: languageId,
     backward_compatibility: backwardCompatibility,
@@ -309,10 +297,6 @@ export function transformMonumentTranslation(
 
   return {
     data,
-    authorName: monument.preparedby?.trim() || null,
-    textCopyEditorName: monument.copyeditedby?.trim() || null,
-    translatorName: monument.translationby?.trim() || null,
-    translationCopyEditorName: monument.translationcopyeditedby?.trim() || null,
     warnings,
   };
 }

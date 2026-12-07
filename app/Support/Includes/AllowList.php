@@ -36,7 +36,7 @@ class AllowList
                 'itemItemLink', 'language',
             ],
             'item_translation' => [
-                'item', 'language', 'context', 'author', 'textCopyEditor', 'translator', 'translationCopyEditor',
+                'item', 'language', 'context',
                 'credits',
             ],
             'collection' => [

@@ -6,7 +6,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SqlWriteStrategy } from '../../src/strategies/sql-strategy.js';
 import { ProjectShellCleanupImporter } from '../../src/importers/phase-11/project-shell-cleanup-importer.js';
-import { OrphanAuthorCleanupImporter } from '../../src/importers/phase-11/orphan-author-cleanup-importer.js';
 import { UnifiedTracker } from '../../src/core/tracker.js';
 import type { ITracker } from '../../src/core/tracker.js';
 import type { ImportContext, ILegacyDatabase, ILogger } from '../../src/core/base-importer.js';
@@ -169,53 +168,6 @@ describe('SqlWriteStrategy.deleteProjectShells (M16 J1)', () => {
   });
 });
 
-describe('SqlWriteStrategy.deleteOrphanFreeTextAuthors (M16 J4)', () => {
-  const AUTHOR_FKS = [
-    { table: 'author_translations', column: 'author_id' },
-    { table: 'item_translations', column: 'author_id' },
-    { table: 'item_translations', column: 'translator_id' },
-    { table: 'item_translation_author', column: 'author_id' },
-  ];
-
-  it('deletes the free-text authors nothing refers to and keeps the others', async () => {
-    const { db, calls } = makeDb({
-      fks: { authors: AUTHOR_FKS },
-      candidates: [
-        { id: 'a-1', name: 'Orphan' },
-        { id: 'a-2', name: 'Credited' },
-        { id: 'a-3', name: 'Translator' },
-      ],
-      held: {
-        'item_translation_author.author_id': ['a-2'],
-        'item_translations.translator_id': ['a-3'],
-      },
-    });
-    const deleted = await strategyOn(db).deleteOrphanFreeTextAuthors(false);
-
-    expect(deleted).toEqual([{ id: 'a-1', name: 'Orphan' }]);
-    expect(calls.filter((c) => c.startsWith('DELETE FROM authors'))).toHaveLength(1);
-    expect(db.commit).toHaveBeenCalled();
-  });
-
-  it('only considers authors without a legacy key', async () => {
-    const { db, calls } = makeDb({ fks: { authors: AUTHOR_FKS }, candidates: [], held: {} });
-    await strategyOn(db).deleteOrphanFreeTextAuthors(false);
-    const select = calls.find((c) => c.includes('FROM authors')) ?? '';
-    expect(select).toContain("backward_compatibility IS NULL OR backward_compatibility = ''");
-  });
-
-  it('rolls back on a dry run', async () => {
-    const { db } = makeDb({
-      fks: { authors: AUTHOR_FKS },
-      candidates: [{ id: 'a-1', name: 'Orphan' }],
-      held: {},
-    });
-    expect(await strategyOn(db).deleteOrphanFreeTextAuthors(true)).toHaveLength(1);
-    expect(db.rollback).toHaveBeenCalled();
-    expect(db.commit).not.toHaveBeenCalled();
-  });
-});
-
 describe('the cleanup importers', () => {
   const logger: ILogger = {
     info: vi.fn(),
@@ -235,12 +187,11 @@ describe('the cleanup importers', () => {
     disconnect: vi.fn(),
   };
   let deleteProjectShells: ReturnType<typeof vi.fn>;
-  let deleteOrphanFreeTextAuthors: ReturnType<typeof vi.fn>;
 
   function contextFor(dryRun: boolean): ImportContext {
     return {
       legacyDb,
-      strategy: { deleteProjectShells, deleteOrphanFreeTextAuthors } as unknown as IWriteStrategy,
+      strategy: { deleteProjectShells } as unknown as IWriteStrategy,
       tracker: new UnifiedTracker(),
       logger,
       dryRun,
@@ -261,7 +212,6 @@ describe('the cleanup importers', () => {
       ],
     };
     deleteProjectShells = vi.fn().mockResolvedValue(cleanup);
-    deleteOrphanFreeTextAuthors = vi.fn().mockResolvedValue([{ id: 'a-1', name: 'Orphan' }]);
   });
 
   it('reports the removed and kept project shells', async () => {
@@ -272,20 +222,6 @@ describe('the cleanup importers', () => {
 
   it('passes a dry run on to the strategy', async () => {
     await new ProjectShellCleanupImporter(contextFor(true)).import();
-    await new OrphanAuthorCleanupImporter(contextFor(true)).import();
     expect(deleteProjectShells).toHaveBeenCalledWith(true);
-    expect(deleteOrphanFreeTextAuthors).toHaveBeenCalledWith(true);
-  });
-
-  it('counts the removed authors', async () => {
-    const result = await new OrphanAuthorCleanupImporter(contextFor(false)).import();
-    expect(result).toMatchObject({ success: true, imported: 1 });
-  });
-
-  it('fails the step when the strategy throws', async () => {
-    deleteOrphanFreeTextAuthors.mockRejectedValue(new Error('boom'));
-    const result = await new OrphanAuthorCleanupImporter(contextFor(false)).import();
-    expect(result.success).toBe(false);
-    expect(result.errors[0]).toContain('boom');
   });
 });

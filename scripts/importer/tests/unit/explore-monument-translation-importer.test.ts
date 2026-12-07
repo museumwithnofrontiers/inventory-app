@@ -188,7 +188,7 @@ describe('ExploreMonumentTranslationImporter', () => {
     );
   });
 
-  it('links a plain prepared_by as the author and keeps it as written in extra', async () => {
+  it('keeps prepared_by as written in extra and makes no author from it', async () => {
     const baseQuery = queryMock.getMockImplementation() as (sql: string) => Promise<unknown>;
     queryMock.mockImplementation(async (sql: string) => {
       const rows = (await baseQuery(sql)) as Array<Record<string, unknown>>;
@@ -196,9 +196,8 @@ describe('ExploreMonumentTranslationImporter', () => {
         ? rows.map((row) => ({ ...row, prepared_by: 'Yusuf Natsheh' }))
         : rows;
     });
-    (strategy as unknown as Record<string, unknown>).findAuthorByName = vi
-      .fn()
-      .mockResolvedValue('author-uuid');
+    const findAuthorByName = vi.fn().mockResolvedValue('author-uuid');
+    (strategy as unknown as Record<string, unknown>).findAuthorByName = findAuthorByName;
 
     const importer = new ExploreMonumentTranslationImporter(context);
     const result = await importer.import();
@@ -206,10 +205,11 @@ describe('ExploreMonumentTranslationImporter', () => {
     expect(writeItemTranslationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         item_id: 'canonical-travel-item-uuid',
-        author_id: 'author-uuid',
         extra: JSON.stringify({ prepared_by: 'Yusuf Natsheh' }),
       })
     );
+    expect(writeItemTranslationMock.mock.calls[0]?.[0]).not.toHaveProperty('author_id');
+    expect(findAuthorByName).not.toHaveBeenCalled();
     expect(result.success).toBe(true);
   });
 
