@@ -152,7 +152,8 @@ export class ItemExporter extends BaseExporter {
       scopeItemIds.length === 0
         ? []
         : await this.db.query<ItemRow>(
-            `SELECT id, type, internal_name, backward_compatibility, parent_id,
+            `SELECT id, type, internal_name, backward_compatibility,
+                    CASE WHEN ${itemIdShipped('items.parent_id', 'dr_parent')} THEN items.parent_id END AS parent_id,
                     partner_id, country_id, collection_id, project_id,
                     owner_reference, mwnf_reference, start_date, end_date,
                     display_order, latitude, longitude

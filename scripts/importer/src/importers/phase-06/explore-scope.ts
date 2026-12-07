@@ -9,21 +9,23 @@
  * names the Explore collection `mwnf3_explore:{thematiccycle|country|region|
  * location|itinerary}:{id}`, written as that collection's id (deterministic,
  * see collectionUuid), so the exporter resolves nothing (pass 6, G4/G5). A
- * monument id stays legacy, the one location memberships keep in
- * `explore_monument_ids`, until the Explore monuments are items of their own
- * (D1). An id naming no collection still gets its id; the exporter keeps only
- * the collections it ships, as it did with the legacy ids.
+ * monument is the item that stands for it (ExploreMonumentResolver.mainItemId,
+ * pass 10 M2): the site shows the record on the monument whose records include
+ * that item. An id naming no collection still gets its id; the exporter keeps
+ * only the collections and items it ships. A monument whose records are
+ * missing is left out.
  */
 
 import { collectionUuid } from '../../site-config/collect.js';
+import type { ExploreMonumentResolver } from './explore-monument-resolver.js';
 
-/** Collection ids per level; `monuments` legacy Explore monument ids. */
+/** Collection ids per level; `monuments` the items standing for Explore monuments. */
 export interface ExploreScope {
   themes?: string[];
   countries?: string[];
   territories?: string[];
   locations?: string[];
-  monuments?: number[];
+  monuments?: string[];
   itineraries?: string[];
 }
 
@@ -66,7 +68,10 @@ export const exploreCollectionId = (kind: string, id: number | string): string =
  * rows is scoped by all of them. A level with no id is left out. Each list
  * keeps legacy's id order.
  */
-export function exploreScope(rows: ExploreScopeColumns[]): ExploreScope {
+export function exploreScope(
+  rows: ExploreScopeColumns[],
+  monumentItems: ReadonlyMap<number, string> = new Map()
+): ExploreScope {
   const scope: ExploreScope = {};
   const themes = unique(rows.flatMap((row) => ids(row.themes)));
   const countries = unique(rows.flatMap((row) => codes(row.countries)));
@@ -78,7 +83,28 @@ export function exploreScope(rows: ExploreScopeColumns[]): ExploreScope {
   if (countries.length > 0) scope.countries = countries.map((code) => exploreCollectionId('country', code));
   if (territories.length > 0) scope.territories = territories.map((id) => exploreCollectionId('region', id));
   if (locations.length > 0) scope.locations = locations.map((id) => exploreCollectionId('location', id));
-  if (monuments.length > 0) scope.monuments = monuments;
+  const monumentIds = [
+    ...new Set(monuments.flatMap((id) => (monumentItems.has(id) ? [monumentItems.get(id)!] : []))),
+  ];
+  if (monumentIds.length > 0) scope.monuments = monumentIds;
   if (itineraries.length > 0) scope.itineraries = itineraries.map((id) => exploreCollectionId('itinerary', id));
   return scope;
+}
+
+/** The legacy Explore monument ids a level's lists name. */
+export function exploreMonumentIds(rows: ExploreScopeColumns[]): number[] {
+  return unique(rows.flatMap((row) => ids(row.monuments)));
+}
+
+/** The item standing for each Explore monument (ExploreMonumentResolver.mainItemId), by id. */
+export async function exploreMonumentItems(
+  resolver: ExploreMonumentResolver,
+  monumentIds: Iterable<number>
+): Promise<Map<number, string>> {
+  const items = new Map<number, string>();
+  for (const id of new Set(monumentIds)) {
+    const itemId = await resolver.mainItemId(id);
+    if (itemId) items.set(id, itemId);
+  }
+  return items;
 }

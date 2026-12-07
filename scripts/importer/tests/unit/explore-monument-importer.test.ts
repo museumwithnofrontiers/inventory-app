@@ -138,7 +138,6 @@ describe('ExploreMonumentImporter', () => {
       collection_id: 'location-collection-uuid',
       item_id: 'canonical-item-uuid',
       display_order: null,
-      extra: { explore_monument_ids: [123] },
     });
     expect(result.success).toBe(true);
     expect(result.imported).toBe(1);
@@ -159,119 +158,20 @@ describe('ExploreMonumentImporter', () => {
       collection_id: 'location-collection-uuid',
       item_id: 'canonical-item-uuid',
       display_order: null,
-      extra: { explore_monument_ids: [123] },
     });
     expect(result.success).toBe(true);
     expect(result.imported).toBe(1);
   });
 
-  // The reused record's own key says nothing of Explore, so the location
-  // membership is where legacy's monument id survives; the upsert replaces
-  // `extra`, so what the membership already holds is merged, not lost.
-  it("keeps legacy's monument id on the membership, merged with what it already holds", async () => {
-    vi.mocked(strategy.getCollectionItemExtra).mockResolvedValue({ explore_monument_ids: [456], note: 'kept' });
-
+  // Legacy's monument number, position and museums are the items' own
+  // (ExploreMonumentStructuresImporter): the placement says nothing more
+  // (pass 10 M2, G2).
+  it('places the record with nothing of the Explore monument on the membership', async () => {
+    museumRows = [{ monumentId: 123, museum_id: 'Mus01_A', country: 'pt' }];
     await new ExploreMonumentImporter(context).import();
 
-    expect(writeCollectionItemMock).toHaveBeenCalledWith({
-      collection_id: 'location-collection-uuid',
-      item_id: 'canonical-item-uuid',
-      display_order: null,
-      extra: { explore_monument_ids: [123, 456], note: 'kept' },
-    });
-  });
-
-  // The reused record's position is its own database's, if any: Explore's
-  // position of the monument survives on the membership too, by monument id.
-  it("keeps legacy's position of the monument on the membership, next to another monument's", async () => {
-    const rows = queryMock.getMockImplementation() as (sql: string) => Promise<unknown>;
-    queryMock.mockImplementation(async (sql: string) => {
-      const result = (await rows(sql)) as Array<Record<string, unknown>>;
-      return sql.includes('FROM mwnf3_explore.exploremonument m')
-        ? result.map((row) => ({ ...row, geoCoordinates: '39.8584, -4.0236', zoom: 17 }))
-        : result;
-    });
-    vi.mocked(strategy.getCollectionItemExtra).mockResolvedValue({
-      explore_monument_ids: [456],
-      explore_geo: { '456': { latitude: 1, longitude: 2, map_zoom: null } },
-    });
-
-    await new ExploreMonumentImporter(context).import();
-
-    expect(writeCollectionItemMock).toHaveBeenCalledWith({
-      collection_id: 'location-collection-uuid',
-      item_id: 'canonical-item-uuid',
-      display_order: null,
-      extra: {
-        explore_monument_ids: [123, 456],
-        explore_geo: {
-          '123': { latitude: 39.8584, longitude: -4.0236, map_zoom: 17 },
-          '456': { latitude: 1, longitude: 2, map_zoom: null },
-        },
-      },
-    });
-  });
-
-  it('drops a position legacy no longer has', async () => {
-    vi.mocked(strategy.getCollectionItemExtra).mockResolvedValue({
-      explore_monument_ids: [123],
-      explore_geo: { '123': { latitude: 1, longitude: 2, map_zoom: null } },
-    });
-
-    await new ExploreMonumentImporter(context).import();
-
-    expect(writeCollectionItemMock).toHaveBeenCalledWith(
-      expect.objectContaining({ extra: { explore_monument_ids: [123] } })
-    );
-  });
-
-  // Legacy shows a monument that is a museum by the museum's own texts and
-  // pictures: the membership keeps which museums, as their partner keys, in
-  // the order legacy's query gives them.
-  it('keeps the museums the monument is, by partner key, leaving out one not imported', async () => {
-    tracker.set('mwnf3:museums:Mus01_A:pt', 'isl-museum-uuid', 'partner');
-    tracker.set('mwnf3:museums:Mus13:pt', 'bar-museum-uuid', 'partner');
-    museumRows = [
-      { monumentId: 123, museum_id: 'Mus01_A', country: 'pt' },
-      { monumentId: 123, museum_id: 'Mus13', country: 'pt' },
-      { monumentId: 123, museum_id: 'Mus99', country: 'pt' },
-    ];
-    vi.mocked(strategy.getCollectionItemExtra).mockResolvedValue({
-      explore_monument_ids: [456],
-      explore_museums: { '456': ['mwnf3:museums:Mus02:pt'] },
-    });
-
-    await new ExploreMonumentImporter(context).import();
-
-    expect(writeCollectionItemMock).toHaveBeenCalledWith({
-      collection_id: 'location-collection-uuid',
-      item_id: 'canonical-item-uuid',
-      display_order: null,
-      extra: {
-        explore_monument_ids: [123, 456],
-        explore_museums: {
-          '123': ['mwnf3:museums:Mus01_A:pt', 'mwnf3:museums:Mus13:pt'],
-          '456': ['mwnf3:museums:Mus02:pt'],
-        },
-      },
-    });
-    const museumQuery = queryMock.mock.calls
-      .map(([sql]) => String(sql))
-      .find((sql) => sql.includes('FROM mwnf3_explore.exploremonument_museums'));
-    expect(museumQuery).toContain("FIELD(project_id, 'ISL', 'BAR', 'DGA')");
-  });
-
-  it('drops the museums legacy no longer has', async () => {
-    vi.mocked(strategy.getCollectionItemExtra).mockResolvedValue({
-      explore_monument_ids: [123],
-      explore_museums: { '123': ['mwnf3:museums:Mus01_A:pt'] },
-    });
-
-    await new ExploreMonumentImporter(context).import();
-
-    expect(writeCollectionItemMock).toHaveBeenCalledWith(
-      expect.objectContaining({ extra: { explore_monument_ids: [123] } })
-    );
+    expect(writeCollectionItemMock).toHaveBeenCalledTimes(1);
+    expect(writeCollectionItemMock.mock.calls[0]![0]).not.toHaveProperty('extra');
   });
 
   /**
@@ -332,7 +232,7 @@ describe('ExploreMonumentImporter', () => {
     return [];
   };
 
-  it('links a monument imported before the Explore id was kept, on a re-run', async () => {
+  it('places a monument imported before, on a re-run', async () => {
     tracker.set('mwnf3_explore:monument:777', 'native-item-uuid', 'item');
     queryMock = vi.fn(nativeMonumentQuery);
     context = {
@@ -347,7 +247,6 @@ describe('ExploreMonumentImporter', () => {
       collection_id: 'location-collection-uuid',
       item_id: 'native-item-uuid',
       display_order: null,
-      extra: { explore_monument_ids: [777] },
     });
     expect(result.skipped).toBe(1);
   });
@@ -375,7 +274,7 @@ describe('ExploreMonumentImporter', () => {
       })
     );
     expect(writeCollectionItemMock).toHaveBeenCalledWith(
-      expect.objectContaining({ item_id: 'native-item-uuid', extra: { explore_monument_ids: [777] } })
+      expect.objectContaining({ item_id: 'native-item-uuid' })
     );
     expect(result.success).toBe(true);
   });
@@ -638,14 +537,13 @@ describe('ExploreMonumentImporter: complexes (pass 10 M2)', () => {
       ['dome-tr', 'haram-own', 3],
     ]);
     const placed = strategy.writeCollectionItem.mock.calls.map((c) => c[0].item_id);
-    expect(placed).toEqual(['haram-own', 'dome-vm', 'aqsa-vm', 'dome-tr']);
-    expect(strategy.writeCollectionItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection_id: 'haram-location',
-        item_id: 'haram-own',
-        extra: expect.objectContaining({ explore_monument_ids: [840] }),
-      })
-    );
+    // The complex alone is a monument of the location: its parts are its children.
+    expect(placed).toEqual(['haram-own']);
+    expect(strategy.writeCollectionItem).toHaveBeenCalledWith({
+      collection_id: 'haram-location',
+      item_id: 'haram-own',
+      display_order: null,
+    });
     // The monument's own key names its own item, never a part.
     expect(tracker.getUuid('mwnf3_explore:monument:840', 'item')).toBe('haram-own');
   });
@@ -661,5 +559,106 @@ describe('ExploreMonumentImporter: complexes (pass 10 M2)', () => {
       expect.stringContaining('part mwnf3:monuments:ISL:pa:Mon01:3 already has a parent'),
       undefined
     );
+  });
+});
+
+describe('ExploreMonumentImporter: stops of a whole (pass 10 M2, rule 4)', () => {
+  const logger: ILogger = {
+    info: vi.fn(),
+    warning: vi.fn(),
+    skip: vi.fn(),
+    error: vi.fn(),
+    exception: vi.fn(),
+    showProgress: vi.fn(),
+    showSkipped: vi.fn(),
+    showError: vi.fn(),
+    showSummary: vi.fn(),
+  };
+  const monument = (monumentId: number) => ({
+    monumentId,
+    locationId: 7,
+    title: `Fahs ${monumentId}`,
+    geoCoordinates: null,
+    zoom: null,
+    special_monument: 0,
+    related_monument: '',
+    countryId: 'dz',
+    REF_tr_monuments_project_id: null,
+    REF_tr_monuments_country: null,
+    REF_tr_monuments_itinerary_id: null,
+    REF_tr_monuments_location_id: null,
+    REF_tr_monuments_number: null,
+    REF_tr_monuments_lang: null,
+    REF_tr_monuments_trail_id: null,
+    REF_monuments_project_id: null,
+    REF_monuments_country: null,
+    REF_monuments_institution_id: null,
+    REF_monuments_number: null,
+    REF_monuments_lang: null,
+  });
+  const vm = (monumentId: number) => ({
+    monumentId,
+    REF_monuments_project_id: 'ISL',
+    REF_monuments_country: 'dz',
+    REF_monuments_institution_id: 'Mon01',
+    REF_monuments_number: 34,
+  });
+  const tr = (monumentId: number, number: string) => ({
+    monumentId,
+    REF_tr_monuments_project_id: 'IAM',
+    REF_tr_monuments_country: 'dz',
+    REF_tr_monuments_itinerary_id: 'III',
+    REF_tr_monuments_location_id: '2',
+    REF_tr_monuments_number: number,
+    REF_tr_monuments_trail_id: 1,
+  });
+  const query = vi.fn(async (sql: string) => {
+    if (sql.includes('FROM mwnf3_explore.exploremonument_museums')) return [];
+    if (sql.includes('FROM mwnf3_explore.exploremonument_vm')) return [vm(361), vm(1434), vm(1433)];
+    if (sql.includes('FROM mwnf3_explore.exploremonument_tr')) return [tr(1434, 'b'), tr(1433, 'a')];
+    if (sql.includes('FROM mwnf3_explore.exploremonument_sh')) return [];
+    if (sql.includes('FROM mwnf3_explore.exploremonumentext')) return [];
+    if (sql.includes('FROM mwnf3_explore.exploremonument')) return [monument(361), monument(1433), monument(1434)];
+    return [];
+  });
+
+  it('places each stop as its own record, a child of the record the stops share', async () => {
+    vi.clearAllMocks();
+    const tracker = new UnifiedTracker();
+    tracker.set('mwnf3_explore:context', 'explore-context-uuid', 'context');
+    tracker.set('mwnf3_explore:location:7', 'fahs-location', 'collection');
+    tracker.set('mwnf3:monuments:ISL:dz:Mon01:34', 'fahs-vm', 'item');
+    tracker.set('mwnf3_travels:monument:IAM:dz:1:III:2:a', 'stop-a', 'item');
+    tracker.set('mwnf3_travels:monument:IAM:dz:1:III:2:b', 'stop-b', 'item');
+    tracker.setMetadata('default_language_id', 'eng');
+    const strategy = {
+      exists: vi.fn().mockResolvedValue(false),
+      findByBackwardCompatibility: vi.fn().mockResolvedValue(null),
+      writeItem: vi.fn(),
+      writeCollectionItem: vi.fn().mockResolvedValue(undefined),
+      setItemParentIfUnset: vi.fn().mockResolvedValue(1),
+    };
+    const context: ImportContext = {
+      legacyDb: { query: query as ILegacyDatabase['query'], execute: vi.fn(), connect: vi.fn(), disconnect: vi.fn() },
+      strategy: strategy as unknown as IWriteStrategy,
+      tracker,
+      logger,
+      dryRun: false,
+    };
+
+    const result = await new ExploreMonumentImporter(context).import();
+
+    expect(result.success).toBe(true);
+    expect(strategy.writeItem).not.toHaveBeenCalled();
+    expect(strategy.writeCollectionItem.mock.calls.map((c) => c[0].item_id)).toEqual([
+      'fahs-vm',
+      'stop-a',
+      'stop-b',
+    ]);
+    expect(strategy.setItemParentIfUnset.mock.calls).toEqual([
+      ['stop-a', 'fahs-vm', 1],
+      ['stop-b', 'fahs-vm', 2],
+    ]);
+    expect(tracker.getUuid('mwnf3_explore:monument:1433', 'item')).toBe('stop-a');
   });
 });

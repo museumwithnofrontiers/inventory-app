@@ -87,11 +87,10 @@ locDetails.forEach((d) => {
     const x = { ...(t.extra ?? {}), ...t };
     for (const [lf, pf] of [['howToReach', 'how_to_reach'], ['info', 'info'], ['contact', 'contact'], ['preparedBy', 'prepared_by']]) if (det[lf] || x[pf]) R.field('location', pf, compare(det[lf], x[pf]), `${key}|${det.langId}`);
   }
+  // The package names monuments by item (pass 10 M2): their number is compared.
   const lm = new Set((d.monuments ?? []).map((m) => m.monumentId));
-  const pm = new Set((c.items ?? []).flatMap((m) => m.extra?.explore_monument_ids ?? []));
-  const missing = [...lm].filter((x) => !pm.has(x));
-  const extra = [...pm].filter((x) => !lm.has(x));
-  R.field('location', 'monuments', !missing.length && !extra.length ? { verdict: lm.size ? 'same' : 'both-empty' } : { verdict: missing.length ? 'missing-in-package' : 'extra-in-package', legacy: `${lm.size}; not in package: ${missing.slice(0, 8).join(' ')}`, pkg: `${pm.size}; not in legacy: ${extra.slice(0, 8).join(' ')}` }, key);
+  const pm = (c.monuments ?? []).length;
+  R.field('location', 'monuments', lm.size === pm ? { verdict: pm ? 'same' : 'both-empty' } : { verdict: pm < lm.size ? 'missing-in-package' : 'extra-in-package', legacy: `${lm.size}`, pkg: `${pm}` }, key);
 });
 
 // ---------- sub-itineraries: monuments
@@ -102,10 +101,9 @@ subDetails.forEach((d, i) => {
   if (!c) return;
   for (const [lang, v] of Object.entries(byLang(d.subItineraryName))) R.field('sub-itinerary', 'name', compare(v, tr(c, lang).title), `${key}|${lang}`);
   const lm = new Set((d.locations ?? []).flatMap((l) => (l.monuments ?? []).map((m) => m.monumentId)));
-  const pm = new Set((c.items ?? []).map((m) => m.extra?.explore_monument_id).filter((x) => x !== undefined));
-  const missing = [...lm].filter((x) => !pm.has(x));
-  const extra = [...pm].filter((x) => !lm.has(x));
-  R.field('sub-itinerary', 'monuments', !missing.length && !extra.length ? { verdict: lm.size ? 'same' : 'both-empty' } : { verdict: missing.length ? 'missing-in-package' : 'extra-in-package', legacy: `${lm.size}; not in package: ${missing.slice(0, 8).join(' ')}`, pkg: `${pm.size}; not in legacy: ${extra.slice(0, 8).join(' ')}` }, key);
+  // The package names stops by item (pass 10 M2): their number is compared.
+  const pm = (c.items ?? []).length;
+  R.field('sub-itinerary', 'monuments', lm.size === pm ? { verdict: pm ? 'same' : 'both-empty' } : { verdict: pm < lm.size ? 'missing-in-package' : 'extra-in-package', legacy: `${lm.size}`, pkg: `${pm}` }, key);
 });
 
 R.note('Monument pages (1,693 /monuments/{id}) are not compared field by field here: their texts come from each source database and are covered by those sites\' checks.');

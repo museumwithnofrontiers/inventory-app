@@ -1,7 +1,13 @@
 import type { EntityType } from '../../core/types.js';
 import type { ILegacyDatabase } from '../../core/base-importer.js';
 import type { ITracker } from '../../core/tracker.js';
-import { findExploreComplexes, type ExploreComplexes } from './explore-complexes.js';
+import {
+  compareLegacyKeys,
+  findExploreComplexes,
+  findExploreStops,
+  type ExploreComplexes,
+  type ExploreStop,
+} from './explore-complexes.js';
 
 type ReferenceSource = 'vm' | 'travels' | 'sharing-history';
 type ResolutionMode = 'native' | 'referenced' | 'missing-target' | 'resolvedCandidates';
@@ -84,6 +90,16 @@ export interface ExploreMonumentResolution {
   complex?: {
     itemId: string | null;
     parts: Array<{ source: ReferenceSource; itemBackwardCompatibility: string; itemId: string }>;
+  };
+  /**
+   * Set when the monument is a stop of a whole (explore-complexes.ts rule 4):
+   * the monument stands for its own record (`itemId`), a child of the shared
+   * record at `displayOrder`.
+   */
+  stop?: {
+    wholeItemId: string | null;
+    wholeBackwardCompatibility: string;
+    displayOrder: number;
   };
 }
 
@@ -196,6 +212,7 @@ export class ExploreMonumentResolver {
   private readonly getEntityUuid: ExploreMonumentResolverOptions['getEntityUuid'];
   private resolutionMapPromise: Promise<Map<number, StoredResolutionEntry>> | null = null;
   private complexesPromise: Promise<ExploreComplexes<StoredResolutionCandidate>> | null = null;
+  private stopsPromise: Promise<Map<number, ExploreStop<StoredResolutionCandidate>>> | null = null;
 
   constructor(options: ExploreMonumentResolverOptions) {
     this.legacyDb = options.legacyDb;
@@ -251,6 +268,30 @@ export class ExploreMonumentResolver {
       };
     }
 
+    const stop = (await this.stops()).get(monumentId);
+    const stopRecord = stop
+      ? successfulCandidates.find(
+          (c) => c.itemBackwardCompatibility === stop.own.itemBackwardCompatibility
+        )
+      : undefined;
+    if (stop && stopRecord) {
+      this.tracker.set(nativeBackwardCompatibility, stopRecord.itemId!, 'item');
+      return {
+        monumentId,
+        mode: 'referenced',
+        nativeBackwardCompatibility,
+        itemBackwardCompatibility: stopRecord.itemBackwardCompatibility,
+        itemId: stopRecord.itemId,
+        source: stopRecord.source,
+        message: null,
+        stop: {
+          wholeItemId: await this.getEntityUuid(stop.whole.itemBackwardCompatibility, 'item'),
+          wholeBackwardCompatibility: stop.whole.itemBackwardCompatibility,
+          displayOrder: stop.displayOrder,
+        },
+      };
+    }
+
     if (successfulCandidates.length === 0) {
       const missingTargets = resolvedWithIds.map((candidate) => candidate.itemBackwardCompatibility);
       return {
@@ -300,6 +341,37 @@ export class ExploreMonumentResolver {
       findExploreComplexes(map.values())
     );
     return this.complexesPromise;
+  }
+
+  /**
+   * The item that stands for an Explore monument on a site (pass 10 M2, G4/G5):
+   * a complex's own item; the one record it resolves to (a stop's own record);
+   * of several records, the first by source (Travels, Virtual Museum, Sharing
+   * History), then by legacy key, as the exporters pick a monument's main record; a native
+   * monument's own item. Null when its records are missing.
+   */
+  async mainItemId(monumentId: number): Promise<string | null> {
+    const resolution = await this.resolve(monumentId);
+    if (resolution.complex) return resolution.complex.itemId;
+    if (resolution.mode === 'resolvedCandidates') {
+      const rank = (source: ReferenceSource): number =>
+        ['travels', 'vm', 'sharing-history'].indexOf(source);
+      const [main] = [...(resolution.resolvedCandidates ?? [])].sort(
+        (a, b) =>
+          rank(a.source) - rank(b.source) ||
+          compareLegacyKeys(a.itemBackwardCompatibility, b.itemBackwardCompatibility)
+      );
+      return main?.itemId ?? null;
+    }
+    return resolution.itemId;
+  }
+
+  /** The stops of wholes (explore-complexes.ts rule 4), by Explore monument id. */
+  async stops(): Promise<Map<number, ExploreStop<StoredResolutionCandidate>>> {
+    this.stopsPromise ??= Promise.all([this.getResolutionMap(), this.complexes()]).then(
+      ([map, complexes]) => findExploreStops(map.values(), complexes)
+    );
+    return this.stopsPromise;
   }
 
   async resolveForSource(

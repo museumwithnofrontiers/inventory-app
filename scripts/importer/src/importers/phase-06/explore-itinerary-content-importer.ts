@@ -38,10 +38,6 @@ export interface LegacyItineraryMonument {
   monumentId: number;
   locationId: number | null;
   mn_order: number | null;
-  desc_types: string | null;
-  explore_mn_desc: string | null;
-  tr_mn_desc: string | null;
-  vm_mn_desc: string | null;
 }
 
 /**
@@ -329,8 +325,7 @@ export class ExploreItineraryContentImporter extends BaseImporter {
     // DDL columns: itineraries_id, country_id, territory_id, location_id, momument_id (typo in DDL),
     //   mn_order, desc_types, explore_mn_desc, tr_mn_desc, vm_mn_desc
     const links = await this.context.legacyDb.query<LegacyItineraryMonument>(
-      `SELECT itineraries_id, momument_id AS monumentId, location_id AS locationId, mn_order, desc_types,
-              explore_mn_desc, tr_mn_desc, vm_mn_desc
+      `SELECT itineraries_id, momument_id AS monumentId, location_id AS locationId, mn_order
        FROM mwnf3_explore.explore_itineraries_rel_monuments
        ORDER BY itineraries_id, mn_order`
     );
@@ -370,28 +365,16 @@ export class ExploreItineraryContentImporter extends BaseImporter {
           continue;
         }
 
-        // Build extra with the monument's place and descriptions. The member is
-        // the monument's Travels record; the Explore monument it stands for and
-        // the location legacy files it under are kept with it, as on a
-        // location's membership.
-        const extra: Record<string, unknown> = {
-          explore_monument_id: link.monumentId,
-        };
-        if (link.locationId) extra.location_id = link.locationId;
-        // mn_order is the membership's display_order, nothing more (M16 I2,
-        // #2658); a tie within a location is numbered (D8, distinctStopRanks).
-        if (link.desc_types) extra.desc_types = link.desc_types;
-        if (link.explore_mn_desc) extra.explore_mn_desc = link.explore_mn_desc;
-        if (link.tr_mn_desc) extra.tr_mn_desc = link.tr_mn_desc;
-        if (link.vm_mn_desc) extra.vm_mn_desc = link.vm_mn_desc;
-
         const linkBC = `mwnf3_explore:itinerary_monument:${link.itineraries_id}:${link.monumentId}`;
         await this.context.strategy.writeCollectionItem({
           collection_id: collectionId,
           item_id: memberId,
           backward_compatibility: linkBC,
+          // mn_order is the membership's display_order, nothing more (M16 I2,
+          // #2658); a tie within a location is numbered (D8, distinctStopRanks).
+          // The stop's location is the itinerary's location that holds the
+          // record (pass 10 M2, G2): the membership carries nothing else.
           display_order: ranks.get(`${link.itineraries_id}:${link.monumentId}`) ?? link.mn_order,
-          extra: Object.keys(extra).length > 0 ? extra : null,
         });
 
         result.imported++;

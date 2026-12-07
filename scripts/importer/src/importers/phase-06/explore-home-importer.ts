@@ -27,7 +27,13 @@ import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
 import { EXPLORE_ROOT_KEY } from './explore-root-collections-importer.js';
 import type { SiteConfigBuilder, SiteConfigEntry } from '../../site-config/types.js';
-import { exploreCollectionId, exploreScope, type ExploreScope } from './explore-scope.js';
+import {
+  exploreCollectionId,
+  exploreMonumentItems,
+  exploreScope,
+  type ExploreScope,
+} from './explore-scope.js';
+import { ExploreMonumentResolver } from './explore-monument-resolver.js';
 
 interface LegacyBanner {
   bannerId: number;
@@ -66,8 +72,8 @@ export interface ExploreBanner {
   country: string | null;
   /** The Explore location collection, by id (pass 6, G4). */
   location: string | null;
-  /** Legacy's Explore monument id, until the monuments are items (D1). */
-  monument: number | null;
+  /** The item standing for the Explore monument it opens (pass 10 M2, G4). */
+  monument: string | null;
   /** Legacy's `img_url_type`: the banner opens a monument's page, or a page outside Explore. */
   link: 'monument' | 'outside';
   url: string | null;
@@ -86,13 +92,16 @@ const orNull = (value: string | null | undefined): string | null =>
   value && value.trim() ? value.trim() : null;
 
 /** A banner as the site keeps it. */
-export function exploreBanner(legacy: LegacyBanner): ExploreBanner {
+export function exploreBanner(
+  legacy: LegacyBanner,
+  monumentItems: ReadonlyMap<number, string> = new Map()
+): ExploreBanner {
   return {
     id: legacy.bannerId,
     name: orNull(legacy.name),
     country: orNull(legacy.country) ? exploreCollectionId('country', orNull(legacy.country)!.toLowerCase()) : null,
     location: legacy.locationId != null ? exploreCollectionId('location', legacy.locationId) : null,
-    monument: legacy.monumentId ?? null,
+    monument: legacy.monumentId != null ? (monumentItems.get(legacy.monumentId) ?? null) : null,
     link: legacy.img_url_type === 'O' ? 'outside' : 'monument',
     url: orNull(legacy.img_url),
     image: legacy.path,
@@ -119,14 +128,21 @@ export class ExploreHomeImporter extends BaseImporter implements SiteConfigBuild
   private async homeRecords(): Promise<{ banners: ExploreBanner[]; featured_partnerships: ExplorePartnership[] }> {
     {
       // Hidden banners (status N) are not served.
-      const banners = (
-        await this.context.legacyDb.query<LegacyBanner>(
+      const bannerRows = await this.context.legacyDb.query<LegacyBanner>(
           `SELECT bannerId, name, locationId, country, monumentId, img_url_type, img_url, path
            FROM mwnf3_explore.explore_home_banners
            WHERE status = 'Y'
            ORDER BY bannerId`
-        )
-      ).map(exploreBanner);
+      );
+      const monumentItems = await exploreMonumentItems(
+        new ExploreMonumentResolver({
+          legacyDb: this.context.legacyDb,
+          tracker: this.context.tracker,
+          getEntityUuid: (key, type) => this.getEntityUuidAsync(key, type),
+        }),
+        bannerRows.flatMap((row) => (row.monumentId != null ? [row.monumentId] : []))
+      );
+      const banners = bannerRows.map((row) => exploreBanner(row, monumentItems));
 
       const partnershipRows = await this.context.legacyDb.query<LegacyPartnership>(
         `SELECT spon_id, cycleId, country, locationId, regionId, itineraryId, path, home_display_status

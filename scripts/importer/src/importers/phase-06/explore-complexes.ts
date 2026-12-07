@@ -35,8 +35,20 @@
  *    claims (an item has one parent). They are ordered by source (Virtual
  *    Museum, Exhibition Trails, Sharing History), then by their legacy key.
  *
+ * 4. The reverse: a record several Explore monuments share, each of them
+ *    listing it beside exactly one record of its own (listed by no other
+ *    monument), those own records being entries of one place (stops of one
+ *    Travels location), is the whole those stops are parts of (Fahs: the
+ *    Virtual Museum record 34 and the Travels stops III:2:a–d of Explore
+ *    1433–1436). The shared record becomes the parent of the own records,
+ *    ordered as in rule 3; each Explore monument stands for its own record
+ *    (findExploreStops). A monument listing the shared record alone (361)
+ *    stands for the whole. Records of a complex are never wholes or stops.
+ *
  * On the legacy copy of 2026-12-07 this gives 11 complexes: 303, 331, 529,
- * 767, 774, 791, 840, 1081, 1264, 1425 and 1747 (53 parts).
+ * 767, 774, 791, 840, 1081, 1264, 1425 and 1747 (53 parts), and 4 wholes with
+ * 14 stops: Fahs (361; 1433–1436), the norias of Hama (966, 1197–1199), Sidi
+ * Boumediène (1447, 1783, 1784) and Sidi Okba (379, 1785, 1786).
  */
 
 export type ComplexSource = 'vm' | 'travels' | 'sharing-history';
@@ -157,4 +169,71 @@ export function findExploreComplexes<C extends ComplexCandidate>(
     complexes.set(entry.monumentId, orderParts(parts));
   }
   return { complexes, contested };
+}
+
+export interface ExploreStop<C extends ComplexCandidate = ComplexCandidate> {
+  /** The record the stops share, their parent. */
+  whole: C;
+  /** The monument's own record, a child of the whole. */
+  own: C;
+  /** Its place among the whole's children (1-based, rule 4's order). */
+  displayOrder: number;
+}
+
+/**
+ * The reverse complexes (rule 4): a record several Explore monuments share
+ * beside one own record each. By Explore monument id, the stop it is.
+ */
+export function findExploreStops<C extends ComplexCandidate>(
+  entries: Iterable<ComplexEntry<C>>,
+  complexes: ExploreComplexes<C>
+): Map<number, ExploreStop<C>> {
+  const all = [...entries];
+  const complexRecords = new Set<string>();
+  for (const [monumentId, parts] of complexes.complexes) {
+    for (const part of parts) complexRecords.add(part.itemBackwardCompatibility);
+    for (const c of all.find((e) => e.monumentId === monumentId)?.candidates ?? []) {
+      complexRecords.add(c.itemBackwardCompatibility);
+    }
+  }
+  for (const key of complexes.contested.keys()) complexRecords.add(key);
+
+  const records = new Map<number, Map<string, C>>();
+  const listedBy = new Map<string, Set<number>>();
+  for (const entry of all) {
+    const own = new Map<string, C>();
+    for (const c of entry.candidates) own.set(c.itemBackwardCompatibility, c);
+    records.set(entry.monumentId, own);
+    for (const key of own.keys()) {
+      const set = listedBy.get(key) ?? new Set<number>();
+      set.add(entry.monumentId);
+      listedBy.set(key, set);
+    }
+  }
+  const recordsOf = (monumentId: number): Map<string, C> => records.get(monumentId) ?? new Map();
+
+  const stops = new Map<number, ExploreStop<C>>();
+  for (const [wholeKey, monuments] of [...listedBy].sort(([a], [b]) => compareLegacyKeys(a, b))) {
+    if (monuments.size < 2 || complexRecords.has(wholeKey)) continue;
+    const owns: Array<{ monumentId: number; own: C }> = [];
+    let fits = true;
+    let whole: C | undefined;
+    for (const monumentId of monuments) {
+      const mine = recordsOf(monumentId);
+      whole ??= mine.get(wholeKey);
+      const others = [...mine.values()].filter((c) => c.itemBackwardCompatibility !== wholeKey);
+      if (others.length > 1) fits = false;
+      if (others.length === 1) owns.push({ monumentId, own: others[0]! });
+    }
+    if (!fits || !whole || owns.length < 2) continue;
+    if (owns.some(({ own }) => (listedBy.get(own.itemBackwardCompatibility)?.size ?? 0) !== 1)) continue;
+    if (owns.some(({ own }) => complexRecords.has(own.itemBackwardCompatibility))) continue;
+    if (new Set(owns.map(({ own }) => placeOf(own))).size !== 1) continue;
+    if (owns.some(({ monumentId }) => stops.has(monumentId))) continue;
+    const ordered = orderParts(owns.map(({ own }) => own));
+    for (const { monumentId, own } of owns) {
+      stops.set(monumentId, { whole, own, displayOrder: ordered.indexOf(own) + 1 });
+    }
+  }
+  return stops;
 }

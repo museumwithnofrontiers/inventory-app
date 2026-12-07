@@ -2,8 +2,8 @@
  * Explore Monument Structures Importer (Explore pass 6, D1)
  *
  * Writes what legacy knows of each Explore monument into the model's own
- * columns, so the Explore placement table (`collection_item_explore_monuments`,
- * M16 C4) can later be dropped as a pure removal (G2):
+ * columns (the Explore placement table, `collection_item_explore_monuments`,
+ * is gone: pass 10 M2, G2):
  *
  * - **Position**: an item with no coordinates of its own takes its Explore
  *   monument's (`exploremonument.geoCoordinates`, `zoom`), when every Explore
@@ -35,18 +35,66 @@
  *   stands for that item alone (`ownRecordRows`): its position, museum and
  *   building are that item's, and its parts are not linked as one monument.
  *
- * It reads the placements' Explore monuments, which carry legacy's values as
- * written (ExploreMonumentImporter, then CollectionItemExploreMonumentsImporter),
- * and nothing from the legacy database. Every write is conditional on the
+ * It reads legacy's monuments (`exploremonument`: a monument with a location
+ * the import has, as ExploreMonumentImporter places it) and their museums
+ * (`exploremonument_museums`, in legacy's order: ISL, BAR, DGA), and the
+ * records each resolves to (ExploreMonumentResolver; a complex is its own item,
+ * a stop of a whole its own record). Every write is conditional on the
  * column being empty, so a rerun is a no-op and nothing set by an item's own
- * source, a curator or DIA is overwritten. Runs last, after
- * collection-item-explore-monuments. Run alone with
+ * source, a curator or DIA is overwritten. Runs last. Run alone with
  * `--only explore-monument-structures`.
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
 import type { ExploreMonumentStructureRow } from '../../core/strategy.js';
+import { parseGeoCoordinates } from '../../domain/transformers/explore-monument-transformer.js';
+import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
+import {
+  ExploreMonumentResolver,
+  type ExploreMonumentResolution,
+} from '../phase-06/explore-monument-resolver.js';
+
+export interface ExploreStructureMonument {
+  monumentId: number;
+  geoCoordinates: string | null;
+  zoom: number | null;
+}
+
+/**
+ * The rows one Explore monument gives: one per record it stands for (a
+ * complex's own item alone; every record of one monument recorded several
+ * times), with legacy's position and museums.
+ */
+export function monumentStructureRows(
+  monument: ExploreStructureMonument,
+  resolution: ExploreMonumentResolution,
+  partnerIds: string[]
+): ExploreMonumentStructureRow[] {
+  const records: Array<{ itemId: string; key: string }> = resolution.complex
+    ? resolution.complex.itemId
+      ? [{ itemId: resolution.complex.itemId, key: resolution.nativeBackwardCompatibility }]
+      : []
+    : resolution.mode === 'resolvedCandidates'
+      ? (resolution.resolvedCandidates ?? []).map((c) => ({
+          itemId: c.itemId,
+          key: c.itemBackwardCompatibility,
+        }))
+      : resolution.itemId && resolution.itemBackwardCompatibility
+        ? [{ itemId: resolution.itemId, key: resolution.itemBackwardCompatibility }]
+        : [];
+  const [latitude, longitude] = parseGeoCoordinates(monument.geoCoordinates);
+  const placed = latitude !== null && longitude !== null;
+  return records.map((record) => ({
+    item_id: record.itemId,
+    item_key: record.key,
+    monument_key: resolution.nativeBackwardCompatibility,
+    latitude: placed ? latitude : null,
+    longitude: placed ? longitude : null,
+    map_zoom: placed ? (monument.zoom ?? null) : null,
+    partner_ids: [...partnerIds],
+  }));
+}
 
 export interface ExploreMonumentStructurePlan {
   positions: Array<{
@@ -193,13 +241,66 @@ export class ExploreMonumentStructuresImporter extends BaseImporter {
     return 'ExploreMonumentStructuresImporter';
   }
 
+  /** Every placed Explore monument's rows, in legacy's order (monumentStructureRows). */
+  private async legacyRows(): Promise<ExploreMonumentStructureRow[]> {
+    const resolver = new ExploreMonumentResolver({
+      legacyDb: this.context.legacyDb,
+      tracker: this.context.tracker,
+      getEntityUuid: (key, type) => this.getEntityUuidAsync(key, type),
+    });
+    const monuments = await this.context.legacyDb.query<
+      ExploreStructureMonument & { locationId: number }
+    >(
+      `SELECT monumentId, locationId, geoCoordinates, zoom
+       FROM mwnf3_explore.exploremonument
+       WHERE locationId IS NOT NULL
+       ORDER BY locationId, monumentId`
+    );
+    const museums = await this.context.legacyDb.query<{
+      monumentId: number;
+      museum_id: string;
+      country: string;
+    }>(
+      `SELECT monumentId, museum_id, country
+       FROM mwnf3_explore.exploremonument_museums
+       ORDER BY monumentId, FIELD(project_id, 'ISL', 'BAR', 'DGA'), museum_id, country`
+    );
+    const partnersByMonument = new Map<number, string[]>();
+    for (const museum of museums) {
+      const key = formatBackwardCompatibility({
+        schema: 'mwnf3',
+        table: 'museums',
+        pkValues: [museum.museum_id, museum.country],
+      });
+      const partnerId = await this.getEntityUuidAsync(key, 'partner');
+      if (!partnerId) {
+        this.logWarning(`Explore monument ${museum.monumentId}: museum ${key} is not imported as a partner`);
+        continue;
+      }
+      const ids = partnersByMonument.get(museum.monumentId) ?? [];
+      if (!ids.includes(partnerId)) ids.push(partnerId);
+      partnersByMonument.set(museum.monumentId, ids);
+    }
+    const rows: ExploreMonumentStructureRow[] = [];
+    for (const monument of monuments) {
+      if (!(await this.getEntityUuidAsync(`mwnf3_explore:location:${monument.locationId}`, 'collection'))) {
+        continue;
+      }
+      const resolution = await resolver.resolve(monument.monumentId);
+      rows.push(
+        ...monumentStructureRows(monument, resolution, partnersByMonument.get(monument.monumentId) ?? [])
+      );
+    }
+    return rows;
+  }
+
   async import(): Promise<ImportResult> {
     const result = this.createResult();
     try {
       this.logInfo(
         "Writing the Explore monuments' positions, museums and museum buildings to the model's columns..."
       );
-      const rows = await this.context.strategy.findExploreMonumentStructureRows();
+      const rows = await this.legacyRows();
       const plan = planExploreMonumentStructures(rows);
       this.logInfo(
         `${rows.length} Explore monument row(s): ${plan.positions.length} position(s), ${plan.partners.length} partner(s), ${plan.buildings.length} museum building(s) to write where empty`

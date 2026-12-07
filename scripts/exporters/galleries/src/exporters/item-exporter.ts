@@ -5,7 +5,7 @@ import { siteItemUrl } from '../core/project-homes.js'
 import { itemColumnFields, itemColumnFieldsSelect, pictureCredits, pictureCreditsSelect } from '../../../shared/item-columns.mjs'
 import { orderRelatedLinks } from '../../../shared/related-order.mjs'
 import { FACET_CATEGORIES } from './tag-exporter.js'
-import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { ownLinkContext } from '../../../shared/link-context.mjs'
 
 // The credit roles: item_translation_author's role → the package's key.
@@ -207,7 +207,8 @@ export class ItemExporter extends BaseExporter {
     const langCodeMap = await this.buildLangCodeMap()
 
     const items = await this.db.query<ItemRow>(
-      `SELECT id, type, internal_name, backward_compatibility, parent_id,
+      `SELECT id, type, internal_name, backward_compatibility,
+                    CASE WHEN ${itemIdShipped('items.parent_id', 'dr_parent')} THEN items.parent_id END AS parent_id,
               partner_id, country_id, project_id,
               owner_reference, mwnf_reference, start_date, end_date,
               display_order, latitude, longitude

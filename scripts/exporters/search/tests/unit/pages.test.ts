@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { exploreMonuments, resolveItemPages, sourceRank } from '../../../shared/pages.mjs'
+import { exploreMonuments, resolveItemPages } from '../../../shared/pages.mjs'
 import type { Site, SiteLink } from '../../../shared/sites.mjs'
 
 const LOC = 'a743b6f7-ecc4-5665-83e5-867604ed31a4'
@@ -9,40 +9,68 @@ const TRAVELS = '289ef8ef-f6b2-5883-932e-dfca0da0b55d'
 const ISL_B = 'd5c5f093-ca34-5969-a805-e9d059622bea'
 
 // Explore monument 529 in Saragossa (staging, 2026-11-13): an Islamic Art record
-// listed first, the Travels record, and the Mudéjar part of the Aljafería.
-const members = [
-  { location: LOC, item: ISL_B, order: null, key: 'mwnf3:monuments:ISL:es:Mon01:20', extra: { explore_monument_ids: [529] } },
-  { location: LOC, item: ISL_A, order: null, key: 'mwnf3:monuments:ISL:es:Mon01:4', extra: '{"explore_monument_ids":[529]}' },
-  { location: LOC, item: TRAVELS, order: null, key: 'mwnf3_travels:monument:IAM:es:1:III:1:a', extra: { explore_monument_ids: [529] } },
-  { location: LOC, item: 'other', order: 1, key: 'mwnf3_explore:x', extra: { explore_monument_ids: [600] } },
+// listed first, the Travels record, and the Mudéjar part of the Aljafería,
+// linked to each other in the Explore context; another monument beside them.
+const KEYS = new Map([
+  [ISL_B, 'virtualMuseum'],
+  [ISL_A, 'virtualMuseum'],
+  [TRAVELS, 'trails'],
+  ['other', 'explore'],
+])
+const members = [ISL_B, ISL_A, TRAVELS, 'other'].map(item => ({
+  location: LOC,
+  item,
+  order: item === 'other' ? 1 : null,
+  source: KEYS.get(item) ?? null,
+}))
+const pairs = [
+  [ISL_A, ISL_B],
+  [ISL_A, TRAVELS],
+  [ISL_B, TRAVELS],
 ]
+const both = (list: string[][]) => {
+  const links = new Map<string, Set<string>>()
+  for (const [a, b] of list) {
+    links.set(a!, (links.get(a!) ?? new Set()).add(b!))
+    links.set(b!, (links.get(b!) ?? new Set()).add(a!))
+  }
+  return links
+}
+const relations = { children: new Map<string, string[]>(), links: both(pairs) }
 
 // Each record's source (record-source.mjs), as the database would give it.
-const SOURCES = new Map(
-  members.map(m => [m.item, m.key.startsWith('mwnf3_travels:') ? 'trails' : m.key.startsWith('mwnf3_explore:') ? 'explore' : 'virtualMuseum'])
-)
-const sourcesOf = async () => SOURCES
+const sourcesOf = async () => KEYS
 
 describe('exploreMonuments, as Explore groups a location', () => {
   it('opens every record of a monument on its best-ranked one', () => {
-    const pages = exploreMonuments(members)
+    const pages = exploreMonuments(members, relations)
     for (const id of [ISL_A, ISL_B, TRAVELS]) expect(pages.get(id)).toEqual([{ location: LOC, main: TRAVELS }])
     expect(pages.get('other')).toEqual([{ location: LOC, main: 'other' }])
   })
 
   it('keeps the membership order among records of one source', () => {
-    const pages = exploreMonuments(members.filter(m => m.item !== TRAVELS))
+    const pages = exploreMonuments(members.filter(m => m.item !== TRAVELS), relations)
     expect(pages.get(ISL_B)).toEqual([{ location: LOC, main: ISL_A }])
   })
 
-  it('ranks by each record source when it is given', () => {
-    const bySource = members.map(({ key: _key, ...m }) => ({ ...m, source: SOURCES.get(m.item) ?? null }))
-    const pages = exploreMonuments(bySource)
-    for (const id of [ISL_A, ISL_B, TRAVELS]) expect(pages.get(id)).toEqual([{ location: LOC, main: TRAVELS }])
+  it('groups only direct links: a record linked to a related record alone is a monument of its own', () => {
+    const pages = exploreMonuments(members, { children: new Map(), links: both([[TRAVELS, ISL_A], [ISL_A, ISL_B]]) })
+    expect(pages.get(ISL_A)).toEqual([{ location: LOC, main: TRAVELS }])
+    expect(pages.get(ISL_B)).toEqual([{ location: LOC, main: ISL_B }])
   })
 
-  it('ranks the sources as Explore does', () => {
-    expect(['mwnf3_travels:x', 'mwnf3:x', 'mwnf3_sharing_history:x', 'mwnf3_explore:x', null].map(sourceRank)).toEqual([0, 1, 2, 3, 4])
+  it('leads with a complex item, opening its parts on it; a part placed in the location is also a monument', () => {
+    const complex = [
+      { location: LOC, item: 'haram', order: null, source: 'explore' },
+      { location: LOC, item: 'stop', order: 1, source: 'trails' },
+    ]
+    const pages = exploreMonuments(complex, { children: new Map([['haram', ['dome', 'stop']]]), links: new Map() })
+    expect(pages.get('haram')).toEqual([{ location: LOC, main: 'haram' }])
+    expect(pages.get('dome')).toEqual([{ location: LOC, main: 'haram' }])
+    expect(pages.get('stop')).toEqual([
+      { location: LOC, main: 'stop' },
+      { location: LOC, main: 'haram' },
+    ])
   })
 })
 
@@ -72,9 +100,12 @@ describe('resolveItemPages', () => {
   const query = async (sql: string, params: (string | number | null)[] = []) => {
     if (sql.startsWith('SELECT id, parent_id, type, purpose FROM collections')) return collections
     if (sql.includes('SELECT DISTINCT ci.collection_id')) return params.includes(ISL_B) || params.includes(TRAVELS) ? [{ collection_id: LOC }] : []
-    if (sql.includes('ci.display_order, ci.extra')) {
-      return members.map(m => ({ collection_id: m.location, item_id: m.item, display_order: m.order, extra: m.extra }))
+    if (sql.includes('SELECT ci.collection_id, ci.item_id, ci.display_order')) {
+      return members.map(m => ({ collection_id: m.location, item_id: m.item, display_order: m.order }))
     }
+    if (sql.startsWith('SELECT context_id FROM collections')) return [{ context_id: 'explore-context' }]
+    if (sql.includes('FROM items') && sql.includes('parent_id IN')) return []
+    if (sql.includes('FROM item_item_links')) return pairs.map(([source_id, target_id]) => ({ source_id, target_id }))
     if (sql.includes('SELECT ci.item_id, ci.collection_id')) return params.includes(TRAVELS) ? [{ item_id: TRAVELS, collection_id: 'tloc' }] : []
     throw new Error(`unexpected query ${sql}`)
   }

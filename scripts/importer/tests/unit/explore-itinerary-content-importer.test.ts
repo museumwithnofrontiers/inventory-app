@@ -84,10 +84,6 @@ describe('ExploreItineraryContentImporter', () => {
             monumentId: 150,
             locationId: 2,
             mn_order: 6,
-            desc_types: null,
-            explore_mn_desc: null,
-            tr_mn_desc: null,
-            vm_mn_desc: null,
           },
         ];
       }
@@ -289,19 +285,22 @@ describe('ExploreItineraryContentImporter', () => {
 
   // The member is the Travels record; which Explore monument it stands for, and
   // under which location legacy files it, only legacy's row says.
-  it('keeps the Explore monument and its location on the itinerary membership', async () => {
+  // The stop's location is the itinerary's location holding the record (pass 10
+  // M2, G2): the membership carries no Explore monument or location.
+  it('places the stop on the itinerary with nothing else on the membership', async () => {
     await new ExploreItineraryContentImporter(context).import();
 
-    expect(writeCollectionItemMock).toHaveBeenCalledWith(
-      expect.objectContaining({
-        collection_id: 'itinerary-7-uuid',
-        extra: { explore_monument_id: 150, location_id: 2 },
-      })
+    const call = writeCollectionItemMock.mock.calls.find(
+      ([data]) => data.collection_id === 'itinerary-7-uuid'
     );
+    expect(call?.[0]).toEqual(
+      expect.objectContaining({ collection_id: 'itinerary-7-uuid', display_order: 6 })
+    );
+    expect(call?.[0]).not.toHaveProperty('extra');
   });
 
   // Monument 54 of legacy's sub-itinerary 38 is a Virtual Museum record only:
-  // its membership points at that record, and still says which monument it is.
+  // its membership points at that record.
   it('links a monument Travels never described through the record it resolves to', async () => {
     tracker.set('mwnf3:monuments:ISL:pt:Mon01:33', 'vm-record-uuid', 'item');
     const rows = queryMock.getMockImplementation() as (sql: string) => Promise<unknown[]>;
@@ -313,10 +312,6 @@ describe('ExploreItineraryContentImporter', () => {
             monumentId: 54,
             locationId: 79,
             mn_order: 1,
-            desc_types: null,
-            explore_mn_desc: null,
-            tr_mn_desc: null,
-            vm_mn_desc: null,
           },
         ];
       }
@@ -342,7 +337,6 @@ describe('ExploreItineraryContentImporter', () => {
       expect.objectContaining({
         collection_id: 'itinerary-7-uuid',
         item_id: 'vm-record-uuid',
-        extra: { explore_monument_id: 54, location_id: 79 },
       })
     );
   });
@@ -394,10 +388,6 @@ describe('distinctStopRanks (Explore pass 8, D8)', () => {
     monumentId: monument,
     locationId: location,
     mn_order: order,
-    desc_types: null,
-    explore_mn_desc: null,
-    tr_mn_desc: null,
-    vm_mn_desc: null,
   });
 
   it("numbers a location's tied ranks in legacy's order (rank, then monument id)", () => {

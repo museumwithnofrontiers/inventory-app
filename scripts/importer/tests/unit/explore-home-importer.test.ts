@@ -69,8 +69,13 @@ describe('exploreScope', () => {
     });
   });
 
-  it('keeps monuments as legacy Explore monument ids', () => {
-    expect(exploreScope([{ monuments: '7,3' }])).toEqual({ monuments: [3, 7] });
+  it('names monuments by the items standing for them, leaving out one with no record (pass 10 M2)', () => {
+    const items = new Map([
+      [3, 'item-3'],
+      [7, 'item-7'],
+    ]);
+    expect(exploreScope([{ monuments: '7,3,9' }], items)).toEqual({ monuments: ['item-3', 'item-7'] });
+    expect(exploreScope([{ monuments: '9' }], items)).toEqual({});
   });
 });
 
@@ -86,13 +91,14 @@ describe('exploreBanner', () => {
         img_url_type: 'E',
         img_url: 'https://explore.museumwnf.org/countries/c-at/l-558/m-1501',
         path: 'explore/banners/homebanners/10.jpg',
-      })
+      },
+      new Map([[1501, 'jesuitenkirche-item']]))
     ).toEqual({
       id: 2,
       name: 'Jesuitenkirche Innsbruck',
       country: collectionUuid('mwnf3_explore:country:at'),
       location: collectionUuid('mwnf3_explore:location:558'),
-      monument: 1501,
+      monument: 'jesuitenkirche-item',
       link: 'monument',
       url: 'https://explore.museumwnf.org/countries/c-at/l-558/m-1501',
       image: 'explore/banners/homebanners/10.jpg',
