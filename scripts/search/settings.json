@@ -17,6 +17,7 @@
     "texts.*.short_description",
     "texts.*.location",
     "texts.*.provenance",
+    "texts.*.methods",
     "texts.*.production_place",
     "texts.*.holder",
     "texts.*.partner",
@@ -76,5 +77,6 @@
       "colour"
     ]
   },
-  "maxTotalHits": 1000
+  "maxTotalHits": 1000,
+  "maxValuesPerFacet": 2000
 }

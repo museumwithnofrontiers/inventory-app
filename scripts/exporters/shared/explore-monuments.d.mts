@@ -1,16 +1,35 @@
 /** Types of `explore-monuments.mjs`. */
 
-export interface ExploreMonumentOptions {
-  /** Also ship `explore_museum_ids`: each monument's museums by partner id (Explore pass 3). */
-  partnerIds?: boolean
-  /** Ship ids only, no legacy key or pointer (Explore pass 8, A14): an itinerary placement's `location_collection_id`, a location placement's `explore_museum_ids`. */
-  modelIds?: boolean
+import type { Query } from './sites.d.mts'
+
+/** A record of a location. */
+export interface ExploreMember {
+  location: string
+  item: string
+  /** Its membership's display_order. */
+  order: number | null
+  /** Where it comes from (`record-source.mjs`). */
+  source: string | null
 }
 
-export function exploreMonumentsSelect(alias: string): string
+export interface ExploreRelations {
+  /** Record id → its parts (monument or object children), in order. */
+  children: Map<string, string[]>
+  /** Record id → the records it is linked to in the Explore context, either way. */
+  links: Map<string, Set<string>>
+}
 
-export function exploreMonumentKeys(value: unknown, source: unknown, options?: ExploreMonumentOptions): Record<string, unknown>
+/** A monument of a location. */
+export interface ExploreMonument {
+  main: string
+  /** The location's records linked to the main record in the Explore context. */
+  related: string[]
+  /** The main record's parts. */
+  parts: string[]
+}
 
-export function withExploreMonuments(extra: unknown, row: Record<string, unknown>, options?: ExploreMonumentOptions): unknown
+export function groupExploreMonuments(members: ExploreMember[], relations: ExploreRelations): Map<string, ExploreMonument[]>
 
-export function restoreExploreMonuments<T extends { extra?: unknown }>(rows: T[], options?: ExploreMonumentOptions): T[]
+export function loadExploreMonumentRelations(query: Query, itemIds: string[], exploreContextId: string): Promise<ExploreRelations>
+
+export function loadMuseumBuildings(query: Query, itemIds: string[]): Promise<Map<string, string[]>>

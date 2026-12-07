@@ -144,8 +144,6 @@ A placement can carry its own texts, per language, which the site prints **inste
 
 So, to correct a caption on an exhibition page, edit the **placement's** text. Editing the item's own translation changes its item sheet, not the exhibition page.
 
-The appearance page also has an **Explore monuments** button. It matters only for Explore's location placements ([Explore]({{ '/user-manual/sites/explore' | relative_url }})).
-
 ## Child collections
 
 An exhibition's themes, a trail's itineraries and a gallery's sub-collections are its **Child collections**.

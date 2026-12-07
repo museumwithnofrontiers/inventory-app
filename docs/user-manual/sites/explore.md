@@ -37,11 +37,13 @@ The other row (Islamic Art, Baroque Art, Sharing History or Travels) belongs to 
 
 1. Open the location (**Inventory → Browse collection tree** → **EXPLORE with MWNF** → its country → the location).
 2. On its **Items** tab, select **Attach**, pick the monument, set its **Display order**, then **Attach**.
-3. To see which Explore monuments the placement stands for, select **View appearance** on its row, then **Explore monuments**: it lists them, with their position on the map and their museums.
+The site groups a location's items into monuments:
 
-The Explore monuments of a placement came with the import. One added in the panel doesn't reach the site: ask the team.
+- A complex, such as the Haram al-Sharif in Jerusalem, is a monument of its own whose parts (the Dome of the Rock, the Aqsa Mosque…) are its children: open it and see its **Child items** tab. Only the complex is attached to the location. A part keeps its own record in its own project.
+- Records of one monument from different projects (an Islamic Art monument and its Exhibition Trails record) are linked: the item's **Outgoing links** in the *explore* context. Attach each to the location; the site shows them as one monument, led by the Exhibition Trails record, then the Virtual Museum, Sharing History and Explore ones.
+- A museum whose building is a monument names it as its **Monument item**. Its texts and pictures show on that monument.
 
-A complex, such as the Haram al-Sharif in Jerusalem, is a monument of its own whose parts (the Dome of the Rock, the Aqsa Mosque…) are its children: open it and see its **Child items** tab. A part keeps its own record in its own project. Records of one monument from different projects (an Islamic Art monument and its Exhibition Trails record) are linked instead: the item's **Outgoing links** in the Explore context.
+A monument's position on the map is its item's own **Latitude** and **Longitude**.
 
 ### Reorder the locations of an itinerary
 
@@ -109,11 +111,11 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 | A Sharing History record with no description | Its **Short description**, shown as the description, as legacy did. |
 | An author's CV over a credit line | On a Sharing History record: the linked **Author**'s curriculum, in the text's language, when the credit line is exactly the author's name. |
 | How to reach a monument, opening hours | The monument's **Visit** tab, in the *explore* context ([Visit information]({{ '/user-manual/master/partners' | relative_url }}#visit-information)). |
-| The monuments of a location | The location's **Items** tab. A placement can stand for several Explore monuments: the appearance page's **Explore monuments** button lists them, with their position on the map and their museums. |
+| The monuments of a location | The location's **Items** tab: each item, with its **Child items** (a complex's parts) and the items it is linked to in the *explore* context (records of one monument). The position is the item's own. |
 | The order of an itinerary's monuments | The placements' **Display order**. |
 | A monument's text in an itinerary | The text its Explore monument points to (an Explore, Travels or museum text of the monument). The placement's own texts (**View appearance** → **Translations**) are not used on Explore. |
 | The filters | The **tags** of category *filter*. |
-| Museums | The partners holding the items, and the museums named on the placements. A museum's **Also known as** and its visit information are shown. |
+| Museums | The partners holding the items, and the museums whose **Monument item** is one of the monuments. A museum's **Also known as** and its visit information are shown. |
 | A collection's texts | Its **Translations**. A field left empty in a language shows the English one. |
 | The glossary terms marked in an itinerary's text | The glossary spellings found in that translation when it is saved, in its language ([Glossary]({{ '/user-manual/master/reference-data' | relative_url }}#glossary)). |
 | Links in a text | A link to an old MWNF site page that has moved is shown as a link to the new site's page. |
@@ -126,7 +128,7 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 - **A draft collection isn't shown.** A theme, a country, a territory, a location or an itinerary with **Draft** on is hidden, with everything under it.
 - **Itineraries need their settings.** An itinerary or a sub-itinerary is shown only if it has Explore's itinerary settings in the instance file (below). An itinerary that isn't thematic also needs at least one linked **Location**.
 - **Linking a new collection breaks the export.** The related-collection links are read through the linked collection's legacy code. Linking a collection that has none, for example one created in the panel, or one of the wrong kind, makes the export fail, even on a draft collection. Ask the team before linking a new collection.
-- **Explore monuments and museums come from the import.** An Explore monument or a museum without a legacy code is left out.
+- **A banner or a travel record names a monument by its item.** The instance file (below) names the item that leads the monument; the site opens the monument holding it.
 
 ## Settings outside the panel
 

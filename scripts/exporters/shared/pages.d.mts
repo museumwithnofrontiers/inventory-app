@@ -1,11 +1,11 @@
 /** Types of `pages.mjs`. */
+import type { ExploreMember, ExploreRelations } from './explore-monuments.d.mts'
 import type { Query, Site, SiteLink } from './sites.mjs'
 
-export const EXPLORE_SOURCES: string[]
 export const EXHIBITION_PAGE_PARENTS: string[]
-export function sourceRank(key: string | null): number
 export function exploreMonuments(
-  members: { location: string; item: string; order: number | null; source?: string | null; key?: string | null; extra: unknown }[]
+  members: ExploreMember[],
+  relations: ExploreRelations
 ): Map<string, { location: string; main: string }[]>
 export function resolveItemPages(
   query: Query,

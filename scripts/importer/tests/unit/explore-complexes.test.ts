@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   compareLegacyKeys,
   findExploreComplexes,
+  findExploreStops,
   placeOf,
   type ComplexCandidate,
 } from '../../src/importers/phase-06/explore-complexes.js';
@@ -135,5 +136,56 @@ describe('findExploreComplexes', () => {
     expect(keys(complexes.get(10))).toEqual(['ISL:xx:Mon01:1', 'ISL:xx:Mon01:2']);
     expect(keys(complexes.get(20))).toEqual(['ISL:xx:Mon01:3', 'ISL:xx:Mon01:4']);
     expect(contested).toEqual(new Map([['mwnf3:monuments:ISL:xx:Mon01:9', [10, 20]]]));
+  });
+});
+
+describe('findExploreStops (rule 4)', () => {
+  const fahs = vm('ISL:dz:Mon01:34');
+  const stop = (letter: string) => tr(`IAM:dz:1:III:2:${letter}`);
+  const stopsOf = (entries: Array<{ monumentId: number; candidates: ComplexCandidate[] }>) =>
+    findExploreStops(entries, findExploreComplexes(entries));
+
+  it('makes the record several monuments share beside one stop each the parent of those stops', () => {
+    const stops = stopsOf([
+      { monumentId: 361, candidates: [fahs] },
+      { monumentId: 1434, candidates: [fahs, stop('b')] },
+      { monumentId: 1433, candidates: [fahs, stop('a')] },
+    ]);
+    expect([...stops.keys()].sort()).toEqual([1433, 1434]);
+    expect(stops.get(1433)).toEqual({ whole: fahs, own: stop('a'), displayOrder: 1 });
+    expect(stops.get(1434)).toEqual({ whole: fahs, own: stop('b'), displayOrder: 2 });
+  });
+
+  it('finds no whole when the own records are at different places, or listed twice', () => {
+    expect(
+      stopsOf([
+        { monumentId: 1, candidates: [fahs, stop('a')] },
+        { monumentId: 2, candidates: [fahs, tr('IAM:dz:1:IV:3:a')] },
+      ]).size
+    ).toBe(0);
+    expect(
+      stopsOf([
+        { monumentId: 1, candidates: [fahs, stop('a')] },
+        { monumentId: 2, candidates: [fahs, stop('b')] },
+        { monumentId: 3, candidates: [stop('b')] },
+      ]).size
+    ).toBe(0);
+  });
+
+  it('finds no whole when a monument lists more than one record beside it, nor in a complex', () => {
+    expect(
+      stopsOf([
+        { monumentId: 1, candidates: [fahs, stop('a')] },
+        { monumentId: 2, candidates: [fahs, stop('b'), sh('AWE:dz:3')] },
+      ]).size
+    ).toBe(0);
+    // 840's records are a complex: a monument sharing one of them is no stop.
+    expect(
+      stopsOf([
+        { monumentId: 840, candidates: [isl(3), isl(4)] },
+        { monumentId: 1, candidates: [isl(4), haram('a')] },
+        { monumentId: 2, candidates: [isl(4), haram('b')] },
+      ]).size
+    ).toBe(0);
   });
 });

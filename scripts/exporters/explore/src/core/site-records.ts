@@ -10,10 +10,11 @@
  * name their country by ISO-3 id (`country_id`, since the pass 8 import) and
  * ship its country collection too.
  *
- * An Explore monument has no item of its own yet (D1, G2), so a monument id
- * stays legacy: `scope.monuments` is the one list left in `scope`, and a
- * banner keeps its `monument`. The old addresses are the site's own fixed
- * list (E1).
+ * A monument is the item that stands for it (pass 10 M2, G4/G5): a scope's
+ * `monuments` ship as `scope_ids.monuments` and a banner's `monument` as
+ * `targets.monument`, items that ship nowhere left out. The site shows the
+ * record on the monument whose records include that item. No legacy list is
+ * left in `scope`. The old addresses are the site's own fixed list (E1).
  */
 
 /** A site record's scope lists of collection ids. */
@@ -27,11 +28,10 @@ const shippedId = (shipped: ReadonlySet<string>, id: unknown): string | null =>
 
 /**
  * A site record as it ships: `scope_ids`, each list of the scope's
- * collection ids, ids that ship nowhere left out; `scope` keeps only
- * `monuments`, legacy, which has no counterpart. A banner's `country` and
- * `location` become `targets`.
+ * collection ids and its monuments' item ids, ids that ship nowhere left out.
+ * A banner's `country`, `location` and `monument` become `targets`.
  */
-function withIds(record: unknown, shipped: ReadonlySet<string>): unknown {
+function withIds(record: unknown, shipped: ReadonlySet<string>, items: ReadonlySet<string>): unknown {
   if (!isObject(record)) return record
   let out: Record<string, unknown> = record
   if (isObject(record['scope'])) {
@@ -42,20 +42,22 @@ function withIds(record: unknown, shipped: ReadonlySet<string>): unknown {
       if (!Array.isArray(values)) continue
       ids[list] = [...new Set(values.map(value => shippedId(shipped, value)).filter((id): id is string => !!id))]
     }
-    const { scope: _legacy, ...rest } = out
-    out = {
-      ...rest,
-      ...(Array.isArray(scope['monuments']) ? { scope: { monuments: scope['monuments'] } } : {}),
-      scope_ids: ids,
+    if (Array.isArray(scope['monuments'])) {
+      ids['monuments'] = [
+        ...new Set(scope['monuments'].map(value => shippedId(items, value)).filter((id): id is string => !!id)),
+      ]
     }
+    const { scope: _scope, ...rest } = out
+    out = { ...rest, scope_ids: ids }
   }
   if ('country' in record || 'location' in record) {
-    const { country: _country, location: _location, ...rest } = out
+    const { country: _country, location: _location, monument: _monument, ...rest } = out
     out = {
       ...rest,
       targets: {
         country: shippedId(shipped, record['country']),
         location: shippedId(shipped, record['location']),
+        ...('monument' in record ? { monument: shippedId(items, record['monument']) } : {}),
       },
     }
   }
@@ -65,9 +67,14 @@ function withIds(record: unknown, shipped: ReadonlySet<string>): unknown {
 /**
  * The root's `extra` with every site record's pages as they ship: the
  * featured partnerships and banners (`explore_home`), and every list of the
- * travel layer (`explore_travel`). Anything else comes back as it was.
+ * travel layer (`explore_travel`), `shipped` the collections and `items` the
+ * items that ship. Anything else comes back as it was.
  */
-export function withScopeIds(extra: unknown, shipped: ReadonlySet<string>): unknown {
+export function withScopeIds(
+  extra: unknown,
+  shipped: ReadonlySet<string>,
+  items: ReadonlySet<string> = new Set()
+): unknown {
   if (!isObject(extra)) return extra
   let out: Record<string, unknown> = extra
   for (const section of ['explore_home', 'explore_travel']) {
@@ -78,7 +85,7 @@ export function withScopeIds(extra: unknown, shipped: ReadonlySet<string>): unkn
       [section]: Object.fromEntries(
         Object.entries(value).map(([key, list]) => [
           key,
-          Array.isArray(list) ? list.map(record => withIds(record, shipped)) : list,
+          Array.isArray(list) ? list.map(record => withIds(record, shipped, items)) : list,
         ])
       ),
     }

@@ -47,6 +47,8 @@ const tr = (itemId: string, language: string, extra: Partial<TranslationRow> = {
   location: null,
   place_of_production: null,
   provenance: null,
+  method_for_datation: null,
+  method_for_provenance: null,
   original_name: null,
   short_description: null,
   dynasty: null,

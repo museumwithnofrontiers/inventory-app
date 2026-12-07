@@ -231,24 +231,16 @@ A key of another shape stays here and is reported. None stays after a full impor
 writers on its own, run `--only collection-item-translations` again. The exporters put the keys back
 (`scripts/exporters/shared/placement-translations.mjs`), so the packages are unchanged.
 
-Explore lists its monuments by its own ids, which the model doesn't hold (M16 C4, #2644): one placed item can
-stand for several, and an Explore monument merged into another record has no item of its own. So each Explore
-monument a placement stands for is a row of the placement, `collection_item_explore_monuments`, written here
-first, then moved by `importers/phase-11/collection-item-explore-monuments-importer.ts`, as written:
-- on an Explore location: `explore_monument_ids` → one row per id, in order (`position`), its legacy key
-  `mwnf3_explore:monument:<id>`; `explore_geo` → its `latitude`, `longitude`, `map_zoom`; `explore_museums` →
-  its partners, resolved by legacy key;
-- on an Explore itinerary: `explore_monument_id` → one row; `location_id` → its `location_collection_id`,
-  resolved by legacy key; `desc_types`, `tr_mn_desc`, `explore_mn_desc`, `vm_mn_desc` → `description_types`,
-  `travels_description_ref`, `explore_description_ref`, `virtual_museum_description_ref`: legacy's references
-  to the texts it showed. No exporter or site reads these four today; they are kept so nothing is lost.
+Explore's monuments are items (pass 10 M2, G2): no Explore key is written to a placement any more
+(`explore_monument_ids`, `explore_geo`, `explore_museums` on a location; `explore_monument_id`, `location_id`,
+`desc_types`, `tr_mn_desc`, `explore_mn_desc`, `vm_mn_desc` on an itinerary), and the placement table of M16 C4
+(`collection_item_explore_monuments`) is dropped. A complex is an item with its parts as children, the records
+of one monument are linked in the Explore context, and an itinerary's stop stands in the itinerary's location
+holding it (`scripts/exporters/shared/explore-monuments.mjs`). Legacy's description references of an
+itinerary's stops (`desc_types` and the three `*_mn_desc`) were read by no exporter or site: they are not kept.
 
-A placement whose keys have another shape, or whose location or museum doesn't resolve, keeps them all here,
-reported. After re-running an Explore importer on its own, run `--only collection-item-explore-monuments`
-again. The exporters put the keys back (`scripts/exporters/shared/explore-monuments.mjs`).
-
-Then `importers/phase-11/explore-monument-structures-importer.ts` (Explore pass 6, D1) writes those rows'
-values into model columns, only where they are empty: an item's `latitude`, `longitude`, `map_zoom` (when
+`importers/phase-11/explore-monument-structures-importer.ts` (Explore pass 6, D1) writes legacy's Explore monuments
+(positions and museums) into model columns, only where they are empty: an item's `latitude`, `longitude`, `map_zoom` (when
 every Explore monument it stands for gives the same place; the zoom only when they agree on it), its
 `partner_id` (the first museum, in legacy's ISL, BAR, DGA order), and the museum's `monument_item_id` (when the
 monument resolves to one item; Santarém, 225, resolves to two and is left for a curator). Staging, 2026-12-05:
@@ -272,8 +264,6 @@ pairs under two monument numbers, 47 joined by the Explore cross-reference links
 | `justifications.{lang}.{partner, curator}`, `curator_status`                                                                                                                                                     | rel_{objects,monuments}_{exhibitions,themes,subthemes}(_justification)               | importers/phase-03/sh-exhibition-item-importer.ts, phase-11/sh-exhibition-item-justifications-importer.ts |
 | `source_image_id`, `source_image_item`, `justifications.{lang}`                                                                                                                                                  | sh_national_context_exhibition_images, rel_*_nc_exhibition_justifications            | importers/phase-03/sh-national-context-importer.ts                                                        |
 | `picture`                                                                                                                                                                                                        | sh_countries_historicalbackground_images                                             | importers/phase-03/sh-bibliography-hb-importer.ts                                                         |
-| `explore_monument_id` (column `momument_id`), `location_id`, `mn_order`, `desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc`                                                                             | explore_itineraries_rel_monuments                                                    | importers/phase-06/explore-itinerary-content-importer.ts                                                  |
-| `explore_monument_ids[]`, `explore_geo`, `explore_museums`                                                                                                                                                       | exploremonument, exploremonument_museums                                             | importers/phase-06/explore-monument-importer.ts                                                           |
 | `contextual_descriptions`, `image_captions`, `source_bc_by_language`                                                                                                                                             | theme_item_i18n                                                                      | importers/phase-10/thg-theme-item-translation-importer.ts                                                 |
 | `contextual_descriptions` (`{language id: text}`)                                                                                                                                                                | objects_trails_justification                                                         | importers/phase-07/travels-trail-entry-importer.ts                                                        |
 

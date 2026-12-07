@@ -26,7 +26,7 @@ The search covers every instance file's site except those `instances/search.json
     - the name the item's own site gives it, and every other name;
     - descriptions and short descriptions;
     - type, holder, dates, dynasty, history;
-    - legacy's database-search fields, each its own list: `location` (location and region), `provenance`, `production_place`, `artist` (artist, workshop, architects, scribe) and `patron` (patrons). A field row of the search component searches one of them;
+    - legacy's database-search fields, each its own list: `location` (location and region), `provenance`, `production_place`, `methods` (the dating and provenance methods), `artist` (artist, workshop, architects, scribe) and `patron` (patrons). A field row of the search component searches one of them;
     - keywords, materials and that language's tags;
     - partner and country names.
 

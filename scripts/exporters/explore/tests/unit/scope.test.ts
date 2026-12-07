@@ -204,7 +204,7 @@ describe('resolveScope', () => {
     expect(scope.collectionIds).toEqual(['root', 'loc', 'travels-b', 'travels-a'])
   })
 
-  it("names the museums the monuments are by partner id, from the tree's memberships", async () => {
+  it("names the museums whose building is one of the tree's monuments, by partner id (pass 10 M2)", async () => {
     const db = {
       query: async (sql: string, params: unknown[] = []) => {
         if (sql.includes('WHERE purpose = ?')) return [{ id: 'root', context_id: 'explore-context' }]
@@ -221,8 +221,10 @@ describe('resolveScope', () => {
             },
           ]
         }
-        if (sql.includes('collection_item_explore_monument_partner sp')) {
-          expect(params).toEqual(['root'])
+        if (sql.includes('FROM collection_item ci')) return [{ id: 'monument', project_id: null }]
+        if (sql.includes('FROM partners p')) {
+          expect(sql).toContain('monument_item_id IN')
+          expect(params).toEqual(['monument'])
           return [{ partner_id: 'partner-a' }, { partner_id: 'partner-b' }]
         }
         return []

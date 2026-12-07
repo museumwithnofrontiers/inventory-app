@@ -8,10 +8,9 @@ import type { Database } from '../../src/core/database.js'
 import { contextWith, scopeWith } from './support.js'
 
 /**
- * Explore keeps its structure in `extra`: the site records on the root,
- * `historical_background` on a location, `explore_monument_ids` on a
- * location's membership. collections.json ships them as they are, in the
- * tree order the scope resolved.
+ * Explore keeps its site records in `extra`; a location ships its monuments
+ * from the model (pass 10 M2). collections.json ships them in the tree order
+ * the scope resolved.
  */
 describe('CollectionExporter', () => {
   let outputDir: string
@@ -41,7 +40,7 @@ describe('CollectionExporter', () => {
             collection_id: 'loc',
             item_id: 'item-1',
             display_order: null,
-            extra: { explore_monument_ids: [1501] },
+            extra: null,
           },
         ]
       }
@@ -109,13 +108,79 @@ describe('CollectionExporter', () => {
       map_zoom: 15,
       latitude: 47.268735,
       extra: { historical_background: ['mwnf3_travels:location:IAM:jo:1:V:1'] },
-      items: [{ id: 'item-1', display_order: null, extra: { explore_monument_ids: [1501] } }],
+      items: [{ id: 'item-1', display_order: null }],
+      monuments: [{ main: 'item-1', related: [], parts: [], museum_ids: [], position: null }],
     })
 
     const english = JSON.parse(
       readFileSync(join(outputDir, 'translations', 'collections.en.json'), 'utf-8')
     )
     expect(english).toEqual({ loc: { title: 'Innsbruck', extra: { showOnMonument: true }, glossary_ids: ['g-1'] } })
+  })
+
+  it("groups a location's records into monuments and names an itinerary stop's location (pass 10 M2)", async () => {
+    const tree = {
+      query: async (sql: string, params?: (string | number | null)[]) => {
+        if (sql.includes('FROM collection_item ci')) {
+          return [
+            { collection_id: 'loc', item_id: 'haram', display_order: null, extra: null },
+            { collection_id: 'loc', item_id: 'vm', display_order: 2, extra: null },
+            { collection_id: 'loc', item_id: 'tr', display_order: 1, extra: null },
+            { collection_id: 'itin', item_id: 'dome', display_order: 1, extra: null },
+          ]
+        }
+        if (sql.includes('FROM collections') && !sql.includes('collection_collection')) {
+          return [
+            collection('root', null, 'collection', null),
+            collection('loc', 'root', 'location', null),
+            collection('itin', 'root', 'itinerary', null),
+          ]
+        }
+        if (sql.includes('FROM collection_collection')) {
+          return [{ collection_id: 'itin', kind: 'location', related_collection_id: 'loc' }]
+        }
+        if (sql.includes('parent_id IN')) return [{ id: 'dome', parent_id: 'haram' }]
+        if (sql.includes('FROM item_item_links')) return [{ source_id: 'vm', target_id: 'tr' }]
+        if (sql.includes('FROM partners')) return [{ id: 'museum', monument_item_id: 'vm' }]
+        if (sql.includes('latitude, longitude, map_zoom FROM items')) {
+          return [{ id: 'vm', latitude: '35.5', longitude: '-5.1', map_zoom: 16 }]
+        }
+        if (sql.includes('SELECT id, project_id FROM items')) {
+          return [
+            { id: 'haram', project_id: null },
+            { id: 'vm', project_id: 'isl' },
+            { id: 'tr', project_id: 'isl' },
+          ]
+        }
+        return db.query(sql, params)
+      },
+    } as unknown as Database
+    await new CollectionExporter(
+      contextWith(
+        tree,
+        outputDir,
+        scopeWith({
+          collectionIds: ['root', 'loc', 'itin'],
+          itemIds: ['haram', 'vm', 'tr', 'dome'],
+          museumIds: ['museum'],
+        })
+      )
+    ).export()
+
+    const output = JSON.parse(readFileSync(join(outputDir, 'collections.json'), 'utf-8'))
+    // The complex leads with its part; the Virtual Museum records, linked, are one monument.
+    expect(output[1].monuments).toEqual([
+      { main: 'haram', related: [], parts: ['dome'], museum_ids: [], position: null },
+      {
+        main: 'tr',
+        related: ['vm'],
+        parts: [],
+        museum_ids: ['museum'],
+        position: { latitude: 35.5, longitude: -5.1, map_zoom: 16 },
+      },
+    ])
+    expect(output[2].items).toEqual([{ id: 'dome', display_order: 1, location_collection_id: 'loc' }])
+    expect(output[2]).not.toHaveProperty('monuments')
   })
 
   it('ships the relations by id and the countries by ISO-3 id, keeping only shipped collections', async () => {

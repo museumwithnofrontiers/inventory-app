@@ -1,118 +1,80 @@
 import { describe, expect, it } from 'vitest'
 import {
-  exploreMonumentsSelect,
-  restoreExploreMonuments,
-  withExploreMonuments,
+  groupExploreMonuments,
+  loadExploreMonumentRelations,
+  loadMuseumBuildings,
 } from '../../../shared/explore-monuments.mjs'
 
-const row = (columns: Record<string, unknown>) => ({
-  position: 1,
-  key: null,
-  latitude: null,
-  longitude: null,
-  map_zoom: null,
-  location: null,
-  description_types: null,
-  travels_description_ref: null,
-  explore_description_ref: null,
-  virtual_museum_description_ref: null,
-  museums: null,
-  ...columns,
+const member = (item: string, source: string, order: number | null = null, location = 'loc') => ({
+  location,
+  item,
+  order,
+  source,
 })
+const links = (pairs: Array<[string, string]>) => {
+  const out = new Map<string, Set<string>>()
+  for (const [a, b] of pairs) {
+    out.set(a, (out.get(a) ?? new Set()).add(b))
+    out.set(b, (out.get(b) ?? new Set()).add(a))
+  }
+  return out
+}
 
-describe('withExploreMonuments', () => {
-  it("puts a location's list, coordinates and museums back, in MySQL JSON key order", () => {
-    const extra = withExploreMonuments(null, {
-      explore_collection_source: 'mwnf3_explore:location:508',
-      explore_monuments: JSON.stringify([
-        row({ position: 2, key: 'mwnf3_explore:monument:1300' }),
-        row({
-          position: 1,
-          key: 'mwnf3_explore:monument:1275',
-          latitude: 34.030727,
-          longitude: -6.835677,
-          map_zoom: 16,
-          museums: [
-            { order: 2, key: 'mwnf3:museums:Mus01_A:ma' },
-            { order: 1, key: 'mwnf3:museums:Mus01_B:ma' },
-          ],
-        }),
-      ]),
-    }) as Record<string, Record<string, unknown>>
-    expect(JSON.stringify(extra)).toBe(
-      JSON.stringify({
-        explore_geo: { '1275': { latitude: 34.030727, map_zoom: 16, longitude: -6.835677 } },
-        explore_museums: { '1275': ['mwnf3:museums:Mus01_B:ma', 'mwnf3:museums:Mus01_A:ma'] },
-        explore_monument_ids: [1275, 1300],
-      })
+describe('groupExploreMonuments (pass 10 M2)', () => {
+  it('groups the records of one monument recorded several times on the best-ranked one', () => {
+    const grouped = groupExploreMonuments(
+      [member('vm', 'virtualMuseum'), member('tr', 'trails'), member('other', 'explore', 1)],
+      { children: new Map(), links: links([['vm', 'tr']]) }
     )
-  })
-
-  it('ships the museums by partner id too, in the same order, only when asked (Explore pass 3)', () => {
-    const source = {
-      explore_collection_source: 'mwnf3_explore:location:508',
-      explore_monuments: [
-        row({
-          key: 'mwnf3_explore:monument:1275',
-          museums: [
-            { order: 2, key: 'mwnf3:museums:Mus01_A:ma', id: 'partner-a' },
-            { order: 1, key: 'mwnf3:museums:Mus01_B:ma', id: 'partner-b' },
-          ],
-        }),
-      ],
-    }
-    expect(withExploreMonuments(null, source, { partnerIds: true })).toMatchObject({
-      explore_museums: { '1275': ['mwnf3:museums:Mus01_B:ma', 'mwnf3:museums:Mus01_A:ma'] },
-      explore_museum_ids: { '1275': ['partner-b', 'partner-a'] },
-    })
-    // Another exporter's output is unchanged.
-    expect(withExploreMonuments(null, source)).not.toHaveProperty('explore_museum_ids')
-  })
-
-  it("puts an itinerary's monument, location and references back", () => {
-    const extra = withExploreMonuments('{"mn_order": 3}', {
-      explore_collection_source: 'mwnf3_explore:itinerary:12',
-      explore_monuments: [
-        row({
-          key: 'mwnf3_explore:monument:1440',
-          location: 'mwnf3_explore:location:539',
-          description_types: 'ET#1',
-          travels_description_ref: 'IAM;dz;III;3;d;en;1#1',
-        }),
-      ],
-    })
-    expect(JSON.stringify(extra)).toBe(
-      JSON.stringify({
-        mn_order: 3,
-        desc_types: 'ET#1',
-        tr_mn_desc: 'IAM;dz;III;3;d;en;1#1',
-        location_id: 539,
-        explore_monument_id: 1440,
-      })
-    )
-  })
-
-  it('leaves extra as it came without rows', () => {
-    expect(withExploreMonuments(null, { explore_monuments: null })).toBeNull()
-    expect(withExploreMonuments('{"a": 1}', { explore_monuments: [] })).toBe('{"a": 1}')
-  })
-})
-
-describe('restoreExploreMonuments', () => {
-  it('restores each row and removes the selected columns', () => {
-    const rows = restoreExploreMonuments([
-      {
-        extra: null,
-        explore_collection_source: 'mwnf3_explore:location:1',
-        explore_monuments: [row({ key: 'mwnf3_explore:monument:7' })],
-      },
+    expect(grouped.get('loc')).toEqual([
+      { main: 'tr', related: ['vm'], parts: [] },
+      { main: 'other', related: [], parts: [] },
     ])
-    expect(rows).toEqual([{ extra: { explore_monument_ids: [7] } }])
   })
 
-  it('selects the rows of the aliased placement', () => {
-    const select = exploreMonumentsSelect('ci')
-    expect(select).toContain('em_m.collection_item_id = ci.id')
-    expect(select).toContain('em_c.id = ci.collection_id')
+  it('leads with a complex item, its parts in order, a placed part also a monument of its own', () => {
+    const grouped = groupExploreMonuments(
+      [member('stop', 'trails', 1), member('haram', 'explore')],
+      { children: new Map([['haram', ['aqsa', 'stop']]]), links: new Map() }
+    )
+    expect(grouped.get('loc')).toEqual([
+      { main: 'haram', related: [], parts: ['aqsa', 'stop'] },
+      { main: 'stop', related: [], parts: [] },
+    ])
+  })
+
+  it('groups direct links only: a museum building linked to a related record stays a monument', () => {
+    const grouped = groupExploreMonuments(
+      [member('tr', 'trails'), member('vm', 'virtualMuseum'), member('museum', 'virtualMuseum', 5)],
+      { children: new Map(), links: links([['tr', 'vm'], ['vm', 'museum']]) }
+    )
+    expect(grouped.get('loc')?.map(m => m.main)).toEqual(['tr', 'museum'])
+  })
+
+  it('keeps each location apart and the membership order within one source', () => {
+    const grouped = groupExploreMonuments(
+      [member('b', 'virtualMuseum', 2, 'l2'), member('a', 'virtualMuseum', 1, 'l2'), member('a', 'virtualMuseum', null, 'l1')],
+      { children: new Map(), links: links([['a', 'b']]) }
+    )
+    expect(grouped.get('l1')).toEqual([{ main: 'a', related: [], parts: [] }])
+    expect(grouped.get('l2')).toEqual([{ main: 'a', related: ['b'], parts: [] }])
+  })
+})
+
+describe('loadExploreMonumentRelations and loadMuseumBuildings', () => {
+  it('reads shipped monument or object children and Explore-context links both ways', async () => {
+    const sql: string[] = []
+    const query = async (text: string) => {
+      sql.push(text)
+      if (text.includes('FROM items')) return [{ id: 'aqsa', parent_id: 'haram' }, { id: 'dome', parent_id: 'haram' }]
+      if (text.includes('FROM item_item_links')) return [{ source_id: 'vm', target_id: 'tr' }]
+      return [{ id: 'museum', monument_item_id: 'vm' }]
+    }
+    const relations = await loadExploreMonumentRelations(query, ['haram', 'vm'], 'explore-context')
+    expect(relations.children.get('haram')).toEqual(['aqsa', 'dome'])
+    expect([...(relations.links.get('tr') ?? [])]).toEqual(['vm'])
+    expect(sql[0]).toContain("type NOT IN ('detail', 'picture')")
+    expect(sql[0]).toContain('draft = 0')
+    expect((await loadMuseumBuildings(query, ['vm'])).get('vm')).toEqual(['museum'])
   })
 })

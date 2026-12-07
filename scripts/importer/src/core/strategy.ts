@@ -75,7 +75,6 @@ import type { CatalogueRow, LinkData, PartnerUrlRow, ShopLinkRow } from '../util
 import type { CollectionItemColumns } from '../utils/collection-item-columns.js';
 import type { VisitInformationFields, VisitOwner } from '../utils/visit-information.js';
 import type { CollectionItemTranslationColumns } from '../utils/collection-item-translations.js';
-import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
 
 /**
  * One Explore monument row of a placement (M16 C4), with the placed item and
@@ -1117,24 +1116,6 @@ export interface IWriteStrategy {
     alsoKnownAs: string | null,
     extra: string | null
   ): Promise<void>;
-
-  /**
-   * Replace a placement's Explore monuments (M16 C4) with these rows and their
-   * museums, in order; each row's id derives from the placement and its
-   * position.
-   */
-  replaceCollectionItemExploreMonuments(
-    placementId: string,
-    monuments: Array<
-      ExploreMonumentPlan & { location_collection_id: string | null; partner_ids: string[] }
-    >
-  ): Promise<void>;
-
-  /**
-   * Every placement's Explore monument rows (M16 C4) with their placed item
-   * and museums, in placement and position order (Explore pass 6, D1).
-   */
-  findExploreMonumentStructureRows(): Promise<ExploreMonumentStructureRow[]>;
 
   /** Set an item's coordinates and zoom where it has no coordinates; the rows changed. */
   setItemPositionIfUnset(

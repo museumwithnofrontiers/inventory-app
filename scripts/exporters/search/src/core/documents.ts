@@ -43,6 +43,8 @@ export interface TranslationRow {
   location: string | null
   place_of_production: string | null
   provenance: string | null
+  method_for_datation: string | null
+  method_for_provenance: string | null
   original_name: string | null
   short_description: string | null
   dynasty: string | null
@@ -102,6 +104,8 @@ export interface Texts {
   production_place: string[]
   /** Where it comes from (legacy's Provenance field). */
   provenance: string[]
+  /** How it was dated and how its provenance was established (legacy searched both). */
+  methods: string[]
   dynasty: string[]
   /** Its artists, workshop, architects and scribe (legacy's Artist field). */
   artist: string[]
@@ -176,6 +180,8 @@ const COLUMN_FIELDS: [keyof TranslationRow, keyof Texts][] = [
   ['region', 'location'],
   ['place_of_production', 'production_place'],
   ['provenance', 'provenance'],
+  ['method_for_datation', 'methods'],
+  ['method_for_provenance', 'methods'],
   ['history', 'history'],
   ['artist_period_of_activity', 'dates'],
   ['keywords', 'keywords'],
@@ -209,6 +215,7 @@ function emptyTexts(name: string): Texts {
     location: [],
     production_place: [],
     provenance: [],
+    methods: [],
     dynasty: [],
     artist: [],
     patron: [],

@@ -115,14 +115,28 @@ Every collection record carries its relations as the model holds them, by id
 | the root | `explore_home` | the home banners and the featured partnerships ("Site records" in `explore-legacy-analysis.md`, local research file) |
 | the root | `explore_travel` | the travel layer: books, tours, accommodations and their categories, guided visits, useful websites. A Travel Book (`books[]`) that names its publication (`publication_id`) also carries `publication: { site, path, url }`, the publication's page on the Publications site (M14 D5, #2539; `shared/sites.mjs`). A `texts.<lang>.read_more` that no new site has a page for (the Italian and Spanish `books_detail.php` links) is that publication's page (pass 10, N2). The tour teasers (`tours[]`) stay as legacy has them while travels.museumwnf.org serves the tours (D-T4). Each picture ships as its path only (a book's `texts.<lang>.cover`, a tour's and an accommodation's `image`): the site keeps its own copy of each, so no address on the legacy media host ships (pass 8, D4; pass 3's `cover_url` and `image_url` are gone). An accommodation also carries `category_names`, its category's name by language (pass 3, S12) |
 | an itinerary | `explore_itinerary` | legacy's `type` (4 thematic, 1–3 location route), `order`, `location_home_link`, and `countries`: its own `country` list, by which legacy names a thematic itinerary's country (G17, #2171); `country_ids` is that list by country collection id, countries with no shipped country collection left out (pass 3, A4). The instance file writes `countries` as ISO-3 country ids (pass 6, G3) |
-| a location's membership | `explore_monument_ids` | the Explore monument ids the member stands for |
-| a location's membership | `explore_geo` | each of those monuments' position, by id: `{ latitude, longitude, map_zoom }` (G12, #2161). The member's own `latitude`/`longitude` are its own database's, when it has any: a map reads this |
-| a location's membership | `explore_museum_ids` | the museums those monuments are, by partner `id`, in legacy's order (pass 3, A2). Legacy shows a monument's first museum, its texts and pictures, as the monument's record unless Explore has a description of its own. The legacy partner keys (`explore_museums`) no longer ship (pass 8) |
-| an itinerary's membership | `explore_monument_id`, `location_collection_id` | the Explore monument the member (its Travels record) stands for, and the location collection legacy files it under in the itinerary (G17, #2171; by collection id since pass 8, A14). Its place is the membership's `display_order`. The legacy location number (`location_id`) and the four description pointers (`desc_types`, `explore_mn_desc`, `tr_mn_desc`, `vm_mn_desc`) no longer ship (pass 8) |
 
 A country, a territory and a location carry their position in `latitude`,
 `longitude` and `map_zoom`: where legacy centres their map (a country's since
-G16, #2168). A monument's is on its location membership, above.
+G16, #2168).
+
+**Monuments** (pass 10 M2, A10). A membership carries no Explore key any
+more (`explore_monument_ids`, `explore_geo`, `explore_museum_ids` on a
+location's, `explore_monument_id` on an itinerary's are gone, G2). A
+location ships its monuments, from the model (`shared/explore-monuments.mjs`):
+
+| Key of `monuments[]` | What it is |
+|---|---|
+| `main` | the monument's main record, an item id: a complex's own item, else the first by source (Exhibition Trails, Virtual Museum, Sharing History, Explore's own) and membership order |
+| `related` | the location's records linked to the main record in the Explore context (one monument recorded several times; a museum building when the link is direct) |
+| `parts` | the main record's parts, its monument or object children in order (a complex's parts, a whole's stops) |
+| `museum_ids` | the museums whose building is the main or a related record (`partners.monument_item_id`), by partner id |
+| `position` | `{ latitude, longitude, map_zoom }` of the first of the main and related records with coordinates, or `null` |
+
+A part placed in the location (a stop of a whole) is a monument of its own
+too. An itinerary's membership carries `location_collection_id`: the first
+of the itinerary's locations (`related.location`) whose monuments hold the
+record. Its place is the membership's `display_order`.
 
 A top-level itinerary has one image, legacy's picture of it (G13, #2162). A
 sub-itinerary has none: legacy's API shows the first picture of its first
@@ -157,17 +171,19 @@ section introductions, are the site's own labels, carried by its i18n.
 the rule of the analysis doc's "Site records" section, applied by the site
 from each record's `scope_ids` (pass 1, S8): its lists (`themes`,
 `countries`, `territories`, `locations`, `itineraries`) by collection id,
-ids that ship nowhere left out. `scope` keeps only `monuments`, legacy
-Explore monument ids, which have no record of their own yet (G2). A banner
-names its place by `targets` (`country`, `location`, collection ids, S19); its
-`monument` stays legacy. Since pass 6 (G4/G5) the instance file itself names
+ids that ship nowhere left out, and `monuments`, the items standing for its
+monuments (pass 10 M2, G5): the site shows the record on the monument whose
+records include one. No `scope` is left. A banner names its place by
+`targets` (`country`, `location`, collection ids, S19; `monument`, an item id,
+G4). Since pass 6 (G4/G5) the instance file itself names
 these pages by collection id, so the exporter reads no legacy key for them.
 
 ## items.json
 
 The standalone item shape, without Sharing History's `display_status`. Each
 item keeps its own `project_id` and `parent_id`: a detail points at its
-monument, a linked object belongs to its own project.
+monument, a complex's part at its complex (pass 10 M2; `null` when the complex
+is a draft), a linked object belongs to its own project.
 
 `related_items` lists the outgoing links whose target ships: after the scope
 above, that is every one.
@@ -219,7 +235,7 @@ record's own fields.
 
 Explore has no partner directory: its partners are the holders of the
 shipped items, which a sheet names, and the museums the monuments are
-(`explore_museum_ids`, G19, #2177), whose texts and pictures a sheet shows. The shape
+(a location's `monuments[].museum_ids`, G19, #2177; pass 10 M2), whose texts and pictures a sheet shows. The shape
 is the shared one (decision D4); `level`, `parent_id` and `project_uuids`
 come from the curated hierarchy of the items' projects, where it has them.
 A partner's translation also carries a museum's `also_known_as`,
