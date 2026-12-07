@@ -24,8 +24,10 @@ the site's note is [`../instances/publications.md`](../instances/publications.md
   URL (ADR 004); the covers and sample pages as `/pub` renditions, like every
   picture.
 - **Hidden editions.** A version legacy hides (`visible` false) ships
-  nowhere, nor do its cover, pages and PDFs. The editions' shop links are
-  never exported (D-P8).
+  nowhere, nor do its cover, pages and PDFs.
+- **Shop links.** A version's "Get It From" links (its `shop` links) ship
+  on the edition as `shop_links`, in their Display order (pass 10, S1,
+  replacing D-P8). No availability is shipped.
 - **Ready to display.** The website applies no business rule of its own: a
   book's languages and versions in order, a version's texts, its tiles, the
   categories with their books and the search's choices and values are worked
