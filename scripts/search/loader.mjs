@@ -161,6 +161,7 @@ export function expandSettings(template, languages, locales = {}, synonyms = {})
     synonyms: mergeSynonyms(template.synonyms, synonyms),
     typoTolerance: { disableOnAttributes: template.exact },
     pagination: { maxTotalHits: template.maxTotalHits },
+    faceting: { maxValuesPerFacet: template.maxValuesPerFacet },
   }
 }
 

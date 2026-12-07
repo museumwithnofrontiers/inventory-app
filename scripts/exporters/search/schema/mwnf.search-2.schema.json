@@ -43,6 +43,7 @@
         "location",
         "production_place",
         "provenance",
+        "methods",
         "dynasty",
         "artist",
         "patron",
@@ -88,6 +89,10 @@
         "provenance": {
           "$ref": "#/$defs/strings",
           "description": "Where it comes from (legacy's Provenance field)."
+        },
+        "methods": {
+          "$ref": "#/$defs/strings",
+          "description": "How it was dated and how its provenance was established (legacy searched both)."
         },
         "dynasty": {
           "$ref": "#/$defs/strings"

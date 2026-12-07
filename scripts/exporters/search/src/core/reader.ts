@@ -25,7 +25,7 @@ export function languageCodeSql(column: string): string {
 /** The text columns the documents read, by their own names (no `extra`, no legacy key). */
 const TEXT_COLUMNS = [
   'name', 'alternate_name', 'description', 'type', 'holder', 'owner', 'dates', 'location', 'place_of_production',
-  'provenance', 'original_name', 'short_description', 'dynasty', 'artist', 'workshop', 'patrons', 'architects',
+  'provenance', 'method_for_datation', 'method_for_provenance', 'original_name', 'short_description', 'dynasty', 'artist', 'workshop', 'patrons', 'architects',
   'scribe', 'region', 'history', 'artist_period_of_activity', 'keywords', 'materials',
 ]
 
