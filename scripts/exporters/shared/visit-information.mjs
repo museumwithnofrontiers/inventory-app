@@ -2,10 +2,11 @@
 /**
  * Visit information (M16 D1, inventory-app#2645): how to reach a place, its
  * opening hours, contact and the rest left the item, collection and partner
- * translations' `extra` for the shared `visit_information` model. The packages
- * still ship each text under its legacy key in `extra`, so an exporter selects
- * the owner's visit information next to the translation and puts the keys
- * back before reading `extra`. The importer's mapping is
+ * translations' `extra` for the shared `visit_information` model. An exporter
+ * selects the owner's visit information next to the translation
+ * (`visitInformationSelect`) and ships it as named fields
+ * (`visitInformationFields`), or, for Sharing History's sheets, under the
+ * keys its `extra` had (`withVisitInformation`). The importer's mapping is
  * `scripts/importer/src/utils/visit-information.ts`; keep the two in step:
  *
  * - `how_to_reach`, `contact`, `opening_hours` go back under their own names;
@@ -95,23 +96,6 @@ export function withVisitInformation(extra, row) {
   return mysqlJsonOrder({ ...base, ...texts })
 }
 
-/**
- * Puts each row's visit information (selected with `visitInformationSelect`)
- * back into its `extra`, then removes the column. In place; returns the rows.
- *
- * @template {{ extra?: unknown }} T
- * @param {T[]} rows
- * @returns {T[]}
- */
-export function restoreVisitInformation(rows) {
-  for (const row of rows) {
-    const record = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (row))
-    record.extra = withVisitInformation(record.extra, record)
-    delete record[VISIT_INFORMATION_COLUMN]
-  }
-  return rows
-}
-
 /** The visit information's fields, under the model's names (pass 6, shared). */
 export const VISIT_INFORMATION_FIELDS = Object.freeze(FIELDS.slice())
 
@@ -120,8 +104,7 @@ export const VISIT_INFORMATION_FIELDS = Object.freeze(FIELDS.slice())
  * named fields under the model's names: `how_to_reach`,
  * `practical_information`, `contact`, `opening_hours`, `address`,
  * `institution`, `phone`, `fax`, `email`, `website`; each one that holds a
- * text. No legacy key is read and `extra` is not touched: what a package ships
- * instead of the legacy keys `restoreVisitInformation` puts back.
+ * text. No legacy key is read and `extra` is not touched.
  *
  * @param {Record<string, unknown>} row
  * @returns {Record<string, string>}

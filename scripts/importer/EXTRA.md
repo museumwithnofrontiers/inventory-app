@@ -128,8 +128,8 @@ A collection legacy hides is a draft (`collections.draft`, M17 A1, #2742): the e
 `importers/phase-11/collection-flags-importer.ts` moves a `legacy_exhibition.show` or `legacy_status` an older
 database still holds to `draft`; a flag stays when the translations of its collection disagree. The same step
 drops the legacy codes nothing reads: `introd_type`, `et_title`, `et_introduction`, `showOnMonument`, `hb_type`,
-`hb_general_type`, `territory_level`. The exporters give the flags back
-(`scripts/exporters/shared/collection-flags.mjs`). A gallery's `thg_gallery.featured` and `thg_gallery.live_date`
+`hb_general_type`, `territory_level`. The packages ship `draft` as it is: no legacy flag is given
+back (pass 12). A gallery's `thg_gallery.featured` and `thg_gallery.live_date`
 are site configuration (M17 A2, #2743), in the gallery's instance file with the rest of `thg_gallery`.
 
 `thg_gallery`, `thg_gallery_lang`, `legacy_exhibition` and `exhibition_i18n` below, and `thg_gallery`,
