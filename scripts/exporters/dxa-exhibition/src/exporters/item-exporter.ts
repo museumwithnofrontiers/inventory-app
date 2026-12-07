@@ -10,7 +10,7 @@ import {
   pictureCreditsSelect,
 } from '../../../shared/item-columns.mjs'
 import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
-import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 import { EXHIBITIONS_ROOT_PURPOSE, GALLERIES_ROOT_PURPOSE, homeSiteByProject, siteHomeUrl, siteItemUrl } from '../core/site-urls.js'
 
 // A Sharing History record shown in a gallery or exhibition: the fields the
@@ -244,7 +244,8 @@ export class ItemExporter extends BaseExporter {
     const langCodeMap = await this.buildLangCodeMap()
 
     const items = await this.db.query<ItemRow>(
-      `SELECT id, type, internal_name, backward_compatibility, parent_id,
+      `SELECT id, type, internal_name, backward_compatibility,
+                    CASE WHEN ${itemIdShipped('items.parent_id', 'dr_parent')} THEN items.parent_id END AS parent_id,
               partner_id, country_id, project_id,
               owner_reference, mwnf_reference, start_date, end_date,
               display_order, latitude, longitude

@@ -1,7 +1,7 @@
 import type { Database } from './database.js'
 import { loadModelRelations } from './model-relations.js'
 import { withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
-import { itemIdShipped, itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
+import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../shared/drafts.mjs'
 
 /**
  * What the Explore package ships, resolved once and shared by every exporter.
@@ -20,15 +20,16 @@ export interface ExploreScope {
    */
   collectionIds: string[]
   /**
-   * Their member items (monuments, objects and details), the members' own
-   * details, and the records the members link to.
+   * Their member items (monuments, objects and details), a complex's parts
+   * and a stop's whole (pass 10 M2), their own details, and the records they
+   * link to.
    */
   itemIds: string[]
   /** The projects those items belong to. */
   projectIds: string[]
   /**
-   * The partners (by id) of the museums the tree's monuments are: the
-   * partners of a location membership's Explore monuments (G19).
+   * The partners (by id) of the museums the tree's monuments are: those whose
+   * building (`monument_item_id`) is one of its monuments (G19; pass 10 M2).
    */
   museumIds: string[]
   /** The Explore context, then every other context the items are translated in. */
@@ -228,10 +229,34 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
      ORDER BY i.id`,
     treeIds
   )
+  // A complex shows its parts (its monument or object children), and a stop
+  // of a whole is a part of that whole (pass 10 M2): both ship with the members.
+  const placedIds = members.map(i => i.id)
+  const placedPh = placedIds.map(() => '?').join(', ')
+  const parts =
+    placedIds.length === 0
+      ? []
+      : await db.query<{ id: string; project_id: string | null }>(
+          `SELECT id, project_id FROM items
+           WHERE parent_id IN (${placedPh}) AND type IN ('object', 'monument') AND ${itemShipped('items')}
+           ORDER BY id`,
+          placedIds
+        )
+  const wholes =
+    placedIds.length === 0
+      ? []
+      : await db.query<{ id: string; project_id: string | null }>(
+          `SELECT DISTINCT p.id, p.project_id
+           FROM items c JOIN items p ON p.id = c.parent_id
+           WHERE c.id IN (${placedPh}) AND c.type IN ('object', 'monument')
+             AND p.type IN ('object', 'monument') AND ${itemShipped('p')}
+           ORDER BY p.id`,
+          placedIds
+        )
   // A monument sheet also shows its details (legacy's "Special Features")
   // and the records it links to (its "Virtual Museum", Travels and Sharing
   // History related content): they ship too, one hop out.
-  const memberIds = members.map(i => i.id)
+  const memberIds = [...new Set([...placedIds, ...parts.map(i => i.id), ...wholes.map(i => i.id)])].sort()
   const details =
     memberIds.length === 0
       ? []
@@ -255,7 +280,7 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
            ORDER BY i.id`,
           sourceIds
         )
-  const items = [...new Map([...members, ...details, ...linked].map(i => [i.id, i])).values()].sort(
+  const items = [...new Map([...members, ...parts, ...wholes, ...details, ...linked].map(i => [i.id, i])).values()].sort(
     (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
   )
   const itemIds = items.map(i => i.id)
@@ -276,20 +301,18 @@ export async function resolveScope(db: Database): Promise<ExploreScope> {
         )
   const itemContextIds = translated.map(c => c.context_id).filter(c => c !== exploreContextId)
 
-  // A monument legacy shows as a museum names the museum on its location
-  // membership: the museum's partner ships, for its texts and pictures. The
-  // museums are the partners of the membership's Explore monuments (M16 C4),
-  // by partner id.
-  const museums = await db.query<{ partner_id: string }>(
-    `SELECT DISTINCT sp.partner_id
-     FROM collection_item cm
-     JOIN collection_item_explore_monuments sm ON sm.collection_item_id = cm.id
-     JOIN collection_item_explore_monument_partner sp ON sp.collection_item_explore_monument_id = sm.id
-     WHERE cm.collection_id IN (${ph})
-       AND ${itemIdShipped('cm.item_id', 'dr_cm')}
-     ORDER BY sp.partner_id`,
-    treeIds
-  )
+  // A monument legacy shows as a museum is the museum's building
+  // (`partners.monument_item_id`, pass 10 M2): the museum's partner ships, for
+  // its texts and pictures.
+  const museums =
+    memberIds.length === 0
+      ? []
+      : await db.query<{ partner_id: string }>(
+          `SELECT DISTINCT p.id AS partner_id FROM partners p
+           WHERE p.monument_item_id IN (${memberIds.map(() => '?').join(', ')})
+           ORDER BY p.id`,
+          memberIds
+        )
   const museumIds = museums.map(m => m.partner_id)
 
   return {

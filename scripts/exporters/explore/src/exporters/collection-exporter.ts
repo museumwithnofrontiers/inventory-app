@@ -2,7 +2,12 @@ import type { ExportResult } from '../core/types.js'
 import { creditKey, loadCollectionCredits, withCollectionCredits } from '../../../shared/credits.mjs'
 import { collectionColumnFields, collectionColumnFieldsSelect } from '../../../shared/collection-columns.mjs'
 import { VISIT_INFORMATION_COLUMN, visitInformationFields, visitInformationSelect } from '../../../shared/visit-information.mjs'
-import { exploreMonumentsSelect, restoreExploreMonuments } from '../../../shared/explore-monuments.mjs'
+import {
+  groupExploreMonuments,
+  loadExploreMonumentRelations,
+  loadMuseumBuildings,
+} from '../../../shared/explore-monuments.mjs'
+import { recordSources } from '../../../shared/record-source.mjs'
 import { restoreSiteTranslations, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
 import { type LanguageKey, languageKeyer } from '../core/language-keys.js'
 import { PUBLICATION_PATH, siteLink, type Site } from '../../../shared/sites.mjs'
@@ -158,6 +163,15 @@ interface CollectionImageRow {
   display_order: number
 }
 
+/** A location's monument, as the package ships it (pass 10 M2). */
+interface ShippedMonument {
+  main: string
+  related: string[]
+  parts: string[]
+  museum_ids: string[]
+  position: { latitude: number; longitude: number; map_zoom: number | null } | null
+}
+
 interface CollectionItemRow {
   collection_id: string
   item_id: string
@@ -170,11 +184,12 @@ interface CollectionItemRow {
  * its order — the root, its three sections, then themes, countries, regions,
  * locations, itineraries and sub-itineraries.
  *
- * Explore keeps its structure in `extra`, on the collection (the site
- * records on the root, `historical_background` on a location,
- * `explore_itinerary` on an itinerary) and on a membership
- * (`explore_monument_ids` on a location's monuments, an itinerary's per-monument
- * texts), so both are shipped as they are.
+ * Explore keeps its site records in `extra`, on the collection (the site
+ * records on the root, `explore_itinerary` on an itinerary). A location ships
+ * its monuments (`monuments`: each one's main record, related records, parts,
+ * museums and position; `explore-monuments.mjs`, pass 10 M2), and an
+ * itinerary's stop the location it stands in (`location_collection_id`): the
+ * itinerary's location holding the record.
  */
 export class CollectionExporter extends BaseExporter {
   getName(): string {
@@ -239,13 +254,13 @@ export class CollectionExporter extends BaseExporter {
       this.scope.itemIds.length === 0
         ? Promise.resolve([] as CollectionItemRow[])
         : this.db.query<CollectionItemRow>(
-            `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra, ${exploreMonumentsSelect('ci')}
+            `SELECT ci.collection_id, ci.item_id, ci.display_order, ci.extra
              FROM collection_item ci
              WHERE ci.collection_id IN (${colPh})
                AND ci.item_id IN (${itemPh})
              ORDER BY ci.collection_id, ci.display_order IS NULL, ci.display_order, ci.item_id`,
             [...collectionIds, ...this.scope.itemIds]
-          ).then(rows => restoreExploreMonuments(rows, { modelIds: true })),
+          ),
       // The glossary terms each text links, per language and context (pass 3,
       // B4): the model's links (`collection_translation_spelling`), so the site
       // need not scan the whole glossary for spellings.
@@ -270,6 +285,7 @@ export class CollectionExporter extends BaseExporter {
     // countries and a theme its country texts by ISO-3 id (pass 6, G3–G5;
     // pass 8, D5): kept when they ship.
     const shipped = new Set(collectionIds)
+    const shippedItems = new Set(this.scope.itemIds)
     const countryCollections = new Map<string, string>()
     for (const id of collectionIds) {
       const country = byId.get(id)?.country_id
@@ -321,22 +337,40 @@ export class CollectionExporter extends BaseExporter {
       })
     }
 
+    // Pass 1: the relations as the model holds them, by id, beside the legacy
+    // lists in `extra` (which go once the site reads these).
+    const model = await loadModelRelations(this.db, collectionIds)
+
+    // Each location's monuments, from the model (pass 10 M2, A10).
+    const monuments = await this.locationMonuments(
+      collections.filter(c => c.type === 'location').map(c => c.id),
+      itemLinks
+    )
+    // The records each location's monuments hold, for an itinerary's stops.
+    const locationRecords = new Map<string, Set<string>>()
+    for (const [location, list] of monuments) {
+      locationRecords.set(location, new Set(list.flatMap(m => [m.main, ...m.related, ...m.parts])))
+    }
+
     const itemMap = new Map<string, Record<string, unknown>[]>()
     for (const link of itemLinks) {
       if (!itemMap.has(link.collection_id)) itemMap.set(link.collection_id, [])
       // A membership's place is its `display_order` (pass 1, I18): legacy's
       // `mn_order` copy no longer goes into `extra`.
       const extra = parseJson(link.extra) as Record<string, unknown> | null
+      // An itinerary's stop stands in the first of the itinerary's locations
+      // whose monuments hold the record.
+      const location = byId.get(link.collection_id)?.type === 'location'
+        ? undefined
+        : (model.get(link.collection_id)?.related['location'] ?? []).find(id => locationRecords.get(id)?.has(link.item_id))
       itemMap.get(link.collection_id)!.push({
         id: link.item_id,
         display_order: link.display_order,
+        ...(location ? { location_collection_id: location } : {}),
         ...(extra ? { extra } : {}),
       })
     }
 
-    // Pass 1: the relations as the model holds them, by id, beside the legacy
-    // lists in `extra` (which go once the site reads these).
-    const model = await loadModelRelations(this.db, collectionIds)
     const output = collectionIds
       .map(id => byId.get(id))
       .filter((c): c is CollectionRow => c !== undefined)
@@ -355,7 +389,8 @@ export class CollectionExporter extends BaseExporter {
         extra: withItineraryCountryIds(
           withScopeIds(
             withTravelDisplay(withPublicationLinks(withSiteCollectionExtra(parseJson(c.extra), c.id), publications, placed)),
-            shipped
+            shipped,
+            shippedItems
           ),
           countryCollections
         ),
@@ -367,12 +402,69 @@ export class CollectionExporter extends BaseExporter {
         countries: model.get(c.id)?.countries ?? [],
         images: imageMap.get(c.id) ?? [],
         items: itemMap.get(c.id) ?? [],
+        ...(c.type === 'location' ? { monuments: monuments.get(c.id) ?? [] } : {}),
       }))
 
     await this.writeJson('collections.json', output)
     this.logger.success(`collections.json (${output.length} collections)`)
 
     return { file: 'collections.json', count: output.length }
+  }
+
+  /**
+   * Each location's monuments (`explore-monuments.mjs`): its main record, its
+   * related records and parts that ship, the museums whose building is its
+   * main or a related record, and its position, the first of those records
+   * with coordinates.
+   */
+  private async locationMonuments(
+    locationIds: string[],
+    itemLinks: CollectionItemRow[]
+  ): Promise<Map<string, ShippedMonument[]>> {
+    const locations = new Set(locationIds)
+    const members = itemLinks
+      .filter(link => locations.has(link.collection_id))
+      .map(link => ({ location: link.collection_id, item: link.item_id, order: link.display_order, source: null as string | null }))
+    const out = new Map<string, ShippedMonument[]>()
+    if (members.length === 0) return out
+    const query = (sql: string, params?: (string | number | null)[]) => this.db.query(sql, params)
+    const ids = [...new Set(members.map(m => m.item))]
+    const sources = await recordSources(query, ids, this.context.sites ?? [], this.context.homeSites ?? new Map())
+    for (const member of members) member.source = sources.get(member.item) ?? null
+    const grouped = groupExploreMonuments(
+      members,
+      await loadExploreMonumentRelations(query, ids, this.scope.exploreContextId)
+    )
+    const shippedItems = new Set(this.scope.itemIds)
+    const shippedMuseums = new Set(this.scope.museumIds)
+    const museums = await loadMuseumBuildings(query, ids)
+    const positions = new Map(
+      (
+        await this.db.query<{ id: string; latitude: string | null; longitude: string | null; map_zoom: number | null }>(
+          `SELECT id, latitude, longitude, map_zoom FROM items WHERE id IN (${this.placeholders(ids.length)}) ORDER BY id`,
+          ids
+        )
+      ).map(row => [row.id, row] as const)
+    )
+    for (const [location, list] of grouped) {
+      out.set(
+        location,
+        list.map(monument => {
+          const records = [monument.main, ...monument.related]
+          const placed = records.map(id => positions.get(id)).find(p => p && p.latitude !== null && p.longitude !== null)
+          return {
+            main: monument.main,
+            related: monument.related,
+            parts: monument.parts.filter(id => shippedItems.has(id)),
+            museum_ids: [...new Set(records.flatMap(id => museums.get(id) ?? []))].filter(id => shippedMuseums.has(id)),
+            position: placed
+              ? { latitude: parseFloat(placed.latitude!), longitude: parseFloat(placed.longitude!), map_zoom: placed.map_zoom }
+              : null,
+          }
+        })
+      )
+    }
+    return out
   }
 }
 

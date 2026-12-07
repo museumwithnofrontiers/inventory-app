@@ -18,9 +18,9 @@
  * - zoom → map_zoom
  * - exploremonumentext.period_from / period_to → start_date / end_date, as
  *   written, natively created monuments only (M16 G2 #2697)
- * - locationId → collection link (via collection_item pivot), which keeps the
- *   monument's id, position and museums whichever record it resolves to
- *   (writeLocationLink)
+ * - locationId → collection link (via collection_item pivot): the record(s) it
+ *   resolves to, a complex's own item alone; a stop of a whole becomes the
+ *   whole's child (explore-complexes.ts)
  * - locations.countryId → country_id (natively created monuments only — the
  *   `referenced` and `resolvedCandidates` paths reuse an existing BAR/Travels/
  *   Sharing-History item whose country is authoritative, #1593)
@@ -33,13 +33,11 @@
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
 import {
-  parseGeoCoordinates,
   transformExploreMonument,
   type ExploreLegacyMonument,
   type ExploreMonumentNameTranslation,
   type ExploreMonumentPeriodRow,
 } from '../../domain/transformers/explore-monument-transformer.js';
-import { formatBackwardCompatibility } from '../../utils/backward-compatibility.js';
 import {
   ExploreMonumentResolver,
   type ExploreMonumentResolution,
@@ -49,7 +47,6 @@ export class ExploreMonumentImporter extends BaseImporter {
   private exploreContextId: string | null = null;
   private locationCollectionCache: Map<number, string | null> = new Map();
   private monumentResolver!: ExploreMonumentResolver;
-  private museumsByMonument: Map<number, string[]> = new Map();
 
   getName(): string {
     return 'ExploreMonumentImporter';
@@ -126,7 +123,6 @@ export class ExploreMonumentImporter extends BaseImporter {
       }
 
       const periodsByMonumentId = await this.loadPeriods();
-      this.museumsByMonument = await this.loadMuseums();
 
       this.logInfo(`Found ${monuments.length} monuments to import`);
 
@@ -139,13 +135,12 @@ export class ExploreMonumentImporter extends BaseImporter {
           }
 
           if (resolution.mode === 'native' && resolution.itemId) {
-            // Already imported: its location membership still has to carry
-            // the Explore id, which memberships written before it was kept lack.
+            // Already imported: it still has to be in its location.
             const existingLocation = legacy.locationId
               ? await this.getLocationCollectionId(legacy.locationId)
               : null;
             if (existingLocation && !this.isDryRun && !this.isSampleOnlyMode) {
-              await this.writeLocationLink(existingLocation, resolution.itemId, legacy);
+              await this.writeLocationLink(existingLocation, resolution.itemId);
             }
             result.skipped++;
             this.showSkipped();
@@ -195,13 +190,12 @@ export class ExploreMonumentImporter extends BaseImporter {
                 periodsByMonumentId.get(legacy.monumentId) ?? []
               );
             }
-            for (const candidate of resolution.resolvedCandidates ?? []) {
-              // A complex's own key names its own item (importComplex), never a part.
-              if (!resolution.complex) {
-                this.context.tracker.set(backwardCompat, candidate.itemId, 'item');
-              }
+            // A complex's own key names its own item (importComplex), placed
+            // alone: its parts are its children, not monuments of the location.
+            for (const candidate of resolution.complex ? [] : (resolution.resolvedCandidates ?? [])) {
+              this.context.tracker.set(backwardCompat, candidate.itemId, 'item');
               if (!this.isDryRun && !this.isSampleOnlyMode && collectionId) {
-                await this.writeLocationLink(collectionId, candidate.itemId, legacy);
+                await this.writeLocationLink(collectionId, candidate.itemId);
               }
             }
             result.imported++;
@@ -221,8 +215,9 @@ export class ExploreMonumentImporter extends BaseImporter {
                 `[${this.isSampleOnlyMode ? 'SAMPLE' : 'DRY-RUN'}] Would reuse source item ${resolution.itemBackwardCompatibility} for ${backwardCompat}`
               );
               this.registerEntity(resolution.itemId, backwardCompat, 'item');
-            } else if (collectionId) {
-              await this.writeLocationLink(collectionId, resolution.itemId, legacy);
+            } else {
+              if (collectionId) await this.writeLocationLink(collectionId, resolution.itemId);
+              if (resolution.stop) await this.importStop(backwardCompat, resolution);
             }
 
             result.imported++;
@@ -269,7 +264,7 @@ export class ExploreMonumentImporter extends BaseImporter {
 
           // Link item to location collection if available
           if (collectionId) {
-            await this.writeLocationLink(collectionId, itemId, legacy);
+            await this.writeLocationLink(collectionId, itemId);
           }
 
           result.imported++;
@@ -335,7 +330,7 @@ export class ExploreMonumentImporter extends BaseImporter {
       });
       this.registerEntity(itemId, backwardCompat, 'item');
     }
-    if (collectionId) await this.writeLocationLink(collectionId, itemId, legacy);
+    if (collectionId) await this.writeLocationLink(collectionId, itemId);
 
     for (const [index, part] of complex.parts.entries()) {
       const changed = await this.context.strategy.setItemParentIfUnset(part.itemId, itemId, index + 1);
@@ -348,76 +343,46 @@ export class ExploreMonumentImporter extends BaseImporter {
   }
 
   /**
-   * Links an item into its Explore location, keeping on the membership what
-   * legacy knows of the Explore monument it stands for:
-   * - `extra.explore_monument_ids`: its id;
-   * - `extra.explore_geo`: its position, by id — `{ latitude, longitude, map_zoom }`;
-   * - `extra.explore_museums`: the museums it is, by id — their partner keys,
-   *   in legacy's order (G19).
-   *
-   * Most Explore monuments resolve onto an existing record of another
-   * database, whose own key and position say nothing of Explore, so the
-   * membership is the one place legacy's monument survives. The ids are a
-   * list, and the positions keyed by id, because two Explore monuments can
-   * resolve to the same record in the same location. The position is written
-   * for every monument, a native one included, so a map reads one place. The
-   * write replaces the membership's `extra` (writeCollectionItem's upsert), so
-   * the current value is read and merged first.
+   * Places an item in its Explore location. The placement says only that:
+   * legacy's monument numbers, positions and museums are the items' own
+   * (ExploreMonumentStructuresImporter), and the records of one monument are
+   * linked in the Explore context (pass 10 M2, G2).
    */
-  private async writeLocationLink(
-    collectionId: string,
-    itemId: string,
-    legacy: ExploreLegacyMonument
-  ): Promise<void> {
-    const current = (await this.context.strategy.getCollectionItemExtra(collectionId, itemId)) ?? {};
-    const known = Array.isArray(current['explore_monument_ids'])
-      ? (current['explore_monument_ids'] as unknown[]).filter((id): id is number => typeof id === 'number')
-      : [];
-    const ids = [...new Set([...known, legacy.monumentId])].sort((a, b) => a - b);
-
-    // This monument's position is legacy's current one, or none.
-    const knownGeo =
-      current['explore_geo'] !== null && typeof current['explore_geo'] === 'object'
-        ? (current['explore_geo'] as Record<string, unknown>)
-        : {};
-    const [latitude, longitude] = parseGeoCoordinates(legacy.geoCoordinates);
-    const position =
-      latitude !== null && longitude !== null
-        ? { latitude, longitude, map_zoom: legacy.zoom ?? null }
-        : null;
-    const geo = Object.fromEntries(
-      Object.entries({ ...knownGeo, [String(legacy.monumentId)]: position }).filter(
-        ([, value]) => value !== null
-      )
-    );
-
-    // This monument's museums are legacy's current ones, or none.
-    const knownMuseums =
-      current['explore_museums'] !== null && typeof current['explore_museums'] === 'object'
-        ? (current['explore_museums'] as Record<string, unknown>)
-        : {};
-    const ownMuseums = this.museumsByMonument.get(legacy.monumentId) ?? [];
-    const museums = Object.fromEntries(
-      Object.entries({
-        ...knownMuseums,
-        [String(legacy.monumentId)]: ownMuseums.length > 0 ? ownMuseums : null,
-      }).filter(([, value]) => value !== null)
-    );
-
-    const { explore_geo: _previous, explore_museums: _previousMuseums, ...rest } = current;
-    const extra: Record<string, unknown> = {
-      ...rest,
-      explore_monument_ids: ids,
-      ...(Object.keys(geo).length > 0 ? { explore_geo: geo } : {}),
-      ...(Object.keys(museums).length > 0 ? { explore_museums: museums } : {}),
-    };
-
+  private async writeLocationLink(collectionId: string, itemId: string): Promise<void> {
     await this.context.strategy.writeCollectionItem({
       collection_id: collectionId,
       item_id: itemId,
       display_order: null,
-      extra,
     });
+  }
+
+  /**
+   * A stop of a whole (explore-complexes.ts rule 4): its record becomes a
+   * child of the record the stops share, at its place among them. A record
+   * that already has a parent keeps it, reported.
+   */
+  private async importStop(
+    backwardCompat: string,
+    resolution: ExploreMonumentResolution
+  ): Promise<void> {
+    const stop = resolution.stop;
+    if (!stop || !resolution.itemId) return;
+    if (!stop.wholeItemId) {
+      this.logWarning(
+        `Explore monument ${backwardCompat}: its whole ${stop.wholeBackwardCompatibility} is not imported, no parent set`
+      );
+      return;
+    }
+    const changed = await this.context.strategy.setItemParentIfUnset(
+      resolution.itemId,
+      stop.wholeItemId,
+      stop.displayOrder
+    );
+    if (changed === 0) {
+      this.logWarning(
+        `Explore monument ${backwardCompat}: ${resolution.itemBackwardCompatibility} already has a parent, kept`
+      );
+    }
   }
 
   /**
@@ -440,42 +405,6 @@ export class ExploreMonumentImporter extends BaseImporter {
       ]);
     }
     return periods;
-  }
-
-  /**
-   * The museums each Explore monument is (`exploremonument_museums`), as the
-   * keys of their partners, in the order legacy's API picks them: ISL, then
-   * BAR, then DGA (MonumentResource.php). Legacy shows a monument's first
-   * museum as its record when Explore has no description of its own. A museum
-   * the import doesn't have as a partner is left out, with a warning.
-   */
-  private async loadMuseums(): Promise<Map<number, string[]>> {
-    const rows = await this.context.legacyDb.query<{
-      monumentId: number;
-      museum_id: string;
-      country: string;
-    }>(
-      `SELECT monumentId, museum_id, country
-       FROM mwnf3_explore.exploremonument_museums
-       ORDER BY monumentId, FIELD(project_id, 'ISL', 'BAR', 'DGA'), museum_id, country`
-    );
-    const museums = new Map<number, string[]>();
-    for (const row of rows) {
-      const key = formatBackwardCompatibility({
-        schema: 'mwnf3',
-        table: 'museums',
-        pkValues: [row.museum_id, row.country],
-      });
-      const keys = museums.get(row.monumentId) ?? [];
-      if (keys.includes(key)) continue;
-      if (!(await this.getEntityUuidAsync(key, 'partner'))) {
-        this.logWarning(`Explore monument ${row.monumentId}: museum ${key} is not imported as a partner`);
-        continue;
-      }
-      keys.push(key);
-      museums.set(row.monumentId, keys);
-    }
-    return museums;
   }
 
   /**

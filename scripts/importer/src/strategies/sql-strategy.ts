@@ -26,7 +26,6 @@ import type { CatalogueRow, LinkData, PartnerUrlRow, ShopLinkRow } from '../util
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { ImageTextData, ImageTextRow } from '../utils/image-texts.js';
 import type {
-  ExploreMonumentStructureRow,
   IWriteStrategy,
   ProjectShellCleanup,
 } from '../core/strategy.js';
@@ -97,8 +96,6 @@ import {
   COLLECTION_ITEM_TRANSLATION_COLUMNS,
   placementTranslationUuidName,
 } from '../utils/collection-item-translations.js';
-import type { ExploreMonumentPlan } from '../utils/explore-monuments.js';
-import { exploreMonumentUuidName } from '../utils/explore-monuments.js';
 
 const tableEntityMap: Record<string, EntityType> = {
   languages: 'language',
@@ -3090,35 +3087,6 @@ export class SqlWriteStrategy implements IWriteStrategy {
     );
   }
 
-  async findExploreMonumentStructureRows(): Promise<ExploreMonumentStructureRow[]> {
-    // Rows sorted so the first museum of an item is legacy's first (ISL, BAR,
-    // DGA, kept as display_order by CollectionItemExploreMonumentsImporter).
-    const [rows] = await this.db.execute<RowDataPacket[]>(
-      `SELECT ci.item_id, i.backward_compatibility AS item_key, m.id AS row_id, m.backward_compatibility AS monument_key, m.latitude, m.longitude, m.map_zoom, mp.partner_id
-       FROM collection_item_explore_monuments m
-       JOIN collection_item ci ON ci.id = m.collection_item_id
-       JOIN items i ON i.id = ci.item_id
-       LEFT JOIN collection_item_explore_monument_partner mp ON mp.collection_item_explore_monument_id = m.id
-       ORDER BY ci.collection_id, ci.item_id, m.position, mp.display_order`
-    );
-    const byRow = new Map<string, ExploreMonumentStructureRow>();
-    for (const row of rows) {
-      const key = String(row['row_id']);
-      const existing = byRow.get(key) ?? {
-        item_id: String(row['item_id']),
-        item_key: row['item_key'] === null ? null : String(row['item_key']),
-        monument_key: row['monument_key'] === null ? null : String(row['monument_key']),
-        latitude: row['latitude'] === null ? null : Number(row['latitude']),
-        longitude: row['longitude'] === null ? null : Number(row['longitude']),
-        map_zoom: row['map_zoom'] === null ? null : Number(row['map_zoom']),
-        partner_ids: [],
-      };
-      if (row['partner_id']) existing.partner_ids.push(String(row['partner_id']));
-      byRow.set(key, existing);
-    }
-    return [...byRow.values()];
-  }
-
   async setItemPositionIfUnset(
     itemId: string,
     latitude: number,
@@ -3184,53 +3152,6 @@ export class SqlWriteStrategy implements IWriteStrategy {
       ]
     );
     return result.affectedRows;
-  }
-
-  async replaceCollectionItemExploreMonuments(
-    placementId: string,
-    monuments: Array<
-      ExploreMonumentPlan & { location_collection_id: string | null; partner_ids: string[] }
-    >
-  ): Promise<void> {
-    // The values were sanitized when they were first written: copied as stored.
-    await this.db.execute(
-      'DELETE FROM collection_item_explore_monuments WHERE collection_item_id = ?',
-      [placementId]
-    );
-    for (const monument of monuments) {
-      const id = deterministicUuid(exploreMonumentUuidName(placementId, monument.position));
-      await this.db.execute(
-        `INSERT INTO collection_item_explore_monuments
-           (id, collection_item_id, position, backward_compatibility, latitude, longitude, map_zoom,
-            location_collection_id, description_types, travels_description_ref, explore_description_ref,
-            virtual_museum_description_ref, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          id,
-          placementId,
-          monument.position,
-          monument.backward_compatibility,
-          monument.latitude,
-          monument.longitude,
-          monument.map_zoom,
-          monument.location_collection_id,
-          monument.description_types,
-          monument.travels_description_ref,
-          monument.explore_description_ref,
-          monument.virtual_museum_description_ref,
-          this.now,
-          this.now,
-        ]
-      );
-      for (const [index, partnerId] of monument.partner_ids.entries()) {
-        await this.db.execute(
-          `INSERT INTO collection_item_explore_monument_partner
-             (collection_item_explore_monument_id, partner_id, display_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?)`,
-          [id, partnerId, index + 1, this.now, this.now]
-        );
-      }
-    }
   }
 
   async getCollectionItemExtra(

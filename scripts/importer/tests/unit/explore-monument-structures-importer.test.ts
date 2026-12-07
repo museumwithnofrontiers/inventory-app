@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildingLinks,
+  monumentStructureRows,
   planExploreMonumentStructures,
 } from '../../src/importers/phase-11/explore-monument-structures-importer.js';
 import type { ExploreMonumentStructureRow } from '../../src/core/strategy.js';
@@ -119,5 +120,71 @@ describe('planExploreMonumentStructures', () => {
       { partner_id: 'dia-museum', source_id: 'explore-item', target_id: 'dia-building' },
       { partner_id: 'dia-museum', source_id: 'dia-building', target_id: 'explore-item' },
     ]);
+  });
+});
+
+describe('monumentStructureRows (pass 10 M2)', () => {
+  const monument = { monumentId: 840, geoCoordinates: '31.77, 35.23', zoom: 16 };
+  const base = {
+    monumentId: 840,
+    nativeBackwardCompatibility: 'mwnf3_explore:monument:840',
+    message: null,
+  };
+
+  it("gives a complex's position and museums to its own item alone", () => {
+    expect(
+      monumentStructureRows(
+        monument,
+        {
+          ...base,
+          mode: 'resolvedCandidates',
+          itemBackwardCompatibility: null,
+          itemId: null,
+          source: 'mixed',
+          resolvedCandidates: [{ source: 'vm', itemBackwardCompatibility: 'mwnf3:monuments:ISL:pa:Mon01:4', itemId: 'dome' }],
+          complex: { itemId: 'haram', parts: [] },
+        },
+        ['museum']
+      )
+    ).toEqual([
+      {
+        item_id: 'haram',
+        item_key: 'mwnf3_explore:monument:840',
+        monument_key: 'mwnf3_explore:monument:840',
+        latitude: 31.77,
+        longitude: 35.23,
+        map_zoom: 16,
+        partner_ids: ['museum'],
+      },
+    ]);
+  });
+
+  it('gives every record of one monument recorded several times a row, and a referenced one its record', () => {
+    const rows = monumentStructureRows(
+      { ...monument, geoCoordinates: null },
+      {
+        ...base,
+        mode: 'resolvedCandidates',
+        itemBackwardCompatibility: null,
+        itemId: null,
+        source: 'mixed',
+        resolvedCandidates: [
+          { source: 'vm', itemBackwardCompatibility: 'vm-key', itemId: 'vm' },
+          { source: 'travels', itemBackwardCompatibility: 'tr-key', itemId: 'tr' },
+        ],
+      },
+      []
+    );
+    expect(rows.map((r) => [r.item_id, r.item_key, r.latitude, r.map_zoom])).toEqual([
+      ['vm', 'vm-key', null, null],
+      ['tr', 'tr-key', null, null],
+    ]);
+    expect(
+      monumentStructureRows(
+        monument,
+        { ...base, mode: 'referenced', itemBackwardCompatibility: 'tr-key', itemId: 'tr', source: 'travels' },
+        []
+      ).map((r) => r.item_id)
+    ).toEqual(['tr']);
   });
 });

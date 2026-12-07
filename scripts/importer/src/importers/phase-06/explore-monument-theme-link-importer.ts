@@ -63,7 +63,8 @@ export class ExploreMonumentThemeLinkImporter extends BaseImporter {
           // Resolve monument item
           const monumentResolution = await this.monumentResolver.resolve(link.monumentId);
           if (monumentResolution.mode === 'resolvedCandidates') {
-            // A complex's own item is the monument the cycle names (pass 10 M2).
+            // A complex's own item is the monument the cycle names, alone: its
+            // parts are its children (pass 10 M2).
             const ownItemId = monumentResolution.complex?.itemId;
             if (ownItemId && !this.isDryRun && !this.isSampleOnlyMode) {
               await this.context.strategy.writeCollectionItem({
@@ -72,7 +73,10 @@ export class ExploreMonumentThemeLinkImporter extends BaseImporter {
                 backward_compatibility: `mwnf3_explore:monument_theme:${link.cycleId}:${link.monumentId}`,
               });
             }
-            for (const candidate of monumentResolution.resolvedCandidates ?? []) {
+            const candidates = monumentResolution.complex
+              ? []
+              : (monumentResolution.resolvedCandidates ?? []);
+            for (const candidate of candidates) {
               if (!this.isDryRun && !this.isSampleOnlyMode) {
                 const linkBC2 = `mwnf3_explore:monument_theme:${link.cycleId}:${link.monumentId}:${candidate.source}`;
                 await this.context.strategy.writeCollectionItem({

@@ -33,7 +33,14 @@ import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
 import { EXPLORE_ROOT_KEY } from './explore-root-collections-importer.js';
 import type { SiteConfigBuilder, SiteConfigEntry } from '../../site-config/types.js';
-import { exploreScope, type ExploreScope, type ExploreScopeColumns } from './explore-scope.js';
+import {
+  exploreMonumentIds,
+  exploreMonumentItems,
+  exploreScope,
+  type ExploreScope,
+  type ExploreScopeColumns,
+} from './explore-scope.js';
+import { ExploreMonumentResolver } from './explore-monument-resolver.js';
 
 type Texts = Record<string, Record<string, string>>;
 
@@ -135,6 +142,22 @@ export function bookCover(covers: BookCoverRow[]): string | null {
 
 export class ExploreTravelImporter extends BaseImporter implements SiteConfigBuilder {
   private languages = new Map<string, string | null>();
+  private monumentItems = new Map<number, string>();
+  private resolver: ExploreMonumentResolver | null = null;
+
+  /** A record's scope, its monuments as the items standing for them (pass 10 M2, G5). */
+  private async scope(rows: ExploreScopeColumns[]): Promise<ExploreScope> {
+    this.resolver ??= new ExploreMonumentResolver({
+      legacyDb: this.context.legacyDb,
+      tracker: this.context.tracker,
+      getEntityUuid: (key, type) => this.getEntityUuidAsync(key, type),
+    });
+    const missing = exploreMonumentIds(rows).filter((id) => !this.monumentItems.has(id));
+    for (const [id, itemId] of await exploreMonumentItems(this.resolver, missing)) {
+      this.monumentItems.set(id, itemId);
+    }
+    return exploreScope(rows, this.monumentItems);
+  }
 
   getName(): string {
     return 'ExploreTravelImporter';
@@ -213,7 +236,7 @@ export class ExploreTravelImporter extends BaseImporter implements SiteConfigBui
       records.push({
         id: key,
         ...extra(group[0]!),
-        scope: exploreScope(group.map(scopeColumns)),
+        scope: await this.scope(group.map(scopeColumns)),
         texts,
       });
     }
@@ -346,7 +369,7 @@ export class ExploreTravelImporter extends BaseImporter implements SiteConfigBui
         order: hotel.order,
         category: hotel.type_code,
         image: hotel.path && hotel.path.trim() ? hotel.path.trim() : null,
-        scope: exploreScope([scopeColumns(hotel)]),
+        scope: await this.scope([scopeColumns(hotel)]),
         texts: await this.textsOf(
           texts.filter((row) => row.hotel_id === hotel.hotel_id),
           'langId',
@@ -406,7 +429,7 @@ export class ExploreTravelImporter extends BaseImporter implements SiteConfigBui
         id: contact.contact_id,
         order: contact.order,
         image: contact.path && contact.path.trim() ? contact.path.trim() : null,
-        scope: exploreScope([scopeColumns(contact)]),
+        scope: await this.scope([scopeColumns(contact)]),
         texts: await this.textsOf(
           texts.filter((row) => row.contact_id === contact.contact_id),
           'langId',
