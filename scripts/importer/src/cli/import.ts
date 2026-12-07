@@ -1487,7 +1487,14 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     name: 'Project Cleanup',
     description: 'Remove projects that have neither items nor publications (post-import cleanup)',
     importerClass: ProjectCleanupImporter,
-    dependencies: ['item-item-link', 'publication'],
+    // After every step that gives a project its items: the Explore project
+    // (pass 11) has none until the Explore monuments and pictures are in.
+    dependencies: [
+      'item-item-link',
+      'publication',
+      'explore-monument',
+      'explore-monument-picture',
+    ],
   },
   {
     key: 'project-shell-cleanup',
