@@ -55,7 +55,10 @@ export abstract class BaseExporter {
   protected async writeJson(filename: string, data: unknown): Promise<void> {
     const filePath = resolve(this.context.outputDir, filename)
     mkdirSync(dirname(filePath), { recursive: true })
-    const json = JSON.stringify(data)
+    // Pass 12: links already on the new sites, so the site rewrites none.
+    const rewrite = this.context.newSiteLinks
+    // Rewritten on the plain JSON values, so a Date stays its ISO string.
+    const json = JSON.stringify(rewrite ? rewrite(JSON.parse(JSON.stringify(data))) : data)
     await writeFile(filePath, json, 'utf-8')
     await pipeline(
       Readable.from([Buffer.from(json, 'utf-8')]),

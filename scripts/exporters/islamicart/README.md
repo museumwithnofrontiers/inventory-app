@@ -75,6 +75,14 @@ files, written to `output/islamicart/`:
 | `translations/authors.<lang>.json` | `ItemExporter` | Each such person's biography (`curriculum`) in each language it has one, shown beside the credited name |
 | `translations/collections.<lang>.json` | `CollectionExporter` | Per-language collection translation fields: `introduction`, `subtitle` and `exhibition_credits` under their inventory names (pass 6: `extra` no longer repeats the introduction and subtitle; the credits copy in `extra` stays). A placement's `caption` per language is built from its texts (`collection_item_translations`), with the description as `justification`. A mini-site's `manifest.site.parent` carries `url`, the parent site's address from its instance file |
 
+Links to the old MWNF sites ship already on the new sites (pass 12): every
+legacy address of a site that has a new one, in any file (the manifest's
+project `site_url`, `related_database_url` and `artistic_introduction_url`,
+links inside texts and fields), is written as that site's new address,
+`<origin>/#<route>`, through `shared/new-site-links.mjs` and viewer-core's
+`legacy-addresses` table, as the dxa and Explore packages do. Any other link
+(an address the table has no route for, `www.museumwnf.org`) ships as it is. A mini-site's package is written the same way.
+
 Every JSON file is also written gzip-compressed (`.json.gz`) alongside the
 plain version — the compressed copies aren't part of the npm package (see
 below) but are there for CDN/static-hosting use.

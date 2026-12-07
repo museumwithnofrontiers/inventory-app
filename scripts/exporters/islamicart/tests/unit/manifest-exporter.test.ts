@@ -231,3 +231,54 @@ describe('ManifestExporter', () => {
     })
   })
 })
+
+describe('the new-site links (pass 12)', () => {
+  it('writes the manifest project addresses and the text links on the new sites', async () => {
+    const { mkdtempSync, readFileSync, rmSync } = await import('fs')
+    const { tmpdir } = await import('os')
+    const { join } = await import('path')
+    const { withNewSiteLinks } = await import('../../../shared/new-site-links.mjs')
+    const { legacyAddressTarget } = await import('@museumwnf/viewer-core/legacy-addresses')
+    const sites = [
+      { slug: 'islamicart', origin: 'https://islamicart.example' },
+      { slug: 'islamicart-the-umayyads', origin: 'https://umayyads.example' },
+      { slug: 'baroqueart', origin: 'https://baroqueart.example' },
+    ]
+    const dir = mkdtempSync(join(tmpdir(), 'islamicart-links-'))
+    try {
+      const context = contextWith({})
+      context.outputDir = dir
+      context.newSiteLinks = value => withNewSiteLinks(value, sites, legacyAddressTarget)
+      const exporter = new ManifestExporter(context) as unknown as { writeJson: (f: string, d: unknown) => Promise<void> }
+      await exporter.writeJson('manifest.json', {
+        projects: {
+          'isl-uuid': {
+            site_url: 'https://www.discoverislamicart.org/',
+            related_database_url: 'https://islamicart.museumwnf.org/database.php',
+            artistic_introduction_url: 'https://islamicart.museumwnf.org/exhibitions/isl/the_umayyads/',
+          },
+          // No new page for it: it stays as it is.
+          'epm-uuid': { site_url: 'https://www.museumwnf.org/' },
+        },
+      })
+      await exporter.writeJson('translations/items.en.json', {
+        i1: { description: 'Compare [Baroque](https://baroqueart.museumwnf.org/database.php), or https://islamicart.museumwnf.org/hcr_home.php.' },
+      })
+      expect(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))).toEqual({
+        projects: {
+          'isl-uuid': {
+            site_url: 'https://islamicart.example/#/',
+            related_database_url: 'https://islamicart.example/#/database',
+            artistic_introduction_url: 'https://umayyads.example/#/',
+          },
+          'epm-uuid': { site_url: 'https://www.museumwnf.org/' },
+        },
+      })
+      expect(JSON.parse(readFileSync(join(dir, 'translations/items.en.json'), 'utf-8'))).toEqual({
+        i1: { description: 'Compare [Baroque](https://baroqueart.example/#/database), or https://islamicart.example/#/timeline.' },
+      })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

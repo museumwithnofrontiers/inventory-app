@@ -531,6 +531,7 @@ services:
       - exporter-explore-modules:/var/www/app/scripts/exporters/explore/node_modules
       - exporter-publications-modules:/var/www/app/scripts/exporters/publications/node_modules
       - exporter-travels-modules:/var/www/app/scripts/exporters/travels/node_modules
+      - exporter-collection-site-modules:/var/www/app/scripts/exporters/collection-site/node_modules
     environment:
       # The exporters read DB_* directly. dotenv does not override variables
       # that are already set, so these win over any scripts/exporters/*/.env
@@ -733,6 +734,7 @@ volumes:
   exporter-explore-modules:
   exporter-publications-modules:
   exporter-travels-modules:
+  exporter-collection-site-modules:
   parity-modules:
   # The global search (M15): rebuilt by the next load, keys re-created by search-keys.
   search-meili-data:

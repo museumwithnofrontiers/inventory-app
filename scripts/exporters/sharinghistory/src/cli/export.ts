@@ -49,6 +49,9 @@ import {
 } from '../exporters/index.js'
 import { runMinisite } from '../minisite/run.js'
 import { SITE_SLUG, instanceProjectIds } from '../core/site.js'
+import { loadSites } from '../../../shared/sites.mjs'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
@@ -189,7 +192,9 @@ program
         console.log(chalk.green(`  ✓ Found ${contextIds.length} context(s)`))
         console.log('')
 
+        const sites = loadSites()
         const context: ExportContext = {
+          newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
           db,
           outputDir,
           projectIds,

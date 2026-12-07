@@ -84,6 +84,8 @@ const ITEM_TEXT_KEYS: [string, string][] = [
 
 export interface WriteOptions {
   log?: (line: string) => void
+  /** Puts every legacy MWNF address a file holds on the new sites (pass 12, as `ExportOptions`). */
+  newSiteLinks?: (value: unknown) => unknown
 }
 
 export interface ExhibitionSummary {
@@ -720,7 +722,8 @@ export function writeExhibition(pkg: ModelPackage, outDir: string, options: Writ
   for (const [path, data] of files) {
     const full = join(outDir, path)
     mkdirSync(dirname(full), { recursive: true })
-    writeFileSync(full, JSON.stringify(data, null, 2) + '\n')
+    const rewrite = options.newSiteLinks
+    writeFileSync(full, JSON.stringify(rewrite ? rewrite(JSON.parse(JSON.stringify(data))) : data, null, 2) + '\n')
   }
   const themes = files.get('themes.json') as Row[]
   const count = (nodes: Row[]): number =>

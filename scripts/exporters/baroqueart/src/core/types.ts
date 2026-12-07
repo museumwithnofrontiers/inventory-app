@@ -16,6 +16,11 @@ export interface ExportContext {
   logger: Logger
   /** Set for a mini-site package: the records of one collection subtree only. */
   scope?: ExportScope
+  /**
+   * Puts every legacy MWNF address a file holds on the new sites (pass 12;
+   * `shared/new-site-links.mjs`, as dxa and Explore). None: files are written as read.
+   */
+  newSiteLinks?: (value: unknown) => unknown
 }
 
 /**
