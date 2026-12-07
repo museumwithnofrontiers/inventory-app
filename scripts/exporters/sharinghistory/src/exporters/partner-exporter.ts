@@ -181,21 +181,21 @@ export class PartnerExporter extends BaseExporter {
         `SELECT partner_id, display_order, name, title, email, phone, fax
          FROM partner_contacts
          WHERE partner_id IN (${partnerPh}) AND display_order IN (1, 2)
-         ORDER BY partner_id, display_order`,
+         ORDER BY partner_id, display_order, id`,
         partnerIds
       ),
       this.db.query<PartnerImageRow>(
         `SELECT partner_id, path, alt_text, display_order, copyright, photographer
          FROM partner_images
          WHERE partner_id IN (${partnerPh})
-         ORDER BY partner_id, display_order`,
+         ORDER BY partner_id, display_order, id`,
         partnerIds
       ),
       this.db.query<PartnerLogoRow>(
         `SELECT partner_id, path, logo_type, alt_text, display_order
          FROM partner_logos
          WHERE partner_id IN (${partnerPh})
-         ORDER BY partner_id, display_order`,
+         ORDER BY partner_id, display_order, id`,
         partnerIds
       ),
       // Legacy tier (partner / associated_partner / minor_contributor), scoped to the

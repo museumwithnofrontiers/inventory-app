@@ -326,8 +326,9 @@ export class ItemExporter extends BaseExporter {
     //   - item_images.path     → the file path
     //   - item_translations.description (caption, per language)
     //   - item_translations.extra JSON { photographer, copyright }
-    // Drafts are dropped here, not in SQL: the query's order has ties, and a
-    // different plan would reorder an item's pictures (M17 B3).
+    // Drafts are dropped here, not in SQL: before the order ended on the ids
+    // (pass 11) it had ties, and a different plan reordered an item's
+    // pictures (M17 B3).
     const draftItemIds = await loadDraftItemIds((sql, params) => this.db.query(sql, params));
     const allPictureItems = (await this.db.query<
       PictureItemRow & { explore_picture: number }
@@ -345,7 +346,7 @@ export class ItemExporter extends BaseExporter {
          -- A picture legacy names without a file: its gallery shows nothing for it.
          AND ii.path <> ''
          AND pic.parent_id IN (${itemPh})
-       ORDER BY pic.parent_id, pic.display_order`,
+       ORDER BY pic.parent_id, pic.display_order, pic.id, ii.id`,
       [this.scope.exploreContextId, ...itemIds],
     )).filter((p) => !draftItemIds.has(p.picture_id) && !draftItemIds.has(p.item_id));
     // Legacy Explore shows a monument's Explore pictures (Explore's project, or none), and

@@ -259,7 +259,7 @@ export class ItemExporter extends BaseExporter {
                          WHERE ct.item_id = pic.id AND t.category = 'image-type' AND t.internal_name = 'custom exhibition picture')
          AND pic.parent_id IN (${itemPh})
          AND ${itemShipped('pic')}
-       ORDER BY pic.parent_id, pic.display_order`,
+       ORDER BY pic.parent_id, pic.display_order, pic.id, ii.id`,
       itemIds
     )
 

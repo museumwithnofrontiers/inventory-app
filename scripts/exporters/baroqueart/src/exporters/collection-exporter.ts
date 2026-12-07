@@ -193,7 +193,7 @@ export class CollectionExporter extends BaseExporter {
         `SELECT collection_id, path, alt_text, display_order
          FROM collection_images
          WHERE collection_id IN (${colPh})
-         ORDER BY collection_id, display_order`,
+         ORDER BY collection_id, display_order, id`,
         collectionIds
       ),
       // Items in these collections, as items that exist as top-level rows in

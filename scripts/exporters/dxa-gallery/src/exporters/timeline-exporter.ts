@@ -153,7 +153,7 @@ export class TimelineExporter extends BaseExporter {
               date_from, date_to, display_order
        FROM timeline_events
        WHERE timeline_id IN (${this.placeholders(timelineIds.length)})
-       ORDER BY timeline_id, display_order`,
+       ORDER BY timeline_id, display_order, id`,
       timelineIds
     )
 
@@ -199,7 +199,7 @@ export class TimelineExporter extends BaseExporter {
         `SELECT timeline_event_id, path, alt_text, display_order
          FROM timeline_event_images
          WHERE timeline_event_id IN (${eventPh})
-         ORDER BY timeline_event_id, display_order`,
+         ORDER BY timeline_event_id, display_order, id`,
         eventIds
       ),
       // Only members: an event may name items from any project, but this site
@@ -210,7 +210,7 @@ export class TimelineExporter extends BaseExporter {
              FROM timeline_event_item tei
              WHERE tei.timeline_event_id IN (${eventPh})
                AND tei.item_id IN (${this.placeholders(this.memberItemIds.length)})
-             ORDER BY tei.timeline_event_id, tei.display_order`,
+             ORDER BY tei.timeline_event_id, tei.display_order, tei.item_id`,
             [...eventIds, ...this.memberItemIds]
           )
         : Promise.resolve([]),

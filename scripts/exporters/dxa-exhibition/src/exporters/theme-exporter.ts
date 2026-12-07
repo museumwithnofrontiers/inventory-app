@@ -100,7 +100,7 @@ export class ThemeExporter extends BaseExporter {
          FROM collection_item ci
          WHERE ci.collection_id IN (${themePh})
            AND ${itemIdShipped('ci.item_id', 'dr_selection')}
-         ORDER BY ci.collection_id, ci.display_order`,
+         ORDER BY ci.collection_id, ci.display_order, ci.id`,
         themeIds
       ).then(rows => {
         for (const row of rows) row.texts = placementTexts(row as unknown as Record<string, unknown>)
@@ -273,7 +273,7 @@ export class ThemeExporter extends BaseExporter {
       this.db.query<PictureImageRow>(
         `SELECT item_id, path, display_order
          FROM item_images WHERE item_id IN (${picturePh})
-         ORDER BY item_id, display_order`,
+         ORDER BY item_id, display_order, id`,
         pictureIds
       ),
     ])
