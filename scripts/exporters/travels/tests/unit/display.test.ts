@@ -320,4 +320,22 @@ describe('per-language pictures', () => {
     // A picture of every language carries no `language`.
     expect(gallery.find(p => p.url === 'https://x/1.jpg')).not.toHaveProperty('language')
   })
+
+  it("gives each language's itinerary text the sketch made for it as its main picture", () => {
+    const base = input()
+    const it1 = base.collections.find(c => c.id === 'it-1')!
+    it1.images = [
+      { url: 'https://x/sketch-de.jpg', display_order: 1, language: 'de' },
+      { url: 'https://x/sketch-en.jpg', display_order: 2, language: 'en' },
+    ]
+    const display = buildDisplay(base)
+    expect(display.texts['en']!['it-1']!['cover_url']).toBe('https://x/sketch-en.jpg')
+    expect(display.texts['fr']!['it-1']).not.toHaveProperty('cover_url')
+    expect(display.collections.get('it-1')!['cover_url']).toBe('https://x/sketch-de.jpg')
+  })
+
+  it('gives an itinerary with no per-language picture no text cover', () => {
+    const display = buildDisplay(input())
+    for (const byId of Object.values(display.texts)) expect(byId['it-1'] ?? {}).not.toHaveProperty('cover_url')
+  })
 })

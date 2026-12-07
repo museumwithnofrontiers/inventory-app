@@ -116,7 +116,7 @@ each category, one person a line, the site's context first: always
 `preparers`, `exhibition_credits`, `local_coordinators`, `local_team` where
 the text has some); to a trail's, `country_name` (its country in that
 language), `main_locations` (its locations' titles, once each, sorted) and
-`book_url` (its book's page in that language), and `cover_url` (M4: its first image in that language or of every language, left out when the trail has images in other languages and none in this one, so the site falls back by whole record); to an itinerary's,
+`book_url` (its book's page in that language), and `cover_url` (M4: its first image in that language or of every language, left out when the trail has images in other languages and none in this one, so the site falls back by whole record); to an itinerary's, `cover_url` (M4, only when it has pictures made for one language, its sketches, and no cover item: its first image in that language or of every language, left out when it has none in this one) and
 `location_names` in order. A gallery picture made for one language carries `language` (M4): the site shows it on that language's page only, and falls back by whole record when the itinerary has none in the page language.
 
 ### Display stage

@@ -374,9 +374,15 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
         // gallery's first picture is not its main picture (pass 10, N9).
         cover_url: c.cover_image?.url ?? sorted(c.images)[0]?.url ?? null,
       })
+      // Its main picture in each language (M4), when it has pictures made for
+      // one language (the sketches) and no cover item: the first on that
+      // language's page; none there, the site falls back by whole record.
+      const perLanguage = !c.cover_image?.url && (c.images ?? []).some(i => i.language)
       for (const lang of siteLanguages) {
         if (texts[lang]?.[c.id] === undefined) continue
+        const cover = perLanguage ? imagesIn(c.images, lang)?.[0]?.url : undefined
         addText(lang, c.id, {
+          ...(cover ? { cover_url: cover } : {}),
           location_names: childrenOf(c.id, LOCATION_TYPE)
             .map(l => title(l.id, lang))
             .filter(Boolean),
