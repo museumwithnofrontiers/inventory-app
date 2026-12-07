@@ -533,7 +533,7 @@ export async function exportCollectionSite(
   )
   const partnerContacts = await query<Row & { partner_id: string }>(
     `SELECT partner_id, display_order, name, title, email, phone, fax FROM partner_contacts
-      WHERE partner_id IN (${inList(partnerIds)}) ORDER BY partner_id, display_order`,
+      WHERE partner_id IN (${inList(partnerIds)}) ORDER BY partner_id, display_order, id`,
     partnerIds
   )
   const imagesByPartner = groupBy(partnerImages, i => i.partner_id)

@@ -80,7 +80,7 @@ export class TimelineExporter extends BaseExporter {
               date_from, date_to, display_order
        FROM timeline_events
        WHERE timeline_id IN (${timelinePh})
-       ORDER BY timeline_id, display_order`,
+       ORDER BY timeline_id, display_order, id`,
       timelineIds
     )
 
@@ -110,7 +110,7 @@ export class TimelineExporter extends BaseExporter {
         `SELECT timeline_event_id, path, alt_text, display_order
          FROM timeline_event_images
          WHERE timeline_event_id IN (${eventPh})
-         ORDER BY timeline_event_id, display_order`,
+         ORDER BY timeline_event_id, display_order, id`,
         eventIds
       ),
       // Items linked to these events, restricted to non-picture items from the project
@@ -122,7 +122,7 @@ export class TimelineExporter extends BaseExporter {
            AND i.project_id IN (${this.placeholders(this.projectIds.length)})
            AND i.type IN ('object', 'monument', 'detail')
            AND ${itemShipped('i')}
-         ORDER BY tei.timeline_event_id, tei.display_order`,
+         ORDER BY tei.timeline_event_id, tei.display_order, tei.item_id`,
         [...eventIds, ...this.projectIds]
       ),
     ])

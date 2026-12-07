@@ -200,7 +200,7 @@ export async function buildExhibitionReferences(
            WHERE pt.parent_id IN (${placeholders(exhibitionRoots.length)})
              AND pic.parent_id IN (${memberPh})
              AND ${itemShipped('pic')}
-           ORDER BY item_id, root_id, pt.display_order, st.display_order, ci.display_order`,
+           ORDER BY item_id, root_id, pt.display_order, st.display_order, ci.display_order, ci.id`,
           [...exhibitionRoots, ...memberItemIds]
         ),
   ])
