@@ -19,6 +19,9 @@ import {
 } from '../exporters/index.js'
 import { loadMinisiteInstance } from './instance.js'
 import { resolveScope } from './scope.js'
+import { loadSites } from '../../../shared/sites.mjs'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 
 export interface MinisiteOptions {
   force: boolean
@@ -73,7 +76,9 @@ export async function runMinisite(ref: string, options: MinisiteOptions, site: S
     logger.info(
       `Scope: ${scope.collectionIds.length} collections, ${scope.itemIds.length} items, ${scope.partnerIds.length} partners`
     )
+    const sites = loadSites()
     const context: ExportContext = {
+      newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
       db,
       outputDir,
       projectIds: site.projectIds,

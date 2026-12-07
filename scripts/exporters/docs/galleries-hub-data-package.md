@@ -128,6 +128,14 @@ Source: the hub's collection (`gallery_galleries`, legacy's gallery 45,
 named by its UUID in `src/cli/export.ts`) and its `collection_translations`, the same reads
 `dxa-gallery`'s `ManifestExporter` makes for a gallery.
 
+Links to the old MWNF sites ship already on the new sites (pass 12): every
+legacy address of a site that has a new one, in any file (the manifest's
+project `site_url`, `related_database_url` and `artistic_introduction_url`,
+links inside texts and fields), is written as that site's new address,
+`<origin>/#<route>`, through `shared/new-site-links.mjs` and viewer-core's
+`legacy-addresses` table, as the dxa and Explore packages do. Any other link
+(an address the table has no route for, `www.museumwnf.org`) ships as it is.
+
 ## galleries.json
 
 Every gallery under the galleries root that legacy shows, as an array:

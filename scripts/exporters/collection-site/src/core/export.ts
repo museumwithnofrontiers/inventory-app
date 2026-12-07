@@ -19,6 +19,11 @@ export interface ExportOptions {
   /** The package version written into the manifest. */
   version: string
   log?: (line: string) => void
+  /**
+   * Puts every legacy MWNF address a file holds on the new sites (pass 12;
+   * `shared/new-site-links.mjs`, as dxa and Explore). None: files are written as read.
+   */
+  newSiteLinks?: (value: unknown) => unknown
 }
 
 export interface ExportSummary {
@@ -172,7 +177,10 @@ export async function exportCollectionSite(
   const write = (path: string, data: unknown) => {
     const full = join(out, path)
     mkdirSync(dirname(full), { recursive: true })
-    writeFileSync(full, JSON.stringify(data, null, 2) + '\n')
+    // Pass 12: links already on the new sites, so the site rewrites none.
+    // Rewritten on the plain JSON values, so a Date stays its ISO string.
+    const rewrite = options.newSiteLinks
+    writeFileSync(full, JSON.stringify(rewrite ? rewrite(JSON.parse(JSON.stringify(data))) : data, null, 2) + '\n')
     files++
   }
   const writeTexts = (entity: string, byLanguage: Map<string, Record<string, Row>>) => {

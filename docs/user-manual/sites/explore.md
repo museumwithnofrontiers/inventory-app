@@ -127,7 +127,7 @@ An itinerary doesn't hold its locations as child collections: it **links** them,
 
 - **A draft collection isn't shown.** A theme, a country, a territory, a location or an itinerary with **Draft** on is hidden, with everything under it.
 - **Itineraries need their settings.** An itinerary or a sub-itinerary is shown only if it has Explore's itinerary settings in the instance file (below). An itinerary that isn't thematic also needs at least one linked **Location**.
-- **Linking a new collection breaks the export.** The related-collection links are read through the linked collection's legacy code. Linking a collection that has none, for example one created in the panel, or one of the wrong kind, makes the export fail, even on a draft collection. Ask the team before linking a new collection.
+- **Related collections come from the panel.** A collection's links to other collections (its locations, territories, themes, additional regions and historical background) are its **Related collections**, by kind and in their order. A link to a collection the site doesn't show, a draft for example, is left out.
 - **A banner or a travel record names a monument by its item.** The instance file (below) names the item that leads the monument; the site opens the monument holding it.
 
 ## Settings outside the panel
