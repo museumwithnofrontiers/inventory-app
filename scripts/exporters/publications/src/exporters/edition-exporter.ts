@@ -1,5 +1,5 @@
 import type { ExportResult } from '../core/types.js'
-import { BaseExporter, parseJson } from './base-exporter.js'
+import { BaseExporter } from './base-exporter.js'
 import { isServableDocument, toDocument, toImage, type DocumentRow, type ImageRow } from './publication-exporter.js'
 
 interface EditionRow {
@@ -18,7 +18,6 @@ interface EditionRow {
   binding: string | null
   display_order: number | null
   backward_compatibility: string | null
-  extra: unknown
 }
 
 /** An edition's own texts (M6, pass 10): `publication_edition_translations`. */
@@ -58,25 +57,6 @@ export function editionTexts(rows: EditionTextRow[], editionId: string, language
   return Object.fromEntries(EDITION_TEXT_FIELDS.map(field => [field, row[field] ?? null]))
 }
 
-/** The edition counts legacy wrote as more than a number, kept whole in `extra`. */
-export const COUNT_TEXT_KEYS = ['count_pages', 'count_images', 'count_plans'] as const
-
-/**
- * A count legacy wrote as more than a number ("868 + a DVD with 55,000
- * supplementary digital images", 3 versions), as written: the edition's
- * `extra.count_*`, a one-off pending a decision. The site view prints it in
- * place of the count column's number and drops it. Null where it has none.
- */
-export function countsAsWritten(extra: unknown): Record<string, string> | null {
-  if (!extra || typeof extra !== 'object' || Array.isArray(extra)) return null
-  const out: Record<string, string> = {}
-  for (const key of COUNT_TEXT_KEYS) {
-    const value = (extra as Record<string, unknown>)[key]
-    if (typeof value === 'string' && value !== '') out[key] = value
-  }
-  return Object.keys(out).length > 0 ? out : null
-}
-
 /**
  * editions.json: per publication, each version legacy shows (one language ×
  * publisher × format × edition): its format, edition, year, ISBN,
@@ -104,7 +84,7 @@ export class EditionExporter extends BaseExporter {
       this.db.query<EditionRow>(
         `SELECT id, publication_id, language_id, format, edition, publish_year, isbn, publisher,
                 page_count, image_count, plan_count, dimensions, binding, display_order,
-                backward_compatibility, extra
+                backward_compatibility
          FROM publication_editions
          WHERE publication_id IN (${ph}) AND visible = 1`,
         ids
@@ -170,7 +150,6 @@ export class EditionExporter extends BaseExporter {
           .filter(d => d.publication_edition_id === e.id && isServableDocument(d.path))
           .map(d => toDocument(d, langCodeMap, path => this.documentUrl(path))),
         texts: editionTexts(texts, e.id, e.language_id),
-        counts_as_written: countsAsWritten(parseJson(e.extra)),
         shop_links: shopLinks.get(e.id) ?? [],
       }
     })

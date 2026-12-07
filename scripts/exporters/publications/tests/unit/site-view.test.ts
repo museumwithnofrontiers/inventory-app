@@ -80,13 +80,14 @@ describe('the site view rules', () => {
     expect(editionsByYear(p, index, 'en').map(e => e.id)).toEqual(['e2', 'e1'])
   })
 
-  it('prints a count legacy wrote as more than a number as written (one-off)', () => {
-    expect(displayText({ title: 'T' }, edition({ counts_as_written: { count_images: '868 + a DVD' } }))).toMatchObject({
+  it("prints the version's counts as numbers, and what legacy wrote after one in its note (pass 11)", () => {
+    const own = { title: 'T', subtitle: null, description: null, introduction: null, author_credit: null, photography_credit: null, coordination_credit: null, note: 'A DVD with 55,000 supplementary digital images' }
+    expect(displayText({ title: 'T' }, edition({ image_count: 868, texts: own }))).toMatchObject({
       pages: 200,
-      images: '868 + a DVD',
+      images: 868,
       plans: null,
+      note: 'A DVD with 55,000 supplementary digital images',
     })
-    expect(displayText({ title: 'T' }, edition({ counts_as_written: null }))).toMatchObject({ images: 100 })
   })
 
   it("prints a version's own texts as written, nothing where it has none, under display names", () => {

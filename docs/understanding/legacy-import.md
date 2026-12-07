@@ -78,6 +78,8 @@ Some tables also have a base row with no language beside their language rows. Wh
 
 Each legacy project creates a Project, a Context and a root Collection. All three keep the same `backward_compatibility`, such as `mwnf3:projects:WAL`. A project left with neither Items nor Publications is removed after the import, with its root Collection and Context when nothing else uses them.
 
+Explore is the one project legacy lacks: `mwnf3_explore` has no project row, and its monuments and their pictures belonged to no project. The importer creates it (pass 11): a synthetic Project keyed `mwnf3_explore:project`, named "Explore", on the Explore Context (`mwnf3_explore:context`), so its root Collection is the Explore site's root (`mwnf3_explore:root`). Its name per language is legacy's own dictionary word for the site, "EXPLORE with MWNF". It is the project of the Explore monuments (`mwnf3_explore:monument:*`) and their pictures (`mwnf3_explore:monument_picture:*`).
+
 ### Codes are standardized
 
 Legacy two-letter language and country codes are mapped to ISO 639-3 and ISO 3166-1 alpha-3. A legacy code that is not a country (`ww`, `fx`, `yu`) leaves the country empty and keeps the legacy label in `extra`; `px` maps to `pse`. Validate the meaning, not the literal legacy code.
@@ -140,6 +142,7 @@ Every imported record keeps its source in `backward_compatibility`:
 | New record | Pattern |
 |---|---|
 | Project, its Context and root Collection | `mwnf3:projects:{project_id}` |
+| The Explore Project (synthetic; legacy has none) | `mwnf3_explore:project` |
 | `mwnf3` object Item | `mwnf3:objects:{project_id}:{country}:{museum_id}:{number}` |
 | `mwnf3` monument Item | `mwnf3:monuments:{project_id}:{country}:{institution_id}:{number}` |
 | `mwnf3` monument detail Item | `mwnf3:monument_details:{project_id}:{country_id}:{institution_id}:{monument_id}:{detail_id}` |

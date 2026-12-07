@@ -7,7 +7,8 @@
  * Explore monument on its first record by it (`pages.mjs`). Derived from the
  * model and the sites, never from a legacy key:
  *
- * - no project: Explore's own record (its monuments' texts);
+ * - no project, or Explore's own (the project of the Explore root's context,
+ *   pass 11): Explore's own record (its monuments' texts);
  * - shown by the Travels site (an item of its trails' locations): `trails`;
  * - its project's home site is Sharing History: `sharingHistory`;
  * - any other project: `virtualMuseum`.
@@ -24,14 +25,18 @@ export const RECORD_SOURCES = Object.freeze(['trails', 'virtualMuseum', 'sharing
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
+/** @type {ReadonlySet<string>} */
+const NO_PROJECTS = new Set()
+
 /**
  * @param {{ project_id: string | null }} item
  * @param {readonly string[]} showingSites the slugs of the sites that show it
  * @param {string | null} homeSite its project's home site, if any
+ * @param {ReadonlySet<string>} [exploreProjectIds] Explore's own projects (`loadExploreProjectIds`)
  * @returns {'trails' | 'virtualMuseum' | 'sharingHistory' | 'explore'}
  */
-export function recordSource(item, showingSites, homeSite) {
-  if (item.project_id === null) return 'explore'
+export function recordSource(item, showingSites, homeSite, exploreProjectIds = NO_PROJECTS) {
+  if (item.project_id === null || exploreProjectIds.has(item.project_id)) return 'explore'
   if (showingSites.includes('travels')) return 'trails'
   if (homeSite === 'sharinghistory') return 'sharingHistory'
   return 'virtualMuseum'
@@ -46,6 +51,27 @@ export function recordSource(item, showingSites, homeSite) {
 export function recordSourceRank(source) {
   const rank = RECORD_SOURCES.indexOf(/** @type {any} */ (source))
   return rank === -1 ? RECORD_SOURCES.length : rank
+}
+
+/**
+ * Explore's own projects: those of the context of the Explore site's root
+ * (the collection of purpose `explore-root`). Legacy had none; the importer
+ * creates one (pass 11, `mwnf3_explore:project`).
+ *
+ * @param {import('./sites.d.mts').Query} query
+ * @returns {Promise<Set<string>>}
+ */
+export async function loadExploreProjectIds(query) {
+  const rows = /** @type {{ id: string }[]} */ (
+    await query(
+      `SELECT DISTINCT p.id
+       FROM projects p
+       JOIN collections c ON c.context_id = p.context_id
+       WHERE c.purpose = 'explore-root' AND c.parent_id IS NULL
+       ORDER BY p.id`
+    )
+  )
+  return new Set(rows.map(row => row.id))
 }
 
 /**
@@ -98,6 +124,7 @@ export async function recordSources(query, itemIds, sites, homeSites) {
   const ids = [...new Set(itemIds)]
   if (ids.length === 0) return out
   const showing = await resolveItemSites(query, ids, sites)
+  const exploreProjectIds = await loadExploreProjectIds(query)
   for (let start = 0; start < ids.length; start += 500) {
     const part = ids.slice(start, start + 500)
     const rows = /** @type {{ id: string, project_id: string | null }[]} */ (
@@ -105,7 +132,10 @@ export async function recordSources(query, itemIds, sites, homeSites) {
     )
     for (const row of rows) {
       const sitesOf = (showing.get(row.id) ?? []).map(link => link.site)
-      out.set(row.id, recordSource(row, sitesOf, row.project_id ? (homeSites.get(row.project_id) ?? null) : null))
+      out.set(
+        row.id,
+        recordSource(row, sitesOf, row.project_id ? (homeSites.get(row.project_id) ?? null) : null, exploreProjectIds)
+      )
     }
   }
   return out

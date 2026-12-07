@@ -21,6 +21,7 @@
 
 export { ExploreContextImporter } from './explore-context-importer.js';
 export { ExploreRootCollectionsImporter } from './explore-root-collections-importer.js';
+export { ExploreProjectImporter } from './explore-project-importer.js';
 export { ExploreThematicCycleImporter } from './explore-thematiccycle-importer.js';
 export { ExploreThematicCyclePictureImporter } from './explore-thematiccycle-picture-importer.js';
 export { ExploreThematicCycleTranslationImporter } from './explore-thematiccycle-translation-importer.js';

@@ -101,6 +101,7 @@ export { ShChronologyImporter, TimelineImporter } from './phase-05/index.js';
 export {
   ExploreContextImporter,
   ExploreRootCollectionsImporter,
+  ExploreProjectImporter,
   ExploreThematicCycleImporter,
   ExploreThematicCyclePictureImporter,
   ExploreThematicCycleTranslationImporter,

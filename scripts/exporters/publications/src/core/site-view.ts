@@ -58,7 +58,6 @@ export interface PackageEdition {
   cover: PackageImage | null
   documents: PackageDocument[]
   texts: Record<string, unknown> | null
-  counts_as_written?: Record<string, string> | null
   [key: string]: unknown
 }
 
@@ -84,9 +83,9 @@ export interface DisplayText {
   authors: string | null
   photographers: string | null
   editors: string | null
-  pages: string | number | null
-  images: string | number | null
-  plans: string | number | null
+  pages: number | null
+  images: number | null
+  plans: number | null
 }
 
 export interface Tile {
@@ -219,11 +218,10 @@ const textOf = (own: Record<string, unknown> | null, key: keyof BookText, bookTe
 /**
  * A version's texts: its own where it has them, the book's in that language
  * otherwise. With no version, the book's texts alone. The counts are the
- * version's: a count legacy wrote as more than a number as written.
+ * version's numbers.
  */
 export function displayText(bookText: BookText = {}, edition: PackageEdition | null = null): DisplayText {
   const own = (edition?.texts ?? null) as Record<string, unknown> | null
-  const written = edition?.counts_as_written ?? null
   return {
     title: textOf(own, 'title', bookText),
     subtitle: textOf(own, 'subtitle', bookText),
@@ -233,9 +231,9 @@ export function displayText(bookText: BookText = {}, edition: PackageEdition | n
     authors: textOf(own, 'author_credit', bookText),
     photographers: textOf(own, 'photography_credit', bookText),
     editors: textOf(own, 'coordination_credit', bookText),
-    pages: written?.['count_pages'] ?? edition?.page_count ?? null,
-    images: written?.['count_images'] ?? edition?.image_count ?? null,
-    plans: written?.['count_plans'] ?? edition?.plan_count ?? null,
+    pages: edition?.page_count ?? null,
+    images: edition?.image_count ?? null,
+    plans: edition?.plan_count ?? null,
   }
 }
 

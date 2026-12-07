@@ -168,18 +168,45 @@ export function editionTexts(edition: LegacyEdition, reference: LegacyEdition): 
 }
 
 /**
- * The counts legacy wrote as more than a number ("868 + a DVD with 55,000
- * supplementary digital images"; 3 versions), whole, under their legacy
- * column: the edition's count column holds the number, and the text stays in
- * its `extra`, a one-off.
+ * What legacy wrote after a count's number (pass 11, decided 2026-12-07):
+ * "868 + a DVD with 55,000 supplementary digital images" (3 versions) →
+ * "A DVD with 55,000 supplementary digital images". The count column keeps
+ * the number (toInt); the rest is a sentence of the version's note, as legacy
+ * writes it, its first letter capitalised as a sentence starts. Nothing for a
+ * count that is only a number.
  */
-export function countsAsWritten(edition: LegacyEdition): Record<string, string> | null {
-  const out: Record<string, string> = {};
+export function countRemainders(edition: LegacyEdition): string[] {
+  const out: string[] = [];
   for (const column of ['count_pages', 'count_images', 'count_plans']) {
     const raw = text(edition[column]);
-    if (raw !== null && !/^\d+$/.test(raw)) out[column] = raw;
+    if (raw === null || /^\d+$/.test(raw)) continue;
+    const rest = raw.replace(/^\d+\s*\+?\s*/, '').trim();
+    if (rest !== '') out.push(rest.charAt(0).toUpperCase() + rest.slice(1));
   }
-  return Object.keys(out).length > 0 ? out : null;
+  return out;
+}
+
+/** A note with these sentences after it, each a paragraph of its own. */
+export function noteWith(note: string | null, sentences: string[]): string | null {
+  const paragraphs = [note, ...sentences].filter((p): p is string => !!p);
+  return paragraphs.length > 0 ? paragraphs.join('\n\n') : null;
+}
+
+/**
+ * A version's own texts (M6) with what legacy wrote after its counts in its
+ * note (countRemainders): a version whose texts are its book's gets its own,
+ * as its row has them (the same as its book's), for that note to be its own.
+ * Null for a version with neither.
+ */
+export function editionOwnTexts(edition: LegacyEdition, reference: LegacyEdition): EditionTexts | null {
+  const remainders = countRemainders(edition);
+  const own =
+    editionTexts(edition, reference) ??
+    (remainders.length > 0
+      ? { texts: translationTexts(edition), extra: translationExtra(edition) }
+      : null);
+  if (!own || remainders.length === 0) return own;
+  return { ...own, texts: { ...own.texts, note: noteWith(own.texts.note ?? null, remainders) } };
 }
 
 /** The "get it from" shop links (D-P8: kept in extra.shop_links, not modelled). */

@@ -32,6 +32,7 @@ describe('ExploreMonumentImporter', () => {
 
     tracker = new UnifiedTracker();
     tracker.set('mwnf3_explore:context', 'explore-context-uuid', 'context');
+    tracker.set('mwnf3_explore:project', 'explore-project-uuid', 'project');
     tracker.set('mwnf3_explore:location:2', 'location-collection-uuid', 'collection');
     tracker.set('mwnf3:monuments:IAM:eg:Mus01:5', 'canonical-item-uuid', 'item');
     tracker.setMetadata('default_language_id', 'eng');
@@ -271,6 +272,8 @@ describe('ExploreMonumentImporter', () => {
       expect.objectContaining({
         backward_compatibility: 'mwnf3_explore:monument:777',
         country_id: 'ind',
+        // Explore's project (pass 11): legacy had none.
+        project_id: 'explore-project-uuid',
       })
     );
     expect(writeCollectionItemMock).toHaveBeenCalledWith(
@@ -489,6 +492,7 @@ describe('ExploreMonumentImporter: complexes (pass 10 M2)', () => {
     vi.clearAllMocks();
     const tracker = new UnifiedTracker();
     tracker.set('mwnf3_explore:context', 'explore-context-uuid', 'context');
+    tracker.set('mwnf3_explore:project', 'explore-project-uuid', 'project');
     tracker.set('mwnf3_explore:location:42', 'haram-location', 'collection');
     tracker.set('mwnf3:monuments:ISL:pa:Mon01:3', 'aqsa-vm', 'item');
     tracker.set('mwnf3:monuments:ISL:pa:Mon01:4', 'dome-vm', 'item');
@@ -528,6 +532,7 @@ describe('ExploreMonumentImporter: complexes (pass 10 M2)', () => {
         longitude: 35.235993,
         map_zoom: 16,
         parent_id: null,
+        project_id: 'explore-project-uuid',
       })
     );
     // Parts in order: Virtual Museum by number, then Exhibition Trails.
@@ -626,6 +631,7 @@ describe('ExploreMonumentImporter: stops of a whole (pass 10 M2, rule 4)', () =>
     vi.clearAllMocks();
     const tracker = new UnifiedTracker();
     tracker.set('mwnf3_explore:context', 'explore-context-uuid', 'context');
+    tracker.set('mwnf3_explore:project', 'explore-project-uuid', 'project');
     tracker.set('mwnf3_explore:location:7', 'fahs-location', 'collection');
     tracker.set('mwnf3:monuments:ISL:dz:Mon01:34', 'fahs-vm', 'item');
     tracker.set('mwnf3_travels:monument:IAM:dz:1:III:2:a', 'stop-a', 'item');

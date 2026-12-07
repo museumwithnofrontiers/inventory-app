@@ -27,6 +27,7 @@ import { mapLanguageCode } from '../../utils/code-mappings.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
 import path from 'path';
 import { ExploreMonumentResolver, ownRecord } from './explore-monument-resolver.js';
+import { EXPLORE_PROJECT_KEY } from './explore-project-importer.js';
 
 /**
  * Legacy monument picture structure
@@ -56,6 +57,17 @@ interface PictureGroup {
 }
 
 export class ExploreMonumentPictureImporter extends BaseImporter {
+  private exploreProjectIdCache: string | null = null;
+
+  /** The Explore project (ExploreProjectImporter), the project of every record this importer writes. */
+  private async exploreProjectId(): Promise<string> {
+    if (this.exploreProjectIdCache) return this.exploreProjectIdCache;
+    const id = await this.getEntityUuidAsync(EXPLORE_PROJECT_KEY, 'project');
+    if (!id) throw new Error(`Explore project not found (${EXPLORE_PROJECT_KEY}). Run ExploreProjectImporter first.`);
+    this.exploreProjectIdCache = id;
+    return id;
+  }
+
   private monumentResolver!: ExploreMonumentResolver;
   private tagHelper!: TagHelper;
 
@@ -293,7 +305,7 @@ export class ExploreMonumentPictureImporter extends BaseImporter {
       partner_id: null,
       parent_id: parentItemId,
       country_id: null,
-      project_id: null,
+      project_id: await this.exploreProjectId(),
       owner_reference: null,
       mwnf_reference: null,
       display_order: group.image_number,

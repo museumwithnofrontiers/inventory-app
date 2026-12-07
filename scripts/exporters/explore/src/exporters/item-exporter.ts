@@ -204,6 +204,10 @@ export class ItemExporter extends BaseExporter {
       ),
     ];
     const itemOwnContext = new Map<string, string>();
+    // Explore's own project (pass 11; legacy had none): the project whose
+    // context is the Explore root's. Its records are Explore's, as a record
+    // with no project is.
+    const exploreProjectIds = new Set<string>();
     if (itemProjectIds.length > 0) {
       const projectRows = await this.db.query<{
         id: string;
@@ -212,6 +216,9 @@ export class ItemExporter extends BaseExporter {
         `SELECT id, context_id FROM projects WHERE id IN (${this.placeholders(itemProjectIds.length)})`,
         itemProjectIds,
       );
+      for (const p of projectRows) {
+        if (p.context_id === this.scope.exploreContextId) exploreProjectIds.add(p.id);
+      }
       const projectContextMap = new Map(
         projectRows
           .filter((p) => p.context_id)
@@ -327,7 +334,8 @@ export class ItemExporter extends BaseExporter {
     >(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
               pic.display_order, ii.path, ii.alt_text,
-              pic.project_id IS NULL AS explore_picture
+              (pic.project_id IS NULL
+               OR pic.project_id IN (SELECT p.id FROM projects p WHERE p.context_id = ?)) AS explore_picture
        FROM items pic
        JOIN item_images ii ON ii.item_id = pic.id
        WHERE pic.type = 'picture'
@@ -338,9 +346,9 @@ export class ItemExporter extends BaseExporter {
          AND ii.path <> ''
          AND pic.parent_id IN (${itemPh})
        ORDER BY pic.parent_id, pic.display_order`,
-      itemIds,
+      [this.scope.exploreContextId, ...itemIds],
     )).filter((p) => !draftItemIds.has(p.picture_id) && !draftItemIds.has(p.item_id));
-    // Legacy Explore shows a monument's Explore pictures (Explore has no project), and
+    // Legacy Explore shows a monument's Explore pictures (Explore's project, or none), and
     // only when it has none, the pictures of the record it points to (Monument::
     // getAllImages: Travels, then DIA, museums, SH). A record merged into the Travels
     // or DIA monument it points to carries both sets: it keeps Explore's alone.
@@ -754,6 +762,7 @@ export class ItemExporter extends BaseExporter {
         item,
         (showing.get(item.id) ?? []).map((link) => link.site),
         item.project_id ? (homeSites.get(item.project_id) ?? null) : null,
+        exploreProjectIds,
       ),
       start_date: item.start_date,
       end_date: item.end_date,
