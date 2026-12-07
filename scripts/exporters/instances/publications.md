@@ -25,6 +25,7 @@ Collection in v1 (D-E2).
 - **D-P2:** the seven versions legacy hides are in the inventory with
   `visible` false; the package leaves them out.
 - **D-P6:** covers, sample pages and the sample and credits PDFs all ship.
-- **D-P8:** the shop links stay in the inventory's holding area and are not
-  exported.
+- **D-P8:** replaced on 2026-12-06 (pass 10, S1): each version's "Get It
+  From" links (`shop` links) ship on the edition as `shop_links`, in their
+  Display order, with no availability.
 - **D-P9:** an edition's own texts ship on the edition, as `texts`.
