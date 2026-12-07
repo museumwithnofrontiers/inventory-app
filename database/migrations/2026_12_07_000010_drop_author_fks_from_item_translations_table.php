@@ -10,14 +10,13 @@ use Illuminate\Support\Facades\Schema;
  * is the only home of an item text's credits.
  *
  * The four author FK columns on item_translations held the first person per
- * role. Where the list has the same person they agree, and the column goes.
- * Where it has nobody:
- * - a column pointing at a legacy author (one with a legacy key) becomes a
- *   row of the list in that role, after any row the role already has;
- * - a column pointing at an Author the importer made from the credit text
- *   (no legacy key: Travels, Explore, some mwnf3 texts) is dropped. That text
- *   stays as written in the `*_credit` columns.
- * Those text-made Authors that nothing refers to any more are then deleted.
+ * role, and the columns go with nothing copied into the list. The list holds
+ * legacy's credit tables; a column value the list doesn't have came from the
+ * item importers matching the credit text to an Author by name, a link made
+ * from a display text (ADR 006 rule 2), and a fresh import would not recreate
+ * it. The text stays as written in the `*_credit` columns.
+ * The Authors the importer made from that text (no legacy key: Travels,
+ * Explore, some mwnf3 texts) that nothing refers to any more are then deleted.
  *
  * Reading `backward_compatibility` here is data migration only: it is how the
  * text-made Authors are told from legacy ones.
@@ -37,8 +36,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $now = now();
-
         // The text-made Authors the columns point at, before the columns go.
         $textMade = [];
         foreach (array_keys(self::ROLES) as $column) {
@@ -51,37 +48,6 @@ return new class extends Migration
             array_push($textMade, ...$ids);
         }
         $textMade = array_values(array_unique($textMade));
-
-        // A legacy author in a column the list doesn't have becomes a row of the list.
-        foreach (self::ROLES as $column => $role) {
-            DB::table('item_translations as it')
-                ->join('authors as a', 'a.id', '=', "it.{$column}")
-                ->whereNotNull('a.backward_compatibility')
-                ->where('a.backward_compatibility', '<>', '')
-                ->whereNotExists(fn ($q) => $q->select(DB::raw(1))
-                    ->from('item_translation_author as p')
-                    ->whereColumn('p.item_translation_id', 'it.id')
-                    ->where('p.role', $role)
-                    ->whereColumn('p.author_id', "it.{$column}"))
-                ->select(['it.id', "it.{$column} as author_id"])
-                ->orderBy('it.id')
-                ->get()
-                ->each(function (object $row) use ($role, $now): void {
-                    /** @var object{id: string, author_id: string} $row */
-                    $last = DB::table('item_translation_author')
-                        ->where('item_translation_id', $row->id)
-                        ->where('role', $role)
-                        ->max('display_order');
-                    DB::table('item_translation_author')->insert([
-                        'item_translation_id' => $row->id,
-                        'role' => $role,
-                        'author_id' => $row->author_id,
-                        'display_order' => $last === null ? 0 : ((int) $last) + 1,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ]);
-                });
-        }
 
         Schema::table('item_translations', function (Blueprint $table) {
             foreach (array_keys(self::ROLES) as $column) {
@@ -112,7 +78,7 @@ return new class extends Migration
      *
      * Best effort: the columns come back and take the first person of each
      * role from the list. The deleted text-made Authors are not recreated
-     * (re-import for them), and the list keeps the rows up() added.
+     * (re-import for them).
      */
     public function down(): void
     {

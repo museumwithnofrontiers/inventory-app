@@ -13,7 +13,7 @@ use Tests\TestCase;
 
 /**
  * Credits, Option A: the migration that drops the four author FK columns of
- * item_translations keeps what only a column held, for legacy authors, and
+ * item_translations copies nothing into the credits list, and
  * deletes the Authors made from credit text that nothing refers to any more.
  */
 class ItemTranslationCreditsMigrationTest extends TestCase
@@ -85,7 +85,7 @@ class ItemTranslationCreditsMigrationTest extends TestCase
             ->all();
     }
 
-    public function test_up_keeps_legacy_authors_in_the_list_and_drops_text_made_ones_and_down_restores_the_columns(): void
+    public function test_up_copies_nothing_into_the_list_and_drops_text_made_authors_and_down_restores_the_columns(): void
     {
         $migration = $this->migration();
         $migration->down();
@@ -128,9 +128,10 @@ class ItemTranslationCreditsMigrationTest extends TestCase
             $this->assertFalse(Schema::hasColumn('item_translations', $column));
         }
 
-        $this->assertSame([['author', $legacy->id, 0], ['translator', $legacy->id, 0]], $this->creditsOf($onlyColumn));
+        // A value only a column held was name-matched from the credit text: not copied.
+        $this->assertSame([], $this->creditsOf($onlyColumn));
         $this->assertSame([['translator', $legacy->id, 0]], $this->creditsOf($both));
-        $this->assertSame([['text_copy_editor', $other->id, 0], ['text_copy_editor', $legacy->id, 1]], $this->creditsOf($afterOthers));
+        $this->assertSame([['text_copy_editor', $other->id, 0]], $this->creditsOf($afterOthers));
         $this->assertSame([], $this->creditsOf($text));
 
         $this->assertModelMissing($textMade);
