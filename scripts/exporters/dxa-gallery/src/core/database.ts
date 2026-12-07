@@ -1,7 +1,7 @@
 import mysql from 'mysql2/promise'
 import { MYSQL_CONNECTION_OPTIONS } from '../../../shared/mysql-options.mjs'
-import { restoreSiteTranslations, siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
-import type { Gallery, GalleryAnchor, GalleryChrome } from './types.js'
+import { siteProjectId, withSiteCollectionExtra } from '../../../shared/site-configuration.mjs'
+import type { Gallery, GalleryAnchor } from './types.js'
 import { itemShipped } from '../../../shared/drafts.mjs'
 
 interface GalleryRow {
@@ -107,33 +107,7 @@ export class Database {
       // (developer configuration), not the anchor's legacy project code.
       projectId: siteProjectId(row.id),
       anchor,
-      chrome: await this.loadGalleryChrome(row.id),
     }
-  }
-
-  /**
-   * The `thg_gallery` fields the importer copied onto each language row of
-   * `collection_translations.extra`. They are identical across languages (they
-   * describe the gallery, not the language), so the first row wins.
-   */
-  private async loadGalleryChrome(collectionId: string): Promise<GalleryChrome> {
-    // The chrome is site configuration, in the instance files (M16 E4b), the
-    // featured flag and live date included (M17 A2): each row gets it back, so
-    // every text counts, whatever its own `extra`.
-    const rows = restoreSiteTranslations(
-      await this.query<{ collection_id: string; language_id: string; extra: unknown }>(
-        `SELECT collection_id, language_id, extra FROM collection_translations
-         WHERE collection_id = ?
-         ORDER BY language_id`,
-        [collectionId]
-      )
-    )
-
-    for (const row of rows) {
-      const parsed = parseJson<{ thg_gallery?: GalleryChrome }>(row.extra)
-      if (parsed?.thg_gallery) return parsed.thg_gallery
-    }
-    return {}
   }
 
   /**

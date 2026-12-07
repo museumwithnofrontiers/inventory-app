@@ -45,7 +45,6 @@ const gallery: Gallery = {
   projectId: 'dca-project-uuid',
   contextId: 'gallery-context-uuid',
   anchor: {},
-  chrome: {},
 }
 
 const itemRow = (id: string) => ({

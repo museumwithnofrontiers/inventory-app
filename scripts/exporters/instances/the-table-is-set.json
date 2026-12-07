@@ -21,14 +21,6 @@
   "hidden_partner_ids": [],
   "has_timeline": false,
   "has_country_timeline": false,
-  "banner_image_path": "thematic_gallery/thg_galleries/52/banner.jpg",
-  "homepage_image_path": "thematic_gallery/thg_galleries/52/home_image.jpg",
-  "popup": {
-    "en": {
-      "text": "**Welcome to the MWNF online exhibition platform!**\n\nFor more than 30 years, Museum With No Frontiers has promoted mutual understanding through the knowledge of cultural heritage and history.\n\nAll MWNF projects are transnational collaborations and are based on a multilateral approach to the topic, combining the different perspectives to a joint narrative.\n\n**If you believe that what we do is important, please consider making a donation via PayPal or a bank transfer.** Contact us at this [email](<mailto: management@museumwnf.net>) for further details.\n\n**Thank you**\n\n**The MWNF Team**",
-      "show": true
-    }
-  },
   "collections": {
     "e7ab71b7-4e32-5d7e-88bc-6dbffbaa4bb2": {
       "extra": {
@@ -68,26 +60,7 @@
           }
         ],
         "thg_gallery": {
-          "host": "https://exhibitions.museumwnf.org",
-          "slug": "the_table_is_set",
-          "i18n_group_id": 70,
-          "mwnf3_project_id": "EXTHE",
-          "i18n_common_group_id": 59
-        }
-      },
-      "translation_extra": {
-        "thg_gallery": {
-          "link": "the_table_is_set",
-          "featured": "A",
-          "live_date": "1978-08-05T00:00:00.000Z",
-          "banner_item": "mwnf#obj#DCA;hr;Mus31;25",
-          "landing_url": "https://www.lacma.org/",
-          "banner_image": "thematic_gallery/thg_galleries/52/banner.jpg",
-          "has_timeline": false,
-          "homepage_item": "mwnf#obj#DCA;hr;Mus31;25",
-          "homepage_image": "thematic_gallery/thg_galleries/52/home_image.jpg",
-          "mwnf3_project_id": "EXTHE",
-          "has_country_timeline": false
+          "slug": "the_table_is_set"
         }
       },
       "translations": {

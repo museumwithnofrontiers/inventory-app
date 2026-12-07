@@ -18,14 +18,6 @@
   "hidden_partner_ids": [],
   "has_timeline": true,
   "has_country_timeline": false,
-  "banner_image_path": "thematic_gallery/thg_galleries/47/banner.jpg",
-  "homepage_image_path": "thematic_gallery/thg_galleries/47/home_image.jpg",
-  "popup": {
-    "en": {
-      "text": "**Welcome to our new online exhibition platform!**\n\n**The exhibition ‘THE USE OF COLOURS: About Techniques, Symbolism and Meanings’ is the demo exhibition of our new platform.**\n\n****We look forward to feedbacks from our visitors at [office@museumwnf.net](mailto:office@museumwnf.net)**\n\n![](https://images.museumwnf.org/full/upload/imageID1710885838544.jpg \"MWNF_en.jpg\")**",
-      "show": true
-    }
-  },
   "collections": {
     "3854e510-66bb-5f9a-a6b8-dd1193551c88": {
       "extra": {
@@ -43,27 +35,7 @@
           }
         ],
         "thg_gallery": {
-          "host": "https://exhibitions.museumwnf.org",
-          "slug": "the_use_of_colours_in_art",
-          "i18n_group_id": 65,
-          "mwnf3_project_id": "EXHCOLOUR",
-          "i18n_common_group_id": 59
-        }
-      },
-      "translation_extra": {
-        "thg_gallery": {
-          "link": "the_use_of_colours_in_art",
-          "featured": "A",
-          "live_date": "1978-08-05T00:00:00.000Z",
-          "banner_item": "sh#obj#AWE;pt;21",
-          "landing_url": "https://exhibitions.museumwnf.org/the_use_of_colours_in_art/en/",
-          "banner_image": "thematic_gallery/thg_galleries/47/banner.jpg",
-          "has_timeline": true,
-          "homepage_item": "sh#obj#AWE;pt;21",
-          "homepage_image": "thematic_gallery/thg_galleries/47/home_image.jpg",
-          "new_expire_date": "2023-04-22T00:00:00.000Z",
-          "mwnf3_project_id": "EXHCOLOUR",
-          "has_country_timeline": false
+          "slug": "the_use_of_colours_in_art"
         }
       },
       "translations": {

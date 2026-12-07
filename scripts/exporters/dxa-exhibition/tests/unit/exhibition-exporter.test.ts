@@ -51,9 +51,6 @@ describe('ExhibitionExporter — project_id', () => {
       hiddenPartnerIds: [],
       hasTimeline: true,
       hasCountryTimeline: false,
-      bannerImagePath: 'thematic_gallery/thg_galleries/47/banner.jpg',
-      homepageImagePath: null,
-      popup: { en: { text: 'Welcome', show: true } },
     },
   })
 
@@ -85,10 +82,11 @@ describe('ExhibitionExporter — project_id', () => {
     const output = readOutput()
     expect(output.has_timeline).toBe(true)
     expect(output.has_country_timeline).toBe(false)
-    expect(output.banner_image_path).toBe('thematic_gallery/thg_galleries/47/banner.jpg')
-    expect(output.homepage_image_path).toBeNull()
-    expect(output.popup_logos).toEqual({ en: 'Welcome' })
-    expect(output.popup_logo_show).toEqual({ en: true })
+    // The banner and home pictures and the welcome notice are the site's own
+    // (its config and locale; pass 12, E2b/E3): the package ships none.
+    for (const key of ['banner_image_path', 'homepage_image_path', 'popup_logos', 'popup_logo_show']) {
+      expect(output).not.toHaveProperty(key)
+    }
   })
 
   it('shows every sibling site that exists, Arts in Dialogue (legacy status H) included', async () => {
@@ -182,7 +180,7 @@ describe('ExhibitionExporter — languages_enabled', () => {
     } as unknown as Logger,
     siteKey: 'the-hijaz-railway',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   })
 
   const readOutput = (): Record<string, unknown> =>
@@ -237,11 +235,11 @@ describe('ExhibitionExporter — languages_enabled', () => {
     expect(out.banner_captions).toEqual({ en: 'Bridal cushions' })
   })
 
-  it("names the cover item as the banner's item, and the instance's home page item by id, never by a legacy key", async () => {
+  it("names the cover item as the banner's and the home page's item, by id, never by a legacy key", async () => {
     const db = dbWithLanguages(
       [{ id: 'eng', backward_compatibility: 'en' }],
       [],
-      [{ id: 'cover-uuid', shipped: 1 }, { id: 'home-uuid', shipped: 1 }, { id: 'draft-uuid', shipped: 0 }]
+      [{ id: 'cover-uuid', shipped: 1 }, { id: 'draft-uuid', shipped: 0 }]
     )
 
     await new ExhibitionExporter({ ...context(db), exhibition: { ...exhibition, coverItemId: 'cover-uuid' } }).export()
@@ -251,9 +249,8 @@ describe('ExhibitionExporter — languages_enabled', () => {
     await new ExhibitionExporter({
       ...context(db),
       exhibition: { ...exhibition, coverItemId: 'draft-uuid' },
-      homepageItemId: 'home-uuid',
     }).export()
     expect(readOutput().banner_item_id).toBeNull()
-    expect(readOutput().homepage_item_id).toBe('home-uuid')
+    expect(readOutput().homepage_item_id).toBeNull()
   })
 })

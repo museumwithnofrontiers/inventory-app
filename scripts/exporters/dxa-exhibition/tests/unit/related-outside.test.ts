@@ -108,7 +108,7 @@ describe('ItemExporter — related items outside the exhibition', () => {
     logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
     siteKey: 'water-in-islam',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   })
 
   const related = (): Array<Record<string, unknown>> => {

@@ -19,7 +19,6 @@ const gallery: Gallery = {
   slug: 'ceramics',
   projectId: 'galleries-project-uuid',
   anchor: {},
-  chrome: {},
 }
 
 interface Row {

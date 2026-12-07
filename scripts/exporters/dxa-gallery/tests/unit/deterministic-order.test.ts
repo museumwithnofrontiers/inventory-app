@@ -27,7 +27,6 @@ describe('ItemExporter — deterministic list order (#1916)', () => {
     slug: 'carpets',
     projectId: 'dca-project-uuid',
     anchor: {},
-    chrome: {},
   }
 
   const itemRow = {

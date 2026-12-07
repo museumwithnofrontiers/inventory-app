@@ -53,7 +53,7 @@ describe('ThemeExporter — a theme\'s audio and video', () => {
     logger: { info: () => {}, success: () => {}, warning: () => {}, error: () => {} } as unknown as Logger,
     siteKey: 'the-table-is-set',
     languagesEnabled: ['en'],
-    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false, bannerImagePath: null, homepageImagePath: null, popup: {} },
+    site: { hiddenPartnerIds: [], hasTimeline: false, hasCountryTimeline: false },
   }) as unknown as ExportContext
 
   let mediaSql = ''

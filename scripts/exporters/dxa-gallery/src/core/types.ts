@@ -3,27 +3,11 @@ import type { HomeSites } from './instance.js'
 import type { Logger } from './logger.js'
 
 /**
- * The gallery anchor stored on `collections.extra.thg_gallery` by the importer's
- * ThgGalleryImporter — the attributes that identify the gallery itself rather
- * than one of its language rows.
+ * The gallery anchor, `extra.thg_gallery` in the site's instance file: its
+ * legacy slug only (pass 12: the rest of legacy's row was never read).
  */
 export interface GalleryAnchor {
   slug?: string
-  i18n_group_id?: number
-  i18n_common_group_id?: number
-}
-
-/**
- * The per-language `thg_gallery` fields the importer copies onto every
- * `collection_translations.extra.thg_gallery` row. They describe the gallery,
- * not the language, so the exporter reads them once from any language row.
- */
-export interface GalleryChrome {
-  image?: string
-  banner_image?: string
-  banner_item?: string
-  homepage_image?: string
-  homepage_item?: string
 }
 
 /** The resolved gallery this exporter is pinned to. */
@@ -48,7 +32,6 @@ export interface Gallery {
    */
   projectId: string | null
   anchor: GalleryAnchor
-  chrome: GalleryChrome
 }
 
 export interface ExportContext {

@@ -46,11 +46,6 @@ export interface Instance {
    * decision C). Empty when the file names none.
    */
   textContextIds: string[]
-  /**
-   * The item the home page banner links to, when it is not the exhibition's
-   * cover item (`homepage_item_id`, an item UUID; pass 6). Absent: the cover item.
-   */
-  homepageItemId?: string
 }
 
 /**
@@ -66,11 +61,6 @@ export interface ExhibitionSiteSettings {
   hasTimeline: boolean
   /** The worldwide country chronology (`has_country_timeline`). */
   hasCountryTimeline: boolean
-  /** The banner and home page pictures, the site's chrome files by their legacy media path. */
-  bannerImagePath: string | null
-  homepageImagePath: string | null
-  /** The welcome pop-up, by language code: its text and whether it opens (`popup`). */
-  popup: Record<string, { text: string; show: boolean }>
 }
 
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -89,13 +79,9 @@ const KNOWN_FIELDS = new Set([
   'notice_project_ids',
   'timeline_collection_ids',
   'text_context_ids',
-  'homepage_item_id',
   'hidden_partner_ids',
   'has_timeline',
   'has_country_timeline',
-  'banner_image_path',
-  'homepage_image_path',
-  'popup',
   'collections',
 ])
 
@@ -371,11 +357,6 @@ export function loadInstance(ref: string): Instance {
     throw new Error(`Instance file 'text_context_ids' must be an array of lowercase UUIDs: ${path}`)
   }
 
-  const homepageItemId = data['homepage_item_id']
-  if (homepageItemId !== undefined && (typeof homepageItemId !== 'string' || !UUID_PATTERN.test(homepageItemId))) {
-    throw new Error(`Instance file 'homepage_item_id' must be a lowercase UUID (got ${JSON.stringify(homepageItemId)}): ${path}`)
-  }
-
   const site = parseSiteSettings(data, path)
 
   let timelineCollectionIds: string[] | undefined
@@ -398,7 +379,6 @@ export function loadInstance(ref: string): Instance {
     noticeProjectIds: [...(noticeProjectIds as string[])].sort(),
     ...(timelineCollectionIds ? { timelineCollectionIds } : {}),
     textContextIds: [...new Set(textContextIds as string[])],
-    ...(homepageItemId ? { homepageItemId: homepageItemId as string } : {}),
   }
 }
 
@@ -413,31 +393,9 @@ function parseSiteSettings(data: Record<string, unknown>, path: string): Exhibit
     if (typeof value !== 'boolean') throw new Error(`Instance file '${key}' must be true or false: ${path}`)
     return value
   }
-  const picture = (key: string): string | null => {
-    const value = data[key] ?? null
-    if (value !== null && (typeof value !== 'string' || value === '')) {
-      throw new Error(`Instance file '${key}' must be a non-empty path or null: ${path}`)
-    }
-    return value as string | null
-  }
-  const rawPopup = data['popup'] ?? {}
-  if (rawPopup === null || typeof rawPopup !== 'object' || Array.isArray(rawPopup)) {
-    throw new Error(`Instance file 'popup' must be an object keyed by language code: ${path}`)
-  }
-  const popup: Record<string, { text: string; show: boolean }> = {}
-  for (const [code, entry] of Object.entries(rawPopup as Record<string, unknown>)) {
-    const e = entry as { text?: unknown; show?: unknown } | null
-    if (!e || typeof e.text !== 'string' || typeof e.show !== 'boolean') {
-      throw new Error(`Instance file 'popup.${code}' must be { "text": string, "show": boolean }: ${path}`)
-    }
-    popup[code] = { text: e.text, show: e.show }
-  }
   return {
     hiddenPartnerIds: [...(hidden as string[])],
     hasTimeline: flag('has_timeline'),
     hasCountryTimeline: flag('has_country_timeline'),
-    bannerImagePath: picture('banner_image_path'),
-    homepageImagePath: picture('homepage_image_path'),
-    popup,
   }
 }

@@ -4,29 +4,19 @@
   "name": "Carpets",
   "collection_id": "743fd119-f663-54ae-b92a-933fc1fdbfd8",
   "package_name": "@museumwnf/carpets-data",
-  "timeline_collection_ids": ["0227731c-df1e-5f3e-8a97-45ca3e10bf2a", "800eafca-271f-5e32-b26c-35205b5d53db"],
+  "timeline_collection_ids": [
+    "0227731c-df1e-5f3e-8a97-45ca3e10bf2a",
+    "800eafca-271f-5e32-b26c-35205b5d53db"
+  ],
   "project_id": "dcf7b4d2-03c8-568a-8209-2817950fe05e",
-  "notice_project_ids": ["928f5e0d-53e3-5f53-b9c2-5af389c30dd4"],
+  "notice_project_ids": [
+    "928f5e0d-53e3-5f53-b9c2-5af389c30dd4"
+  ],
   "collections": {
     "743fd119-f663-54ae-b92a-933fc1fdbfd8": {
       "extra": {
         "thg_gallery": {
-          "host": "https://carpets.museumwnf.org",
-          "slug": "carpets",
-          "i18n_group_id": 18,
-          "mwnf3_project_id": "DCA",
-          "i18n_common_group_id": 59
-        }
-      },
-      "translation_extra": {
-        "thg_gallery": {
-          "image": "thematic_gallery/thg_galleries/9/1.jpg",
-          "featured": "A",
-          "live_date": "2022-12-01T00:00:00.000Z",
-          "banner_item": "mwnf#obj#DCA;uk;Mus31;19",
-          "banner_image": "thematic_gallery/thg_galleries/9/banner.jpg",
-          "has_timeline": false,
-          "has_country_timeline": false
+          "slug": "carpets"
         }
       }
     }

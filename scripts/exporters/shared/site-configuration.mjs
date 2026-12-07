@@ -133,32 +133,6 @@ export function restoreSiteTranslations(rows) {
   return rows
 }
 
-/**
- * Puts the site configuration back into each collection row's `extra`. The
- * rows are changed in place and returned.
- *
- * @template {{ id: string, extra?: unknown }} T
- * @param {T[]} rows
- * @returns {T[]}
- */
-export function restoreSiteCollections(rows) {
-  for (const row of rows) row.extra = withSiteCollectionExtra(row.extra, row.id)
-  return rows
-}
-
-/**
- * The legacy mwnf3 project of a thematic gallery (`thg_gallery.mwnf3_project_id`),
- * from its site configuration.
- *
- * @param {string} collectionId
- * @returns {string | null}
- */
-export function galleryProjectCode(collectionId) {
-  const gallery = loadSiteConfiguration().get(collectionId)?.extra?.['thg_gallery']
-  const code = isObject(gallery) ? gallery['mwnf3_project_id'] : null
-  return typeof code === 'string' && code !== '' ? code : null
-}
-
 /** @type {Map<string, Map<string, string>>} */
 const projectCache = new Map()
 
