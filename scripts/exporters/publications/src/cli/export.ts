@@ -49,6 +49,8 @@ import {
   TrailExporter,
   SiteViewExporter,
 } from '../exporters/index.js'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 
 /** The purpose of the collection the Travels site's tree hangs from (its instance file). */
 function travelsRootPurpose(sites: Site[]): string | null {
@@ -173,6 +175,7 @@ program
         console.log('')
 
         const context: ExportContext = {
+          newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
           db,
           outputDir,
           scope,

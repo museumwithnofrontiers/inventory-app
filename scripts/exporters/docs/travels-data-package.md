@@ -70,6 +70,14 @@ below.
   `books_url`, the Publications site's address; `root_id`, the Travels root,
   whose texts' `introduction` is the home page's text (pass 3).
 
+Links to the old MWNF sites ship already on the new sites (pass 12): every
+legacy address of a site that has a new one, in any file (the manifest's
+project `site_url`, `related_database_url` and `artistic_introduction_url`,
+links inside texts and fields), is written as that site's new address,
+`<origin>/#<route>`, through `shared/new-site-links.mjs` and viewer-core's
+`legacy-addresses` table, as the dxa and Explore packages do. Any other link
+(an address the table has no route for, `www.museumwnf.org`) ships as it is. Legacy Travels pages with no new one (the tours' `tourdetails.php`, the booking form) stay on travels.museumwnf.org.
+
 ## collections.json
 
 Explore's collection shape. An exhibition trail also carries:

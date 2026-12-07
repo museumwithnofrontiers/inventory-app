@@ -51,6 +51,8 @@ import {
   GlossaryExporter,
   DisplayExporter,
 } from '../exporters/index.js'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 
 dotenv.config({ path: resolve(process.cwd(), '.env') })
 
@@ -167,7 +169,9 @@ program
         )
         console.log('')
 
+        const sites = loadSites()
         const context: ExportContext = {
+          newSiteLinks: value => withNewSiteLinks(value, sites, legacyAddressTarget),
           db,
           outputDir,
           scope,
@@ -177,7 +181,7 @@ program
           baseUrl: options.baseUrl,
           logger,
           homeSites: loadHomeSites(),
-          sites: loadSites(),
+          sites,
         }
 
         // No DynastyExporter and no TimelineExporter: Travels has neither.

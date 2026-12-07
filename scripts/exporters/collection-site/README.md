@@ -117,6 +117,14 @@ Until the viewer reads `source: 'site'`, a tag's `id` and the related-content
 `category` (plan step 4), the site's timeline, the tag facets and the related
 content groups don't show.
 
+Links to the old MWNF sites ship already on the new sites (pass 12): every
+legacy address of a site that has a new one, in any file (the manifest's
+project `site_url`, `related_database_url` and `artistic_introduction_url`,
+links inside texts and fields), is written as that site's new address,
+`<origin>/#<route>`, through `shared/new-site-links.mjs` and viewer-core's
+`legacy-addresses` table, as the dxa and Explore packages do. Any other link
+(an address the table has no route for, `www.museumwnf.org`) ships as it is. Both the package and the exhibition contract are written so.
+
 ## Package
 
 Each entity is one file, an array: `collections`, `placements`, `items`,

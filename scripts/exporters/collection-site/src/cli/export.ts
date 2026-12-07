@@ -27,6 +27,9 @@ import { instancePath, loadInstance } from '../core/instance.js'
 import { writeExhibition } from '../core/exhibition.js'
 import { loadPackage } from '../core/package.js'
 import { assertDataPackagesCheckout, assertPublishableBaseUrl, stagePackage } from '../core/publish.js'
+import { loadSites } from '../../../shared/sites.mjs'
+import { withNewSiteLinks } from '../../../shared/new-site-links.mjs'
+import { legacyAddressTarget } from '@museumwnf/viewer-core/legacy-addresses'
 
 const INSTANCES_DIR = fileURLToPath(new URL('../../../instances/', import.meta.url))
 
@@ -79,11 +82,15 @@ async function main(): Promise<void> {
   }
   try {
     const outputDir = resolve(options.output ?? `output/${instance.slug}`)
+    // Pass 12: legacy MWNF addresses are written on the new sites.
+    const sites = loadSites()
+    const newSiteLinks = (value: unknown) => withNewSiteLinks(value, sites, legacyAddressTarget)
     const summary = await exportCollectionSite(query, instance, {
       outputDir,
       baseUrl: options.baseUrl,
       version: options.packageVersion ?? '0.0.0-local',
       log: line => console.log(`  ${line}`),
+      newSiteLinks,
     })
     console.log(
       `${instance.slug}: ${summary.files} files in ${outputDir} — ${summary.collections} collections, ` +
@@ -92,7 +99,10 @@ async function main(): Promise<void> {
     )
     // The writer stage: the exhibition contract, from the package just written.
     const contractDir = `${outputDir}-exhibition`
-    const contract = writeExhibition(loadPackage(outputDir), contractDir, { log: line => console.log(`  ${line}`) })
+    const contract = writeExhibition(loadPackage(outputDir), contractDir, {
+      log: line => console.log(`  ${line}`),
+      newSiteLinks,
+    })
     console.log(`${instance.slug}: exhibition contract, ${contract.files} files in ${contractDir}`)
 
     if (options.publish) {

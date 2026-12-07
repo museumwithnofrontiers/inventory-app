@@ -8,7 +8,7 @@ import { EditionExporter } from '../../src/exporters/edition-exporter.js'
 import { ManifestExporter } from '../../src/exporters/manifest-exporter.js'
 import { PublicationExporter, isServableDocument, pickCover } from '../../src/exporters/publication-exporter.js'
 import { TrailExporter } from '../../src/exporters/trail-exporter.js'
-import { contextWith, fakeDb, scopeWith } from './support.js'
+import { SITES, contextWith, fakeDb, scopeWith } from './support.js'
 
 const DOC = '0c6f5a52-8a4b-4d61-9d7e-111111111111.pdf'
 
@@ -255,6 +255,59 @@ describe('unsynced documents', () => {
       const documentQueries = asked.filter(sql => sql.includes('FROM publication_documents'))
       expect(documentQueries).toHaveLength(2)
       for (const sql of documentQueries) expect(sql).toContain('size <> 1')
+    } finally {
+      rmSync(outputDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the new-site links (pass 12)', () => {
+  it('writes the legacy addresses of the manifest and the texts on the new sites', async () => {
+    const { withNewSiteLinks } = await import('../../../shared/new-site-links.mjs')
+    const { legacyAddressTarget } = await import('@museumwnf/viewer-core/legacy-addresses')
+    const outputDir = mkdtempSync(join(tmpdir(), 'publications-links-'))
+    try {
+      const context = contextWith(fakeDb([]), outputDir, scopeWith())
+      context.newSiteLinks = value => withNewSiteLinks(value, SITES, legacyAddressTarget)
+      const exporter = new ManifestExporter(context) as unknown as { writeJson: (f: string, d: unknown) => Promise<void> }
+      await exporter.writeJson('manifest.json', {
+        projects: {
+          isl: {
+            site_url: 'https://islamicart.museumwnf.org/',
+            related_database_url: 'https://islamicart.museumwnf.org/database.php',
+            // The legacy site's own home (cutover): it stays.
+            artistic_introduction_url: 'https://www.museumwnf.org/',
+          },
+        },
+      })
+      await exporter.writeJson('editions.json', [
+        {
+          display: {
+            about: 'Read [the book](https://books.museumwnf.org/book/12/en). See https://islamicart.museumwnf.org/partners.php.',
+          },
+          // A Travels tour (D-T4) has no new page: it stays on legacy.
+          tour: 'https://travels.museumwnf.org/tourdetails.php?id=3',
+        },
+      ])
+      const read = (file: string) => JSON.parse(readFileSync(join(outputDir, file), 'utf-8'))
+      expect(read('manifest.json')).toEqual({
+        projects: {
+          isl: {
+            site_url: 'https://example.test/islamicart/#/',
+            related_database_url: 'https://example.test/islamicart/#/database',
+            artistic_introduction_url: 'https://www.museumwnf.org/',
+          },
+        },
+      })
+      expect(read('editions.json')).toEqual([
+        {
+          display: {
+            about:
+              'Read [the book](https://example.test/publications/#/book/12/en). See https://example.test/islamicart/#/partners.',
+          },
+          tour: 'https://travels.museumwnf.org/tourdetails.php?id=3',
+        },
+      ])
     } finally {
       rmSync(outputDir, { recursive: true, force: true })
     }
