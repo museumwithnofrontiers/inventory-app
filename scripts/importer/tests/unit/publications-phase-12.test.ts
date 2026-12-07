@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  countsAsWritten,
+  countRemainders,
   editionBackwardCompat,
+  editionOwnTexts,
   editionTexts,
+  noteWith,
   parseCatalogueCodes,
   pickReferenceEdition,
   publicationCategory,
@@ -155,15 +157,68 @@ describe('publication mappings', () => {
     expect(translationExtra(edition({ remarks1: 'r' }))).toBeNull();
   });
 
-  it('keeps a count legacy wrote as more than a number, whole, and only that', () => {
-    const reference = edition({
+  it("takes what legacy wrote after a count's number as a sentence of the note (pass 11)", () => {
+    const dvd = edition({
       count_images: '868 + a DVD with 55,000 supplementary digital images',
       count_pages: '288',
     });
-    expect(countsAsWritten(reference)).toEqual({
+    expect(countRemainders(dvd)).toEqual(['A DVD with 55,000 supplementary digital images']);
+    expect(countRemainders(edition({ count_pages: '288' }))).toEqual([]);
+    expect(noteWith(null, ['A DVD'])).toBe('A DVD');
+    expect(noteWith('Second edition.', ['A DVD'])).toBe('Second edition.\n\nA DVD');
+    expect(noteWith(null, [])).toBeNull();
+  });
+
+  it('gives a version with such a count its own texts, as its row has them, the sentence in its note', () => {
+    const reference = edition({ count_images: '868 + a DVD with 55,000 supplementary digital images' });
+    // The reference edition: its own texts are its row's (its book's), its note the sentence.
+    expect(editionOwnTexts(reference, reference)).toEqual({
+      texts: { ...translationTexts(reference), note: 'A DVD with 55,000 supplementary digital images' },
+      extra: null,
+    });
+    // A version with texts of its own and a note: the sentence is a new paragraph.
+    const other = edition({
+      edition: '2',
+      description2: 'Own',
+      remarks1: 'Second edition.',
       count_images: '868 + a DVD with 55,000 supplementary digital images',
     });
-    expect(countsAsWritten(edition({ count_pages: '288' }))).toBeNull();
+    expect(editionOwnTexts(other, edition({}))?.texts).toMatchObject({
+      description: 'Own',
+      note: 'Second edition.\n\nA DVD with 55,000 supplementary digital images',
+    });
+    // Neither: nothing.
+    expect(editionOwnTexts(edition({ count_images: '868' }), edition({}))).toBeNull();
+  });
+
+  it("writes the number in the count column and the sentence in the version's note, nothing in extra", async () => {
+    const tracker = new UnifiedTracker();
+    tracker.set('en', 'eng', 'language');
+    tracker.set('mwnf3:bookbase:58', 'pub-58', 'publication');
+    const writeEdition = vi.fn().mockImplementation(async (d: { backward_compatibility: string }) => `id:${d.backward_compatibility}`);
+    const writeTranslation = vi.fn();
+    const rows = [
+      {
+        ...edition({ book_id: 58, publish_year: '2014', count_images: '868 + a DVD with 55,000 supplementary digital images' }),
+        count_pages: '288',
+        publisher_name: 'MWNF',
+      },
+    ];
+    const context = makeContext(tracker, () => rows, {
+      writePublicationEdition: writeEdition,
+      writePublicationEditionTranslation: writeTranslation,
+    });
+    const result = await new PublicationEditionImporter(context).import();
+    expect(result.errors).toEqual([]);
+    expect(writeEdition.mock.calls[0]![0]).toMatchObject({ image_count: 868, page_count: 288, extra: null });
+    expect(writeTranslation).toHaveBeenCalledTimes(1);
+    expect(writeTranslation.mock.calls[0]![0]).toMatchObject({
+      publication_edition_id: 'id:mwnf3:books:58:en:31:book:1',
+      language_id: 'eng',
+      title: 'Islamic Art in Portugal',
+      description: 'About it',
+      note: 'A DVD with 55,000 supplementary digital images',
+    });
   });
 
   it("writes a version's own texts as its translation, in its language", async () => {

@@ -9,8 +9,10 @@
  * - PublicationEditionImporter: one edition per books row, all 202 of them; the 7
  *   versions legacy hides keep visible = false (D-P2). An edition whose texts
  *   are not its reference edition's gets its own translation, its texts as its
- *   row has them (M6, pass 10); a count legacy wrote as more than a number is
- *   kept whole in its extra, and its shop links go to extra.shop_links (D-P8).
+ *   row has them (M6, pass 10). What legacy wrote after a count's number
+ *   ("868 + a DVD …") goes into that translation's note, and a version without
+ *   texts of its own gets them for it (pass 11). Its shop links go to
+ *   extra.shop_links (D-P8).
  *   Prices, discounts, distributors and availability are not imported.
  *
  * Dependencies: publication
@@ -20,9 +22,8 @@ import { BaseImporter, type ILegacyDatabase } from '../../core/base-importer.js'
 import type { ImportResult } from '../../core/types.js';
 import {
   FORMAT_BY_LEGACY_TYPE,
-  countsAsWritten,
+  editionOwnTexts,
   editionBackwardCompat,
-  editionTexts,
   pickReferenceEdition,
   shopLinks,
   toInt,
@@ -176,8 +177,6 @@ export class PublicationEditionImporter extends BaseImporter {
             if (!format) throw new Error(`unknown format '${row.type}'`);
 
             const extra: Record<string, unknown> = {};
-            const counts = countsAsWritten(row);
-            if (counts) Object.assign(extra, counts);
             const links = shopLinks(row);
             if (links) extra.shop_links = links;
 
@@ -187,7 +186,7 @@ export class PublicationEditionImporter extends BaseImporter {
               this.showProgress();
               continue;
             }
-            const own = editionTexts(row, reference);
+            const own = editionOwnTexts(row, reference);
             const editionId = await this.context.strategy.writePublicationEdition({
               publication_id: publicationId,
               language_id: languageId,

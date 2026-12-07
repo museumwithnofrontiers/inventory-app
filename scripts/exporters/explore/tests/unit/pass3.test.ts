@@ -131,4 +131,11 @@ describe('recordSource', () => {
     expect(recordSource({ project_id: 'isl' }, ['islamicart'], 'islamicart')).toBe('virtualMuseum')
     expect(recordSource({ project_id: 'galex5' }, [], null)).toBe('virtualMuseum')
   })
+
+  it("keeps Explore's own project's records Explore's (pass 11)", () => {
+    const own = new Set(['explore'])
+    expect(recordSource({ project_id: 'explore' }, [], null, own)).toBe('explore')
+    expect(recordSource({ project_id: 'explore' }, ['explore'], null)).toBe('virtualMuseum')
+    expect(recordSource({ project_id: 'isl' }, ['islamicart'], 'islamicart', own)).toBe('virtualMuseum')
+  })
 })

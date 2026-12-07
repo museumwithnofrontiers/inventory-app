@@ -32,6 +32,7 @@
 
 import { BaseImporter } from '../../core/base-importer.js';
 import type { ImportResult } from '../../core/types.js';
+import { EXPLORE_PROJECT_KEY } from './explore-project-importer.js';
 import {
   transformExploreMonument,
   type ExploreLegacyMonument,
@@ -44,6 +45,17 @@ import {
 } from './explore-monument-resolver.js';
 
 export class ExploreMonumentImporter extends BaseImporter {
+  private exploreProjectIdCache: string | null = null;
+
+  /** The Explore project (ExploreProjectImporter), the project of every record this importer writes. */
+  private async exploreProjectId(): Promise<string> {
+    if (this.exploreProjectIdCache) return this.exploreProjectIdCache;
+    const id = await this.getEntityUuidAsync(EXPLORE_PROJECT_KEY, 'project');
+    if (!id) throw new Error(`Explore project not found (${EXPLORE_PROJECT_KEY}). Run ExploreProjectImporter first.`);
+    this.exploreProjectIdCache = id;
+    return id;
+  }
+
   private exploreContextId: string | null = null;
   private locationCollectionCache: Map<number, string | null> = new Map();
   private monumentResolver!: ExploreMonumentResolver;
@@ -257,7 +269,7 @@ export class ExploreMonumentImporter extends BaseImporter {
             ...transformed.data,
             collection_id: null,
             partner_id: null,
-            project_id: null,
+            project_id: await this.exploreProjectId(),
           });
 
           this.registerEntity(itemId, backwardCompat, 'item');
@@ -326,7 +338,7 @@ export class ExploreMonumentImporter extends BaseImporter {
         ...transformed.data,
         collection_id: null,
         partner_id: null,
-        project_id: null,
+        project_id: await this.exploreProjectId(),
       });
       this.registerEntity(itemId, backwardCompat, 'item');
     }

@@ -6,7 +6,8 @@ import { itemShipped, loadDraftCollectionIds, textShipped } from '../../../share
 /**
  * What the Explore package ships, resolved once and shared by every exporter.
  *
- * Explore is not a project: its collections live in the Explore context under
+ * Explore is not scoped by a project (its own, pass 11, holds only its native
+ * monuments and their pictures): its collections live in the Explore context under
  * the site root (purpose `explore-root`), and most of its monuments are other
  * databases' records that Explore's locations, themes and itineraries point
  * at. So the scope is the collection tree, and the items are its members.

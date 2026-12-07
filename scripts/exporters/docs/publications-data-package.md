@@ -157,9 +157,10 @@ links, `{ title, url, order }` in Display order; pass 10, S1). The edition's own
 where its page prints texts that are not the publication's (its translation
 in its language, pass 10, M6), are folded into its `display`: `''` where the
 edition has none of a text the publication has. The counts are the edition's
-numbers; a count legacy wrote as more than a number ("868 + a DVD with 55,000
-supplementary digital images", 3 versions) is the number in `image_count`
-and its text as written in `display.images` (a one-off pending a decision).
+numbers, in `display` too; what legacy wrote after a count's number ("868 +
+a DVD with 55,000 supplementary digital images", 3 versions) is a paragraph of
+the version's own `note` (pass 11): `display.images` is 868 and
+`display.note` reads "A DVD with 55,000 supplementary digital images".
 
 *display*: `display`, the texts the version's page prints: its own where it
 has texts of its own, its book's in its language otherwise (the book's `note`

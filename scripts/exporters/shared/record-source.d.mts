@@ -9,8 +9,11 @@ export const RECORD_SOURCES: readonly RecordSource[]
 export function recordSource(
   item: { project_id: string | null },
   showingSites: readonly string[],
-  homeSite: string | null
+  homeSite: string | null,
+  exploreProjectIds?: ReadonlySet<string>
 ): RecordSource
+
+export function loadExploreProjectIds(query: Query): Promise<Set<string>>
 
 export function recordSourceRank(source: string | null | undefined): number
 

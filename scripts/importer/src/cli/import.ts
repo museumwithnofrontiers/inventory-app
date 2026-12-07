@@ -76,6 +76,7 @@ import {
   // Phase 06: Explore
   ExploreContextImporter,
   ExploreRootCollectionsImporter,
+  ExploreProjectImporter,
   ExploreThematicCycleImporter,
   ExploreThematicCyclePictureImporter,
   ExploreThematicCycleTranslationImporter,
@@ -632,6 +633,14 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     dependencies: ['explore-context', 'language'],
   },
   {
+    key: 'explore-project',
+    name: 'Explore Project',
+    description:
+      "Create the Explore project legacy lacks (mwnf3_explore:project), on the Explore context, named by legacy's explore_mwnf",
+    importerClass: ExploreProjectImporter,
+    dependencies: ['explore-root-collections', 'language'],
+  },
+  {
     key: 'explore-thematiccycle',
     name: 'Explore Thematic Cycles',
     description: 'Import thematic cycles from Explore database',
@@ -708,14 +717,14 @@ const ALL_IMPORTERS: ImporterConfig[] = [
     name: 'Explore Monuments',
     description: 'Import monuments with geocoordinates from Explore',
     importerClass: ExploreMonumentImporter,
-    dependencies: ['explore-location', 'monument', 'sh-monument', 'travels-monument'],
+    dependencies: ['explore-location', 'explore-project', 'monument', 'sh-monument', 'travels-monument'],
   },
   {
     key: 'explore-monument-picture',
     name: 'Explore Monument Pictures',
     description: 'Import monument pictures from Explore database',
     importerClass: ExploreMonumentPictureImporter,
-    dependencies: ['explore-monument'],
+    dependencies: ['explore-monument', 'explore-project'],
   },
   {
     key: 'explore-monument-translation',

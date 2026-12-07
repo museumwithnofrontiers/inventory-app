@@ -137,7 +137,7 @@ export class SiteViewExporter extends BaseExporter {
 
     // editions.json
     const outEditions = editions.map(full => {
-      const { texts: _texts, counts_as_written: _counts, ...edition } = full
+      const { texts: _texts, ...edition } = full
       return {
         ...edition,
         display: displayText(full.language ? bookText(full.publication_id, full.language) : {}, full),

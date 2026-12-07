@@ -137,7 +137,7 @@ describe('the Publications exporters', () => {
             isbn: '978-3-902782-00-0', publisher: 'MWNF', page_count: 200, image_count: 100, plan_count: 3,
             dimensions: '24 × 17 cm', binding: 'paperback', display_order: null,
             backward_compatibility: 'mwnf3:books:7:en:1:book:1',
-            extra: { count_images: '100 + a DVD', shop_links: [{ name: 'Shop', url: 'https://shop.test' }] },
+            extra: { shop_links: [{ name: 'Shop', url: 'https://shop.test' }] },
           },
         ],
       ],
@@ -184,8 +184,8 @@ describe('the Publications exporters', () => {
         author_credit: 'A', photography_credit: null, coordination_credit: null, note: 'A note',
       },
       image_count: 100,
-      counts_as_written: { count_images: '100 + a DVD' },
     })
+    expect(e).not.toHaveProperty('counts_as_written')
     expect(e['shop_links']).toEqual([
       { title: 'Amazon', url: 'https://amazon.test/b', order: 1 },
       { title: 'Casa del Libro', url: 'https://casa.test/b', order: 2 },
