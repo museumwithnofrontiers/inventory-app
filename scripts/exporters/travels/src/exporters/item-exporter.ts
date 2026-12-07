@@ -82,6 +82,7 @@ interface PictureItemRow {
   display_order: number | null
   path: string
   alt_text: string | null
+  language_id: string | null
 }
 
 interface PictureTranslationRow {
@@ -245,7 +246,7 @@ export class ItemExporter extends BaseExporter {
     //   - the photographer and credit: the image's own (pictureCredits), no legacy key read
     const pictureItems = await this.db.query<PictureItemRow>(
       `SELECT pic.id AS picture_id, pic.parent_id AS item_id,
-              pic.display_order, ii.path, ii.alt_text
+              pic.display_order, ii.path, ii.alt_text, ii.language_id
        FROM items pic
        JOIN item_images ii ON ii.item_id = pic.id
        JOIN items parent ON parent.id = pic.parent_id
@@ -477,6 +478,10 @@ export class ItemExporter extends BaseExporter {
     // item_id -> images[] (built from picture children)
     const imageMap = new Map<string, ImageEntry[]>()
     for (const pic of pictureItems) {
+      // A picture made for one language (M4) ships with its `language`; one in a
+      // language the package does not publish ships nowhere.
+      const language = pic.language_id ? langCodeMap.get(pic.language_id) : undefined
+      if (pic.language_id && !language) continue
       if (!imageMap.has(pic.item_id)) imageMap.set(pic.item_id, [])
       const perLang = picTransMap.get(pic.picture_id) ?? {}
 
@@ -503,6 +508,7 @@ export class ItemExporter extends BaseExporter {
         copyrights,
         photographer: firstLang?.photographer ?? null,
         copyright: firstLang?.copyright ?? null,
+        ...(language ? { language } : {}),
       })
     }
 
@@ -621,6 +627,8 @@ interface ImageEntry {
   copyrights: Record<string, string>
   photographer: string | null
   copyright: string | null
+  /** The language the picture is made for (M4), only when it has one. */
+  language?: string
 }
 
 interface MediaEntry {

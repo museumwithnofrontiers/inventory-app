@@ -3,10 +3,13 @@
 namespace App\Filament\Resources\CollectionResource\RelationManagers;
 
 use App\Filament\Resources\RelationManagers\BaseImagesRelationManager;
+use App\Filament\Resources\RelationManagers\Concerns\HasImageLanguage;
 use App\Models\CollectionImage;
 
 class ImagesRelationManager extends BaseImagesRelationManager
 {
+    use HasImageLanguage;
+
     protected static string $relationship = 'collectionImages';
 
     protected function imageModelClass(): string

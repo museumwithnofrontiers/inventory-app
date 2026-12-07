@@ -361,6 +361,8 @@ export interface ItemImageData {
   size: number;
   alt_text?: string | null;
   copyright?: string | null; // Burned verbatim; see utils/image-copyright.ts
+  /** The language the picture is made for (ISO 639-3); null or absent: every language (M4). */
+  language_id?: string | null;
   display_order: number;
 }
 
@@ -407,6 +409,8 @@ export interface CollectionImageData {
   size: number;
   alt_text?: string | null;
   copyright?: string | null; // Burned verbatim; see utils/image-copyright.ts
+  /** The language the picture is made for (ISO 639-3); null or absent: every language (M4). */
+  language_id?: string | null;
   display_order: number;
   /**
    * Pre-stringified JSON passenger data, mirroring `PartnerImageData.extra`.

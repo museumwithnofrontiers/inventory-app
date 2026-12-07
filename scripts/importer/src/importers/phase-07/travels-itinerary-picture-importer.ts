@@ -9,7 +9,14 @@
  *   - Types: sketch, or empty
  *
  * New schema:
- * - collection_images (collection_id, path, original_name, mime_type, size, alt_text, copyright, display_order)
+ * - collection_images (collection_id, path, original_name, mime_type, size, alt_text, copyright, language_id, display_order)
+ * - Per-language files (M4, pass 10): the 96 sketches have a file of their own
+ *   per language (`sketches/de/1.jpg`, `sketches/en/1.jpg`), 431 files on 82
+ *   itineraries; each file is an image with its `language_id`. A file every
+ *   language row shares is one image with no language.
+ * - The main picture (`tr_itineraries.path`) is copied only when it is neither
+ *   a monument picture (cover_item_id, pass 8 D5) nor a location picture
+ *   (cover_image_id, M4 C6) of the itinerary.
  *
  * Dependencies:
  * - TravelsItineraryImporter (must run first to create itinerary collections)
@@ -22,15 +29,20 @@ import { pickImageCopyright } from '../../utils/image-copyright.js';
 import { legacyKey } from '../../utils/legacy-key.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
 import {
+  LOCATION_PICTURES_SQL,
   MAIN_PICTURES_SQL,
   MONUMENT_PICTURES_SQL,
   isItineraryCover,
+  isItineraryLocationCover,
   itineraryCovers,
+  itineraryLocationCovers,
   itineraryMainPictures,
+  type LocationPictureRow,
   type MainPictureRow,
   type MonumentPictureRow,
 } from '../../utils/travels-itinerary-cover.js';
-import { withMappedLocationId } from '../../utils/travels-key-fixes.js';
+import { pictureVariants } from '../../utils/per-language-pictures.js';
+import { withMappedLocationId, withMappedLocationNumber } from '../../utils/travels-key-fixes.js';
 import path from 'path';
 
 export { itineraryMainPictures, type MainPictureRow };
@@ -124,13 +136,15 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
 
       for (const group of groups) {
         try {
-          const imported = await this.importPicture(group, result);
-          if (imported) {
-            result.imported++;
-            this.showProgress();
-          } else {
-            result.skipped++;
-            this.showSkipped();
+          // One image per language file (M4): a picture can count several
+          for (const imported of await this.importPicture(group, result)) {
+            if (imported) {
+              result.imported++;
+              this.showProgress();
+            } else {
+              result.skipped++;
+              this.showSkipped();
+            }
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -188,7 +202,14 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
     return `mwnf3_travels:itinerary_picture:${group.project_id}:${group.country}:${group.trail_id}:${group.number}:${group.type || '_'}:${group.image_number}`;
   }
 
-  private async importPicture(group: PictureGroup, _result: ImportResult): Promise<boolean> {
+  /**
+   * One CollectionImage per file of the picture (M4): a sketch with a file of
+   * its own per language becomes one image per language, each with its
+   * `language_id`; a file every language row shares stays one image with no
+   * language. Returns, per image, whether it was imported (false: it was
+   * already there).
+   */
+  private async importPicture(group: PictureGroup, _result: ImportResult): Promise<boolean[]> {
     const backwardCompat = this.getBackwardCompatibility(group);
 
     // Find parent itinerary collection
@@ -198,69 +219,86 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
       throw new Error(`Parent itinerary collection not found: ${itineraryBackwardCompat}`);
     }
 
-    // Check if already imported. collection_images has no
-    // backward_compatibility column — identity is (owner, legacy path).
-    const imageKey = group.path.toLowerCase();
-    if (await this.imageExistsAsync('collection_images', collectionId, group.path)) {
-      return false;
-    }
+    const outcomes: boolean[] = [];
+    for (const variant of pictureVariants(group.translations)) {
+      const variantKey = variant.lang ? `${backwardCompat}:${variant.lang}` : backwardCompat;
+      if (variant.sharedBy.length > 0) {
+        this.logWarning(
+          `${variantKey}: ${variant.sharedBy.join(', ')} share this file, which keeps the language ${variant.lang}`
+        );
+      }
 
-    // Collect sample
-    this.collectSample(
-      'itinerary_picture',
-      group.translations[0] as unknown as Record<string, unknown>,
-      'success'
-    );
+      // Check if already imported. collection_images has no
+      // backward_compatibility column — identity is (owner, legacy path).
+      const imageKey = variant.path.toLowerCase();
+      if (await this.imageExistsAsync('collection_images', collectionId, variant.path)) {
+        outcomes.push(false);
+        continue;
+      }
 
-    if (this.isDryRun || this.isSampleOnlyMode) {
-      this.logInfo(
-        `[${this.isSampleOnlyMode ? 'SAMPLE' : 'DRY-RUN'}] Would import itinerary picture: ${backwardCompat}`
+      // Collect sample
+      this.collectSample(
+        'itinerary_picture',
+        variant.rows[0] as unknown as Record<string, unknown>,
+        'success'
       );
-      this.registerEntity(`sample-${backwardCompat}`, imageKey, 'image');
-      return true;
+
+      if (this.isDryRun || this.isSampleOnlyMode) {
+        this.logInfo(
+          `[${this.isSampleOnlyMode ? 'SAMPLE' : 'DRY-RUN'}] Would import itinerary picture: ${variantKey}`
+        );
+        this.registerEntity(`sample-${variantKey}`, imageKey, 'image');
+        outcomes.push(true);
+        continue;
+      }
+
+      const languageId = variant.lang
+        ? await this.getLanguageIdByLegacyCodeAsync(variant.lang)
+        : null;
+      if (variant.lang && !languageId) {
+        this.logWarning(`${variantKey}: language ${variant.lang} not found, the image has none`);
+      }
+
+      // Calculate display_order for this collection
+      const displayOrderKey = `itinerary_picture_order:${collectionId}`;
+      const currentOrder = this.context.tracker.getMetadata(displayOrderKey);
+      const displayOrder = currentOrder ? parseInt(currentOrder, 10) + 1 : 1;
+      this.context.tracker.setMetadata(displayOrderKey, String(displayOrder));
+
+      // Get best caption (of this file's own rows)
+      const bestCaption = this.pickBestCaption(
+        variant.rows.map((t) => ({ lang: t.lang, caption: t.caption })),
+        this.context.tracker.getMetadata('default_language_id')
+      );
+      const captionText = bestCaption ? convertHtmlToMarkdown(bestCaption) : null;
+
+      // The legacy rows carry the copyright per language; the image keeps one,
+      // burn-ready (English, else the first filled)
+      const copyright = pickImageCopyright(
+        variant.rows.map((t) => ({ lang: t.lang, copyright: t.copyright }))
+      );
+
+      // Create CollectionImage
+      const imageData: CollectionImageData = {
+        collection_id: collectionId,
+        path: variant.path,
+        original_name: path.basename(variant.path),
+        mime_type: this.getMimeType(variant.path),
+        size: 1, // Placeholder size
+        alt_text: captionText,
+        copyright,
+        language_id: languageId,
+        display_order: displayOrder,
+      };
+
+      const imageId = await this.context.strategy.writeCollectionImage(imageData);
+      await this.tagImageType(imageId, group.type);
+
+      // Register in tracker
+      this.registerEntity(variantKey, imageKey, 'image');
+      outcomes.push(true);
     }
-
-    // Calculate display_order for this collection
-    const displayOrderKey = `itinerary_picture_order:${collectionId}`;
-    const currentOrder = this.context.tracker.getMetadata(displayOrderKey);
-    const displayOrder = currentOrder ? parseInt(currentOrder, 10) + 1 : 1;
-    this.context.tracker.setMetadata(displayOrderKey, String(displayOrder));
-
-    // Get best caption
-    const bestCaption = this.pickBestCaption(
-      group.translations.map((t) => ({ lang: t.lang, caption: t.caption })),
-      this.context.tracker.getMetadata('default_language_id')
-    );
-    const captionText = bestCaption ? convertHtmlToMarkdown(bestCaption) : null;
-
-    // The legacy rows carry the copyright per language; the image keeps one,
-    // burn-ready (English, else the first filled)
-    const copyright = pickImageCopyright(
-      group.translations.map((t) => ({ lang: t.lang, copyright: t.copyright }))
-    );
-
-    const mimeType = this.getMimeType(group.path);
-    const originalName = path.basename(group.path);
-
-    // Create CollectionImage
-    const imageData: CollectionImageData = {
-      collection_id: collectionId,
-      path: group.path,
-      original_name: originalName,
-      mime_type: mimeType,
-      size: 1, // Placeholder size
-      alt_text: captionText,
-      copyright,
-      display_order: displayOrder,
-    };
-
-    const imageId = await this.context.strategy.writeCollectionImage(imageData);
-    await this.tagImageType(imageId, group.type);
-
-    // Register in tracker
-    this.registerEntity(backwardCompat, imageKey, 'image');
-
-    return true;
+    return outcomes;
   }
 
   /**
@@ -268,7 +306,9 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
    * repeated on its language rows, and never listed in tr_itineraries_pictures.
    * When its file is one of the itinerary's monument pictures, it is not
    * copied: TravelsItineraryCoverImporter makes that picture the itinerary's
-   * cover item (pass 8, D5). Otherwise it becomes the itinerary's first
+   * cover item (pass 8, D5). When it is one of its locations' pictures, it is
+   * not copied either: the cover importer makes the location's image the
+   * itinerary's cover image (M4, C6). Otherwise it becomes the itinerary's first
    * CollectionImage; image-sync then takes the file through the upload
    * pipeline like every other legacy picture.
    */
@@ -277,11 +317,22 @@ export class TravelsItineraryPictureImporter extends BaseImporter {
     const rows = await this.context.legacyDb.query<MainPictureRow>(MAIN_PICTURES_SQL);
     const covers = itineraryCovers(
       rows,
-      (await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)).map(withMappedLocationId)
+      (await this.context.legacyDb.query<MonumentPictureRow>(MONUMENT_PICTURES_SQL)).map(
+        withMappedLocationId
+      )
+    );
+    const locationCovers = itineraryLocationCovers(
+      rows,
+      (await this.context.legacyDb.query<LocationPictureRow>(LOCATION_PICTURES_SQL)).map(
+        withMappedLocationNumber
+      ),
+      covers
     );
 
     for (const main of itineraryMainPictures(rows)) {
       if (isItineraryCover(main, covers)) continue;
+      // A location picture: the itinerary references the location's image (M4, C6)
+      if (isItineraryLocationCover(main, locationCovers)) continue;
       const itineraryBackwardCompat = `mwnf3_travels:itinerary:${main.project_id}:${main.country}:${main.trail_id}:${main.number}`;
       try {
         const collectionId = await this.getEntityUuidAsync(itineraryBackwardCompat, 'collection');

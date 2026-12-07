@@ -22,6 +22,7 @@ interface CollectionRow {
   map_zoom: number | null
   days: number | null
   cover_item_id: string | null
+  cover_image_id: string | null
   extra: unknown
 }
 
@@ -45,6 +46,7 @@ interface CollectionImageRow {
   path: string
   alt_text: string | null
   display_order: number
+  language_id: string | null
 }
 
 interface CollectionItemRow {
@@ -131,7 +133,7 @@ export class CollectionExporter extends BaseExporter {
       await Promise.all([
         this.db.query<CollectionRow>(
           `SELECT id, type, purpose, internal_name, backward_compatibility, parent_id,
-                  display_order, country_id, latitude, longitude, map_zoom, days, cover_item_id, extra
+                  display_order, country_id, latitude, longitude, map_zoom, days, cover_item_id, cover_image_id, extra
            FROM collections
            WHERE id IN (${colPh})`,
           collectionIds
@@ -148,7 +150,7 @@ export class CollectionExporter extends BaseExporter {
           collectionIds
         ),
         this.db.query<CollectionImageRow>(
-          `SELECT collection_id, path, alt_text, display_order
+          `SELECT collection_id, path, alt_text, display_order, language_id
            FROM collection_images
            WHERE collection_id IN (${colPh})
            ORDER BY collection_id, display_order, path`,
@@ -223,14 +225,43 @@ export class CollectionExporter extends BaseExporter {
     }
     await this.writeTranslationFiles('collections', byLang)
 
-    const imageMap = new Map<string, { url: string; alt_text: string | null; display_order: number }[]>()
+    // Each image's `language` (M4): the language it is made for (a trail's
+    // cover or map, an itinerary's sketch, one file per language), or null
+    // when it serves every language. The site shows a record's images in the
+    // page language, else falls back by whole record. An image in a language
+    // the package does not publish ships nowhere.
+    const imageMap = new Map<string, { url: string; alt_text: string | null; display_order: number; language: string | null }[]>()
     for (const img of images) {
+      const language = img.language_id ? (langCodeMap.get(img.language_id) ?? null) : null
+      if (img.language_id && !language) continue
       if (!imageMap.has(img.collection_id)) imageMap.set(img.collection_id, [])
       imageMap.get(img.collection_id)!.push({
         url: this.imageUrl(img.path),
         alt_text: img.alt_text,
         display_order: img.display_order,
+        language,
       })
+    }
+
+    // The cover image (collections.cover_image_id; M4, C6): a collection image
+    // another collection owns, such as an itinerary's main picture that is one
+    // of its locations' pictures. It ships when its owner ships.
+    const shippedCollections = new Set(collectionIds)
+    const coverImageIds = [...new Set(collections.map(c => c.cover_image_id).filter((id): id is string => !!id))]
+    const coverImageRows =
+      coverImageIds.length === 0
+        ? []
+        : await this.db.query<{ id: string; collection_id: string; path: string; alt_text: string | null }>(
+            `SELECT id, collection_id, path, alt_text
+             FROM collection_images
+             WHERE id IN (${this.placeholders(coverImageIds.length)})
+             ORDER BY id`,
+            coverImageIds
+          )
+    const coverCollectionImage = new Map<string, { url: string; alt_text: string | null }>()
+    for (const row of coverImageRows) {
+      if (shippedCollections.has(row.collection_id))
+        coverCollectionImage.set(row.id, { url: this.imageUrl(row.path), alt_text: row.alt_text })
     }
 
     // The cover item's picture (collections.cover_item_id; pass 8, D5): an
@@ -310,7 +341,9 @@ export class CollectionExporter extends BaseExporter {
         images: imageMap.get(c.id) ?? [],
         ...(c.cover_item_id && coverImage.has(c.cover_item_id)
           ? { cover_item_id: c.cover_item_id, cover_image: coverImage.get(c.cover_item_id) }
-          : {}),
+          : c.cover_image_id && coverCollectionImage.has(c.cover_image_id)
+            ? { cover_image_id: c.cover_image_id, cover_image: coverCollectionImage.get(c.cover_image_id) }
+            : {}),
         items: itemMap.get(c.id) ?? [],
         ...(c.type === TRAIL_TYPE
           ? {

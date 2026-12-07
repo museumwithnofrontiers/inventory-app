@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $backward_compatibility
  * @property object|null $extra
  * @property string|null $cover_item_id
+ * @property string|null $cover_image_id
  * @property int|null $days
  * @property bool $draft
  * @property string|null $display_label
@@ -72,6 +73,7 @@ class Collection extends Model
         'country_id',
         // The picture shown as the collection's cover
         'cover_item_id',
+        'cover_image_id',
         // A Travels itinerary's number of days
         'days',
         // Not ready for any site (M17, #2741): a draft and its subtree ship nowhere
@@ -221,6 +223,17 @@ class Collection extends Model
     public function coverItem(): BelongsTo
     {
         return $this->belongsTo(Item::class, 'cover_item_id');
+    }
+
+    /**
+     * The collection image shown as the collection's cover, when it is one
+     * (M4, C6): a picture another collection owns, referenced, not copied.
+     *
+     * @return BelongsTo<CollectionImage, $this>
+     */
+    public function coverImage(): BelongsTo
+    {
+        return $this->belongsTo(CollectionImage::class, 'cover_image_id');
     }
 
     /**

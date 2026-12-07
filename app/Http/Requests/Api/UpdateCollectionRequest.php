@@ -52,6 +52,7 @@ class UpdateCollectionRequest extends FormRequest
             'backward_compatibility' => ['nullable', 'string', 'max:255'],
             'extra' => ['nullable', 'array'],
             'cover_item_id' => ['nullable', 'uuid', 'exists:items,id'],
+            'cover_image_id' => ['nullable', 'uuid', 'exists:collection_images,id'],
             'days' => ['nullable', 'integer', 'min:1', 'max:365'],
             'draft' => ['sometimes', 'boolean'],
         ];

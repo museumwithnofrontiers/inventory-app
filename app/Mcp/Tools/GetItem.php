@@ -57,6 +57,8 @@ class GetItem extends InventoryTool
                 // The picture's own credit where it is not the burned text, and its photographer
                 'credit' => $image->credit,
                 'photographer' => $image->photographer,
+                // The language the picture is made for; null: every language (M4)
+                'language_id' => $image->language_id,
             ])->all(),
             // The same links the panel's "Legacy links" section shows
             'legacy_links' => array_map(

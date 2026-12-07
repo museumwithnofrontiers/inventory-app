@@ -115,6 +115,7 @@ A Collection holds:
 - `draft`: the collection is not ready for any site (see [Drafts](#drafts));
 - `country_id`, `latitude`, `longitude`, `map_zoom`;
 - `cover_item_id`: the item the collection's cover shows: a theme's cover picture, or the object or monument a gallery's or exhibition's banner shows;
+- `cover_image_id`: the collection image the cover shows, when the cover is not an item's picture: it can belong to another collection, as when a Travels itinerary shows one of its locations' pictures, which is referenced, not copied;
 - `days`: an itinerary's number of days;
 - `extra` and `backward_compatibility`.
 
@@ -280,7 +281,7 @@ An image enters through an upload, becomes an Available Image (a pool of process
 - Timeline Event Images;
 - Publication Images.
 
-Attached images are ordered by `display_order`. An image holds `alt_text`, `copyright` (the text burned on it), `photographer` and `credit`. Its captions per language are Image Translations (caption, name, date, museum, location, copyright, photographer). An attached image can be detached back to the pool.
+Attached images are ordered by `display_order`. An image holds `alt_text`, `copyright` (the text burned on it), `photographer` and `credit`. An Item Image or a Collection Image can also name the `language` it is made for, such as a Travels trail's cover and map or an itinerary's sketch, which legacy keeps as one file per language; an image with no language, the common case, serves every language. A site shows a record's images in the page language, and falls back by whole record when the record has none there. The attach and detach swaps carry the language through the Available Image. Its captions per language are Image Translations (caption, name, date, museum, location, copyright, photographer). An attached image can be detached back to the pool.
 
 Each imported picture of an object, monument or detail is also a child Item of type `picture`, so every picture has its own identity and caption; the first picture is also attached directly to the parent Item.
 

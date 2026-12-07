@@ -11,6 +11,10 @@
  * New schema:
  * - collection_images (collection_id, path, original_name, mime_type, size, alt_text, copyright, display_order)
  * - The picture type (cover, map, title) as an `image-type` tag on the image (M16 B8)
+ * - Per-language files (M4, pass 10): a cover or map has a file of its own per
+ *   language (`covers/de/1.jpg`, `covers/en/1.jpg`) on 9 trails; each file is an
+ *   image with its `language_id`. A file every language row shares (the title
+ *   pictures) is one image with no language.
  *
  * Dependencies:
  * - TravelsTrailImporter (must run first to create trail collections)
@@ -21,6 +25,7 @@ import type { ImportResult, CollectionImageData } from '../../core/types.js';
 import { convertHtmlToMarkdown } from '../../utils/html-to-markdown.js';
 import { pickImageCopyright } from '../../utils/image-copyright.js';
 import { legacyKey } from '../../utils/legacy-key.js';
+import { pictureVariants } from '../../utils/per-language-pictures.js';
 import { TagHelper } from '../../helpers/tag-helper.js';
 import path from 'path';
 
@@ -108,13 +113,15 @@ export class TravelsTrailPictureImporter extends BaseImporter {
 
       for (const group of groups) {
         try {
-          const imported = await this.importPicture(group, result);
-          if (imported) {
-            result.imported++;
-            this.showProgress();
-          } else {
-            result.skipped++;
-            this.showSkipped();
+          // One image per language file (M4): a picture can count several
+          for (const imported of await this.importPicture(group, result)) {
+            if (imported) {
+              result.imported++;
+              this.showProgress();
+            } else {
+              result.skipped++;
+              this.showSkipped();
+            }
           }
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -164,7 +171,14 @@ export class TravelsTrailPictureImporter extends BaseImporter {
     return `mwnf3_travels:trail_picture:${group.project_id}:${group.country}:${group.trail_id}:${group.type || '_'}:${group.image_number}`;
   }
 
-  private async importPicture(group: PictureGroup, _result: ImportResult): Promise<boolean> {
+  /**
+   * One CollectionImage per file of the picture (M4): a cover or map with a
+   * file of its own per language becomes one image per language, each with
+   * its `language_id`; a file every language row shares stays one image with
+   * no language. Returns, per image, whether it was imported (false: it was
+   * already there).
+   */
+  private async importPicture(group: PictureGroup, _result: ImportResult): Promise<boolean[]> {
     const backwardCompat = this.getBackwardCompatibility(group);
 
     // Find parent trail collection
@@ -174,69 +188,86 @@ export class TravelsTrailPictureImporter extends BaseImporter {
       throw new Error(`Parent trail collection not found: ${trailBackwardCompat}`);
     }
 
-    // Check if already imported. collection_images has no
-    // backward_compatibility column — identity is (owner, legacy path).
-    const imageKey = group.path.toLowerCase();
-    if (await this.imageExistsAsync('collection_images', collectionId, group.path)) {
-      return false;
-    }
+    const outcomes: boolean[] = [];
+    for (const variant of pictureVariants(group.translations)) {
+      const variantKey = variant.lang ? `${backwardCompat}:${variant.lang}` : backwardCompat;
+      if (variant.sharedBy.length > 0) {
+        this.logWarning(
+          `${variantKey}: ${variant.sharedBy.join(', ')} share this file, which keeps the language ${variant.lang}`
+        );
+      }
 
-    // Collect sample
-    this.collectSample(
-      'trail_picture',
-      group.translations[0] as unknown as Record<string, unknown>,
-      'success'
-    );
+      // Check if already imported. collection_images has no
+      // backward_compatibility column — identity is (owner, legacy path).
+      const imageKey = variant.path.toLowerCase();
+      if (await this.imageExistsAsync('collection_images', collectionId, variant.path)) {
+        outcomes.push(false);
+        continue;
+      }
 
-    if (this.isDryRun || this.isSampleOnlyMode) {
-      this.logInfo(
-        `[${this.isSampleOnlyMode ? 'SAMPLE' : 'DRY-RUN'}] Would import trail picture: ${backwardCompat}`
+      // Collect sample
+      this.collectSample(
+        'trail_picture',
+        variant.rows[0] as unknown as Record<string, unknown>,
+        'success'
       );
-      this.registerEntity(`sample-${backwardCompat}`, imageKey, 'image');
-      return true;
+
+      if (this.isDryRun || this.isSampleOnlyMode) {
+        this.logInfo(
+          `[${this.isSampleOnlyMode ? 'SAMPLE' : 'DRY-RUN'}] Would import trail picture: ${variantKey}`
+        );
+        this.registerEntity(`sample-${variantKey}`, imageKey, 'image');
+        outcomes.push(true);
+        continue;
+      }
+
+      const languageId = variant.lang
+        ? await this.getLanguageIdByLegacyCodeAsync(variant.lang)
+        : null;
+      if (variant.lang && !languageId) {
+        this.logWarning(`${variantKey}: language ${variant.lang} not found, the image has none`);
+      }
+
+      // Calculate display_order for this collection
+      const displayOrderKey = `trail_picture_order:${collectionId}`;
+      const currentOrder = this.context.tracker.getMetadata(displayOrderKey);
+      const displayOrder = currentOrder ? parseInt(currentOrder, 10) + 1 : 1;
+      this.context.tracker.setMetadata(displayOrderKey, String(displayOrder));
+
+      // Get best caption (of this file's own rows)
+      const bestCaption = this.pickBestCaption(
+        variant.rows.map((t) => ({ lang: t.lang, caption: t.caption })),
+        this.context.tracker.getMetadata('default_language_id')
+      );
+      const captionText = bestCaption ? convertHtmlToMarkdown(bestCaption) : null;
+
+      // The legacy rows carry the copyright per language; the image keeps one,
+      // burn-ready (English, else the first filled)
+      const copyright = pickImageCopyright(
+        variant.rows.map((t) => ({ lang: t.lang, copyright: t.copyright }))
+      );
+
+      // Create CollectionImage
+      const imageData: CollectionImageData = {
+        collection_id: collectionId,
+        path: variant.path,
+        original_name: path.basename(variant.path),
+        mime_type: this.getMimeType(variant.path),
+        size: 1, // Placeholder size
+        alt_text: captionText,
+        copyright,
+        language_id: languageId,
+        display_order: displayOrder,
+      };
+
+      const imageId = await this.context.strategy.writeCollectionImage(imageData);
+      await this.tagImageType(imageId, group.type);
+
+      // Register in tracker
+      this.registerEntity(variantKey, imageKey, 'image');
+      outcomes.push(true);
     }
-
-    // Calculate display_order for this collection
-    const displayOrderKey = `trail_picture_order:${collectionId}`;
-    const currentOrder = this.context.tracker.getMetadata(displayOrderKey);
-    const displayOrder = currentOrder ? parseInt(currentOrder, 10) + 1 : 1;
-    this.context.tracker.setMetadata(displayOrderKey, String(displayOrder));
-
-    // Get best caption
-    const bestCaption = this.pickBestCaption(
-      group.translations.map((t) => ({ lang: t.lang, caption: t.caption })),
-      this.context.tracker.getMetadata('default_language_id')
-    );
-    const captionText = bestCaption ? convertHtmlToMarkdown(bestCaption) : null;
-
-    // The legacy rows carry the copyright per language; the image keeps one,
-    // burn-ready (English, else the first filled)
-    const copyright = pickImageCopyright(
-      group.translations.map((t) => ({ lang: t.lang, copyright: t.copyright }))
-    );
-
-    const mimeType = this.getMimeType(group.path);
-    const originalName = path.basename(group.path);
-
-    // Create CollectionImage
-    const imageData: CollectionImageData = {
-      collection_id: collectionId,
-      path: group.path,
-      original_name: originalName,
-      mime_type: mimeType,
-      size: 1, // Placeholder size
-      alt_text: captionText,
-      copyright,
-      display_order: displayOrder,
-    };
-
-    const imageId = await this.context.strategy.writeCollectionImage(imageData);
-    await this.tagImageType(imageId, group.type);
-
-    // Register in tracker
-    this.registerEntity(backwardCompat, imageKey, 'image');
-
-    return true;
+    return outcomes;
   }
 
   private pickBestCaption(

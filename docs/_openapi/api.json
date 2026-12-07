@@ -2064,7 +2064,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -2135,7 +2135,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -2384,7 +2384,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -2775,7 +2775,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -2859,7 +2859,7 @@
                     {
                         "name": "include",
                         "in": "query",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "schema": {
                             "type": "string",
                             "examples": [
@@ -30784,7 +30784,7 @@
                     },
                     "include": {
                         "type": "string",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "examples": [
                             "language,context,translations"
                         ]
@@ -30844,7 +30844,7 @@
                     },
                     "include": {
                         "type": "string",
-                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`.",
+                        "description": "Comma-separated list of related resources to include. Valid values: `language`, `context`, `translations`, `partners`, `items`, `attachedItems`, `collectionImages`, `links`, `contributors`, `countries`, `relatedCollections`, `coverItem`, `coverImage`.",
                         "examples": [
                             "language,context,translations"
                         ]
@@ -31157,6 +31157,13 @@
                         ],
                         "description": "The picture's own credit where it is not the text burned on it"
                     },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The language the picture is made for; null: every language (M4)"
+                    },
                     "created_at": {
                         "type": [
                             "string",
@@ -31183,6 +31190,7 @@
                     "comment",
                     "photographer",
                     "credit",
+                    "language_id",
                     "created_at",
                     "updated_at"
                 ],
@@ -31236,6 +31244,13 @@
                         ],
                         "description": "The picture's own credit where it is not the text burned on it"
                     },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The language the picture is made for; null: every language (M4)"
+                    },
                     "display_order": {
                         "type": "integer",
                         "description": "Display order for sorting images"
@@ -31271,6 +31286,7 @@
                     "alt_text",
                     "photographer",
                     "credit",
+                    "language_id",
                     "display_order",
                     "created_at",
                     "updated_at"
@@ -31519,6 +31535,13 @@
                         ],
                         "description": "The picture shown as the collection's cover (ItemResource id), e.g. a gallery theme's"
                     },
+                    "cover_image_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The collection image shown as its cover, when it is one (M4)"
+                    },
                     "days": {
                         "type": [
                             "integer",
@@ -31611,6 +31634,16 @@
                             }
                         ]
                     },
+                    "coverImage": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/CollectionImageResource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "items": {
                         "type": "array",
                         "description": "Items associated with this collection - primary relationship (ItemResource[])",
@@ -31682,6 +31715,7 @@
                     "backward_compatibility",
                     "extra",
                     "cover_item_id",
+                    "cover_image_id",
                     "days",
                     "draft",
                     "created_at",
@@ -33057,6 +33091,13 @@
                         ],
                         "description": "The picture's own credit where it is not the text burned on it"
                     },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "The language the picture is made for; null: every language (M4)"
+                    },
                     "display_order": {
                         "type": "integer",
                         "description": "Display order for sorting images"
@@ -33092,6 +33133,7 @@
                     "alt_text",
                     "photographer",
                     "credit",
+                    "language_id",
                     "display_order",
                     "created_at",
                     "updated_at"
@@ -36275,6 +36317,14 @@
                         ],
                         "maxLength": 500
                     },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 3,
+                        "maxLength": 3
+                    },
                     "display_order": {
                         "type": "integer",
                         "minimum": 1
@@ -36461,6 +36511,13 @@
                         }
                     },
                     "cover_item_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "cover_image_id": {
                         "type": [
                             "string",
                             "null"
@@ -37233,6 +37290,14 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 3,
+                        "maxLength": 3
                     },
                     "display_order": {
                         "type": "integer",
@@ -40189,6 +40254,14 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 3,
+                        "maxLength": 3
                     }
                 },
                 "title": "UpdateAvailableImageRequest"
@@ -40230,6 +40303,14 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 3,
+                        "maxLength": 3
                     },
                     "display_order": {
                         "type": "integer",
@@ -40413,6 +40494,13 @@
                         }
                     },
                     "cover_item_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid"
+                    },
+                    "cover_image_id": {
                         "type": [
                             "string",
                             "null"
@@ -41139,6 +41227,14 @@
                             "null"
                         ],
                         "maxLength": 500
+                    },
+                    "language_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "minLength": 3,
+                        "maxLength": 3
                     },
                     "display_order": {
                         "type": "integer",

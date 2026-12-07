@@ -41,7 +41,7 @@ class AllowList
             ],
             'collection' => [
                 'language', 'context', 'translations', 'partners', 'items', 'attachedItems', 'collectionImages',
-                'links', 'contributors', 'countries', 'relatedCollections', 'coverItem',
+                'links', 'contributors', 'countries', 'relatedCollections', 'coverItem', 'coverImage',
             ],
             'collectionImage' => [
                 'collection',

@@ -118,3 +118,80 @@ export const MONUMENT_PICTURES_SQL = `SELECT DISTINCT project_id, country, trail
    FROM mwnf3_travels.tr_monuments_pictures
   WHERE path IS NOT NULL AND TRIM(path) <> ''
   ORDER BY project_id, country, trail_id, itinerary_id, location_id, number, type, image_number, path`;
+
+/**
+ * A main picture that is one of the itinerary's location pictures (M4, C6).
+ *
+ * Five itineraries (IAM es X, pt X, tn IX, X, XI) show one of their
+ * locations' pictures as their main picture. Location pictures are collection
+ * images of the location, not items, so `cover_item_id` cannot point at them:
+ * the itinerary's `cover_image_id` references the location's image instead,
+ * and the file is not copied into the itinerary's images, where the gallery
+ * showed it a second time.
+ */
+
+/** One picture of tr_locations_pictures (one per picture, its location number mapped). */
+export interface LocationPictureRow {
+  project_id: string;
+  country: string;
+  trail_id: number;
+  itinerary_id: string;
+  number: string;
+  path: string;
+}
+
+/** The legacy key of a location collection, as the location importer writes it. */
+export function locationBackwardCompatibility(picture: LocationPictureRow): string {
+  return `mwnf3_travels:location:${picture.project_id}:${picture.country}:${picture.trail_id}:${picture.itinerary_id}:${picture.number}`;
+}
+
+export interface ItineraryLocationCover {
+  main: MainPictureRow;
+  picture: LocationPictureRow;
+}
+
+/**
+ * Each itinerary's location cover: its first main picture whose file is a
+ * picture of one of its locations, for the itineraries that have no monument
+ * picture cover (`monumentCovers`, which win). Keyed by
+ * `itineraryBackwardCompatibility`; files compared trimmed and
+ * case-insensitively.
+ */
+export function itineraryLocationCovers(
+  mains: MainPictureRow[],
+  pictures: LocationPictureRow[],
+  monumentCovers: Map<string, ItineraryCover>
+): Map<string, ItineraryLocationCover> {
+  const byFile = new Map<string, LocationPictureRow>();
+  for (const picture of pictures) {
+    const file = picture.path?.trim().toLowerCase();
+    if (!file) continue;
+    const key = `${itineraryKeyOf(picture.project_id, picture.country, picture.trail_id, picture.itinerary_id)}:${file}`;
+    if (!byFile.has(key)) byFile.set(key, picture);
+  }
+  const covers = new Map<string, ItineraryLocationCover>();
+  for (const main of itineraryMainPictures(mains)) {
+    const itinerary = itineraryBackwardCompatibility(main);
+    if (covers.has(itinerary) || monumentCovers.has(itinerary)) continue;
+    const picture = byFile.get(
+      `${itineraryKeyOf(main.project_id, main.country, main.trail_id, main.number)}:${main.path.toLowerCase()}`
+    );
+    if (picture) covers.set(itinerary, { main, picture });
+  }
+  return covers;
+}
+
+/** True when `main` is the location picture its itinerary references as cover (so it is not copied). */
+export function isItineraryLocationCover(
+  main: MainPictureRow,
+  covers: Map<string, ItineraryLocationCover>
+): boolean {
+  const cover = covers.get(itineraryBackwardCompatibility(main));
+  return cover !== undefined && cover.main.path.toLowerCase() === main.path.trim().toLowerCase();
+}
+
+/** The SQL of the location pictures, one row per picture, in legacy's order. */
+export const LOCATION_PICTURES_SQL = `SELECT DISTINCT project_id, country, trail_id, itinerary_id, number, type, image_number, path
+   FROM mwnf3_travels.tr_locations_pictures
+  WHERE path IS NOT NULL AND TRIM(path) <> ''
+  ORDER BY project_id, country, trail_id, itinerary_id, number, type, image_number, path`;

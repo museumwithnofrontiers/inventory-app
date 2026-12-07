@@ -6,6 +6,7 @@ use App\Events\ImageUploadEvent;
 use App\Filament\Resources\AvailableImageResource\Pages\EditAvailableImage;
 use App\Filament\Resources\AvailableImageResource\Pages\ListAvailableImage;
 use App\Filament\Resources\AvailableImageResource\Pages\ViewAvailableImage;
+use App\Filament\Support\ImageLanguageField;
 use App\Filament\Support\MarkdownState;
 use App\Models\AvailableImage;
 use App\Models\ImageUpload;
@@ -86,6 +87,7 @@ class AvailableImageResource extends Resource
                     ->maxLength(255)
                     ->nullable()
                     ->dehydrateStateUsing(fn (?string $state): ?string => filled($state) ? $state : null),
+                ImageLanguageField::select(),
             ]);
     }
 
@@ -125,6 +127,7 @@ class AvailableImageResource extends Resource
                             ->formatStateUsing(MarkdownState::inline())
                             ->label('Photographer')
                             ->placeholder('—'),
+                        ImageLanguageField::entry(),
                     ])
                     ->columns(2),
                 Section::make('System Information')

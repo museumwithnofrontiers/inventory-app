@@ -337,13 +337,14 @@ const UPDATED_AT = 'updated_at';
 | `copyright` | varchar | Unknown | Unknown |  |
 | `photographer` | varchar | Unknown | Unknown |  |
 | `credit` | varchar | Unknown | Unknown |  |
+| `language_id` | varchar | Unknown | Unknown |  |
 | `created_at` | timestamp | Unknown | Unknown |  |
 | `updated_at` | timestamp | Unknown | Unknown |  |
 
 ### Fillable Fields
 
 ```php
-['path', 'original_name', 'mime_type', 'size', 'comment', 'copyright', 'photographer', 'credit']
+['path', 'original_name', 'mime_type', 'size', 'comment', 'copyright', 'photographer', 'credit', 'language_id']
 ```
 
 ### Attribute Casting
@@ -398,6 +399,7 @@ const UPDATED_AT = 'updated_at';
 | `map_zoom` | int | Unknown | Unknown |  |
 | `country_id` | varchar | Unknown | Unknown |  |
 | `cover_item_id` | char | Unknown | Unknown |  |
+| `cover_image_id` | char | Unknown | Unknown |  |
 | `days` | smallint | Unknown | Unknown |  |
 | `draft` | tinyint | Unknown | Unknown |  |
 | `created_at` | timestamp | Unknown | Unknown |  |
@@ -406,7 +408,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['internal_name', 'type', 'purpose', 'language_id', 'context_id', 'parent_id', 'display_order', 'backward_compatibility', 'extra', 'latitude', 'longitude', 'map_zoom', 'country_id', 'cover_item_id', 'days', 'draft']
+['internal_name', 'type', 'purpose', 'language_id', 'context_id', 'parent_id', 'display_order', 'backward_compatibility', 'extra', 'latitude', 'longitude', 'map_zoom', 'country_id', 'cover_item_id', 'cover_image_id', 'days', 'draft']
 ```
 
 ### Attribute Casting
@@ -507,6 +509,7 @@ const UPDATED_AT = 'updated_at';
 | `copyright` | varchar | Unknown | Unknown |  |
 | `photographer` | varchar | Unknown | Unknown |  |
 | `credit` | varchar | Unknown | Unknown |  |
+| `language_id` | varchar | Unknown | Unknown |  |
 | `display_order` | int | Unknown | Unknown |  |
 | `extra` | json | Unknown | Unknown |  |
 | `created_at` | timestamp | Unknown | Unknown |  |
@@ -515,7 +518,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['collection_id', 'path', 'original_name', 'mime_type', 'size', 'alt_text', 'copyright', 'photographer', 'credit', 'display_order', 'extra']
+['collection_id', 'path', 'original_name', 'mime_type', 'size', 'alt_text', 'copyright', 'photographer', 'credit', 'language_id', 'display_order', 'extra']
 ```
 
 ### Attribute Casting
@@ -1785,6 +1788,7 @@ const UPDATED_AT = 'updated_at';
 | `copyright` | varchar | Unknown | Unknown |  |
 | `photographer` | varchar | Unknown | Unknown |  |
 | `credit` | varchar | Unknown | Unknown |  |
+| `language_id` | varchar | Unknown | Unknown |  |
 | `display_order` | int | Unknown | Unknown |  |
 | `created_at` | timestamp | Unknown | Unknown |  |
 | `updated_at` | timestamp | Unknown | Unknown |  |
@@ -1792,7 +1796,7 @@ const UPDATED_AT = 'updated_at';
 ### Fillable Fields
 
 ```php
-['item_id', 'path', 'original_name', 'mime_type', 'size', 'alt_text', 'copyright', 'photographer', 'credit', 'display_order']
+['item_id', 'path', 'original_name', 'mime_type', 'size', 'alt_text', 'copyright', 'photographer', 'credit', 'language_id', 'display_order']
 ```
 
 ### Attribute Casting

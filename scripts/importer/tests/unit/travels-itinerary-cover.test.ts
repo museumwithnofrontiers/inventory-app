@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   isItineraryCover,
+  isItineraryLocationCover,
   itineraryCovers,
+  itineraryLocationCovers,
+  locationBackwardCompatibility,
   monumentPictureBackwardCompatibility,
+  type LocationPictureRow,
   type MainPictureRow,
   type MonumentPictureRow,
 } from '../../src/utils/travels-itinerary-cover.js';
@@ -72,5 +76,54 @@ describe("an itinerary's main picture as its cover", () => {
     const covers = itineraryCovers([first, second], pictures);
     expect(isItineraryCover(first, covers)).toBe(true);
     expect(isItineraryCover(second, covers)).toBe(false);
+  });
+});
+
+/** M4, C6: a main picture that is a location picture is referenced as the itinerary's cover image. */
+describe("an itinerary's main picture that is one of its locations' pictures", () => {
+  const location = (itinerary: string, number: string, path: string): LocationPictureRow => ({
+    project_id: 'IAM',
+    country: 'tn',
+    trail_id: 1,
+    itinerary_id: itinerary,
+    number,
+    path,
+  });
+  const tn = (number: string, lang: string, path: string): MainPictureRow => ({
+    ...main(number, lang, path),
+    country: 'tn',
+  });
+  const locations = [
+    location('ix', '3', 'trails/iam/tn/1/ix/3/1.jpg'),
+    location('x', '10', 'trails/iam/tn/1/x/10/1.jpg'),
+  ];
+
+  it("points at the location's picture, matching the itinerary whatever the case of its number", () => {
+    const mains = [
+      tn('IX', 'en', 'trails/iam/tn/1/ix/3/1.jpg'),
+      tn('IX', 'fr', 'trails/iam/tn/1/ix/3/1.jpg'),
+    ];
+    const covers = itineraryLocationCovers(mains, locations, new Map());
+    expect([...covers.keys()]).toEqual(['mwnf3_travels:itinerary:IAM:tn:1:IX']);
+    expect(
+      locationBackwardCompatibility(covers.get('mwnf3_travels:itinerary:IAM:tn:1:IX')!.picture)
+    ).toBe('mwnf3_travels:location:IAM:tn:1:ix:3');
+    expect(isItineraryLocationCover(mains[0]!, covers)).toBe(true);
+  });
+
+  it('leaves an itinerary with a monument picture cover to that cover', () => {
+    const mains = [tn('X', 'en', 'trails/iam/tn/1/x/10/1.jpg')];
+    const monumentCovers = new Map([
+      [
+        'mwnf3_travels:itinerary:IAM:tn:1:X',
+        { main: mains[0]!, picture: { ...picture('x', '10', 'a', 1, 'other.jpg'), country: 'tn' } },
+      ],
+    ]);
+    expect(itineraryLocationCovers(mains, locations, monumentCovers).size).toBe(0);
+  });
+
+  it("ignores another itinerary's location picture", () => {
+    const mains = [tn('XI', 'en', 'trails/iam/tn/1/x/10/1.jpg')];
+    expect(itineraryLocationCovers(mains, locations, new Map()).size).toBe(0);
   });
 });

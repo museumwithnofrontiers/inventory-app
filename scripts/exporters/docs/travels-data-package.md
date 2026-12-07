@@ -82,6 +82,8 @@ Explore's collection shape. An exhibition trail also carries:
 
 A collection with a cover item (`collections.cover_item_id`; an itinerary's main picture, pass 8) carries `cover_item_id` and `cover_image`, `{ url, alt_text }`, that item's first image (from 1.0.14, the first package after the re-import that set them; left out otherwise).
 
+Every collection image carries `language` (M4, pass 10): the two-letter code of the language it is made for, or null when it serves every language. Legacy keeps a trail's cover and map and an itinerary's sketches as one file per language and shows the page language's: they ship as one image per language, in display order. A site shows a record's images in the page language (and those with no language); a record with no image in the page language falls back by whole record. An image in a language the package does not publish is left out. A picture item's image carries `language` only when it has one. A collection whose cover is a collection image (`collections.cover_image_id`; an itinerary whose main picture is one of its locations' pictures) carries `cover_image_id` and `cover_image`, `{ url, alt_text }`, when that image's collection ships and the collection has no cover item; the itinerary no longer carries a copy of that picture among its own images. Both from the first package after the re-import that sets them.
+
 Every collection also carries `days` (the column) and `child_ids` (its
 children in tree order). Its `items` are in display order (then by id; from 1.0.12 no legacy key orders them). Each is `{ id, display_order, extra, texts }`:
 `extra` the placement's own (from 1.0.11 no legacy key is put back into it), `texts` the
@@ -91,7 +93,7 @@ placement's texts per language under the model's names, where it has some. The d
 |---|---|---|
 | a trail | `theme_id` | the project of its monuments (the first one's) |
 | a trail | `listed`, `in_menu` | whether the lists show it (its theme isn't one of the instance file's hidden projects), and the menu (its country isn't hidden there either) |
-| a trail | `cover_url` | its first picture's address, or null |
+| a trail | `cover_url` | its first picture's address, or null (whatever its language; each trail text also carries its own `cover_url`, below) |
 | a trail | `languages`, `book_languages` | `{ code, label }` of the site languages it has texts in, and of its book's titles, sorted by label |
 | an itinerary | `number` | its number, I, II…: its place among its trail's itineraries by display order; null when one of them has none (from 1.0.12 no legacy key is read for it) |
 | an itinerary | `previous_id`, `next_id` | its neighbours among its trail's itineraries |
@@ -114,8 +116,8 @@ each category, one person a line, the site's context first: always
 `preparers`, `exhibition_credits`, `local_coordinators`, `local_team` where
 the text has some); to a trail's, `country_name` (its country in that
 language), `main_locations` (its locations' titles, once each, sorted) and
-`book_url` (its book's page in that language); to an itinerary's,
-`location_names` in order.
+`book_url` (its book's page in that language), and `cover_url` (M4: its first image in that language or of every language, left out when the trail has images in other languages and none in this one, so the site falls back by whole record); to an itinerary's, `cover_url` (M4, only when it has pictures made for one language, its sketches, and no cover item: its first image in that language or of every language, left out when it has none in this one) and
+`location_names` in order. A gallery picture made for one language carries `language` (M4): the site shows it on that language's page only, and falls back by whole record when the itinerary has none in the page language.
 
 ### Display stage
 

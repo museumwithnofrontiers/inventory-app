@@ -28,6 +28,7 @@ class StoreItemImageRequest extends FormRequest
             'mime_type' => ['required', 'string', 'max:100', 'regex:/^[a-zA-Z0-9][a-zA-Z0-9!#$&\-\^_]*\/[a-zA-Z0-9][a-zA-Z0-9!#$&\-\^_.]*$/'],
             'size' => ['required', 'integer', 'min:1'],
             'alt_text' => ['nullable', 'string', 'max:500'],
+            'language_id' => ['nullable', 'string', 'size:3', 'exists:languages,id'],
             'display_order' => ['sometimes', 'integer', 'min:1'],
         ];
     }

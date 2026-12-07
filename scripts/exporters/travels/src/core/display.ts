@@ -36,6 +36,8 @@ export interface Image {
   display_order?: number | null
   alt_text?: string | null
   captions?: Record<string, string>
+  /** The language the picture is made for (M4); absent or null: every language. */
+  language?: string | null
 }
 
 export interface Collection {
@@ -46,7 +48,7 @@ export interface Collection {
   backward_compatibility?: string | null
   display_order?: number | null
   images?: Image[]
-  /** The cover item's picture (collections.cover_item_id), when it has one. */
+  /** The cover item's picture (collections.cover_item_id), or the cover image (cover_image_id, M4), when it has one. */
   cover_image?: Image
   items?: { id: string }[]
   publications?: { url?: string | null; titles?: Record<string, string> }[]
@@ -217,6 +219,15 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
   }
   const byOrder = (a: Image, b: Image) => (a.display_order ?? 0) - (b.display_order ?? 0)
   const sorted = (images: Image[] | undefined) => [...(images ?? [])].sort(byOrder)
+  // A record's images on `lang`'s page (M4): those of every language and those
+  // made for `lang`. Null when the record has images made for other languages
+  // and none for `lang`: the site then falls back by whole record.
+  const imagesIn = (images: Image[] | undefined, lang: string): Image[] | null => {
+    const all = images ?? []
+    const own = all.filter(i => i.language === lang)
+    if (own.length === 0 && all.some(i => i.language)) return null
+    return sorted([...all.filter(i => !i.language), ...own])
+  }
 
   const out = new Map<string, Record<string, unknown>>()
   const textsOut: Texts = {}
@@ -248,7 +259,9 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
   const galleryOf = (itinerary: Collection) => {
     // A picture's captions only in the languages it has; its language-less
     // alt text next to them (the site's last fallback), as the image holds it.
-    const pictures: { url: string; captions: Record<string, string>; alt_text?: string }[] = []
+    // A picture made for one language (an itinerary's sketch, M4) keeps its
+    // `language`: the site shows it on that language's page only.
+    const pictures: { url: string; captions: Record<string, string>; alt_text?: string; language?: string }[] = []
     const add = (images: Image[] | undefined) => {
       for (const image of sorted(images)) {
         if (!image.url) continue
@@ -257,7 +270,12 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
           const caption = image.captions?.[lang] ?? ''
           if (caption) captions[lang] = caption
         }
-        pictures.push({ url: image.url, captions, ...(image.alt_text ? { alt_text: image.alt_text } : {}) })
+        pictures.push({
+          url: image.url,
+          captions,
+          ...(image.alt_text ? { alt_text: image.alt_text } : {}),
+          ...(image.language ? { language: image.language } : {}),
+        })
       }
     }
     for (const location of childrenOf(itinerary.id, LOCATION_TYPE)) {
@@ -327,8 +345,13 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
       )
       for (const lang of languagesWithText) {
         const countryName = c.country_id ? (input.countryNames[lang]?.[c.country_id] ?? '') : ''
+        // The cover in this language (M4): the trail's first image on this
+        // language's page, when it has one there. The collection's `cover_url`
+        // (its first image whatever the language) stays for today's readers.
+        const cover = imagesIn(c.images, lang)?.[0]?.url
         addText(lang, c.id, {
           ...(countryName ? { country_name: countryName } : {}),
+          ...(cover ? { cover_url: cover } : {}),
           main_locations: sortedUnique(
             locations.map(l => title(l.id, lang)),
             lang
@@ -351,9 +374,15 @@ export function buildDisplay(input: DisplayInput): DisplayOutput {
         // gallery's first picture is not its main picture (pass 10, N9).
         cover_url: c.cover_image?.url ?? sorted(c.images)[0]?.url ?? null,
       })
+      // Its main picture in each language (M4), when it has pictures made for
+      // one language (the sketches) and no cover item: the first on that
+      // language's page; none there, the site falls back by whole record.
+      const perLanguage = !c.cover_image?.url && (c.images ?? []).some(i => i.language)
       for (const lang of siteLanguages) {
         if (texts[lang]?.[c.id] === undefined) continue
+        const cover = perLanguage ? imagesIn(c.images, lang)?.[0]?.url : undefined
         addText(lang, c.id, {
+          ...(cover ? { cover_url: cover } : {}),
           location_names: childrenOf(c.id, LOCATION_TYPE)
             .map(l => title(l.id, lang))
             .filter(Boolean),
