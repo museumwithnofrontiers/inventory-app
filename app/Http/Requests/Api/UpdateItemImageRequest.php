@@ -33,6 +33,7 @@ class UpdateItemImageRequest extends FormRequest
             'alt_text' => ['sometimes', 'nullable', 'string', 'max:500'],
             'photographer' => ['sometimes', 'nullable', 'string', 'max:255'],
             'credit' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'language_id' => ['sometimes', 'nullable', 'string', 'size:3', 'exists:languages,id'],
             'display_order' => ['sometimes', 'integer', 'min:1'],
             'include' => ['sometimes', 'string', new IncludeRule('itemImage')],
         ];

@@ -8,6 +8,7 @@ use Database\Factories\AvailableImageFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Config;
 
@@ -21,6 +22,8 @@ use Illuminate\Support\Facades\Config;
  * @property string|null $copyright
  * @property string|null $photographer
  * @property string|null $credit
+ * @property string|null $language_id
+ * @property-read Language|null $language
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -41,6 +44,7 @@ class AvailableImage extends Model implements StreamableImageFile
         'copyright',
         'photographer',
         'credit',
+        'language_id',
     ];
 
     /**
@@ -51,6 +55,17 @@ class AvailableImage extends Model implements StreamableImageFile
     protected $casts = [
         'size' => 'integer',
     ];
+
+    /**
+     * The language the picture is made for; none: every language (M4).
+     * The attach and detach row swaps carry it.
+     *
+     * @return BelongsTo<Language, $this>
+     */
+    public function language(): BelongsTo
+    {
+        return $this->belongsTo(Language::class);
+    }
 
     /**
      * Get the columns that should automatically receive a unique identifier.

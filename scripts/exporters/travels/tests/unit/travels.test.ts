@@ -234,3 +234,70 @@ describe('the Travels exporters', () => {
     })
   })
 })
+
+/** M4 (pass 10): per-language images and a collection image as cover. */
+describe('the Travels collection images', () => {
+  let outputDir: string
+  beforeEach(() => {
+    outputDir = mkdtempSync(join(tmpdir(), 'travels-'))
+  })
+  afterEach(() => rmSync(outputDir, { recursive: true, force: true }))
+  const read = (file: string) => JSON.parse(readFileSync(join(outputDir, file), 'utf-8'))
+  const collection = (id: string, type: string, parent: string | null, cover_image_id: string | null = null) => ({
+    id,
+    type,
+    purpose: null,
+    internal_name: id,
+    backward_compatibility: null,
+    parent_id: parent,
+    display_order: 1,
+    country_id: null,
+    latitude: null,
+    longitude: null,
+    map_zoom: null,
+    days: null,
+    cover_item_id: null,
+    cover_image_id,
+    extra: null,
+  })
+
+  it("ships each image's language, leaves out an unpublished language's, and resolves a cover image", async () => {
+    const db = fakeDb((sql, params) => {
+      if (sql.includes('FROM languages')) return [{ id: 'eng' }, { id: 'deu' }, { id: 'zzz' }]
+      if (sql.includes('FROM collections') && sql.includes('map_zoom')) {
+        return [
+          collection('trail', 'exhibition trail', null),
+          collection('itinerary', 'itinerary', 'trail', 'loc-image'),
+          collection('location', 'location', 'itinerary'),
+        ]
+      }
+      if (sql.includes('FROM collection_images') && sql.includes('WHERE collection_id IN')) {
+        return [
+          { collection_id: 'trail', path: 'cover-de.jpg', alt_text: null, display_order: 1, language_id: 'deu' },
+          { collection_id: 'trail', path: 'cover-en.jpg', alt_text: null, display_order: 2, language_id: 'eng' },
+          { collection_id: 'trail', path: 'cover-zz.jpg', alt_text: null, display_order: 3, language_id: 'zzz' },
+          { collection_id: 'trail', path: 'title.jpg', alt_text: null, display_order: 4, language_id: null },
+          { collection_id: 'location', path: 'loc.jpg', alt_text: 'Location', display_order: 1, language_id: null },
+        ]
+      }
+      if (sql.includes('FROM collection_images') && params.includes('loc-image')) {
+        return [{ id: 'loc-image', collection_id: 'location', path: 'loc.jpg', alt_text: 'Location' }]
+      }
+      return undefined
+    })
+    const scope = scopeWith({
+      collectionIds: ['trail', 'itinerary', 'location'],
+      trailIds: ['trail'],
+    })
+    await new CollectionExporter(contextWith(db, outputDir, scope)).export()
+    const [trail, itinerary] = read('collections.json')
+    expect(trail.images.map((i: { url: string; language: string | null }) => [i.url.split('/').pop(), i.language])).toEqual([
+      ['cover-de.jpg', 'de'],
+      ['cover-en.jpg', 'en'],
+      ['title.jpg', null],
+    ])
+    expect(itinerary).toMatchObject({ cover_image_id: 'loc-image', cover_image: { alt_text: 'Location' } })
+    expect(itinerary.cover_image.url).toMatch(/loc\.jpg$/)
+    expect(itinerary).not.toHaveProperty('cover_item_id')
+  })
+})

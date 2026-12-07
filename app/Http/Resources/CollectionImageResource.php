@@ -35,6 +35,8 @@ class CollectionImageResource extends JsonResource
             'photographer' => $this->photographer,
             // The picture's own credit where it is not the text burned on it
             'credit' => $this->credit,
+            // The language the picture is made for; null: every language (M4)
+            'language_id' => $this->language_id,
             // Display order for sorting images
             'display_order' => $this->display_order,
             // The collection this image belongs to (CollectionResource)

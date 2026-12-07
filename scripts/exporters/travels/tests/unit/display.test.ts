@@ -213,6 +213,7 @@ describe('the display stage', () => {
     // The subtitle is the text's own column (input), never read from `extra`.
     expect(display.texts['en']!['trail-tn']).toEqual({
       country_name: 'Tunisia',
+      cover_url: 'https://x/cover.jpg',
       main_locations: ['Kairouan', 'Tunis'],
       book_url: 'https://x/publications/#/publication/p1/en',
       region: 'North',
@@ -267,5 +268,56 @@ describe('the legacy extra keys', () => {
     expect(withoutLegacyExtra(trail)).toEqual({ title: 'IFRIQIYA', subtitle: 'Thirteen Centuries', extra: { local_coordinator: 'C' } })
     expect(withoutLegacyExtra({ title: 'x', extra: { subtitle: 's' } })).toEqual({ title: 'x' })
     expect(withoutLegacyExtra({ title: 'x' })).toEqual({ title: 'x' })
+  })
+})
+
+/** M4 (pass 10): pictures made for one language. */
+describe('per-language pictures', () => {
+  const trailWith = (images: { url: string; display_order: number; language?: string | null }[]) => {
+    const base = input()
+    const trail = base.collections.find(c => c.id === 'trail-tn')!
+    trail.images = images
+    return base
+  }
+
+  it("gives each language's trail text the cover made for it, and keeps the collection's first image", () => {
+    const display = buildDisplay(
+      trailWith([
+        { url: 'https://x/cover-de.jpg', display_order: 1, language: 'de' },
+        { url: 'https://x/cover-en.jpg', display_order: 2, language: 'en' },
+        { url: 'https://x/cover-fr.jpg', display_order: 3, language: 'fr' },
+        { url: 'https://x/title.jpg', display_order: 4, language: null },
+      ])
+    )
+    expect(display.texts['en']!['trail-tn']!['cover_url']).toBe('https://x/cover-en.jpg')
+    expect(display.texts['fr']!['trail-tn']!['cover_url']).toBe('https://x/cover-fr.jpg')
+    expect(display.collections.get('trail-tn')!['cover_url']).toBe('https://x/cover-de.jpg')
+  })
+
+  it('leaves the cover out of a language with no picture of its own, so the site falls back by whole record', () => {
+    const display = buildDisplay(
+      trailWith([
+        { url: 'https://x/cover-en.jpg', display_order: 1, language: 'en' },
+        { url: 'https://x/title.jpg', display_order: 2, language: null },
+      ])
+    )
+    expect(display.texts['en']!['trail-tn']!['cover_url']).toBe('https://x/cover-en.jpg')
+    expect(display.texts['fr']!['trail-tn']).not.toHaveProperty('cover_url')
+  })
+
+  it("keeps a sketch's language in the itinerary's gallery", () => {
+    const base = input()
+    const it1 = base.collections.find(c => c.id === 'it-1')!
+    it1.images = [
+      { url: 'https://x/sketch-en.jpg', display_order: 1, language: 'en' },
+      { url: 'https://x/sketch-fr.jpg', display_order: 2, language: 'fr' },
+    ]
+    const gallery = buildDisplay(base).collections.get('it-1')!['gallery'] as { url: string; language?: string }[]
+    expect(gallery.filter(p => p.url.includes('sketch'))).toEqual([
+      { url: 'https://x/sketch-en.jpg', captions: {}, language: 'en' },
+      { url: 'https://x/sketch-fr.jpg', captions: {}, language: 'fr' },
+    ])
+    // A picture of every language carries no `language`.
+    expect(gallery.find(p => p.url === 'https://x/1.jpg')).not.toHaveProperty('language')
   })
 })

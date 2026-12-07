@@ -1196,6 +1196,12 @@ export interface IWriteStrategy {
    */
   setCollectionCoverItem(collectionId: string, itemId: string): Promise<void>;
 
+  /**
+   * Set a collection's `cover_image_id` (M4, C6: a Travels itinerary whose main
+   * picture is one of its locations' collection images).
+   */
+  setCollectionCoverImage(collectionId: string, imageId: string): Promise<void>;
+
   /** Set one placement's display_order. */
   setCollectionItemDisplayOrder(
     collectionId: string,

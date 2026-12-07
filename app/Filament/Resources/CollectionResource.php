@@ -27,6 +27,7 @@ use App\Filament\Resources\CollectionResource\RelationManagers\TranslationsRelat
 use App\Filament\Resources\CollectionResource\RelationManagers\VisitInformationRelationManager;
 use App\Filament\Resources\RelationManagers\LinksRelationManager;
 use App\Filament\Support\CollectionDisplayLabel;
+use App\Filament\Support\CoverImageSelect;
 use App\Filament\Support\ExtraJsonField;
 use App\Filament\Support\ItemDisplayLabel;
 use App\Filament\Support\MarkdownState;
@@ -212,6 +213,7 @@ class CollectionResource extends Resource
                             label: 'Cover picture',
                             required: false,
                         ),
+                        CoverImageSelect::make(),
                         TextInput::make('days')
                             ->helperText('A Travels itinerary\'s number of days.')
                             ->numeric()
@@ -468,6 +470,9 @@ class CollectionResource extends Resource
                             ->url(fn (Collection $record): ?string => $record->coverItem
                                 ? (auth()->user()?->can('view', $record->coverItem) ? ItemResource::getUrl('view', ['record' => $record->coverItem]) : null)
                                 : null),
+                        TextEntry::make('cover_image_id')
+                            ->label('Cover image')
+                            ->formatStateUsing(fn (Collection $record, ?string $state): string => $record->coverImage ? CoverImageSelect::label($record->coverImage) : ($state ?? '')),
                         TextEntry::make('days'),
                         IconEntry::make('draft')
                             ->boolean(),

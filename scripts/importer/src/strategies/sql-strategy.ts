@@ -1117,8 +1117,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
     const trackerKey = `${sanitized.item_id}:${sanitized.path.toLowerCase()}`;
     try {
       await this.db.execute(
-        `INSERT INTO item_images (id, item_id, path, original_name, mime_type, size, alt_text, copyright, display_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO item_images (id, item_id, path, original_name, mime_type, size, alt_text, copyright, language_id, display_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           sanitized.item_id,
@@ -1128,6 +1128,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
           sanitized.size,
           sanitized.alt_text,
           sanitized.copyright ?? null,
+          sanitized.language_id ?? null,
           sanitized.display_order,
           this.now,
           this.now,
@@ -1210,8 +1211,8 @@ export class SqlWriteStrategy implements IWriteStrategy {
     const trackerKey = `${sanitized.collection_id}:${sanitized.path.toLowerCase()}`;
     try {
       await this.db.execute(
-        `INSERT INTO collection_images (id, collection_id, path, original_name, mime_type, size, alt_text, copyright, display_order, extra, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO collection_images (id, collection_id, path, original_name, mime_type, size, alt_text, copyright, language_id, display_order, extra, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           id,
           sanitized.collection_id,
@@ -1221,6 +1222,7 @@ export class SqlWriteStrategy implements IWriteStrategy {
           sanitized.size,
           sanitized.alt_text,
           sanitized.copyright ?? null,
+          sanitized.language_id ?? null,
           sanitized.display_order,
           sanitized.extra ?? null,
           this.now,
@@ -3281,6 +3283,14 @@ export class SqlWriteStrategy implements IWriteStrategy {
   async setCollectionCoverItem(collectionId: string, itemId: string): Promise<void> {
     await this.db.execute(`UPDATE collections SET cover_item_id = ?, updated_at = ? WHERE id = ?`, [
       itemId,
+      this.now,
+      collectionId,
+    ]);
+  }
+
+  async setCollectionCoverImage(collectionId: string, imageId: string): Promise<void> {
+    await this.db.execute(`UPDATE collections SET cover_image_id = ?, updated_at = ? WHERE id = ?`, [
+      imageId,
       this.now,
       collectionId,
     ]);

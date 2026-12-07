@@ -47,6 +47,8 @@ class CollectionResource extends JsonResource
             'extra' => $this->extra,
             // The picture shown as the collection's cover (ItemResource id), e.g. a gallery theme's
             'cover_item_id' => $this->cover_item_id,
+            // The collection image shown as its cover, when it is one (M4)
+            'cover_image_id' => $this->cover_image_id,
             // A Travels itinerary's number of days
             'days' => $this->days,
             // Not ready for any site: no site shows a draft collection or anything under it (legacy's hidden exhibitions and Explore themes)
@@ -74,6 +76,7 @@ class CollectionResource extends JsonResource
             'relatedCollections' => CollectionResource::collection($this->whenLoaded('relatedCollections')),
             // The cover picture (ItemResource)
             'coverItem' => new ItemResource($this->whenLoaded('coverItem')),
+            'coverImage' => new CollectionImageResource($this->whenLoaded('coverImage')),
             // Items associated with this collection - primary relationship (ItemResource[])
             'items' => ItemResource::collection($this->whenLoaded('items')),
             // Items attached to this collection via many-to-many relationship (ItemResource[])

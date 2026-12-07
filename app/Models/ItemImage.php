@@ -40,6 +40,7 @@ class ItemImage extends Model implements BurnsCopyright, DetachableImage, Stream
         'copyright',
         'photographer',
         'credit',
+        'language_id',
         'display_order',
     ];
 
@@ -61,6 +62,16 @@ class ItemImage extends Model implements BurnsCopyright, DetachableImage, Stream
     public function uniqueIds(): array
     {
         return ['id'];
+    }
+
+    /**
+     * The language the picture is made for; none: every language (M4).
+     *
+     * @return BelongsTo<Language, $this>
+     */
+    public function language(): BelongsTo
+    {
+        return $this->belongsTo(Language::class);
     }
 
     /**
@@ -173,6 +184,7 @@ class ItemImage extends Model implements BurnsCopyright, DetachableImage, Stream
                 'copyright' => $availableImage->copyright,
                 'photographer' => $availableImage->photographer,
                 'credit' => $availableImage->credit,
+                'language_id' => $availableImage->language_id,
                 'display_order' => $displayOrder,
             ]));
 
@@ -207,6 +219,7 @@ class ItemImage extends Model implements BurnsCopyright, DetachableImage, Stream
                 'copyright' => $this->copyright,
                 'photographer' => $this->photographer,
                 'credit' => $this->credit,
+                'language_id' => $this->language_id,
             ]));
 
             // The row is deleted to recreate it as an AvailableImage above,

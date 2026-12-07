@@ -32,6 +32,8 @@ class AvailableImageResource extends BaseJsonResource
             'photographer' => $this->resource->photographer,
             // The picture's own credit where it is not the text burned on it
             'credit' => $this->resource->credit,
+            // The language the picture is made for; null: every language (M4)
+            'language_id' => $this->resource->language_id,
             // The date of creation of the resource (managed by the system)
             'created_at' => $this->resource->created_at,
             // The date of last modification of the resource (managed by the system)

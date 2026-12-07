@@ -31,6 +31,7 @@ class UpdateAvailableImageRequest extends FormRequest
             'comment' => ['nullable', 'string'],
             'photographer' => ['nullable', 'string', 'max:255'],
             'credit' => ['nullable', 'string', 'max:500'],
+            'language_id' => ['sometimes', 'nullable', 'string', 'size:3', 'exists:languages,id'],
         ];
     }
 }
