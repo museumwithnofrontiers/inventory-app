@@ -20,7 +20,7 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
     translations: [{
       item_id: A, language: 'ar', context_id: 'c', own_context_id: 'c', name: 'محراب', alternate_name: null,
       description: 'وصف', type: null, holder: null, owner: null, dates: null, location: null,
-      place_of_production: null, provenance: null, original_name: null, short_description: null, dynasty: null,
+      place_of_production: null, provenance: null, method_for_datation: null, method_for_provenance: null, original_name: null, short_description: null, dynasty: null,
       artist: null, workshop: null, patrons: null, architects: null, scribe: null, region: null, history: null,
       artist_period_of_activity: null, keywords: null, materials: null,
     }],

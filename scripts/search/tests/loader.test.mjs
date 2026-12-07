@@ -77,7 +77,7 @@ function writePackage(version, names) {
     id: ID(i + 1), type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
     start_date: null, end_date: null, partner_id: null, country_id: null, project_id: null, dynasty_ids: [], tag_ids: [], picture: null,
     sites: [{ site: 'islamicart', path: `/item/${ID(i + 1)}` }], languages: ['en'], tags: [],
-    texts: { en: { name, names: [], short_description: [], description: [], type: [], holder: [], dates: [], location: [], production_place: [], provenance: [], dynasty: [], artist: [], patron: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
+    texts: { en: { name, names: [], short_description: [], description: [], type: [], holder: [], dates: [], location: [], production_place: [], provenance: [], methods: [], dynasty: [], artist: [], patron: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
   }))
   const shards = []
   for (const hex of '0123456789abcdef') {
@@ -137,7 +137,7 @@ test('the dates are filterable, for the search site\'s From/To years', () => {
 
 test('the filters of the search component are filterable, and the database-search fields searchable', () => {
   for (const field of ['id', 'project_id', 'partner_id', 'country_id', 'dynasty_ids', 'tag_ids', 'sites.site']) assert.ok(SETTINGS.filterable.includes(field), field)
-  for (const field of ['location', 'provenance', 'production_place', 'patron', 'artist', 'dynasty', 'materials', 'keywords']) {
+  for (const field of ['location', 'provenance', 'methods', 'production_place', 'patron', 'artist', 'dynasty', 'materials', 'keywords']) {
     assert.ok(SETTINGS.searchable.includes(`texts.*.${field}`), field)
   }
   assert.equal(SETTINGS.searchable.includes('texts.*.place'), false)

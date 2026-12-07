@@ -34,7 +34,7 @@ const DOC_KEYS = [
 const OPTIONAL_DOC_KEYS = ['backward_compatibility', 'date_to']
 const TEXT_LISTS = [
   'names', 'short_description', 'description', 'type', 'holder', 'dates', 'location', 'production_place',
-  'provenance', 'dynasty', 'artist', 'patron', 'history', 'keywords', 'materials', 'tags', 'partner',
+  'provenance', 'methods', 'dynasty', 'artist', 'patron', 'history', 'keywords', 'materials', 'tags', 'partner',
 ]
 const SHARDS = '0123456789abcdef'.split('').map(h => `documents/${h}.ndjson`)
 
