@@ -134,23 +134,23 @@ export function transformShProjectTranslation(
   // SH projects often don't have introduction/description - this is acceptable
   const introduction = legacy.introduction ? convertHtmlToMarkdown(legacy.introduction) : null;
 
-  // Combine title and subtitle for name
-  const fullName = subTitle ? `${title} - ${subTitle}` : title;
-
+  // The name is the legacy title alone; the sub-title is the collection's
+  // subtitle, never glued onto the name (#2787).
   return {
     contextTranslation: {
       language_id: languageId,
-      name: fullName,
+      name: title,
     },
     collectionTranslation: {
       language_id: languageId,
-      title: fullName,
+      title,
+      subtitle: subTitle,
       // Description can be null - SH projects often don't have descriptions
       description: introduction,
     },
     projectTranslation: {
       language_id: languageId,
-      name: fullName,
+      name: title,
       description: introduction,
     },
     languageId,
