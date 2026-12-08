@@ -11,7 +11,7 @@
         "test:yml": "node ./scripts/validate-workflows.cjs"
     },
     "dependencies": {
-        "glob": "^14.0.6"
+        "glob": "^15.0.0"
     },
     "devDependencies": {
         "@tailwindcss/postcss": "^4.3.3",
