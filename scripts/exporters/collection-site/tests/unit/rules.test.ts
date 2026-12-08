@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { collectTree, compact, memberIds, pickTexts, toNumber, topOf } from '../../src/core/rules.js'
+import { collectTree, compact, contextOrder, homeCollection, memberIds, pickTexts, toNumber, topOf } from '../../src/core/rules.js'
 import type { PlacedItem } from '../../src/core/rules.js'
 
 describe('collectTree (R1)', () => {
@@ -87,5 +87,29 @@ describe('compact and toNumber', () => {
     expect(toNumber('31.12345678')).toBe(31.12345678)
     expect(toNumber(null)).toBeNull()
     expect(toNumber('n/a')).toBeNull()
+  })
+})
+
+describe('contextOrder and homeCollection (R3, #2789)', () => {
+  it("puts the home collection's context after the Project's, before the Default Context", () => {
+    expect(contextOrder('site', 'project', 'home', 'default')).toEqual(['site', 'project', 'home', 'default'])
+    const texts = [
+      { language_id: 'eng', context_id: 'travels', name: 'travels en' },
+      { language_id: 'fra', context_id: 'default', name: 'default fr' },
+      { language_id: 'fra', context_id: 'travels', name: 'travels fr' },
+    ]
+    const picked = pickTexts(texts, contextOrder('site', 'project', 'travels', 'default'))
+    expect(picked.get('eng')?.name).toBe('travels en')
+    expect(picked.get('fra')?.name).toBe('travels fr')
+    expect(pickTexts(texts, contextOrder('site', 'project', null, 'default')).has('eng')).toBe(false)
+  })
+
+  it("takes a picture's home from its parent, then its grandparent", () => {
+    const monument = { id: 'm', parent_id: null, collection_id: 'location' }
+    const detail = { id: 'd', parent_id: 'm', collection_id: null }
+    const picture = { id: 'p', parent_id: 'd', collection_id: null }
+    const byId = new Map([monument, detail, picture].map(r => [r.id, r]))
+    expect(homeCollection(picture, byId)).toBe('location')
+    expect(homeCollection({ id: 'x', parent_id: null }, byId)).toBeNull()
   })
 })
