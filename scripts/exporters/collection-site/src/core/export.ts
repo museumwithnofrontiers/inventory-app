@@ -7,7 +7,7 @@ import {
   textShipped,
 } from '../../../shared/drafts.mjs'
 import type { CollectionSiteInstance } from './instance.js'
-import { collectTree, compact, groupBy, memberIds, pickTexts, toNumber, topOf } from './rules.js'
+import { collectTree, compact, contextOrder, groupBy, homeCollection, memberIds, pickTexts, toNumber, topOf } from './rules.js'
 import type { PlacedItem } from './rules.js'
 
 /** Runs one read-only query; `?` placeholders, values escaped by the driver. */
@@ -258,11 +258,29 @@ export async function exportCollectionSite(
     projectIds
   )
   const projectContext = new Map(projects.map(p => [p.id, p.context_id]))
-  const contextOrderFor = (projectId: string | null) => [
-    siteContextId,
-    projectId === null ? null : (projectContext.get(projectId) ?? null),
-    defaultContextId,
-  ]
+  // R3's third step: the context of each item's home collection.
+  const homeIds = [...new Set(items.map(i => homeCollection(i, itemById)).filter((id): id is string => id !== null))].sort()
+  const homeContext = new Map<string, string | null>()
+  const addHomeContexts = async (ids: string[]) => {
+    for (const c of await query<{ id: string; context_id: string | null }>(
+      `SELECT id, context_id FROM collections WHERE id IN (${inList(ids)})`,
+      ids
+    )) {
+      homeContext.set(c.id, c.context_id)
+    }
+  }
+  await addHomeContexts(homeIds)
+  const contextOrderFor = (projectId: string | null, homeId: string | null = null) =>
+    contextOrder(
+      siteContextId,
+      projectId === null ? null : (projectContext.get(projectId) ?? null),
+      homeId === null ? null : (homeContext.get(homeId) ?? null),
+      defaultContextId
+    )
+  const homeOf = (itemId: string): string | null => {
+    const item = itemById.get(itemId)
+    return item ? homeCollection(item, itemById) : null
+  }
 
   // R3: each item's text per language, from the first context that has one.
   const itemTexts = await query<Row & { id: string; item_id: string; language_id: string; context_id: string }>(
@@ -275,7 +293,7 @@ export async function exportCollectionSite(
   for (const [itemId, texts] of groupBy(itemTexts, t => t.item_id)) {
     const item = itemById.get(itemId)
     const projectId = item ? (item.project_id ?? topProject(item, itemById)) : null
-    chosenTexts.set(itemId, pickTexts(texts, contextOrderFor(projectId)))
+    chosenTexts.set(itemId, pickTexts(texts, contextOrderFor(projectId, homeOf(itemId))))
   }
   const chosenTextIds = [...chosenTexts.values()].flatMap(m => [...m.values()].map(t => t.id))
   const textAuthors = await query<{ item_translation_id: string; role: string; author_id: string; display_order: number }>(
@@ -606,7 +624,7 @@ export async function exportCollectionSite(
   const visitsByLanguage = new Map<string, Record<string, Row>>()
   for (const [owner, rows] of groupBy(visits, visitOwner)) {
     const ownerProject = itemById.get(owner)?.project_id ?? partnerById.get(owner)?.project_id ?? null
-    for (const [language, v] of pickTexts(rows, contextOrderFor(ownerProject))) {
+    for (const [language, v] of pickTexts(rows, contextOrderFor(ownerProject, homeOf(owner)))) {
       bucket(visitsByLanguage, language)[owner] = compact({
         context_id: v.context_id,
         item_id: v['item_id'],
@@ -674,14 +692,14 @@ export async function exportCollectionSite(
   const itemLinks = candidateLinks.filter(l => {
     const source = itemById.get(l.source_id)
     const projectId = source ? (source.project_id ?? topProject(source, itemById)) : null
-    return contextOrderFor(projectId).includes(l.context_id)
+    return contextOrderFor(projectId, homeOf(l.source_id)).includes(l.context_id)
   })
   const itemLinkIds = itemLinks.map(l => l.id)
 
   // The records those links point at outside the site: enough to show and link them.
   const outsideIds = [...new Set(itemLinks.map(l => l.target_id).filter(id => !shipped.has(id)))].sort()
   const outside = await query<Row & { id: string; project_id: string | null }>(
-    `SELECT i.id, i.type, i.project_id, i.country_id,
+    `SELECT i.id, i.type, i.project_id, i.collection_id, i.country_id,
             (SELECT ii.path FROM items c JOIN item_images ii ON ii.item_id = c.id
               WHERE c.parent_id = i.id AND c.type = 'picture' AND ${itemShipped('c')}
               ORDER BY c.display_order, c.id, ii.display_order, ii.id LIMIT 1) AS picture_path,
@@ -714,9 +732,11 @@ export async function exportCollectionSite(
     outsideIds
   )
   const outsideById = new Map(outside.map(o => [o.id, o]))
+  await addHomeContexts([...new Set(outside.map(o => o['collection_id']).filter((id): id is string => typeof id === 'string' && !homeContext.has(id)))].sort())
   const outsideNamesByLanguage = new Map<string, Record<string, Row>>()
   for (const [itemId, texts] of groupBy(outsideNames, t => t.item_id)) {
-    for (const [language, text] of pickTexts(texts, contextOrderFor(outsideById.get(itemId)?.project_id ?? null))) {
+    const o = outsideById.get(itemId)
+    for (const [language, text] of pickTexts(texts, contextOrderFor(o?.project_id ?? null, typeof o?.['collection_id'] === 'string' ? o['collection_id'] : null))) {
       bucket(outsideNamesByLanguage, language)[itemId] = { context_id: text.context_id, ...pick(text, ['name']) }
     }
   }
