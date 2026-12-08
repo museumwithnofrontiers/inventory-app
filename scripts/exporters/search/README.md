@@ -12,7 +12,7 @@ docker compose run --rm exporter search --force --publish --base-url https://inv
 
 ## What it writes (`mwnf.search/2`, from search-data 2.0.0)
 
-The search covers every instance file's site except those `instances/search.json` lists in `excluded_sites`: the search product's own setting (today the comics library, the user's test, which is no MWNF product).
+The search covers every instance file's site except those `instances/search.json` lists in `excluded_sites`: the search product's own setting (empty today).
 
 - `documents/<0-f>.ndjson`: one document per item that a site shows, sorted by id and split by the id's first character. A detail with no page of its own opens on its monument's page. An item an Islamic Art or Baroque Art mini-site places (on the page itself or through one of its pictures) also links to the first exhibition or Artistic Introduction page that places it, by `shared/minisite-links.mjs`, the same address as Islamic Art's `on_display_in`; Sharing History's mini-sites number their pages otherwise and are not linked yet (`shared/pages.mjs`, `minisitePages`). Items that no site shows are left out, and the manifest counts them.
   - **Reference numbers:** `id`, `mwnf_reference`, `owner_reference`.

@@ -22,12 +22,7 @@ This guide follows the platform's core principle:
   sharing stays balanced: no site factory, and each site may redefine or
   extend what it shares.
 
-Two sites are made this way and serve as examples: *Stations of the Levant*
-(instance `pilot-stations-of-the-levant`, live at
-<https://museumwithnofrontiers.github.io/pilot-stations-of-the-levant/>) and
-*The Comics Library* (instance `comics-library`, hosted locally only: its
-pictures may not be published online). Their instance files and site notes, in
-`scripts/exporters/instances/`, record their data and decisions. Sites made
+Sites made
 from a legacy collection follow the
 [New Website Recipe]({{ '/deployment/new-website' | relative_url }}) instead;
 several steps below are the same, and are given here in full.

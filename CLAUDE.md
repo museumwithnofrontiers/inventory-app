@@ -146,7 +146,6 @@ Before you propose a model, panel, importer, exporter or website change, read do
 - **A website defines its own needs** and reads only its data package. It knows neither the Inventory's structure and rules nor legacy's. A missing translation falls back at runtime, for the whole record. Interface labels come from legacy where legacy had them, in the languages legacy offered.
 - `backward_compatibility` stays in records and packages for comparison with legacy; no exporter, viewer or website logic reads it.
 - "Keep the legacy behaviour for now" is not a design option: the goal is websites that run on the Inventory alone.
-- `comics-library` and `pilot-stations-of-the-levant` are the owner's test instances, not MWNF products. Leave them out of legacy comparisons and readiness work. `comics-library` is always ignored, and its pictures never go online.
 
 ## Model: what goes in `extra` (ADR 006)
 

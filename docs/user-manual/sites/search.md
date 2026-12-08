@@ -38,7 +38,7 @@ A result shows the item's texts. Correct them in the item's translation:
 
 ## What it contains
 
-- **Every object, monument and detail that some site shows.** An item no site shows is left out, and so is the Comics Library, a test that is no MWNF product. A detail without a page of its own opens its monument's page.
+- **Every object, monument and detail that some site shows.** An item no site shows is left out. A detail without a page of its own opens its monument's page.
 - A search result opens the item's page on the site that shows it, and the exhibition page of each Discover Islamic Art or Discover Baroque Art mini-site that shows it. Sharing History's exhibitions are not linked yet.
 
 So there is nothing to place for the search: an item is searchable when it is on a site.
@@ -80,4 +80,4 @@ Every spelling of a glossary term finds the term's other spellings, in every lan
 
 ## Settings outside the panel
 
-The instance file (`search.json`) lists in `excluded_sites` the sites the search leaves out (today the Comics Library). The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.
+The instance file (`search.json`) lists in `excluded_sites` the sites the search leaves out (none today). The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.
