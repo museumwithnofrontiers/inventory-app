@@ -81,17 +81,17 @@ describe('searchedSites', () => {
   it("leaves out the sites the search's instance file excludes, and refuses an unknown slug", () => {
     const dir = mkdtempSync(join(tmpdir(), 'instances-'))
     try {
-      writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', excluded_sites: ['comics-library'] }))
-      expect(searchedSites([site('islamicart'), site('comics-library')], dir).map(s => s.slug)).toEqual(['islamicart'])
+      writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', excluded_sites: ['test-site'] }))
+      expect(searchedSites([site('islamicart'), site('test-site')], dir).map(s => s.slug)).toEqual(['islamicart'])
       expect(() => searchedSites([site('islamicart')], dir)).toThrow(/no instance file has/)
       writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search' }))
-      expect(searchedSites([site('comics-library')], dir)).toHaveLength(1)
+      expect(searchedSites([site('test-site')], dir)).toHaveLength(1)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  it('reads the real search instance file: the comics library is no MWNF product', () => {
-    expect(searchedSites([site('islamicart'), site('comics-library')]).map(s => s.slug)).toEqual(['islamicart'])
+  it('reads the real search instance file, which excludes no site today', () => {
+    expect(searchedSites([site('islamicart'), site('travels')]).map(s => s.slug)).toEqual(['islamicart', 'travels'])
   })
 })

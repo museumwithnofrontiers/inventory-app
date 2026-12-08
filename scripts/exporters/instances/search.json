@@ -4,5 +4,5 @@
   "name": "Search",
   "exporter": "search",
   "package_name": "@museumwnf/search-data",
-  "excluded_sites": ["comics-library"]
+  "excluded_sites": []
 }

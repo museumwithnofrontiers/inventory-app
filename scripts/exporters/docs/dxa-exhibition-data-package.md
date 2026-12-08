@@ -651,18 +651,18 @@ README's *Writer stage* section. Choices the table above leaves open:
 - **Related content** leaves out `entity_country`: the link's `country_code`
   holds a legacy code, not an inventory id.
 
-Proven on staging (2026-11-30): the pilot (4 nodes, 4 pictures, 4 items) and
+Proven on staging (2026-11-30): a test exhibition (4 nodes, 4 pictures, 4 items) and
 The Hijaz Railway's tree (5 nodes and 11 sub-themes, 621 pictures, 320
 items, 46 partners) write every file the routes require, with no legacy key,
 only two-letter ISO language codes, and every picture's parent and related
 target resolved.
 
-### To verify on the pilot
+### To verify on a collection-site package
 
 - A placed object standing for itself (`picture_item_id` equal to
   `parent_item_id`) renders on a theme page and links to its sheet.
 - The viewer-layout shared tests (`src/dxa/testing.js`) pass on a package
-  exported from the pilot exhibition. Today they don't: they expect some item
+  exported by collection-site. Today they don't: they expect some item
   and some museum to carry a `backward_compatibility` of four or more
   segments (l.802–810), a museum with coordinates (l.624) and a
   `projectColors` entry for every project (l.576–586). Plan step 4 makes
