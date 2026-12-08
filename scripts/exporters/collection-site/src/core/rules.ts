@@ -76,11 +76,37 @@ export function topOf(item: PlacedItem, byId: Map<string, PlacedItem>): PlacedIt
   return current
 }
 
+/** A record with a parent link and any other columns. */
+export type LinkedRow = { parent_id: string | null; [column: string]: unknown }
+
+/**
+ * An item's home collection (`items.collection_id`), or its parent's or
+ * grandparent's for a picture or detail that has none of its own. Null when
+ * none of them has one.
+ */
+export function homeCollection(item: LinkedRow, byId: Map<string, LinkedRow>): string | null {
+  let current: LinkedRow | undefined = item
+  for (let depth = 0; depth < 3 && current; depth++) {
+    if (typeof current['collection_id'] === 'string') return current['collection_id']
+    current = current.parent_id === null ? undefined : byId.get(current.parent_id)
+  }
+  return null
+}
+
+/**
+ * R3's order of contexts: the site's, then the item's Project's, then its
+ * home collection's (where a Travels monument keeps its texts, #2789), then
+ * the Default Context. A context unknown for the record is null, which
+ * `pickTexts` skips.
+ */
+export function contextOrder(site: string | null, project: string | null, home: string | null, fallback: string | null): (string | null)[] {
+  return [site, project, home, fallback]
+}
+
 /**
  * R3, which text an item prints: for each language, the first context in
- * `contextOrder` that holds a text in that language. The site's context comes
- * first, then the item's Project's context, then the Default Context; a null
- * entry (an item with no Project) is skipped. Returns the chosen text per
+ * `contextOrder` that holds a text in that language (see `contextOrder`);
+ * a null entry (an item with no Project or no home collection) is skipped. Returns the chosen text per
  * language, each still carrying its `context_id`, so the package records
  * where the text came from.
  */

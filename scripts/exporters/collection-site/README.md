@@ -48,7 +48,7 @@ Any other field is refused, because it would be a site setting.
 |---|---|
 | R1 | The site is the instance's collection and every collection below it. A draft collection is left out together with its subtree. |
 | R2 | Members are the items placed anywhere in the tree. A placed picture or detail stands for its object or monument. A member ships with its pictures and details. |
-| R3 | An item's text, per language, comes from the first context that has one: the site's context, then the item's Project's context, then the Default Context. Each text records its `context_id`. |
+| R3 | An item's text, per language, comes from the first context that has one: the site's context, then the item's Project's context, then the context of its home collection (`items.collection_id`, a picture's or detail's taken from its parent; where a Travels monument keeps its texts), then the Default Context. Each text records its `context_id`. |
 | R5 | Partners are the holders of members, plus the tree's `collection_partner` rows as stored (`level`, `visible`, `parent_partner_id`). A partner's texts follow R3's order, with its own Project in the middle. |
 | R6 | Timelines are those whose `collection_id` is in the tree. |
 | R7 | Links are the tree's and the items' `links`, one entry each, as stored. |
