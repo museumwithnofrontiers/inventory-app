@@ -30,7 +30,7 @@ A, B and D are done now (M19). C and E wait for the move of the hosting to an OV
 
 End to end, while the sites stay on GitHub Pages:
 
-`https://museumwithnofrontiers.github.io/islamicart/#/fr/item/ataifor-bowl-9fd48483`
+`https://museumwithnofrontiers.github.io/islamicart/#/fr/item/ataifor-bowl-9b4f89d0`
 
 ### 1. One grammar (A)
 
@@ -44,8 +44,8 @@ End to end, while the sites stay on GitHub Pages:
 
 ### 2. Readable record references (B)
 
-1. **A reference** is `<slug>-<short id>`, or the short id alone: `/item/ataifor-bowl-9fd48483`.
-2. **The short id** is the first 8 hexadecimal characters of the inventory UUID. The importer's ids are UUIDv5 and never change, so the short id doesn't either.
+1. **A reference** is `<slug>-<short id>`, or the short id alone: `/item/ataifor-bowl-9b4f89d0`.
+2. **The short id** is the last 8 hexadecimal characters of the inventory UUID. Ids never change, so the short id doesn't either. The last, not the first: a record created in the panel has a UUIDv7, whose first characters are its creation time, the same for every record created in that minute. The last are random in a v7 and hash bits in the importer's v5.
 3. **Only the short id finds the record.** The slug is never read to find one, except to choose between two records of one entity that share a short id. Where that happens the canonical reference carries the full UUID, and the export refuses the package (B4), so it is not expected to occur.
 4. **The slug** is computed by the site from the record's name, in the language the page shows the record in (the record's own fallback, as its sheet):
    - markdown removed, lower case;
@@ -54,7 +54,7 @@ End to end, while the sites stay on GitHub Pages:
    - at most 60 characters, cut at a word;
    - nothing when the name gives nothing (the reference is then the short id alone).
 5. **Any reference opens the record:** the wrong slug, no slug, another language's slug, or the full UUID. The router then replaces the address with the canonical one, without a history entry. Full-UUID addresses keep working for good.
-6. **Filters that name a record** carry its short id: `?partner=7712e497`. A full UUID is still read, and rewritten.
+6. **Filters that name a record** carry its short id: `?partner=ff00f87c`. A full UUID is still read, and rewritten.
 7. **Nothing changes in the inventory or in what the exporters write.** The slug is a site concern (inventory principles, ADR 006). `backward_compatibility` is never part of an address.
 
 ### 3. The language in the path (D)
@@ -220,5 +220,6 @@ A page's own parameters that name no filter (`tab`, `field`, `opt`, `all`, `subt
 
 - **The language as a route parameter** (`/:lang/item/:id` in every route record). Every route, link and `legacyRoute` of every site would have changed, and a legacy shape could be caught by the parameter. The history keeps it out of the route table.
 - **A slug that finds the record.** Names change and repeat ("Stove", two "*Ataifor* (bowl)." in islamicart); a short id doesn't.
+- **The first 8 characters of the UUID as the short id.** The first draft of this ADR took them. B4's check showed they repeat for panel records (UUIDv7): comics-library's 1,081 items share `01a2320a`. The last 8 repeat in no published package (119,722 records).
 - **Slugs computed by the exporters.** A slug is how a site writes its addresses, not content: the Inventory and the packages stay as they are.
 - **Real paths now** (C). GitHub Pages can't answer an unknown path with the site and a 200; it waits for the OVH server (#3065).
