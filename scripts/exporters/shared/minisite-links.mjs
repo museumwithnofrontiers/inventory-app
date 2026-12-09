@@ -12,13 +12,14 @@
  * `display_order`, an unordered child last, else package order.
  *
  * - An exhibition (`exhibitions-root` → exhibition → theme → page): its home
- *   is `<origin>/#/`, a page `<origin>/#/exhibition/<theme>/<page>`, a theme
+ *   is `<origin>/#/`, a page `<origin>/#/theme/<theme>/<page>`, a theme
  *   its first page.
  * - An introduction (`artistic-introduction-root` → its one child, the
  *   introduction → theme → page): its home is `<origin>/#/`, a page
- *   `<origin>/#/page/<theme>/<page>`, a theme its first page.
+ *   `<origin>/#/theme/<theme>/<page>`, a theme its first page.
  *
- * The site adds its `?lang=` itself. Types are in `minisite-links.d.mts`.
+ * Both are viewer-layout 4.0.0's mini-site routes (ADR 009), which redirect
+ * 3.x's `/exhibition/…` and `/page/…`. The site adds the language itself. Types are in `minisite-links.d.mts`.
  */
 
 /** The order viewer-core gives a collection without `display_order`. */
@@ -85,9 +86,9 @@ export function exhibitionLinks(collections, origins, { rootPurpose = 'exhibitio
     const origin = origins.get(exhibition.id) ?? null
     if (origin) urls.set(exhibition.id, `${origin}/#/`)
     ;(children.get(exhibition.id) ?? []).forEach((theme, t) => {
-      if (origin) urls.set(theme.id, `${origin}/#/exhibition/${t + 1}/1`)
+      if (origin) urls.set(theme.id, `${origin}/#/theme/${t + 1}/1`)
       ;(children.get(theme.id) ?? []).forEach((page, p) => {
-        const url = origin ? `${origin}/#/exhibition/${t + 1}/${p + 1}` : null
+        const url = origin ? `${origin}/#/theme/${t + 1}/${p + 1}` : null
         if (url) urls.set(page.id, url)
         pages.set(page.id, { exhibitionId: exhibition.id, themeId: theme.id, url })
       })
@@ -130,8 +131,8 @@ export function introductionLinks(collections, origins, { rootPurpose = 'artisti
   if (!introduction || !origin) return urls
   urls.set(introduction.id, `${origin}/#/`)
   ;(children.get(introduction.id) ?? []).forEach((theme, t) => {
-    urls.set(theme.id, `${origin}/#/page/${t + 1}/1`)
-    ;(children.get(theme.id) ?? []).forEach((page, p) => urls.set(page.id, `${origin}/#/page/${t + 1}/${p + 1}`))
+    urls.set(theme.id, `${origin}/#/theme/${t + 1}/1`)
+    ;(children.get(theme.id) ?? []).forEach((page, p) => urls.set(page.id, `${origin}/#/theme/${t + 1}/${p + 1}`))
   })
   return urls
 }

@@ -26,6 +26,13 @@ describe('new-site links (B1)', () => {
     expect(newSiteUrl('https://books.museumwnf.org/book/7/en', sites, resolve)).toBe(
       'https://example.test/publications/#/publication/p7/en'
     )
+    // A language the legacy address named is the first segment (ADR 009).
+    expect(newSiteUrl('https://travels.museumwnf.org/trail?fr', sites, () => ({ slug: 'travels', route: '/trail/62d75351?tab=its&lang=fr' }))).toBe(
+      'https://example.test/travels/#/fr/trail/62d75351?tab=its'
+    )
+    expect(newSiteUrl('https://travels.museumwnf.org/trail?fr', sites, () => ({ slug: 'travels', route: '/trail/62d75351?lang=fr' }))).toBe(
+      'https://example.test/travels/#/fr/trail/62d75351'
+    )
     // A site no instance file declares, and an address with no new site.
     expect(newSiteUrl('https://ceramics.museumwnf.org/', sites, resolve)).toBeNull()
     expect(newSiteUrl('https://www.museumwnf.org/', sites, resolve)).toBeNull()
