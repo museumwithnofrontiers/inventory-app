@@ -247,7 +247,7 @@ its index; the search site reads \`sites.json\` from it.
 - \`lookup/<00-ff>.json\`: the card of every item in the documents, split by
   the first two characters of its id: its picture, the slug and route of each
   site that shows it, and per language its name and a plain-text description
-  of at most 300 characters. My Collection reads it; a page's address is
+  of at most 300 characters, both as plain text. My Collection reads it; a page's address is
   rebuilt from \`sites.json\`.
 
 \`\`\`javascript

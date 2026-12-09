@@ -108,6 +108,9 @@ describe('plainText', () => {
     )
     expect(plainText('<p>Bowl</p><script>x</script>')).toBe('Bowl x')
     expect(plainText('2\\*3 is __six__')).toBe('2*3 is six')
+    expect(plainText('*Mosque of the Sultan, Cairo*')).toBe('Mosque of the Sultan, Cairo')
+    expect(plainText('Table and two chairs (*Peškuns*)')).toBe('Table and two chairs (Peškuns)')
+    expect(plainText('2 * 3 * 4, snake_case_name, 5*6')).toBe('2 * 3 * 4, snake_case_name, 5*6')
     expect(plainText('  محراب\t\tمن الخشب  ')).toBe('محراب من الخشب')
   })
 })
@@ -182,6 +185,7 @@ describe('lookupFiles', () => {
       translations: [
         tr(A, 'en', { name: 'Bowl', short_description: 'A bowl.', description: 'Long text.' }),
         tr(A, 'ar', { name: 'زبدية' }),
+        tr(A, 'fr', { name: '*Coupe*' }),
       ],
     })
     const card = lookupFiles(documents, input.translations).get('lookup/a1.json')?.items[A]
@@ -194,6 +198,7 @@ describe('lookupFiles', () => {
       texts: {
         ar: { name: 'زبدية', description: '' },
         en: { name: 'Bowl', description: 'A bowl.' },
+        fr: { name: 'Coupe', description: '' },
       },
     })
   })

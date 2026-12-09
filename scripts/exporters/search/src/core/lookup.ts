@@ -18,6 +18,7 @@ import { SCHEMA, type SearchDocument, type TranslationRow } from './documents.js
 export const DESCRIPTION_MAX = 300
 
 export interface LookupTexts {
+  /** Plain text: the name as written, its Markdown markers taken out. */
   name: string
   /** Plain text, at most DESCRIPTION_MAX characters; empty when the language has none. */
   description: string
@@ -49,6 +50,8 @@ export function plainText(value: string): string {
     .replace(/^[ \t]*[-*+][ \t]+/gm, '')
     .replace(/(\*\*|__)(?=\S)([\s\S]*?\S)\1/g, '$2')
     .replace(/\*\*|__/g, '')
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]*?\S)\*(?![\w*])/g, '$1$2')
+    .replace(/(^|[^\w_])_(?=\S)([^_\n]*?\S)_(?![\w_])/g, '$1$2')
     .replace(/\\([\\`*_{}[\]()#+\-.!>])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
@@ -110,7 +113,7 @@ export function lookupFiles(
     const file = files.get(`lookup/${lookupShardOf(doc.id)}.json`) as LookupFile
     const texts: Record<string, LookupTexts> = {}
     for (const lang of doc.languages) {
-      const name = doc.texts[lang]?.name ?? ''
+      const name = plainText(doc.texts[lang]?.name ?? '')
       if (name === '') continue
       texts[lang] = { name, description: descriptions.get(doc.id)?.get(lang) ?? '' }
     }
