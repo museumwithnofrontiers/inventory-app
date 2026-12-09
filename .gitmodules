@@ -46,6 +46,9 @@
 [submodule ".new-architecture/website-template"]
 	path = .new-architecture/website-template
 	url = https://github.com/museumwithnofrontiers/website-template
+[submodule ".new-architecture/exhibition-template"]
+	path = .new-architecture/exhibition-template
+	url = https://github.com/museumwithnofrontiers/exhibition-template
 [submodule ".new-architecture/islamicart"]
 	path = .new-architecture/islamicart
 	url = https://github.com/museumwithnofrontiers/islamicart
