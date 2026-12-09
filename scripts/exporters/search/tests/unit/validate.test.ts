@@ -4,13 +4,14 @@ import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { buildDocuments, shardDocuments, type BuildInput } from '../../src/core/documents.js'
+import { lookupFiles } from '../../src/core/lookup.js'
 import { manifestFile } from '../../src/core/package-files.js'
-import { documentErrors, validatePackage } from '../../schema/validate.mjs'
+import { documentErrors, lookupEntryErrors, validatePackage } from '../../schema/validate.mjs'
 
 const A = 'a1111111-1111-5111-8111-111111111111'
 const B = 'b2222222-2222-5222-8222-222222222222'
 
-function writePackage(dir: string, over: Partial<BuildInput> = {}) {
+function writePackage(dir: string, over: Partial<BuildInput> = {}, lookup = false) {
   const sites = new Map([A, B].map(id => [id, [{ site: 'islamicart', path: `/item/${id}`, url: `https://x.test/islamicart/#/item/${id}` }]]))
   const input: BuildInput = {
     items: [A, B].map(id => ({
@@ -39,6 +40,10 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}) {
   writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: {} }))
   mkdirSync(join(dir, 'filters'), { recursive: true })
   writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
+  if (lookup) {
+    mkdirSync(join(dir, 'lookup'), { recursive: true })
+    for (const [file, content] of lookupFiles(documents, input.translations)) writeFileSync(join(dir, file), JSON.stringify(content))
+  }
 }
 
 describe('validatePackage', () => {
@@ -114,6 +119,30 @@ describe('validatePackage', () => {
     expect(errors).toMatch(/tags-xx-keyword.json: not tags-/)
   })
 
+  it('accepts a package with the card lookup, and one without it (search-data before 2.1.0)', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir, {}, true)
+    expect(validatePackage(dir).errors).toEqual([])
+    rmSync(join(dir, 'lookup'), { recursive: true })
+    expect(validatePackage(dir).errors).toEqual([])
+  })
+
+  it('needs every lookup file and a card for every document, and no other', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir, {}, true)
+    rmSync(join(dir, 'lookup/00.json'))
+    const path = join(dir, 'lookup/a1.json')
+    const file = JSON.parse(readFileSync(path, 'utf-8'))
+    const items = { 'a1ffffff-1111-5111-8111-111111111111': { picture: null, sites: [{ site: 'islamicart', path: '/item/x' }], texts: {} } }
+    writeFileSync(path, JSON.stringify({ ...file, items }))
+    writeFileSync(join(dir, 'lookup/zz.json'), '{}')
+    const errors = validatePackage(dir).errors.join('\n')
+    expect(errors).toMatch(/lookup\/00.json: missing/)
+    expect(errors).toMatch(/lookup\/zz.json: not lookup/)
+    expect(errors).toMatch(/a1ffffff-1111-5111-8111-111111111111 is in no document/)
+    expect(errors).toMatch(new RegExp(`documents have no card, the first ${A}`))
+  })
+
   it('checks the repository copy is the exported folder layout', () => {
     expect(resolve(__dirname, '../../schema/mwnf.search-2.schema.json')).toBeTruthy()
   })
@@ -126,5 +155,25 @@ describe('documentErrors', () => {
     expect(errors).toContain('unknown "extra"')
     expect(errors).toContain('path "//evil.test" is not a route')
     expect(documentErrors({ id: A, sites: [] }, slugs)).toContain('"sites" is empty: an item no site shows is left out')
+  })
+})
+
+describe('lookupEntryErrors', () => {
+  const slugs = new Set(['islamicart'])
+  const card = { picture: 'https://x.test/pub/a.jpg', sites: [{ site: 'islamicart', path: '/item/a' }], texts: { en: { name: 'Bowl', description: 'A bowl.' } } }
+  it('accepts a card', () => {
+    expect(lookupEntryErrors(card, slugs)).toEqual([])
+  })
+  it('refuses an address in place of a route, an unknown site, a full link, an extra key or a long description', () => {
+    expect(lookupEntryErrors({ ...card, sites: [{ site: 'islamicart', path: '//evil.test' }] }, slugs)).toContain('path "//evil.test" is not a route')
+    expect(lookupEntryErrors({ ...card, sites: [{ site: 'elsewhere', path: '/a' }] }, slugs)).toContain('site "elsewhere" is not in sites.json')
+    expect(lookupEntryErrors({ ...card, sites: [{ site: 'islamicart', path: '/a', url: 'https://x.test' }] }, slugs)).toContain('a site link is not {site, path}')
+    expect(lookupEntryErrors({ ...card, extra: 1 }, slugs)).toContain('is not {picture, sites, texts}')
+    expect(lookupEntryErrors({ ...card, picture: 'javascript:alert(1)' }, slugs)).toContain('"picture" is not an https address or null')
+    const long = { ...card, texts: { en: { name: 'Bowl', description: 'x'.repeat(301) } } }
+    expect(lookupEntryErrors(long, slugs).join()).toMatch(/at most 300 characters/)
+    const lines = { ...card, texts: { en: { name: 'Bowl', description: 'a\nb' } } }
+    expect(lookupEntryErrors(lines, slugs).join()).toMatch(/one trimmed line/)
+    expect(lookupEntryErrors({ ...card, texts: { english: { name: 'Bowl', description: '' } } }, slugs).join()).toMatch(/texts.english is not/)
   })
 })

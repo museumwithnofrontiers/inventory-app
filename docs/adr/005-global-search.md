@@ -28,7 +28,8 @@ The inventory should gain no public surface: no public route, no token held by a
    - `sites.json`: the slug whitelist;
    - `documents/<0-f>.ndjson`: one item per line, sorted by id;
    - `synonyms.json`: the glossary's spellings, which the loader adds to the index's synonyms;
-   - `filters/`: the labels of the filters (countries, partners, dynasties, and the tags by language and category), as written, with their counts.
+   - `filters/`: the labels of the filters (countries, partners, dynasties, and the tags by language and category), as written, with their counts;
+   - `lookup/<00-ff>.json` (search-data 2.1.0, #2427): each document's card (its picture, its sites' slugs and routes, and per language its name and a description of at most 300 characters, both as plain text), split by the id's first two characters. My Collection reads it, from its own copy of the package. It is no route of the inventory: My Collection keeps the visitor's collections in their browser, and nothing reaches MWNF.
 4. **Which items:** only those a site shows, by the shared rule (`scripts/exporters/shared/sites.mjs`). A detail with no page of its own opens on its monument's page. Items no site shows are left out.
 5. **The search service lives in inventory-app, under `scripts/search/`:**
    - the Meilisearch settings;

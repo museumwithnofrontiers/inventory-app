@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/museumwithnofrontiers/inventory-app/scripts/exporters/search/schema/mwnf.search-2.schema.json",
   "title": "mwnf.search/2",
-  "description": "The files of @museumwnf/search-data (ADR 005). A breaking change is mwnf.search/3. mwnf.search/2 (search-data 2.0.0) split legacy's database-search fields, added the filter ids, synonyms.json and filters/, and dropped display_language.",
+  "description": "The files of @museumwnf/search-data (ADR 005). A breaking change is mwnf.search/3. mwnf.search/2 (search-data 2.0.0) split legacy's database-search fields, added the filter ids, synonyms.json and filters/, and dropped display_language. search-data 2.1.0 added lookup/, the card lookup My Collection reads (inventory-app #2427).",
   "$defs": {
     "uuid": {
       "type": "string",
@@ -655,6 +655,93 @@
               "count": {
                 "type": "integer",
                 "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "lookup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "items"
+      ],
+      "description": "lookup/<00-ff>.json: the card of every item in the documents whose id starts with the file's two characters, by id, in id order. Every one of the 256 files is written. A page's address is the site's origin from sites.json, \"/#\" and the path.",
+      "properties": {
+        "schema": {
+          "const": "mwnf.search/2"
+        },
+        "items": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/uuid"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "picture",
+              "sites",
+              "texts"
+            ],
+            "properties": {
+              "picture": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^https://",
+                "description": "The item's first picture, a /pub rendition, as in the documents."
+              },
+              "sites": {
+                "type": "array",
+                "minItems": 1,
+                "description": "The sites that show the item, its home site first, as in the documents.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "site",
+                    "path"
+                  ],
+                  "properties": {
+                    "site": {
+                      "$ref": "#/$defs/slug"
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^/"
+                    }
+                  }
+                }
+              },
+              "texts": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/language"
+                },
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "description"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The name the item's own site gives it in this language, as plain text: its Markdown markers taken out."
+                    },
+                    "description": {
+                      "type": "string",
+                      "maxLength": 300,
+                      "description": "Plain text on one line: the short description in this language, else the start of the description in this language, cut at a word with an ellipsis. Empty when the language has neither."
+                    }
+                  }
+                }
               }
             }
           }
