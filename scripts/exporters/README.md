@@ -123,6 +123,14 @@ shrinking the batch. An instance file with an unknown `kind`, or a
 `standalone` file missing its `exporter` field, fails the whole batch before
 anything runs, naming the file — see [`instances/README.md`](instances/README.md).
 
+With `--publish`, each staged package is also checked for short ids (ADR 009,
+M19 B4). A site names a record by the last 8 hexadecimal characters of its
+UUID, so two records of one entity may not share them. The check is
+data-packages' `scripts/short-ids.mjs`, which that repository's CI runs again
+on the release pull request. An instance that fails it is marked
+`failed: short ids`, and its staged files have to be reverted before the
+release.
+
 ## Why forked per dataset (deliberate decision)
 
 Exporters are **forked, not shared** (decision from the Baroque Art epic,
