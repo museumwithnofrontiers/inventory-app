@@ -206,6 +206,20 @@ if [ "$MODE" = "all" ]; then
             continue
         fi
 
+        # A site names a record by its short id, the last 8 hexadecimal
+        # characters of its UUID (ADR 009, M19 B4): a staged package in which
+        # two records of one entity share one is refused. data-packages'
+        # scripts/short-ids.mjs is the check; its own CI runs it again on the
+        # release pull request.
+        SHORT_IDS="${DATA_PACKAGES_DIR:-}/scripts/short-ids.mjs"
+        if [ "$ALL_PUBLISH" = "1" ] && [ -f "$SHORT_IDS" ] && \
+            ! node "$SHORT_IDS" "$(dirname "$STAGED_PACKAGE_JSON")"; then
+            echo "!!! ${slug} FAILED: two records share a short id; revert its staged files before releasing" >&2
+            printf '%s\t%s\t%s\t%s\t%s\n' "$slug" "$exporterDir" "failed: short ids" "-" "$packageName" >> "$RESULTS_FILE"
+            BATCH_FAILED=1
+            continue
+        fi
+
         # A package whose export is unchanged keeps its version: only a new
         # version is something to publish.
         PUB_VERSION="-"
