@@ -177,11 +177,11 @@ describe('resolveItemPages', () => {
     const pages = await resolveItemPages(q, links, all, new Map(), { minisitePages: true, sourcesOf })
     expect(pages.get(ISL_B)).toEqual([
       link('islamicart', ISL_B),
-      { site: 'islamicart-mudejar-art', path: '/exhibition/2/2', url: 'https://x.test/islamicart-mudejar-art/#/exhibition/2/2' },
-      { site: 'islamicart-artistic-introduction', path: '/page/1/1', url: 'https://x.test/islamicart-artistic-introduction/#/page/1/1' },
+      { site: 'islamicart-mudejar-art', path: '/theme/2/2', url: 'https://x.test/islamicart-mudejar-art/#/theme/2/2' },
+      { site: 'islamicart-artistic-introduction', path: '/theme/1/1', url: 'https://x.test/islamicart-artistic-introduction/#/theme/1/1' },
     ])
     // Baroque Art's mini-sites are numbered by the same rule; Sharing History's otherwise: dropped.
-    expect(pages.get(ISL_A)?.map(l => `${l.site}${l.path}`)).toEqual(['islamicart-mudejar-art/exhibition/2/1', 'baroqueart-devotion/exhibition/1/1'])
+    expect(pages.get(ISL_A)?.map(l => `${l.site}${l.path}`)).toEqual(['islamicart-mudejar-art/theme/2/1', 'baroqueart-devotion/theme/1/1'])
     sql.length = 0
     const plain = await resolveItemPages(q, links, all, new Map(), { sourcesOf })
     expect(plain.get(ISL_B)?.map(l => l.site)).toEqual(['islamicart'])

@@ -71,10 +71,10 @@ describe('exhibitionLinks', () => {
 
   it('addresses an exhibition, a theme and a page on the mini-site, 1-based', () => {
     expect(urls.get('ex1')).toBe('https://example.org/ex-one/#/')
-    expect(urls.get('t1')).toBe('https://example.org/ex-one/#/exhibition/1/1')
-    expect(urls.get('t2')).toBe('https://example.org/ex-one/#/exhibition/2/1')
-    expect(urls.get('p2')).toBe('https://example.org/ex-one/#/exhibition/1/2')
-    expect(urls.get('p3')).toBe('https://example.org/ex-one/#/exhibition/2/1')
+    expect(urls.get('t1')).toBe('https://example.org/ex-one/#/theme/1/1')
+    expect(urls.get('t2')).toBe('https://example.org/ex-one/#/theme/2/1')
+    expect(urls.get('p2')).toBe('https://example.org/ex-one/#/theme/1/2')
+    expect(urls.get('p3')).toBe('https://example.org/ex-one/#/theme/2/1')
   })
 
   it('gives no address to an exhibition without a mini-site', () => {
@@ -84,12 +84,12 @@ describe('exhibitionLinks', () => {
 
   it('lists the first page of each exhibition and theme that places the item', () => {
     expect(onDisplayIn.get('i1')).toEqual([
-      { exhibition_id: 'ex1', theme_id: 't1', url: 'https://example.org/ex-one/#/exhibition/1/1' },
+      { exhibition_id: 'ex1', theme_id: 't1', url: 'https://example.org/ex-one/#/theme/1/1' },
       { exhibition_id: 'ex2', theme_id: 'u1', url: null },
     ])
     expect(onDisplayIn.get('i2')).toEqual([
-      { exhibition_id: 'ex1', theme_id: 't1', url: 'https://example.org/ex-one/#/exhibition/1/2' },
-      { exhibition_id: 'ex1', theme_id: 't2', url: 'https://example.org/ex-one/#/exhibition/2/1' },
+      { exhibition_id: 'ex1', theme_id: 't1', url: 'https://example.org/ex-one/#/theme/1/2' },
+      { exhibition_id: 'ex1', theme_id: 't2', url: 'https://example.org/ex-one/#/theme/2/1' },
     ])
   })
 

@@ -117,8 +117,9 @@ export interface ExhibitionLinks {
  * The exhibitions tree (root → exhibition → theme → page) and its links
  * into the mini-sites: `minisites` maps an exhibition's collection id to its
  * mini-site's origin (no trailing slash). A mini-site's pages are
- * `#/exhibition/<theme>/<page>`, both 1-based in the order above; its home is
- * `#/`. The site adds its `?lang=` itself.
+ * `#/theme/<theme>/<page>`, both 1-based in the order above (viewer-layout
+ * 4.0.0's mini-site route, ADR 009); its home is `#/`. The site adds the
+ * language itself.
  */
 export function exhibitionLinks(
   collections: readonly CollectionRecord[],
@@ -136,9 +137,9 @@ export function exhibitionLinks(
     const origin = minisites.get(exhibition.id) ?? null
     if (origin) urls.set(exhibition.id, `${origin}/#/`)
     ;(children.get(exhibition.id) ?? []).forEach((theme, t) => {
-      if (origin) urls.set(theme.id, `${origin}/#/exhibition/${t + 1}/1`)
+      if (origin) urls.set(theme.id, `${origin}/#/theme/${t + 1}/1`)
       ;(children.get(theme.id) ?? []).forEach((page, p) => {
-        const url = origin ? `${origin}/#/exhibition/${t + 1}/${p + 1}` : null
+        const url = origin ? `${origin}/#/theme/${t + 1}/${p + 1}` : null
         if (url) urls.set(page.id, url)
         pages.set(page.id, { exhibitionId: exhibition.id, themeId: theme.id, url })
       })
