@@ -32,3 +32,16 @@ The inventory keeps content, and one flag on a collection: **Draft**, not ready 
 - **The website repositories**, one per site: the labels and menus, the About and Credits pages, the colours and layout.
 
 The **development team** changes both, through a reviewed pull request. If you need one of these settings changed, ask the team and say which site and which setting. Each family page lists the settings an editor is most likely to look for.
+
+## Page addresses
+
+Every page of every site has an address you can copy and share. It reads the same way on every site:
+
+`https://museumwithnofrontiers.github.io/islamicart/#/fr/item/ataifor-bowl-9b4f89d0`
+
+- **The language** comes first (`fr`). Opened by someone else, the page shows in that language if the site offers it. Choosing another language changes this part only.
+- **The page** follows: `item` for an object, `partner` for a museum or institution, `exhibition` for an exhibition, and so on.
+- **A record** is named by its name in that language (`ataifor-bowl`) and a short code from its inventory id (`9b4f89d0`). Only the code finds the record. Renaming a record in the panel changes the name in its address, and the old address still opens it.
+- **A filter** on a list (a partner, a period, a theme) is in the part after `?`. The periods are `from` and `to`.
+
+Addresses copied before, from the sites or from legacy, keep working: the site opens the page they point to and shows its current address. The rules are in [ADR 009]({{ '/adr/009-site-addresses' | relative_url }}).
