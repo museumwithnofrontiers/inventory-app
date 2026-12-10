@@ -66,12 +66,12 @@ async function openTab(within = context) {
   };
   // One address: where it lands, whether that is the not-found page, the links it holds.
   // A hash change within a site is a navigation of the single-page app, not a reload. A failure
-  // of the network (a name that does not resolve, a reset, a timeout) is tried again, up to four
-  // times: it says nothing about the address. A visit that has not answered in 90 s (a page
+  // of the network (a name that does not resolve, a reset, a timeout) is tried again, six times
+  // over about three minutes: it says nothing about the address. A visit that has not answered in 90 s (a page
   // that never lets the evaluation run) is a timeout, and the tab is replaced.
   const visit = async (url) => {
     let error = null;
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    for (let attempt = 1; attempt <= 6; attempt++) {
       let timer;
       const deadline = new Promise((_, reject) => {
         timer = setTimeout(() => reject(new Error('Timeout: no answer in 90 s')), 90000);
@@ -82,7 +82,7 @@ async function openTab(within = context) {
         error = String(e).split('\n')[0];
         if (/no answer in 90 s/.test(error)) await fresh();
         if (!/net::ERR_|Timeout|ECONN|socket/i.test(error)) break;
-        await page.waitForTimeout(3000 * attempt);
+        await page.waitForTimeout(10000 * attempt);
       } finally {
         clearTimeout(timer);
       }

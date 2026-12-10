@@ -18,8 +18,9 @@ const sites = [
 const jobs = [];
 const skipped = [];
 for (const s of sites) {
-  // A sitemap row whose site did not answer: reported, not crawled (comics-library has no Pages site yet).
-  if (s.status !== null && s.status !== 200) {
+  // A sitemap row whose site answered other than 200: reported, not crawled (comics-library has no
+  // Pages site yet). One the sitemap could not reach (0, the network) is crawled: the crawl retries.
+  if (s.status && s.status !== 200) {
     skipped.push({ slug: s.slug, reason: `the site answers ${s.status}` });
     continue;
   }

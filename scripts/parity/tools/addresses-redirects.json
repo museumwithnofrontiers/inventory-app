@@ -16,7 +16,7 @@
     { "site": "carpets", "family": "gallery", "from": "#/how-to-search", "expect": "^carpets#/en/search/how-to$" },
     { "site": "water-in-islam", "family": "exhibition", "from": "#/theme-gallery/1/1", "expect": "^water-in-islam#/en/theme/1/gallery/1$" },
     { "site": "water-in-islam", "family": "exhibition", "from": "#/partner/e8365cf4-6323-5b04-a0a2-00b5e8da062b/objects", "expect": "^water-in-islam#/en/partner/([^/?]+-)?e8da062b/items$" },
-    { "site": "the-hijaz-railway", "family": "exhibition (legacy address)", "from": "#/database-item/sh/objects/AWE/de/18/en", "expect": "^the-hijaz-railway#/en/item/([^/?]+-)?[0-9a-f]{8}$" },
+    { "site": "the-hijaz-railway", "family": "exhibition (legacy address)", "from": "#/database-item/mwnf3_sharing_history/sh_objects/awe/de/18/en", "expect": "^the-hijaz-railway#/en/item/([^/?]+-)?e2dc3cd3$" },
     { "site": "islamicart-the-mamluks", "family": "mini-site", "from": "#/exhibition/2/1", "expect": "^islamicart-the-mamluks#/en/theme/2/1$" },
     { "site": "islamicart-artistic-introduction", "family": "mini-site (Artistic Introduction)", "from": "#/page/1/1", "expect": "^islamicart-artistic-introduction#/en/theme/1/1$" },
     { "site": "baroqueart-devotion", "family": "Baroque Art mini-site", "from": "#/exhibition/1/1", "expect": "^baroqueart-devotion#/en/theme/1/1$" },
