@@ -48,6 +48,7 @@ docker compose run --rm parity packages --packages local          # package gate
 docker compose run --rm parity style assets static                # the browser passes
 docker compose run --rm parity layout                             # the exhibitions' layout rules, gated
 docker compose run --rm parity links                              # links that still go to legacy, gated
+docker compose run --rm parity addresses                          # every site's addresses and links against ADR 009, gated
 ```
 
 The service mounts three host directories. Each has a default relative to the checkout, and
@@ -89,6 +90,7 @@ mode is `curatorial`.
 | `assets` | every non-curatorial image of each page (logos, banners, favicons), matched legacy ↔ new by a difference hash |
 | `static` | the static pages' text, sentence by sentence, and the footer links |
 | `links` | every link of the new pages the style and static passes open; gated on a link that still goes to the legacy address of a site that has a new one (`tools/links-allow.json` keeps one on purpose, with its reason); links to MWNF legacy pages with no new site are reported (inventory-app#2482) |
+| `addresses` | a crawl of every deployed new site against ADR 009 (inventory-app#3063). It opens each site from its address and follows its own links, at most 3 pages of each route shape (`/item/:ref`, `/theme/:n/:n`, a query's keys) and 150 pages a site, then opens a few links of each shape to every other site. Every link read and every address landed on is checked. It also opens the old addresses of `tools/addresses-redirects.json`, each in a fresh browser, at least one per family. Gated on: a page that shows the not-found page or doesn't load; an address with a full UUID (in its path or a filter; My Collection's `/add` command keeps it); a route without its language; an old address that doesn't land where the case expects. `tools/addresses-allow.json` keeps a finding on purpose, with its reason. The sitemap's sites, plus my-collection and pilot-stations-of-the-levant, which have no export instance; a site that doesn't answer is reported, not crawled. No legacy request |
 
 What `curatorial` compares, per family:
 
@@ -212,6 +214,7 @@ Everything lands in `out/` (`tmp/parity/out` on the host):
 | `<slug>/dump.md` | the dump comparison, when `compare-dump-exh` is run by hand |
 | `layout.md` / `.json` | the layout gate: each finding with its page, place, text and colours |
 | `links.md` / `.json` | the links gate: each link to a site with a new address (with that site and the pages it is on), those kept on purpose, and those to legacy pages with no new site |
+| `addresses.md` / `.json` | the address gate: each finding by kind (not-found, error, full-uuid, no-language, redirect) with the pages it was seen on, those kept on purpose, and per site the pages opened, route shapes and links read. The crawl's raw results are under `addresses/` in the working area |
 | `packages.md` / `.json` | the package gates per site |
 | `overview.md` / `.json` | every site in one table; the causes found; what has no cause yet |
 | `diff-runs.md` / `.json` | the run against the baseline, and the gate's verdict |
