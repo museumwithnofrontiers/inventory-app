@@ -152,8 +152,8 @@ describe('buildDocuments', () => {
   })
 
   it("still opens a detail on its monument's page when an exhibition page places it, then that page", () => {
-    const page = { site: 'baroqueart-devotion', path: '/exhibition/1/1', url: 'https://x.test/baroqueart-devotion/#/exhibition/1/1' }
-    const monumentPage = { site: 'baroqueart-devotion', path: '/exhibition/2/1', url: '' }
+    const page = { site: 'baroqueart-devotion', path: '/theme/1/1', url: 'https://x.test/baroqueart-devotion/#/theme/1/1' }
+    const monumentPage = { site: 'baroqueart-devotion', path: '/theme/2/1', url: '' }
     const { documents } = buildDocuments(
       input({
         items: [item(A, { type: 'monument' }), item(B, { type: 'detail', parent_id: A })],
