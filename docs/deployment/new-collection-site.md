@@ -506,9 +506,12 @@ The same as the recipe's steps
    (it lists kind `collection` as an exhibition) and open a PR on
    `museumwithnofrontiers.github.io`.
 4. **Global search:** nothing by hand. `shared/sites.mjs` reads the instance
-   files (kind `collection`: the objects and monuments placed in the tree),
-   so the next `search-data` release indexes the site's items once its pin
-   in `scripts/search` is propagated and merged.
+   files (kind `collection`: the objects and monuments placed in the tree).
+   The merge of the instance file is a push to `main` under
+   `scripts/exporters/instances/`, so it runs "Deploy search to OVH": the
+   export on the server indexes the site's items, and the workflow's data
+   pull requests add the site to `sites.json` in the search site and My
+   Collection ([Global Search]({{ '/deployment/global-search' | relative_url }})).
 
 **Proof:** the site appears on <https://museumwithnofrontiers.github.io>, and
 its items are found by the global search.

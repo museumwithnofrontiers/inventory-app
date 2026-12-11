@@ -9,7 +9,7 @@ nav_order: 10
 # Global search
 {: .no_toc }
 
-The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, and its index is loaded into the search engine from the published package.
+The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, which runs on the inventory server, and its index is loaded into the search engine from that export.
 
 1. TOC
 {:toc}
@@ -55,7 +55,7 @@ Per language:
 - the lines a visitor can search one by one, as on the legacy Database search: **Location** (with the region), **Provenance**, **Place of production**, **Artist** (with the workshop, architects and scribe) and **Patrons**;
 - the **tags** of the categories keyword, material, type, artist, dynasty, subject and theme;
 - the partner's and the country's names;
-- the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the package carries it for comparison only.
+- the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the export carries it for comparison only.
 
 The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
@@ -76,7 +76,7 @@ Every spelling of a glossary term finds the term's other spellings, in every lan
 ## Things to know
 
 - **Drafts are left out.** A draft item or a draft translation is not searched.
-- **The search changes last.** A change reaches the search only after the team has published the packages and reloaded the search index from them ([From the panel to the website]({{ '/user-manual/master/publishing-cycle' | relative_url }})).
+- **The search changes last.** A change reaches the search only after the team has run the search export and reloaded the search index from it ([From the panel to the website]({{ '/user-manual/master/publishing-cycle' | relative_url }})).
 
 ## Settings outside the panel
 

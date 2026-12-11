@@ -90,8 +90,9 @@ Every merge to `main` deploys the application to the VPS.
   artefact to the VPS over SSH. Both can be started by hand from the Actions
   tab (`workflow_dispatch`); `deploy-ovh` then takes an optional Build run id.
 - `continuous-deployment_github-pages` publishes `docs/` on every push to `main`.
-- `deploy-search-ovh` loads the global search's pinned data package when a push
-  to `main` changes `scripts/search/` ([§9](#9-the-global-search)).
+- `deploy-search-ovh` exports the global search on the VPS and loads it, on
+  "Run workflow" or when a push to `main` changes the search service or its
+  exporter ([§9](#9-the-global-search)).
 
 There is no command to run. The server side (directories, symlinks, rollback)
 is described in [Production Deployment]({{ '/deployment/production-deployment' | relative_url }}).
@@ -145,6 +146,11 @@ needs no npm login.
 A brand-new package is the one exception: trusted publishing cannot create a
 package, so its first version is published by hand
 (see [New Website Recipe]({{ '/deployment/new-website' | relative_url }}), step 3).
+
+The global search's export is no data package: `instances/search.json` names
+no `package_name`, the batch's plan shows `-` for it, and `exporter all
+--publish` skips it. It is exported and loaded on the VPS
+([§9](#9-the-global-search)).
 
 ### Prepare the checkouts
 
@@ -351,8 +357,9 @@ A run without `--repo` visits, in this order:
 
 1. every website discovered from its `template_repository` link to one of the
    six site templates;
-2. the pins: today `scripts/search` in inventory-app, which pins
-   `@museumwnf/search-data` at an exact version ([§9](#9-the-global-search));
+2. the pins listed in `PINNED_TARGETS`: a directory of another repository
+   whose `package.json` holds an exact version of a `@museumwnf` package. The
+   list is empty;
 3. the six templates, whose platform ranges in `package.json` are raised to
    `^<latest>` so a new site starts on the current platform.
 
@@ -442,14 +449,16 @@ gh workflow run deploy-viewer-<site>-ovh.yml -R museumwithnofrontiers/inventory-
 
 ## 9. The global search
 
-The global search is loaded from `@museumwnf/search-data`, a data package like
-the others, staged by the export batch and released through the same
-data-packages pull request. Its version is pinned exactly in
-`scripts/search/package.json` and its lockfile. A propagation run that
-expects a new `search-data` opens a PR bumping that pin, and one in the search
-site. Merging the inventory-app PR runs `deploy-search-ovh.yml`, which checks
-the package's integrity and provenance and loads it into Meilisearch. A load
-that fails its checks leaves the live index as it was. See
+The global search takes no part in the data-packages release or in
+propagation. `deploy-search-ovh.yml` ("Deploy search to OVH") runs on "Run
+workflow", or on a push to `main` that changes the search service or its
+exporter. It runs the search exporter on the VPS with a read-only database
+account, into `/opt/search/exports/<export id>/`, and the loader checks that
+export and loads it into Meilisearch. A load that fails its checks leaves the
+live index as it was. The workflow then opens a pull request in the search
+site (`data/`) and one in My Collection (`public/data/sites.json`), on
+`chore/search-data-<export id>` with auto-merge; a repository whose files are
+unchanged gets none. See
 [Global Search]({{ '/deployment/global-search' | relative_url }}).
 
 ## After a full re-import: the whole sequence
@@ -462,13 +471,15 @@ The order, end to end, when the content changes:
    `exporter all --force --publish` run, then open, review and merge the
    data-packages pull request (stage 3).
 4. Propagate every new version with the `--expect` line the batch printed
-   (stage 5.2). The website PRs merge on green and deploy the websites; merge
-   the `scripts/search` pin PR in inventory-app to load the new search data.
-5. Start the demo viewer workflows by hand if the demos should show the new
+   (stage 5.2). The website PRs merge on green and deploy the websites.
+5. Run "Deploy search to OVH" with `export` on, to export and load the global
+   search (stage 9). Its data PRs in the search site and My Collection merge
+   on green.
+6. Start the demo viewer workflows by hand if the demos should show the new
    content (stage 8).
-6. Record the new site commits: `git submodule update --remote .new-architecture`,
+7. Record the new site commits: `git submodule update --remote .new-architecture`,
    then commit the gitlinks through a pull request on inventory-app.
-7. Take a new parity baseline, as `scripts/parity/README.md` describes.
+8. Take a new parity baseline, as `scripts/parity/README.md` describes.
 
 When the platform changes instead (a shared package), the sequence is stage
 5.1 then 5.2 for that package only.
