@@ -1,5 +1,5 @@
 /**
- * The search documents of `mwnf.search/2` (ADR 005): one per item a site
+ * The search documents of `mwnf.search/3` (ADR 005): one per item a site
  * shows, with its reference numbers, the sites that show it and its texts in
  * every language it has.
  *
@@ -8,10 +8,11 @@
  */
 
 import { namesByItem } from '../../../shared/references.mjs'
+import { descriptionsByItem } from './summary.js'
 import type { SiteLink } from '../../../shared/sites.mjs'
 
 /** The schema every file of the package declares. */
-export const SCHEMA = 'mwnf.search/2'
+export const SCHEMA = 'mwnf.search/3'
 
 export interface ItemRow {
   id: string
@@ -93,6 +94,12 @@ export interface Texts {
   name: string
   /** Every other name: other contexts' names, alternate, second and third names. */
   names: string[]
+  /**
+   * The card text: the short description, else the start of the description,
+   * in this language and this record only, as plain text of at most 300
+   * characters (summary.ts); empty when there is neither.
+   */
+  summary: string
   short_description: string[]
   description: string[]
   type: string[]
@@ -207,6 +214,7 @@ function emptyTexts(name: string): Texts {
   return {
     name,
     names: [],
+    summary: '',
     short_description: [],
     description: [],
     type: [],
@@ -272,6 +280,7 @@ export interface BuildResult {
 /** The documents, sorted by id. An item no site shows is left out. */
 export function buildDocuments(input: BuildInput): BuildResult {
   const chosen = namesByItem(input.translations)
+  const summaries = descriptionsByItem(input.translations)
   const partnerNames = namesById(input.partners)
   const countryNames = namesById(input.countries)
 
@@ -347,6 +356,7 @@ export function buildDocuments(input: BuildInput): BuildResult {
       if (t.name === '') t.name = t.names.shift() ?? ''
       if (item.partner_id) t.partner = partnerNames.get(item.partner_id)?.get(lang) ?? []
       if (item.country_id) t.country = countryNames.get(item.country_id)?.get(lang)?.[0] ?? null
+      t.summary = summaries.get(item.id)?.get(lang) ?? ''
       docTexts[lang] = t
     }
     const picture = input.pictures.get(item.id)

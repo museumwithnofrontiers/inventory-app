@@ -33,7 +33,7 @@ search site (GitHub Pages) → https://search.metanull.eu (edge) → Meilisearch
 1. **Run:** "Run workflow" on `deploy-search-ovh.yml` (inputs `export`, default on, and `allow_shrink`, default off). It uploads the bundle and runs `run-export.sh` on the server.
 2. **Load:** the loader loads that export. It checks the schema, every shard's SHA-256 against `manifest.json`, the document count, the shrink limit and the probes, then swaps the index. A failed check leaves the live index as it was, and the run fails.
 3. **Site files:** the run copies back `sites.json`, `manifest.json` and `filters/` of the loaded export as the artifact `search-site-files`. The documents stay on the server.
-4. **Push to main:** a change to the search service or its exporter uploads the new bundle and loads the latest export again, without a new export.
+4. **Push to main:** a change to the search service or its exporter runs the same export and load with the new code. Run workflow with `export` off loads the latest export again.
 5. **Roll back:** `node loader.mjs --rollback` on the server swaps `items_previous` back at once.
 
 ## Local Docker

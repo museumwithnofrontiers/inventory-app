@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, latestExport, load, localesOf, mergeSynonyms, packageProbes, rollback, runProbes, settingsFingerprint, shrinkError, versionOf } from '../loader.mjs'
+import { BUILD, LIVE, Meili, PREVIOUS, cardProbe, checkCard, expandSettings, latestExport, load, localesOf, mergeSynonyms, packageProbes, rollback, runProbes, settingsFingerprint, shrinkError, versionOf } from '../loader.mjs'
 import { LOADER_KEY, SEARCH_KEY } from '../keys.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -58,8 +58,9 @@ function fakeMeili() {
       return doc ? json(200, doc) : json(404, { message: 'not found' })
     }
     if (parts[2] === 'search') {
-      const { q } = JSON.parse(body)
-      const hits = [...index.docs.values()].filter(d => JSON.stringify(d).includes(q)).slice(0, 5)
+      const { q, filter } = JSON.parse(body)
+      const byId = typeof filter === 'string' ? /^id IN \["([^"]+)"\]$/.exec(filter) : null
+      const hits = byId ? [index.docs.get(byId[1])].filter(Boolean) : [...index.docs.values()].filter(d => JSON.stringify(d).includes(q)).slice(0, 5)
       return json(200, { hits })
     }
     return json(404, { message: `unhandled ${method} ${path}` })
@@ -77,7 +78,7 @@ function writePackage(version, names) {
     id: ID(i + 1), type: 'object', parent_id: null, backward_compatibility: null, mwnf_reference: null, owner_reference: null,
     start_date: null, end_date: null, partner_id: null, country_id: null, project_id: null, dynasty_ids: [], tag_ids: [], picture: null,
     sites: [{ site: 'islamicart', path: `/item/${ID(i + 1)}` }], languages: ['en'], tags: [],
-    texts: { en: { name, names: [], short_description: [], description: [], type: [], holder: [], dates: [], location: [], production_place: [], provenance: [], methods: [], dynasty: [], artist: [], patron: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
+    texts: { en: { name, names: [], summary: `About ${name}`, short_description: [], description: [], type: [], holder: [], dates: [], location: [], production_place: [], provenance: [], methods: [], dynasty: [], artist: [], patron: [], history: [], keywords: [], materials: [], tags: [], partner: [], country: null } },
   }))
   const shards = []
   for (const hex of '0123456789abcdef') {
@@ -86,11 +87,11 @@ function writePackage(version, names) {
     writeFileSync(join(dir, `documents/${hex}.ndjson`), content)
     shards.push({ file: `documents/${hex}.ndjson`, documents: lines.length, sha256: createHash('sha256').update(content).digest('hex') })
   }
-  writeFileSync(join(dir, 'sites.json'), JSON.stringify({ schema: 'mwnf.search/2', sites: [{ slug: 'islamicart', name: 'Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }] }))
-  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ schema: 'mwnf.search/2', name: '@museumwnf/search-data', languages: ['en'], language_details: [{ code: 'en', id: 'eng', name: 'English', locale: 'eng' }], counts: { documents: docs.length, excluded_no_site: 0, by_type: {}, by_language: {}, sites: 1 }, shards }))
-  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { abbasiler: ['Abbasid'] } }))
+  writeFileSync(join(dir, 'sites.json'), JSON.stringify({ schema: 'mwnf.search/3', sites: [{ slug: 'islamicart', name: 'Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }] }))
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ schema: 'mwnf.search/3', name: '@museumwnf/search-data', languages: ['en'], language_details: [{ code: 'en', id: 'eng', name: 'English', locale: 'eng' }], counts: { documents: docs.length, excluded_no_site: 0, by_type: {}, by_language: {}, sites: 1 }, shards }))
+  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/3', synonyms: { abbasiler: ['Abbasid'] } }))
   mkdirSync(join(dir, 'filters'))
-  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
+  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/3', countries: [], partners: [], dynasties: [] }))
   writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@museumwnf/search-data', version }))
   return dir
 }
@@ -354,4 +355,22 @@ test('the local compose stack runs the same Meilisearch as the server', () => {
   const version = readFileSync(join(HERE, '../meilisearch.version'), 'utf-8').trim()
   const compose = readFileSync(join(HERE, '../../../compose.yml'), 'utf-8')
   assert.ok(compose.includes(`image: getmeili/meilisearch:${version}\n`), `compose.yml pins Meilisearch ${version}`)
+})
+
+test('a load checks that a record asked by id comes back with its card text', async () => {
+  const { meili, indexes } = fakeMeili()
+  await load({ meili, dir: writePackage('1.0.1', ['Bowl', 'Ewer']), settings: SETTINGS, probes: probe('Bowl'), log: quiet })
+  const card = { id: ID(1), lang: 'en', summary: 'About Bowl' }
+  assert.equal(await checkCard(meili, LIVE, card), null)
+  indexes.get(LIVE).docs.get(ID(1)).texts.en.summary = ''
+  assert.match(await checkCard(meili, LIVE, card), /did not come back with its summary/)
+})
+
+test('the card probe is the first record, by id, with a summary', () => {
+  const doc = (id, texts) => ({ id, languages: Object.keys(texts), texts })
+  assert.deepEqual(
+    cardProbe([doc('b', { en: { summary: 'B' } }), doc('a', { ar: { summary: '' }, fr: { summary: 'A' } })]),
+    { id: 'a', lang: 'fr', summary: 'A' }
+  )
+  assert.equal(cardProbe([doc('a', { en: { summary: '' } })]), null)
 })

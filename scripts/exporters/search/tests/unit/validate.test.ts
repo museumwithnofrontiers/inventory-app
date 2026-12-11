@@ -33,13 +33,13 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}, lookup = fals
   mkdirSync(join(dir, 'documents'), { recursive: true })
   for (const [file, content] of shards) writeFileSync(join(dir, file), content)
   writeFileSync(join(dir, 'sites.json'), JSON.stringify({
-    schema: 'mwnf.search/2',
+    schema: 'mwnf.search/3',
     sites: [{ slug: 'islamicart', name: 'Discover Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }],
   }))
   writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifestFile(documents, shards, excludedNoSite, 1, '20261211T0937Z')))
-  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: {} }))
+  writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/3', synonyms: {} }))
   mkdirSync(join(dir, 'filters'), { recursive: true })
-  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
+  writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/3', countries: [], partners: [], dynasties: [] }))
   if (lookup) {
     mkdirSync(join(dir, 'lookup'), { recursive: true })
     for (const [file, content] of lookupFiles(documents, input.translations)) writeFileSync(join(dir, file), JSON.stringify(content))
@@ -70,6 +70,18 @@ describe('validatePackage', () => {
     const file = join(dir, 'manifest.json')
     writeFileSync(file, readFileSync(file, 'utf-8').replace('20261211T0937Z', '../etc'))
     expect(validatePackage(dir).errors.join('\n')).toMatch(/export_id "\.\.\/etc" is not YYYYMMDDTHHMMZ/)
+  })
+
+  it('refuses a card text that is not one line of at most 300 characters', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir)
+    const file = join(dir, 'documents/a.ndjson')
+    const lines = readFileSync(file, 'utf-8').split('\n').filter(Boolean).map(line => JSON.parse(line))
+    const lang = lines[0].languages[0]
+    lines[0].texts[lang].summary = 'x'.repeat(301)
+    const content = lines.map(d => JSON.stringify(d)).join('\n') + '\n'
+    writeFileSync(file, content)
+    expect(validatePackage(dir).errors.join('\n')).toMatch(/summary is not one trimmed line/)
   })
 
   it('refuses a document whose site is not in sites.json', () => {
@@ -116,11 +128,11 @@ describe('validatePackage', () => {
   it('checks synonyms.json and the filter files when they are there', () => {
     dir = mkdtempSync(join(tmpdir(), 'search-data-'))
     writePackage(dir)
-    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { lustre: ['Luster'] } }))
-    writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [{ id: 'egy', count: 1, labels: { en: 'Egypt' } }], partners: [], dynasties: [] }))
-    writeFileSync(join(dir, 'filters/tags-ar-keyword.json'), JSON.stringify({ schema: 'mwnf.search/2', language: 'ar', category: 'keyword', tags: [{ id: A, label: 'محراب', count: 1 }] }))
+    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/3', synonyms: { lustre: ['Luster'] } }))
+    writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/3', countries: [{ id: 'egy', count: 1, labels: { en: 'Egypt' } }], partners: [], dynasties: [] }))
+    writeFileSync(join(dir, 'filters/tags-ar-keyword.json'), JSON.stringify({ schema: 'mwnf.search/3', language: 'ar', category: 'keyword', tags: [{ id: A, label: 'محراب', count: 1 }] }))
     expect(validatePackage(dir).errors).toEqual([])
-    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: { Lustre: [] } }))
+    writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/3', synonyms: { Lustre: [] } }))
     writeFileSync(join(dir, 'filters/tags-xx-keyword.json'), '{}')
     const errors = validatePackage(dir).errors.join()
     expect(errors).toMatch(/synonyms.json: "Lustre"/)

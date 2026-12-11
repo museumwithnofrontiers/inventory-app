@@ -3,7 +3,7 @@
  * Search payload exporter (M15, ADR 005; ADR 008).
  *
  * Reads the inventory database read-only and writes the payload the global
- * search loads: one document per item a site shows (`mwnf.search/2`), the
+ * search loads: one document per item a site shows (`mwnf.search/3`), the
  * slug whitelist `sites.json`, `manifest.json` and the card lookup
  * `lookup/`. Items no site shows are left out.
  *

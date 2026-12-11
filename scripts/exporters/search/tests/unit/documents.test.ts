@@ -92,6 +92,24 @@ describe('buildDocuments', () => {
     expect(doc.sites).toEqual([LINK_A])
   })
 
+  it('gives each language a card text: the short description, else the start of the description, as plain text', () => {
+    const long = 'word '.repeat(100).trim()
+    const { documents } = buildDocuments(
+      input({
+        translations: [
+          tr(A, 'en', { short_description: 'A *glazed* bowl.', description: 'Not this.' }),
+          tr(A, 'fr', { description: long }),
+          tr(A, 'ar', {}),
+        ],
+      })
+    )
+    const texts = documents[0].texts
+    expect(texts.en.summary).toBe('A glazed bowl.')
+    expect(Array.from(texts.fr.summary).length).toBeLessThanOrEqual(300)
+    expect(texts.fr.summary.endsWith('…')).toBe(true)
+    expect(texts.ar.summary).toBe('')
+  })
+
   it('ships the legacy key for comparison, as the item holds it, and nothing else uses it', () => {
     const { documents } = buildDocuments(input())
     expect(documents[0].backward_compatibility).toBe('mwnf3:objects:ISL:eg:Mus01:12:en')
@@ -288,6 +306,6 @@ describe('shardDocuments', () => {
   })
 
   it('declares the schema', () => {
-    expect(SCHEMA).toBe('mwnf.search/2')
+    expect(SCHEMA).toBe('mwnf.search/3')
   })
 })

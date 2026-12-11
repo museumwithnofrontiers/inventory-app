@@ -7,10 +7,10 @@
 # the probes before it swaps the index. A failed check leaves the live index
 # as it was.
 #
-# A push to main that changes the search service or its exporter uploads the
-# new bundle and loads the latest export again, with the new settings or
-# loader, without a new export. When the server has no export yet, it only
-# uploads.
+# A push to main that changes the search service or its exporter does the
+# same with the new code, so the export, the schema the loader expects and the
+# settings always come from one commit. Run workflow with `export` off loads
+# the latest export again without a new one.
 #
 # After a load, the export's sites.json, manifest.json and filters/ are copied
 # back and kept as the artifact `search-site-files`. The documents stay on the
@@ -122,7 +122,7 @@ jobs:
 
       - name: Export
         id: export
-        if: github.event_name == 'workflow_dispatch' && inputs.export
+        if: github.event_name == 'push' || inputs.export
         run: |
           set -o pipefail
           ssh vps 'bash /opt/search/current/scripts/search/run-export.sh' | tee export.out
