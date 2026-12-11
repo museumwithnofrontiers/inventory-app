@@ -20,7 +20,7 @@ search site (GitHub Pages) → https://search.metanull.eu (edge) → Meilisearch
 |---|---|
 | `run-export.sh` | Runs the search exporter on the server as `deploy`, with the read-only database account, into `/opt/search/exports/<export id>/` (the UTC time of the run, `YYYYMMDDTHHMMZ`). The export is written to a temporary folder, checked against the schema, then moved under its id. The newest three are kept. It prints a JSON result. |
 | `loader.mjs` | Loads an export (`--export <dir>`, or `--latest`) into a new index, checks it, and swaps it in. It refuses a drop of more than 5% of the documents unless given `--allow-shrink`. `--rollback` swaps the previous version back. It prints a JSON result. `--from-dir` loads a local export (Docker). |
-| `package.json`, `package-lock.json` | The last published `@museumwnf/search-data`, which the loader still loads when given no export. |
+| `package.json` | The tests (`npm test`). No dependency: the loader reads only Node's own modules. |
 | `settings.json` | The index settings; every `texts.*.` field is expanded to the package's languages, each with the `locale` the manifest's `language_details` gives it, and the package's `synonyms.json` (the glossary's spellings) added to its synonyms; a locale Meilisearch doesn't know is left to its own detection. A change here alone loads the latest export again on the next deploy: the live state records a fingerprint of these settings. |
 | `probes.json` | The searches every new index must pass before it goes live (Arabic, accents, typos, reference numbers). The reference probes (`from`) run on a record of the package being loaded, which the loader picks: its MWNF reference and holder's number are its own and the longest such pair. No release depends on one record staying as it is. |
 | `keys.mjs` | Creates the loader key and the search-only key from the master key. |
@@ -33,7 +33,8 @@ search site (GitHub Pages) → https://search.metanull.eu (edge) → Meilisearch
 1. **Run:** "Run workflow" on `deploy-search-ovh.yml` (inputs `export`, default on, and `allow_shrink`, default off). It uploads the bundle and runs `run-export.sh` on the server.
 2. **Load:** the loader loads that export. It checks the schema, every shard's SHA-256 against `manifest.json`, the document count, the shrink limit and the probes, then swaps the index. A failed check leaves the live index as it was, and the run fails.
 3. **Site files:** the run copies back `sites.json`, `manifest.json` and `filters/` of the loaded export as the artifact `search-site-files`. The documents stay on the server.
-4. **Push to main:** a change to the search service or its exporter uploads the new bundle and loads the latest export again, without a new export.
+   Then the job `data-prs` runs `open-data-prs.sh`: with a token of the GitHub App (secrets `SEARCH_DATA_APP_ID` and `SEARCH_DATA_APP_KEY` of the environment `inventory.metanull.eu`, valid for `search` and `my-collection` only), it opens a pull request in `search` (`data/`) and one in `my-collection` (`public/data/sites.json`) on the branch `chore/search-data-<export id>`, with auto-merge. A repository whose files are unchanged gets none. Until the secrets exist, the job only prints a notice.
+4. **Push to main:** a change to the search service or its exporter runs the same export and load with the new code. Run workflow with `export` off loads the latest export again.
 5. **Roll back:** `node loader.mjs --rollback` on the server swaps `items_previous` back at once.
 
 ## Local Docker

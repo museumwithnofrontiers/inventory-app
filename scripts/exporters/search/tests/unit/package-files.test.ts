@@ -71,12 +71,20 @@ describe('the instance files', () => {
 
   it('plan the search instance in the batch', () => {
     const out = execFileSync('node', [PLAN, resolve(__dirname, '../../../instances'), 'search'], { encoding: 'utf-8' })
-    expect(out.trim().split('\t')).toEqual(['search', 'search', '-', '@museumwnf/search-data', 'search'])
+    expect(out.trim().split('\t')).toEqual(['search', 'search', '-', '-', 'search'])
+  })
+
+  it('refuse a search instance that names a package', () => {
+    dir = mkdtempSync(join(tmpdir(), 'instances-'))
+    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', exporter: 'search', package_name: 'x' }))
+    const result = spawnSync('node', [PLAN, dir], { encoding: 'utf-8' })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('names no "package_name"')
   })
 
   it('refuse a search instance without an exporter', () => {
     dir = mkdtempSync(join(tmpdir(), 'instances-'))
-    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', package_name: 'x' }))
+    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search' }))
     const result = spawnSync('node', [PLAN, dir], { encoding: 'utf-8' })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('kind "search" requires')
@@ -110,7 +118,7 @@ describe('manifestFile', () => {
       { type: 'monument', languages: ['en'] },
     ] as never
     const m = manifestFile(docs, shards, 3, 90, '20261211T0937Z')
-    expect(m.schema).toBe('mwnf.search/2')
+    expect(m.schema).toBe('mwnf.search/3')
     expect(m.export_id).toBe('20261211T0937Z')
     expect(m.counts).toEqual({
       documents: 2,
