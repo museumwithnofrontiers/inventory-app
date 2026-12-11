@@ -7,7 +7,7 @@ nav_order: 5
 
 # ADR 005 — Global search, fed by a pinned public package
 
-- **Status:** Accepted (Pascal, 2026-11-13)
+- **Status:** Accepted (Pascal, 2026-11-13); points 2, 3, 5 and 6 and the integrity check are replaced by [ADR 008](008-search-data-on-the-server).
 - **Date:** 2026-11-13
 - **Milestone:** M15 — Global search across the inventory (design #2566, epics #2567–#2571)
 
