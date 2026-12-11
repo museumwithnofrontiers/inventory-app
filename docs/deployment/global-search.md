@@ -9,6 +9,10 @@ nav_order: 12
 
 One search over every item the websites show, in every language, served by the search site at `museumwithnofrontiers.github.io/search`. The same index answers My Collection's cards. The decisions are in [ADR 005]({{ '/adr/005-global-search' | relative_url }}), [ADR 008]({{ '/adr/008-search-data-on-the-server' | relative_url }}) and [ADR 010]({{ '/adr/010-server-actions-as-workflows' | relative_url }}).
 
+![The workflow runs the exporter and the loader on the inventory server; the loader fills Meilisearch, served by the edge; the job data-prs opens pull requests with the site files in search and my-collection, whose sites query the edge]({{ '/assets/images/global-search-flow.svg' | relative_url }})
+
+Solid arrows carry data; dashed arrows are the workflow starting a step.
+
 ## The pieces
 
 | Piece | Where | What it does |
