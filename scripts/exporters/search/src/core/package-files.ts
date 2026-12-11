@@ -122,6 +122,8 @@ export interface Manifest {
   schema: string
   name: string
   generatedAt: string
+  /** The run that wrote the export: its UTC time, `YYYYMMDDTHHMMZ` (ADR 008). */
+  export_id: string
   languages: string[]
   /** `languages` with each one's ISO 639-3 id and its own name. */
   language_details: LanguageDetail[]
@@ -135,11 +137,27 @@ export interface Manifest {
   shards: { file: string; documents: number; sha256: string }[]
 }
 
+/** An export id: the UTC time of the run, to the minute (ADR 008). */
+export const EXPORT_ID = /^\d{8}T\d{4}Z$/
+
+/**
+ * The export id of a run: the one given, checked, or the UTC time `now` as
+ * `YYYYMMDDTHHMMZ`. The export folder on the server is named after it.
+ */
+export function exportIdOf(given: string | undefined, now: Date): string {
+  if (given !== undefined) {
+    if (!EXPORT_ID.test(given)) throw new Error(`--export-id ${JSON.stringify(given)} is not YYYYMMDDTHHMMZ`)
+    return given
+  }
+  return now.toISOString().replace(/[-:]/g, '').slice(0, 13) + 'Z'
+}
+
 export function manifestFile(
   documents: SearchDocument[],
   shards: Map<string, string>,
   excludedNoSite: number,
-  siteCount: number
+  siteCount: number,
+  exportId: string
 ): Manifest {
   const byType: Record<string, number> = {}
   const byLanguage: Record<string, number> = {}
@@ -154,6 +172,7 @@ export function manifestFile(
     schema: SCHEMA,
     name: PACKAGE_NAME,
     generatedAt: new Date().toISOString(),
+    export_id: exportId,
     languages,
     language_details: languageDetails(languages),
     counts: {

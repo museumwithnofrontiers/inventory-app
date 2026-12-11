@@ -204,6 +204,9 @@ export function validatePackage(dir) {
     }
   }
   if (manifest && manifest.schema !== SCHEMA) errors.push(`manifest.json: schema ${JSON.stringify(manifest.schema)} is not ${SCHEMA}`)
+  if (manifest && 'export_id' in manifest && !/^\d{8}T\d{4}Z$/.test(String(manifest.export_id))) {
+    errors.push(`manifest.json: export_id ${JSON.stringify(manifest.export_id)} is not YYYYMMDDTHHMMZ`)
+  }
   if (manifest && !('language_details' in manifest)) errors.push('manifest.json: no language_details')
   if (manifest && 'language_details' in manifest) {
     const details = manifest.language_details

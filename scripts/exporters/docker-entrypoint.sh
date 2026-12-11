@@ -174,6 +174,14 @@ if [ "$MODE" = "all" ]; then
             continue
         fi
 
+        # The search payload is not published (ADR 008): it is exported and
+        # loaded on the inventory server by scripts/search/run-export.sh.
+        if [ "$ALL_PUBLISH" = "1" ] && [ "$exporterDir" = "search" ]; then
+            echo "==> ${slug}: not published (ADR 008); the inventory server exports it"
+            printf '%s\t%s\t%s\t%s\t%s\n' "$slug" "$exporterDir" "skipped: not published" "-" "$packageName" >> "$RESULTS_FILE"
+            continue
+        fi
+
         RUN_ARGS=""
         if [ "$argsCsv" != "-" ]; then
             OLDIFS="$IFS"

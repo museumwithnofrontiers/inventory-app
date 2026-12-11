@@ -2,12 +2,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, load, localesOf, mergeSynonyms, packageProbes, rollback, runProbes, settingsFingerprint } from '../loader.mjs'
+import { BUILD, LIVE, Meili, PREVIOUS, expandSettings, latestExport, load, localesOf, mergeSynonyms, packageProbes, rollback, runProbes, settingsFingerprint, shrinkError, versionOf } from '../loader.mjs'
 import { LOADER_KEY, SEARCH_KEY } from '../keys.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -97,10 +97,56 @@ function writePackage(version, names) {
 
 const probe = name => [{ why: 'test', lang: 'en', q: name, name }]
 
+/** A server export (ADR 008): the manifest carries its export id; there is no package.json. */
+function writeExport(exportId, names) {
+  const dir = writePackage('0.0.0', names)
+  rmSync(join(dir, 'package.json'))
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, export_id: exportId }))
+  return dir
+}
+
+test('a server export is named by its export id', async () => {
+  const { meili } = fakeMeili()
+  const dir = writeExport('20261211T0937Z', ['Bowl'])
+  assert.equal(versionOf(dir), '20261211T0937Z')
+  const done = await load({ meili, dir, settings: SETTINGS, probes: probe('Bowl'), log: quiet })
+  assert.deepEqual(done, { changed: true, version: '20261211T0937Z', documents: 1, previous: null })
+  assert.equal((await meili.state()).live.version, '20261211T0937Z')
+})
+
+test('an export that drops more than 5% of the documents is refused unless allowed', async () => {
+  const { meili, indexes } = fakeMeili()
+  const names = Array.from({ length: 9 }, (_, i) => `Bowl ${i + 1}`)
+  await load({ meili, dir: writeExport('20261211T0900Z', names), settings: SETTINGS, probes: probe('Bowl'), log: quiet })
+  const fewer = writeExport('20261211T1000Z', names.slice(0, 8))
+  await assert.rejects(
+    load({ meili, dir: fewer, settings: SETTINGS, probes: probe('Bowl'), log: quiet }),
+    /8 documents, 11\.1% fewer than the 9 live: pass --allow-shrink if that is expected; the live index is unchanged/
+  )
+  assert.equal(indexes.get(LIVE).docs.size, 9)
+  const allowed = await load({ meili, dir: fewer, settings: SETTINGS, probes: probe('Bowl'), allowShrink: true, log: quiet })
+  assert.deepEqual(allowed, { changed: true, version: '20261211T1000Z', documents: 8, previous: 9 })
+})
+
+test('the shrink limit is 5% of the live count', () => {
+  assert.equal(shrinkError(95, 100), null)
+  assert.match(shrinkError(94, 100), /6\.0% fewer than the 100 live/)
+  assert.equal(shrinkError(1, undefined), null)
+  assert.equal(shrinkError(200, 100), null)
+})
+
+test('the latest export is the folder with the greatest export id; other folders are ignored', () => {
+  const root = mkdtempSync(join(tmpdir(), 'exports-'))
+  for (const name of ['20261210T2300Z', '20261211T0937Z', '.tmp-20261211T1200Z', 'notes']) mkdirSync(join(root, name))
+  assert.equal(latestExport(root), join(root, '20261211T0937Z'))
+  assert.throws(() => latestExport(join(root, 'notes')), /there is no export in/)
+})
+
 test('loads a version, keeps the previous one, and does nothing when it is already live', async () => {
   const { meili, indexes } = fakeMeili()
   const one = await load({ meili, dir: writePackage('1.0.1', ['Bowl', 'Ewer']), settings: SETTINGS, probes: probe('Bowl'), log: quiet })
-  assert.deepEqual(one, { changed: true, version: '1.0.1', documents: 2 })
+  assert.deepEqual(one, { changed: true, version: '1.0.1', documents: 2, previous: null })
   assert.equal(indexes.get(LIVE).docs.size, 2)
   assert.equal(indexes.has(BUILD), false)
 
