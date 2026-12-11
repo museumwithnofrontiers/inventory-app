@@ -33,22 +33,25 @@ legacy databases                              viewer-workflows (reusable CI/CD)
       │  import-tool: stage                        │  tag vX.Y.Z
       ▼                                            ▼
 staging database (local Docker)               viewer-core, viewer-layout, viewer-i18n
-      │  import-tool: ship                         │  PR, merge, GitHub Release vX.Y.Z
-      ▼                                            │  → package-release.yml → npmjs
-inventory-app on the VPS (OVH)                     │
-                                                   │
-staging database                                   │
-      │  exporter --publish (stages a folder)      │
+      │  import-tool: ship                         │  PR, merge
+      ▼                                            │  Release workflow (Run workflow, version)
+inventory-app on the VPS (OVH)                     │  → tag vX.Y.Z → package-release.yml → npmjs
+      │  Export data packages (Run workflow):      │
+      │  export on the server, parity gate         │
       ▼                                            │
 data-packages: pull request, review, merge         │
       │  release.yml → npmjs                       │
       ▼                                            ▼
-@museumwnf/<site>-data ──────────────► propagate.mjs: one PR per website
-      │                                            │  merge → deploy.yml
-      │  deploy-viewer-<site>-ovh (by hand)        ▼
-      ▼                                       GitHub Pages
-demo viewers on the VPS (OVH)
+@museumwnf/<site>-data ──────────────► propagate.yml (called by both releases):
+      │                                     one PR per website, merge on green
+      │  deploy-viewer-<site>-ovh (by hand)        │  merge → deploy.yml
+      ▼                                            ▼
+demo viewers on the VPS (OVH)                 GitHub Pages
 ```
+
+The workflows of the data chain, from the export to the websites, are
+described with a diagram in
+[Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}).
 
 Two hosting targets exist, each for its own purpose:
 
@@ -64,9 +67,9 @@ Two hosting targets exist, each for its own purpose:
 |---|---|---|---|
 | App deploy | Merge to `main` | None: automatic ([§1](#1-application-inventory-app)) | `gh run list -R museumwithnofrontiers/inventory-app --workflow=deploy-ovh.yml --limit 1` is `completed success` |
 | Content re-import | New legacy content is ready to land | `stage`, then `ship` ([§2](#2-content-import-tool)) | The staged database reviewed before `ship`; `ship`'s console output |
-| Data package release | Shipped content should reach the websites | `exporter all --force --publish`, then a data-packages pull request ([§3](#3-data-packages-exporters)) | data-packages' `release.yml` run is `completed success`, then `npm view @museumwnf/<site>-data version` |
-| Shared package release | A viewer-core / viewer-layout / viewer-i18n change should reach the websites | PR, merge, `gh release create` ([§5.1](#51-release)) | The package's `release.yml` run is `completed success`, then `npm view @museumwnf/<package> version` |
-| Propagate | A data or shared package version is on npmjs | `tools/propagate.mjs --expect …` ([§5.2](#52-propagate)) | Each site's propagation PR is merged, then its `deploy.yml` run is `completed success` |
+| Data package release | Shipped content should reach the websites | "Run workflow" on "Export data packages", then review and merge its data-packages pull request ([§3](#3-data-packages-exporters)) | The export run is `completed success`; data-packages' `release.yml` run is `completed success`, then `npm view @museumwnf/<site>-data version` |
+| Shared package release | A viewer-core / viewer-layout / viewer-i18n change should reach the websites | PR, merge, then "Run workflow" on the package's Release workflow with the `version` ([§5.1](#51-release)) | The package's `release.yml` run is `completed success`, then `npm view @museumwnf/<package> version` |
+| Propagate | A data or shared package version is on npmjs | None: the release workflow calls `propagate.yml`. By hand: "Run workflow" on viewer-workflows' "Propagate" ([§5.2](#52-propagate)) | Each site's propagation PR is merged, then its `deploy.yml` run is `completed success` |
 | Websites | A propagation PR or a change to the site merges | None: automatic ([§7](#7-websites)) | `gh run list -R museumwithnofrontiers/<site> --workflow=deploy.yml --limit 1` is `completed success` |
 
 ## Families of repositories
@@ -75,9 +78,9 @@ Two hosting targets exist, each for its own purpose:
 |---|---|---|---|
 | Application | inventory-app | push to `main` | merge of a PR |
 | Content | the staged database | `ship` to the VPS | operator, by hand |
-| Data packages | museumwithnofrontiers/data-packages, written by `scripts/exporters/` | merge to `main`: `release.yml` publishes every package whose version npmjs does not hold yet | merge of a PR |
+| Data packages | museumwithnofrontiers/data-packages, written by the "Export data packages" workflow | merge to `main`: `release.yml` publishes every package whose version npmjs does not hold yet, then propagates them | merge of the export's PR |
 | Reusable workflows | viewer-workflows | git tag `vX.Y.Z` | operator, by hand |
-| Shared packages | viewer-core, viewer-layout, viewer-i18n | GitHub Release `vX.Y.Z` | operator, by hand |
+| Shared packages | viewer-core, viewer-layout, viewer-i18n | GitHub Release `vX.Y.Z`, created by the Release workflow, which then propagates it | operator: "Run workflow" |
 | Templates | website-template, gallery-template, exhibition-template, minisite-template, baroqueart-minisite-template, sharinghistory-minisite-template | none: a new site is created from one | n/a |
 | Websites | one repository per site | merge to `main` | merge of a PR (propagation or a change to the site) |
 
@@ -93,6 +96,9 @@ Every merge to `main` deploys the application to the VPS.
 - `deploy-search-ovh` exports the global search on the VPS and loads it, on
   "Run workflow" or when a push to `main` changes the search service or its
   exporter ([§9](#9-the-global-search)).
+- `export-data-packages-ovh` ("Export data packages") exports the data
+  packages on the VPS and opens the data-packages pull request, on "Run
+  workflow" only ([§3](#3-data-packages-exporters)).
 
 There is no command to run. The server side (directories, symlinks, rollback)
 is described in [Production Deployment]({{ '/deployment/production-deployment' | relative_url }}).
@@ -152,7 +158,45 @@ no `package_name`, the batch's plan shows `-` for it, and `exporter all
 --publish` skips it. It is exported and loaded on the VPS
 ([§9](#9-the-global-search)).
 
-### Prepare the checkouts
+### Export on the server
+
+A release of the data packages starts with "Run workflow" on "Export data
+packages" (`export-data-packages-ovh.yml`). Inputs: `only` (instance slugs,
+comma-separated; empty for every instance) and `dry_run` (export and gate, open
+no pull request).
+
+```bash
+gh workflow run export-data-packages-ovh.yml -R museumwithnofrontiers/inventory-app
+gh workflow run export-data-packages-ovh.yml -R museumwithnofrontiers/inventory-app -f only=carpets,islamicart -f dry_run=true
+```
+
+1. The workflow runs the export batch on the inventory server, against the
+   live database, with the read-only account `data_export`. It stages each
+   changed package, with its next patch version, into a copy of
+   data-packages' `main`.
+2. It runs the parity gate on every staged package, against the stored
+   baselines. A failed gate stops the run before any pull request; the report
+   is the artifact `parity-report`, and the run summary shows it.
+3. The job `data-pr` opens one pull request on data-packages, on
+   `chore/data-<export id>`, with the token of the data-packages GitHub App.
+   Nothing changed, no pull request; the same content as an open pull
+   request, no second one.
+4. A person reviews the pull request and merges it. data-packages'
+   `release.yml` publishes the new versions and propagates them
+   ([§5.2](#52-propagate)).
+
+The export reads what is on the VPS, so `ship` the content first
+([§2](#2-content-import-tool)). The steps, the GitHub Apps and the
+provisioning of the server are in
+[Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}).
+
+### By hand, in Docker
+
+The procedure below exports from the local staging database. It is the
+development path, for working on an exporter or checking an export before
+`ship`; a release goes through the workflow.
+
+#### Prepare the checkouts
 
 Docker bind-mounts this checkout, so the export runs whatever is currently
 checked out here. Bring it to the commit you mean to release:
@@ -179,7 +223,7 @@ database on a full rebuild. After pulling a change that adds a migration, run
 before exporting, or the export can fail with an `Unknown column` error.
 Columns the importer fills stay NULL until the next full `stage`.
 
-### Gate the export
+#### Gate the export
 
 Export without `--publish`, then compare the export on disk with the live
 legacy sites:
@@ -196,7 +240,7 @@ is not `https://inventory.metanull.eu/pub/<uuid>.<ext>`, or when a text holds
 raw HTML. The runbook, its verdicts and its baselines are in
 [`scripts/parity/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/parity/README.md#before-a-publish-the-gate).
 
-### Stage the packages
+#### Stage the packages
 
 One command re-exports every instance and stages each changed package. It
 reads every `scripts/exporters/instances/*.json` and runs the exporter each
@@ -232,7 +276,7 @@ instance failed. It ends with the line to propagate the new versions:
 node tools/propagate.mjs --expect <pkg>@<version> --expect <pkg>@<version> …
 ```
 
-### Release them through a pull request
+#### Release them through a pull request
 
 1. Commit `packages/` on the data-packages branch, push it and open a pull
    request on museumwithnofrontiers/data-packages.
@@ -241,7 +285,8 @@ node tools/propagate.mjs --expect <pkg>@<version> --expect <pkg>@<version> …
    `main`'s and not yet on npmjs, and an `npm pack` dry run. The diff of the
    pull request is the review of the data.
 3. Merge it. `release.yml` publishes every package whose version npmjs does
-   not hold yet, and logs a skip for the others.
+   not hold yet, and logs a skip for the others. When it published at least
+   one, it then propagates them ([§5.2](#52-propagate)).
 
 Verify: the `release.yml` run is `completed success` and logs
 `+ @museumwnf/<site>-data@<version>` for each staged package; then
@@ -250,9 +295,10 @@ the run: check again before concluding that a publish did not happen, and
 never re-publish on the strength of one check. What was published is the
 package's folder in data-packages at the merge commit.
 
-A release changes nothing that is live. The websites move to the new versions
-through propagation ([§5.2](#52-propagate)). After that, run
-`docker compose run --rm parity` again, on what the sites now install.
+The merge is the decision that the websites move: the propagation it starts
+opens their pull requests, which merge on green and deploy the sites
+([§5.2](#52-propagate)). After that, run `docker compose run --rm parity`
+again, on what the sites now install.
 
 ## 4. Reusable workflows (viewer-workflows)
 
@@ -291,17 +337,23 @@ propagated.
    `package.json` and the `CHANGELOG.md` entry go in that PR (every entry is a
    version; there is no "Unreleased" section).
 2. Merge it.
-3. Publish a GitHub Release whose tag is the new version, with the notes of
-   the `CHANGELOG.md` section the PR added. The release event, not the merge,
-   runs the package's `release.yml`, which calls `package-release.yml` and
-   publishes to npmjs through trusted publishing, with the version taken from
-   the tag.
+3. "Run workflow" on the package's **Release** workflow (`release.yml`), on
+   `main`, with the new `version` (`X.Y.Z`, no `v`). The merge alone releases
+   nothing.
 
    ```bash
-   gh release create vX.Y.Z -R museumwithnofrontiers/<package> --target main --title vX.Y.Z --notes-file <changelog section file>
+   gh workflow run release.yml -R museumwithnofrontiers/<package> --ref main -f version=X.Y.Z
    ```
 
-4. Confirm the publish before propagating:
+   The workflow checks that `package.json` holds that version, that
+   `CHANGELOG.md` has its section and that the tag does not exist yet. It
+   creates the GitHub Release `vX.Y.Z` on the commit it runs on, with that
+   section as notes, then calls `package-release.yml`, which publishes to
+   npmjs through trusted publishing. When the publish succeeds, it calls the
+   propagation ([§5.2](#52-propagate)). A release published by hand (`gh
+   release create`) runs the same publish and propagation.
+
+4. Confirm the publish:
 
    ```bash
    gh run list -R museumwithnofrontiers/<package> --workflow=release.yml -L 1
@@ -317,13 +369,40 @@ order and let the last one carry the version that gets released.
 
 ### 5.2 Propagate
 
-Propagation is the one human decision in the flow: **when** the websites move
-to the new version. It is the same for data packages and shared packages.
+Propagation moves the websites to the new versions. It is the same for data
+packages and shared packages, and it runs as viewer-workflows' `propagate.yml`
+("Propagate"):
+
+- **After a release, by itself.** data-packages' `release.yml` calls it with
+  every version it published; a shared package's `release.yml` calls it with
+  the version it published. The decision that the websites move is the merge
+  of the data-packages pull request, or the run of the Release workflow.
+- **By hand.** "Run workflow" on "Propagate", with `expect` (the versions,
+  space-separated) and optionally `repo` (some targets only, `owner/name`) and
+  `dry_run`: after a release whose propagation failed, or to move a site
+  created since.
+
+  ```bash
+  gh workflow run propagate.yml -R museumwithnofrontiers/viewer-workflows -f expect="viewer-layout@X.Y.Z carpets-data@X.Y.Z" -f dry_run=true
+  ```
+
+The workflow runs `tools/propagate.mjs` with the token of the propagation
+GitHub App (organisation secrets `PROPAGATION_APP_ID` and
+`PROPAGATION_APP_KEY`). It waits up to 15 minutes for npmjs to serve every
+expected version. Pull requests opened and merged with the App's token run the
+sites' CI and deploy. Without the secrets, the run says so and opens nothing.
+Whether a family's pull requests merge on green is set per site template in
+`MERGE_ON_GREEN` (all six do today); see
+[Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}).
+
+#### The tool, run by hand
 
 `tools/propagate.mjs` in `viewer-workflows` opens one PR per website, which
 raises the range in `package.json` and the version in `package-lock.json`,
-with auto-merge armed. It finds the websites under the owner of its own
-checkout's `origin` remote, so run it from a checkout of
+with auto-merge armed where its family merges on green. The workflow is the
+way to run it; running it from a computer remains possible, with your own
+`gh` login. It finds the websites under the owner of its own checkout's
+`origin` remote, so run it from a checkout of
 museumwithnofrontiers/viewer-workflows (or pass `--owner museumwithnofrontiers`),
 pulled first:
 
@@ -351,7 +430,8 @@ Then the same command without `--dry-run`.
   resolves `latest` to the previous one, bumps nothing and exits 0. With
   `--expect`, it refuses instead.
 - Other flags: `--repo <owner/name>` (restrict to one site, repeatable),
-  `--no-merge` (open the PRs without arming auto-merge).
+  `--no-merge` (open the PRs without arming auto-merge), `--wait <seconds>`
+  (wait that long for npmjs to serve the expected versions).
 
 A run without `--repo` visits, in this order:
 
@@ -363,7 +443,8 @@ A run without `--repo` visits, in this order:
 3. the six templates, whose platform ranges in `package.json` are raised to
    `^<latest>` so a new site starts on the current platform.
 
-Outcomes per site: **opened** (PR with auto-merge armed, merges on green),
+Outcomes per site: **opened** (PR with auto-merge armed, merges on green; or
+"waits for review" in a family that does not merge on green),
 **already current** (lockfile unchanged), **pending** (a PR is still open on
 `chore/propagate-platform-packages`: merge or close it, then rerun with
 `--repo`), **failed**. The exit code is non-zero only when a site failed.
@@ -376,8 +457,11 @@ Each website PR runs that site's own CI. A green PR merges itself: the
 package's own CI already built that exact tarball against every site. A red
 one waits for a person. Merging deploys the site (stage 7).
 
-Propagate in batches: one run with one `--expect` per package released since
-the last run costs each site one PR, one CI run and one deploy.
+Release in batches: every release propagates by itself, and each propagation
+costs each site one PR, one CI run and one deploy. One export run carries
+every data package that changed in one pull request, so its release propagates
+once. For a shared package, merge the changes that belong together and release
+once, rather than after each pull request.
 
 Verify: each PR is merged —
 
@@ -467,11 +551,11 @@ The order, end to end, when the content changes:
 
 1. `stage`, then `staging-glossary-sync`, then review locally (stage 2).
 2. `backup-permissions`, then `ship` to the VPS (stage 2).
-3. Gate the export with the parity check, stage every package with one
-   `exporter all --force --publish` run, then open, review and merge the
-   data-packages pull request (stage 3).
-4. Propagate every new version with the `--expect` line the batch printed
-   (stage 5.2). The website PRs merge on green and deploy the websites.
+3. "Run workflow" on "Export data packages" (stage 3). It exports from the
+   VPS, runs the parity gate and opens the data-packages pull request. Review
+   it and merge it.
+4. The merge publishes the new versions and propagates them (stage 5.2). The
+   website PRs merge on green and deploy the websites.
 5. Run "Deploy search to OVH" with `export` on, to export and load the global
    search (stage 9). Its data PRs in the search site and My Collection merge
    on green.
@@ -514,6 +598,7 @@ When the platform changes instead (a shared package), the sequence is stage
 |---|---|
 | Application on the VPS | [Production Deployment]({{ '/deployment/production-deployment' | relative_url }}) |
 | Content import | `scripts/import-tool/README.md` (walkthrough and copy-paste version) |
+| Data export on the server | [Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}), `scripts/exporters/README.md` |
 | Data package publishing | `scripts/exporters/docs/publishing.md`, each exporter's `NPM_PUBLISH.md`, and data-packages' `README.md` |
 | Parity gate | `scripts/parity/README.md` |
 | Reusable workflows | `README.md` and `MAINTENANCE.md` in museumwithnofrontiers/viewer-workflows |

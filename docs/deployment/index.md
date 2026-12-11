@@ -82,5 +82,6 @@ The Filament panel at `/admin` is the application's only user interface; `/` red
 - [Command Line User Management]({{ '/deployment/command-line-user-management' | relative_url }}): manage users from the command line
 - [Testing & Troubleshooting]({{ '/deployment/testing-troubleshooting' | relative_url }}): running the tests, and common problems
 - [Release and Propagation]({{ '/deployment/release-and-propagation' | relative_url }}): how a change travels from this repository to the public websites
+- [Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}): the data packages exported on the server, released through a pull request and propagated to the websites, as workflows
 - [New Website Recipe]({{ '/deployment/new-website' | relative_url }}): ordered procedure for creating and publishing a new gallery or exhibition website
 - [New Exhibition Site from Inventory Data]({{ '/deployment/new-collection-site' | relative_url }}): role-based guide for an exhibition built from panel-made records only

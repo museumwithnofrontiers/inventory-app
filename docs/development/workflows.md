@@ -19,6 +19,7 @@ The `/.github/workflows` directory contains GitHub Actions workflows for continu
   - [Continuous Deployment](#continuous-deployment)
     - [Build](#build)
     - [Deploy to OVH](#deploy-to-ovh)
+    - [Export data packages](#export-data-packages)
     - [Deploy Documentation to GitHub Pages](#deploy-documentation-to-github-pages)
     - [Deploy Dataset Viewers to OVH](#deploy-dataset-viewers-to-ovh)
   - [Automation Workflows](#automation-workflows)
@@ -318,6 +319,47 @@ Deploys the tarball produced by `Build` to the OVH VPS over SSH, by running [`sc
 
 ---
 
+### Export data packages
+
+Exports every data package from the live inventory database on the OVH VPS, gates it with the parity check and opens the data-packages pull request (M20, ADR 010). The steps and the operator's view are in [Data Export and Propagation](https://museumwithnofrontiers.github.io/inventory-app/deployment/data-export-and-propagation).
+
+**Workflow properties**
+
+| Property | Value |
+| --- | --- |
+| **Workflow** | `export-data-packages-ovh.yml` |
+| **Workflow name** | `Export data packages` |
+| **Trigger** | `workflow_dispatch` only |
+| **Inputs** | `only` (instance slugs, comma-separated; empty: every instance), `dry_run` (export and gate, open no pull request) |
+| **Runner** | `ubuntu-24.04` (GitHub-hosted) |
+| **Environment** | `inventory.metanull.eu` |
+| **Concurrency** | Group: `export-data-packages`, cancel-in-progress: `false` |
+
+**Job: export** (*Export and gate on the server*)
+
+- Checks out inventory-app and data-packages' `main` (public); records that commit
+- Installs each exporter's production dependencies (`npm ci --omit=dev`): the server has Node but no npm
+- Bundles `scripts/exporters`, `scripts/parity` and the data-packages copy, uploads it to `/opt/exports/releases/<run id>-<attempt>` (the three newest are kept)
+- Runs [`scripts/exporters/run-export.sh`](../../scripts/exporters/run-export.sh) over SSH and puts its JSON result in the run summary
+- Copies back the parity reports (artifact `parity-report`) and, when the gate passed, the changed packages (artifact `data-changes`)
+- Fails when the export failed or the gate failed; nothing is opened then
+
+**Job: data-pr** (*Open the data-packages pull request*)
+
+- Runs when the export passed, changed at least one package, and `dry_run` is off
+- Mints a token of the data-packages GitHub App, for data-packages only, and runs [`scripts/exporters/open-data-pr.sh`](../../scripts/exporters/open-data-pr.sh): one pull request on `chore/data-<export id>`, reviewed and merged by a person
+- Without the secret `DATA_PACKAGES_APP_ID`, prints a notice and opens nothing
+
+**Secrets** (environment `inventory.metanull.eu`)
+
+| Secret | Description |
+| --- | --- |
+| `VPS_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY` | As for Deploy to OVH |
+| `DATA_PACKAGES_APP_ID` | The data-packages GitHub App's id |
+| `DATA_PACKAGES_APP_KEY` | That App's private key |
+
+---
+
 ### Deploy Documentation to GitHub Pages
 
 Generates and deploys the Jekyll-based static documentation website to GitHub Pages. This workflow calls a Python script to generate commit history documentation.
@@ -531,6 +573,7 @@ Several workflows interact with scripts, composite actions and other workflows:
 | `dependency-audit.yml` | `setup-node-project` | - |
 | `build.yml` | - | `deploy-ovh.yml` (via `workflow_run`) |
 | `deploy-ovh.yml` | `build.yml` artifact, `scripts/deploy.sh` | - |
+| `export-data-packages-ovh.yml` | `scripts/exporters/run-export.sh`, `scripts/exporters/open-data-pr.sh`, `scripts/parity/` | data-packages' `release.yml`, through the merge of its pull request |
 | `continuous-deployment_github-pages.yml` | [/scripts/README.md](/development/scripts) scripts | - |
 | `deploy-viewer-*-ovh.yml` | `@museumwnf/<dataset>-data` on npmjs (public) | - |
 | `merge-dependabot-pr.yml` | - | - |

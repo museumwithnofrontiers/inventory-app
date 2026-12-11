@@ -315,7 +315,7 @@ Deploys the tarball produced by `Build` to the OVH VPS over SSH, by running [`sc
 
 ### Export data packages
 
-Exports every data package from the live inventory database on the OVH VPS, gates it with the parity check and opens the data-packages pull request (M20, ADR 010). The steps and the operator's view are in [Data Export and Propagation](../../docs/deployment/data-export-and-propagation.md).
+Exports every data package from the live inventory database on the OVH VPS, gates it with the parity check and opens the data-packages pull request (M20, ADR 010). The steps and the operator's view are in [Data Export and Propagation](https://museumwithnofrontiers.github.io/inventory-app/deployment/data-export-and-propagation).
 
 **Workflow properties**
 
@@ -567,6 +567,7 @@ Several workflows interact with scripts, composite actions and other workflows:
 | `dependency-audit.yml` | `setup-node-project` | - |
 | `build.yml` | - | `deploy-ovh.yml` (via `workflow_run`) |
 | `deploy-ovh.yml` | `build.yml` artifact, `scripts/deploy.sh` | - |
+| `export-data-packages-ovh.yml` | `scripts/exporters/run-export.sh`, `scripts/exporters/open-data-pr.sh`, `scripts/parity/` | data-packages' `release.yml`, through the merge of its pull request |
 | `continuous-deployment_github-pages.yml` | [/scripts/README.md](../../scripts/README.md) scripts | - |
 | `deploy-viewer-*-ovh.yml` | `@museumwnf/<dataset>-data` on npmjs (public) | - |
 | `merge-dependabot-pr.yml` | - | - |
