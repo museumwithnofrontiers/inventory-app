@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * The search loader (M15 B3, ADR 005): loads one version of
- * @museumwnf/search-data into Meilisearch, and nothing else ever writes to it.
+ * The search loader (M15 B3, ADR 005, ADR 008): loads one search export into
+ * Meilisearch, and nothing else ever writes to it. A load is skipped when that
+ * export is live with the same settings.json.
  *
- *   node loader.mjs                 load the pinned package (node_modules), unless it is
- *                                   live with the same settings.json
- *   node loader.mjs --from-dir <d>  load a local export instead (local Docker only)
- *   node loader.mjs --force         load even when that version is live
- *   node loader.mjs --rollback      swap back to the previous version
- *   node loader.mjs --export <d>    load an export the server wrote (ADR 008)
+ *   node loader.mjs --export <d>    load an export the server wrote
  *   node loader.mjs --latest        load the newest export in SEARCH_EXPORTS_DIR
  *                                   (default /opt/search/exports)
+ *   node loader.mjs --from-dir <d>  load a local export (local Docker only)
+ *   node loader.mjs --force         load even when that version is live
+ *   node loader.mjs --rollback      swap back to the previous version
  *   --allow-shrink                  load even when the documents drop by more than 5%
  *   --result <file>                 also write the JSON result there (ADR 010)
  *
@@ -20,22 +19,17 @@
  * `items*` and `search_state` indexes; the master key is never used here.
  *
  * Steps (a failure at any step leaves the live index untouched):
- *   1. the package is checked against mwnf.search/3, shard SHA-256 included;
+ *   1. the export is checked against mwnf.search/3, shard SHA-256 included;
  *   2. `items_build` is created with settings.json, expanded to the package's languages,
  *      each with its search locale (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
  *   4. the count is checked against the manifest and probes.json is run, its
  *      reference probes on a record the package itself holds;
  *   5. `items_build` is swapped with `items`, and what was live becomes `items_previous`.
- *
- * Integrity and provenance of the npm tarball are checked before this runs,
- * by `npm ci` (the lockfile's integrity) and `npm audit signatures` (see
- * deploy-search-ovh.yml and the README).
  */
 
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -308,12 +302,6 @@ export function shrinkError(documents, live) {
   return `the export holds ${documents} documents, ${drop.toFixed(1)}% fewer than the ${live} live: pass --allow-shrink if that is expected`
 }
 
-/** The pinned package's folder in this directory's node_modules. */
-export function pinnedDir() {
-  const require = createRequire(join(HERE, 'package.json'))
-  return dirname(require.resolve('@museumwnf/search-data/package.json'))
-}
-
 /**
  * Runs the probes against an index; returns the failures.
  *
@@ -501,11 +489,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       const settings = JSON.parse(readFileSync(join(HERE, 'settings.json'), 'utf-8'))
       const probes = JSON.parse(readFileSync(join(HERE, 'probes.json'), 'utf-8')).probes
       const exportDir = value('--export') ?? value('--from-dir')
+      if (!exportDir && !has('--latest')) throw new Error('name the export to load: --export <dir>, --latest or --from-dir <dir>')
       const dir = exportDir
         ? resolve(exportDir)
-        : has('--latest')
-          ? latestExport(process.env['SEARCH_EXPORTS_DIR'] ?? '/opt/search/exports')
-          : pinnedDir()
+        : latestExport(process.env['SEARCH_EXPORTS_DIR'] ?? '/opt/search/exports')
       const done = await load({ meili, dir, settings, probes, force: has('--force'), allowShrink: has('--allow-shrink') })
       report({ operation, outcome: done.changed ? 'ok' : 'unchanged', ...done }, resultFile)
     }

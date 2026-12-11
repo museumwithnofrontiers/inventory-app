@@ -51,12 +51,7 @@ updates:
         dependency-type: "production"
 
   # Node tooling directly under scripts/ — currently importer, site-i18n,
-  # parity, data-packages-mcp and search.
-  #
-  # scripts/search holds only the pin of @museumwnf/search-data (ADR 005).
-  # Merging a bump of that pin runs deploy-search-ovh.yml, which loads the
-  # new version into the live index, the same as the pull request propagate
-  # opens after a publish.
+  # parity and data-packages-mcp. scripts/search has no dependency (ADR 008).
   #
   # Listed rather than globbed, and this is the one place the glob scheme does
   # not reach. `/scripts/*` here made the WHOLE FILE invalid: Dependabot
@@ -78,7 +73,6 @@ updates:
       - "/scripts/site-i18n"
       - "/scripts/parity"
       - "/scripts/data-packages-mcp"
-      - "/scripts/search"
     schedule:
       interval: "weekly"
     labels:
