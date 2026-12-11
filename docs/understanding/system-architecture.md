@@ -18,10 +18,10 @@ MWNF Inventory is the content layer between the legacy databases and the MWNF we
 | Management API | Authenticated read/write REST API under `/api`, for programmatic access. Switched off unless `API_ENABLED` is set. |
 | Inventory MCP server | Read-only access for AI assistants at `/mcp/inventory`, with an OAuth token and the `access-mcp` permission. |
 | Importer | Development tool in `scripts/importer/` that reads the legacy databases, fits their content into the model and writes Inventory records. `scripts/import-tool/` runs it end to end. |
-| Exporters | Node.js exporters in `scripts/exporters/`, one per product or family of products (galleries, exhibitions, mini-sites, Explore, Travels, Books, search…). Each reads the Inventory database and writes, per site, a static JSON data package. One site's own settings are in its instance file in `scripts/exporters/instances/`. |
+| Exporters | Node.js exporters in `scripts/exporters/`, one per product or family of products (galleries, exhibitions, mini-sites, Explore, Travels, Books, search…). Each reads the Inventory database and writes, per site, a static JSON data package; the search exporter writes the search export on the inventory server instead. One site's own settings are in its instance file in `scripts/exporters/instances/`. |
 | Data packages | The `@museumwnf/*-data` npm packages. The data-packages repository releases them. |
 | Websites | One repository per website, built from its data package on the shared viewers (viewer-core, viewer-layout, viewer-i18n) and deployed as static files. Older viewers of a few sites are still in `scripts/viewers/`. |
-| Global search | A Meilisearch service loaded from the `@museumwnf/search-data` package. |
+| Global search | A Meilisearch service on the inventory server, behind a public edge that answers only the search route. The search exporter runs on that server with a read-only database account, and the loader loads its export. The search site and My Collection receive `sites.json` (and the search site `manifest.json` and `filters/`) through pull requests that the "Deploy search to OVH" workflow opens. |
 | Documentation site | This Jekyll site: model, import, collaborator orientation, the generated API reference and the generated model reference. |
 
 ## Data flow
@@ -38,7 +38,8 @@ Inventory database and Laravel model
         +--> Filament /admin back-office
         +--> Management API
         +--> Inventory MCP server
-        +--> Exporters --> data packages on npm --> websites and search
+        +--> Exporters --> data packages on npm --> websites
+        +--> Search exporter (on the server) --> Meilisearch --> search site and My Collection
 ```
 
 Content managers work in the panel. Programmatic tools use the management API or the MCP server. Each exporter shapes the content for the products it serves: it reorganizes and denormalizes it, resolves its relations and leaves out drafts, so a website needs no database and no API at runtime.
