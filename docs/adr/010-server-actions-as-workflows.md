@@ -33,5 +33,5 @@ When such an operation needs someone to log in to the server and type commands, 
 - **Current state:**
   - `deploy-ovh.yml` follows this rule: it runs `scripts/deploy.sh` on the server.
   - The viewer deploy workflows (`deploy-viewer-*-ovh.yml`) copy built files with `scp` and run nothing on the server.
-  - `deploy-search-ovh.yml` runs its steps inline too. M18 moves them into a script (Stories A2 and A4).
+  - `deploy-search-ovh.yml` runs its steps inline over SSH. M18 moves them into a script (Stories A2 and A4).
   - The data-package export batch and the import tool's `ship` are started by hand from a developer's machine. They are not workflows yet.
