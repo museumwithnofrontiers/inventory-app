@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/museumwithnofrontiers/inventory-app/scripts/exporters/search/schema/mwnf.search-2.schema.json",
-  "title": "mwnf.search/2",
-  "description": "The files of @museumwnf/search-data (ADR 005). A breaking change is mwnf.search/3. mwnf.search/2 (search-data 2.0.0) split legacy's database-search fields, added the filter ids, synonyms.json and filters/, and dropped display_language.",
+  "$id": "https://github.com/museumwithnofrontiers/inventory-app/scripts/exporters/search/schema/mwnf.search-3.schema.json",
+  "title": "mwnf.search/3",
+  "description": "The files of the search export (ADR 005, ADR 008). mwnf.search/2 split legacy's database-search fields, added the filter ids, synonyms.json and filters/, and dropped display_language. mwnf.search/3 adds texts.<language>.summary, the card text My Collection reads from the index, adds the manifest's export_id, and drops the card lookup (lookup/). A breaking change is mwnf.search/4.",
   "$defs": {
     "uuid": {
       "type": "string",
@@ -35,6 +35,7 @@
       "required": [
         "name",
         "names",
+        "summary",
         "short_description",
         "description",
         "type",
@@ -62,6 +63,11 @@
         "names": {
           "$ref": "#/$defs/strings",
           "description": "Other contexts' names, alternate, second and third names."
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "The card text: the short description, else the start of the description, in this language and this record only, as plain text of at most 300 characters; empty when there is neither (mwnf.search/3)."
         },
         "short_description": {
           "$ref": "#/$defs/strings"
@@ -302,7 +308,7 @@
       ],
       "properties": {
         "schema": {
-          "const": "mwnf.search/2"
+          "const": "mwnf.search/3"
         },
         "sites": {
           "type": "array",
@@ -369,13 +375,18 @@
       ],
       "properties": {
         "schema": {
-          "const": "mwnf.search/2"
+          "const": "mwnf.search/3"
         },
         "name": {
           "const": "@museumwnf/search-data"
         },
         "generatedAt": {
           "type": "string"
+        },
+        "export_id": {
+          "type": "string",
+          "pattern": "^\\d{8}T\\d{4}Z$",
+          "description": "The run that wrote the export: its UTC time, YYYYMMDDTHHMMZ (ADR 008). The export folder on the server is named after it."
         },
         "languages": {
           "type": "array",
@@ -488,7 +499,7 @@
       "description": "synonyms.json: the glossary's spellings, each (lowercase) searching the other spellings of the terms it spells.",
       "properties": {
         "schema": {
-          "const": "mwnf.search/2"
+          "const": "mwnf.search/3"
         },
         "synonyms": {
           "type": "object",
@@ -510,7 +521,7 @@
       "description": "filters/entities.json: the countries, partners and dynasties the documents point to.",
       "properties": {
         "schema": {
-          "const": "mwnf.search/2"
+          "const": "mwnf.search/3"
         },
         "countries": {
           "type": "array",
@@ -625,7 +636,7 @@
       "description": "filters/tags-<language>-<category>.json: the tags of one language and category that the documents have.",
       "properties": {
         "schema": {
-          "const": "mwnf.search/2"
+          "const": "mwnf.search/3"
         },
         "language": {
           "$ref": "#/$defs/language"

@@ -5,7 +5,7 @@ import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { loadSites, SLUG, type Site } from '../../../shared/sites.mjs'
-import { languageDetails, manifestFile, sitesFile } from '../../src/core/package-files.js'
+import { exportIdOf, languageDetails, manifestFile, sitesFile } from '../../src/core/package-files.js'
 
 const PLAN = resolve(__dirname, '../../../instances/plan.mjs')
 
@@ -71,12 +71,20 @@ describe('the instance files', () => {
 
   it('plan the search instance in the batch', () => {
     const out = execFileSync('node', [PLAN, resolve(__dirname, '../../../instances'), 'search'], { encoding: 'utf-8' })
-    expect(out.trim().split('\t')).toEqual(['search', 'search', '-', '@museumwnf/search-data', 'search'])
+    expect(out.trim().split('\t')).toEqual(['search', 'search', '-', '-', 'search'])
+  })
+
+  it('refuse a search instance that names a package', () => {
+    dir = mkdtempSync(join(tmpdir(), 'instances-'))
+    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', exporter: 'search', package_name: 'x' }))
+    const result = spawnSync('node', [PLAN, dir], { encoding: 'utf-8' })
+    expect(result.status).toBe(1)
+    expect(result.stderr).toContain('names no "package_name"')
   })
 
   it('refuse a search instance without an exporter', () => {
     dir = mkdtempSync(join(tmpdir(), 'instances-'))
-    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search', package_name: 'x' }))
+    writeFileSync(join(dir, 'search.json'), JSON.stringify({ kind: 'search', slug: 'search' }))
     const result = spawnSync('node', [PLAN, dir], { encoding: 'utf-8' })
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('kind "search" requires')
@@ -109,8 +117,9 @@ describe('manifestFile', () => {
       { type: 'object', languages: ['ar', 'en'] },
       { type: 'monument', languages: ['en'] },
     ] as never
-    const m = manifestFile(docs, shards, 3, 90)
-    expect(m.schema).toBe('mwnf.search/2')
+    const m = manifestFile(docs, shards, 3, 90, '20261211T0937Z')
+    expect(m.schema).toBe('mwnf.search/3')
+    expect(m.export_id).toBe('20261211T0937Z')
     expect(m.counts).toEqual({
       documents: 2,
       excluded_no_site: 3,
@@ -136,5 +145,19 @@ describe('languageDetails', () => {
       ['fa', 'fas', 'pes'],
       ['he', 'heb', 'heb'],
     ])
+  })
+})
+
+describe('exportIdOf', () => {
+  it('is the UTC time of the run, to the minute', () => {
+    expect(exportIdOf(undefined, new Date('2026-12-11T09:37:59.999Z'))).toBe('20261211T0937Z')
+  })
+
+  it('keeps an id given in the right shape', () => {
+    expect(exportIdOf('20270101T0000Z', new Date())).toBe('20270101T0000Z')
+  })
+
+  it.each(['', '2026-12-11', '20261211T0937', '20261211T093712Z', '../x'])('refuses %j', id => {
+    expect(() => exportIdOf(id, new Date())).toThrow(/YYYYMMDDTHHMMZ/)
   })
 })

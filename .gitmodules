@@ -46,6 +46,9 @@
 [submodule ".new-architecture/website-template"]
 	path = .new-architecture/website-template
 	url = https://github.com/museumwithnofrontiers/website-template
+[submodule ".new-architecture/exhibition-template"]
+	path = .new-architecture/exhibition-template
+	url = https://github.com/museumwithnofrontiers/exhibition-template
 [submodule ".new-architecture/islamicart"]
 	path = .new-architecture/islamicart
 	url = https://github.com/museumwithnofrontiers/islamicart
@@ -316,9 +319,3 @@
 [submodule ".new-architecture/travels"]
 	path = .new-architecture/travels
 	url = https://github.com/museumwithnofrontiers/travels
-[submodule ".new-architecture/pilot-stations-of-the-levant"]
-	path = .new-architecture/pilot-stations-of-the-levant
-	url = https://github.com/museumwithnofrontiers/pilot-stations-of-the-levant
-[submodule ".new-architecture/comics-library"]
-	path = .new-architecture/comics-library
-	url = https://github.com/museumwithnofrontiers/comics-library

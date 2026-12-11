@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { transformShProject } from '../../src/domain/transformers/sh-project-transformer.js';
+import { transformShProject, transformShProjectTranslation } from '../../src/domain/transformers/sh-project-transformer.js';
 import type { ShLegacyProject } from '../../src/domain/types/index.js';
 
 function makeShLegacyProject(overrides: Partial<ShLegacyProject> = {}): ShLegacyProject {
@@ -65,5 +65,33 @@ describe('transformShProject - copyright', () => {
     const bundle = transformShProject(makeShLegacyProject(), 'eng', 'A World of Encounters');
 
     expect(bundle.project.data.copyright).toBe('© MWNF | Sharing History');
+  });
+});
+
+describe('transformShProjectTranslation - name and subtitle (#2787)', () => {
+  const legacy = {
+    project_id: 'SH',
+    lang: 'en',
+    title: 'Sharing History',
+    sub_title: 'Arab-Ottoman-European relations in the 19th century',
+  };
+
+  it('names the project and context by the title alone', () => {
+    const bundle = transformShProjectTranslation(legacy);
+    expect(bundle.projectTranslation.name).toBe('Sharing History');
+    expect(bundle.contextTranslation.name).toBe('Sharing History');
+  });
+
+  it('gives the collection the title and the sub-title as its subtitle', () => {
+    const bundle = transformShProjectTranslation(legacy);
+    expect(bundle.collectionTranslation.title).toBe('Sharing History');
+    expect(bundle.collectionTranslation.subtitle).toBe(
+      'Arab-Ottoman-European relations in the 19th century'
+    );
+  });
+
+  it('leaves the subtitle empty when there is no sub-title', () => {
+    const bundle = transformShProjectTranslation({ ...legacy, sub_title: null });
+    expect(bundle.collectionTranslation.subtitle).toBeNull();
   });
 });

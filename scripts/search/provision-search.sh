@@ -4,8 +4,10 @@
 #
 # Installs Meilisearch (the pinned binary, checked by SHA-256) as a systemd
 # service on 127.0.0.1:7700, Node for the loader, the two restricted keys,
-# and the public edge: an nginx vhost for SEARCH_DOMAIN with its own
-# certificate. Nothing of the inventory changes, and nginx is never stopped.
+# the public edge (an nginx vhost for SEARCH_DOMAIN with its own
+# certificate), and the search export's read-only database account and
+# export folder (ADR 008). The inventory application is not changed, and
+# nginx is never stopped.
 #
 # Run as root from a copy of scripts/search that sits next to
 # scripts/exporters/search/schema (the bundle deploy-search-ovh.yml uploads):
@@ -239,5 +241,43 @@ ln -sf "${VHOST}" /etc/nginx/sites-enabled/search
 nginx -t
 systemctl reload nginx
 
+# =============================================================================
+# 6. The search export (ADR 008): a read-only database account and the folder
+#    the exports are written to. The password is generated here, written only
+#    to the deploy user's credentials file, and never printed.
+# =============================================================================
+EXPORT_DB_USER="search_export"
+EXPORT_DB_NAME="${SEARCH_EXPORT_DB:-inventory}"
+EXPORT_ENV_FILE="/home/${DEPLOY_USER}/.search-export.env"
+
+command -v mysql >/dev/null 2>&1 || error "mysql is missing: run scripts/provision.sh first."
+install -d -m 0755 -o "${DEPLOY_USER}" -g "${DEPLOY_USER}" "${SEARCH_DIR}/exports"
+
+if [[ ! -f "${EXPORT_ENV_FILE}" ]]; then
+    info "Writing the export's database credentials to ${EXPORT_ENV_FILE}..."
+    EXPORT_DB_PASSWORD="$(openssl rand -base64 32 | tr -d '/+=|' | head -c 32)"
+    ( umask 077; cat > "${EXPORT_ENV_FILE}" <<ENV
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=${EXPORT_DB_NAME}
+DB_USERNAME=${EXPORT_DB_USER}
+DB_PASSWORD=${EXPORT_DB_PASSWORD}
+ENV
+    )
+fi
+chown "${DEPLOY_USER}:${DEPLOY_USER}" "${EXPORT_ENV_FILE}"
+chmod 600 "${EXPORT_ENV_FILE}"
+EXPORT_DB_PASSWORD="$(grep '^DB_PASSWORD=' "${EXPORT_ENV_FILE}" | cut -d= -f2-)"
+[[ "${EXPORT_DB_PASSWORD}" =~ ^[A-Za-z0-9]+$ ]] || error "${EXPORT_ENV_FILE} holds no usable DB_PASSWORD."
+
+# SELECT on the inventory database and nothing else, from this machine only.
+mysql -u root <<SQL
+CREATE USER IF NOT EXISTS '${EXPORT_DB_USER}'@'localhost' IDENTIFIED BY '${EXPORT_DB_PASSWORD}';
+ALTER USER '${EXPORT_DB_USER}'@'localhost' IDENTIFIED BY '${EXPORT_DB_PASSWORD}';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM '${EXPORT_DB_USER}'@'localhost';
+GRANT SELECT ON \`${EXPORT_DB_NAME}\`.* TO '${EXPORT_DB_USER}'@'localhost';
+SQL
+info "MySQL user ${EXPORT_DB_USER}: SELECT on ${EXPORT_DB_NAME} only."
+
 info "Done. Meilisearch ${VERSION} on 127.0.0.1:7700, edge at https://${DOMAIN}."
-info "Next: merge a pin of @museumwnf/search-data (deploy-search-ovh.yml loads it)."
+info "Next: run deploy-search-ovh.yml (Run workflow): it exports, checks and loads (ADR 008)."

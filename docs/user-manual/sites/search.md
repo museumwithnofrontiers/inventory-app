@@ -9,7 +9,7 @@ nav_order: 10
 # Global search
 {: .no_toc }
 
-The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, and its index is loaded into the search engine from the published package.
+The global search site searches the items of every MWNF website at once. It is built by the **search** exporter, which runs on the inventory server, and its index is loaded into the search engine from that export.
 
 1. TOC
 {:toc}
@@ -38,7 +38,7 @@ A result shows the item's texts. Correct them in the item's translation:
 
 ## What it contains
 
-- **Every object, monument and detail that some site shows.** An item no site shows is left out, and so is the Comics Library, a test that is no MWNF product. A detail without a page of its own opens its monument's page.
+- **Every object, monument and detail that some site shows.** An item no site shows is left out. A detail without a page of its own opens its monument's page.
 - A search result opens the item's page on the site that shows it, and the exhibition page of each Discover Islamic Art or Discover Baroque Art mini-site that shows it. Sharing History's exhibitions are not linked yet.
 
 So there is nothing to place for the search: an item is searchable when it is on a site.
@@ -55,7 +55,7 @@ Per language:
 - the lines a visitor can search one by one, as on the legacy Database search: **Location** (with the region), **Provenance**, **Place of production**, **Artist** (with the workshop, architects and scribe) and **Patrons**;
 - the **tags** of the categories keyword, material, type, artist, dynasty, subject and theme;
 - the partner's and the country's names;
-- the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the package carries it for comparison only.
+- the reference numbers (MWNF reference, holder's inventory number) and the UUID, which must be typed exactly. The legacy code is not searched: the export carries it for comparison only.
 
 The item's first picture is shown in the result, not searched: its first picture, or, when it has none, the first image on its own **Images** tab. Bibliographies, credits, copyright lines, dimensions, the method fields, the obtention and the initial owner are not searched.
 
@@ -76,8 +76,8 @@ Every spelling of a glossary term finds the term's other spellings, in every lan
 ## Things to know
 
 - **Drafts are left out.** A draft item or a draft translation is not searched.
-- **The search changes last.** A change reaches the search only after the team has published the packages and reloaded the search index from them ([From the panel to the website]({{ '/user-manual/master/publishing-cycle' | relative_url }})).
+- **The search changes last.** A change reaches the search only after the team has run the search export and reloaded the search index from it ([From the panel to the website]({{ '/user-manual/master/publishing-cycle' | relative_url }})).
 
 ## Settings outside the panel
 
-The instance file (`search.json`) lists in `excluded_sites` the sites the search leaves out (today the Comics Library). The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.
+The instance file (`search.json`) lists in `excluded_sites` the sites the search leaves out (none today). The search engine's settings (ranking, synonyms, filters) are in the search service's own code (`scripts/search/`), and the site's labels in its website repository. The development team changes them on request.

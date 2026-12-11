@@ -426,11 +426,13 @@ merge commit has succeeded (`gh run list --workflow deploy.yml --commit
 <sha>` in the site's repository). Deploys queue for runners when many sites
 merge at once, so a pending run is not yet a failure.
 
-**The global search (M15, ADR 005)** follows the same run when step 7
-published a new `search-data`. Propagate then opens two more pull requests:
-- one bumping the pin in this repository's `scripts/search`: merging it runs
-  `deploy-search-ovh.yml`, which loads that version into Meilisearch;
-- one in the search site, for its `sites.json`.
+**The global search (ADR 005, ADR 008)** takes no part in step 7 or in
+propagation. After `ship`, start "Deploy search to OVH"
+(`deploy-search-ovh.yml`, "Run workflow", `export` on): it exports the
+search from the deployed database on the server, loads it into Meilisearch,
+and opens a pull request in the search site (`data/`) and one in My
+Collection (`public/data/sites.json`) on `chore/search-data-<export id>`,
+with auto-merge. A repository whose files are unchanged gets none.
 
 A load that fails its checks or probes leaves the live index as it was. See
 [`scripts/search/README.md`](../search/README.md).

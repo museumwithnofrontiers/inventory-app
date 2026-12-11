@@ -1,0 +1,4 @@
+{
+  "_": "Findings of the address gate kept on purpose (compare-addresses.mjs). Each entry: the finding's kind, a regular expression its address matches, and why it stays. Keep this list short: a finding belongs here only when ADR 009 itself keeps the address.",
+  "allow": []
+}

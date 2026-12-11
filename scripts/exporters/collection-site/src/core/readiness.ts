@@ -85,7 +85,8 @@ export function checkReadiness(pkg: PackageData, siteLanguages?: string[]): Read
       add('ROOT_TEXT', 'warning', `the root has no description or introduction in ${language}`, [rootId])
     }
   }
-  if (root && !has(root['cover_item_id'])) add('ROOT_COVER', 'warning', 'the root has no cover item', [rootId])
+  // No finding for a root without a cover: the home picture is the site's own
+  // code, like its banner and palette (#2793).
 
   const children = new Map<string, Rec[]>()
   for (const c of pkg.collections) {
@@ -160,7 +161,7 @@ export function checkReadiness(pkg: PackageData, siteLanguages?: string[]): Read
     for (const language of languages) {
       const t = text('items', language, m.id)
       if (!t) {
-        add('ITEM_TEXT', 'error', `members with no text in ${language} in the site's, their Project's or the Default Context`, [m.id])
+        add('ITEM_TEXT', 'error', `members with no text in ${language} in the site's, their Project's, their home collection's or the Default Context`, [m.id])
         continue
       }
       if (!has(t['name'])) add('ITEM_NAME', 'error', `member texts without a name in ${language}`, [m.id])

@@ -116,11 +116,11 @@ describe('mini-site links', () => {
     ]
     const { urls, onDisplayIn } = exhibitionLinks(collections, minisiteOrigins(sites, 'islamicart'))
     expect(urls.get('exh')).toBe(`${origin}/#/`)
-    expect(urls.get('t2')).toBe(`${origin}/#/exhibition/2/1`)
-    expect(urls.get('p2')).toBe(`${origin}/#/exhibition/1/2`)
+    expect(urls.get('t2')).toBe(`${origin}/#/theme/2/1`)
+    expect(urls.get('p2')).toBe(`${origin}/#/theme/1/2`)
     expect(onDisplayIn.get('i')).toEqual([
-      { exhibition_id: 'exh', theme_id: 't1', url: `${origin}/#/exhibition/1/1` },
-      { exhibition_id: 'exh', theme_id: 't2', url: `${origin}/#/exhibition/2/1` },
+      { exhibition_id: 'exh', theme_id: 't1', url: `${origin}/#/theme/1/1` },
+      { exhibition_id: 'exh', theme_id: 't2', url: `${origin}/#/theme/2/1` },
     ])
   })
 
@@ -133,7 +133,7 @@ describe('mini-site links', () => {
     ]
     const urls = introductionLinks(collections, minisiteOrigins(sites, 'islamicart'))
     expect(urls.get('intro')).toBe('https://example.org/intro/#/')
-    expect(urls.get('theme')).toBe('https://example.org/intro/#/page/1/1')
-    expect(urls.get('page')).toBe('https://example.org/intro/#/page/1/1')
+    expect(urls.get('theme')).toBe('https://example.org/intro/#/theme/1/1')
+    expect(urls.get('page')).toBe('https://example.org/intro/#/theme/1/1')
   })
 })

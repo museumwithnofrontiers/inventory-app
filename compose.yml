@@ -646,7 +646,6 @@ services:
   #
   #   docker compose --profile search up -d
   #   docker compose run --rm search-loader --from-dir ../exporters/search/output/search
-  #   docker compose run --rm search-loader            # the pinned package
   #   curl -X POST localhost:8091/indexes/items/search -H 'Content-Type: application/json' -d '{"q":"mihrab"}'
   #
   # Meilisearch listens on the compose network only. The edge on :8091 is the
@@ -715,7 +714,6 @@ services:
       MEILI_KEY_FILE: /run/search/loader.key
     volumes:
       - .:/var/www/app
-      - search-loader-modules:/var/www/app/scripts/search/node_modules
       - search-secrets:/run/search:ro
     networks: [inventory]
 
@@ -739,7 +737,6 @@ volumes:
   # The global search (M15): rebuilt by the next load, keys re-created by search-keys.
   search-meili-data:
   search-secrets:
-  search-loader-modules:
   # Extracted package versions. Published versions never change, so this only
   # grows; deleting it costs a re-download. Named outside the `inventory_`
   # prefix so a plain `docker run -v mwnf-pkg-cache:/cache` shares it.

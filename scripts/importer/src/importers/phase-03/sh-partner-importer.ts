@@ -11,6 +11,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { namesOrBaseName } from '../../domain/transformers/partner-name-fallback.js';
 import type { ImportResult } from '../../core/types.js';
 import {
   transformShPartner,
@@ -182,7 +183,16 @@ export class ShPartnerImporter extends BaseImporter {
         }
 
         // Create translations (always, even if partner was reused)
-        for (const translation of group.translations) {
+        // A reused partner already has its names; the base-name fallback (#2790)
+        // is only for a partner created here.
+        const shNames = reusedPartnerId
+          ? group.translations
+          : namesOrBaseName(group.translations, group.partner.name, (lang, name) => ({
+              partners_id: group.partner.partners_id,
+              lang,
+              name,
+            }));
+        for (const translation of shNames) {
           try {
             const translationData = transformShPartnerTranslation(
               group.partner,

@@ -36,6 +36,12 @@ describe('checkReadiness', () => {
     expect(result.textContexts).toEqual({ site: 1 })
   })
 
+  it("reports nothing for a root without a cover: the home picture is the site's own (#2793)", () => {
+    const pkg = site()
+    pkg.collections[0] = { id: 'root', parent_id: null }
+    expect(codes(pkg)).toEqual([])
+  })
+
   it('a member with no text in a site language is an error', () => {
     const pkg = site()
     pkg.texts['items'] = {}
@@ -92,7 +98,7 @@ describe('checkReadiness', () => {
     expect(english).toEqual(expect.arrayContaining([
       'the root collection has no title in eng',
       'collections without a title in eng',
-      "members with no text in eng in the site's, their Project's or the Default Context",
+      "members with no text in eng in the site's, their Project's, their home collection's or the Default Context",
       'partners without a name in eng',
     ]))
   })

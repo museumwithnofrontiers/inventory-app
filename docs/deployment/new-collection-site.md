@@ -22,12 +22,7 @@ This guide follows the platform's core principle:
   sharing stays balanced: no site factory, and each site may redefine or
   extend what it shares.
 
-Two sites are made this way and serve as examples: *Stations of the Levant*
-(instance `pilot-stations-of-the-levant`, live at
-<https://museumwithnofrontiers.github.io/pilot-stations-of-the-levant/>) and
-*The Comics Library* (instance `comics-library`, hosted locally only: its
-pictures may not be published online). Their instance files and site notes, in
-`scripts/exporters/instances/`, record their data and decisions. Sites made
+Sites made
 from a legacy collection follow the
 [New Website Recipe]({{ '/deployment/new-website' | relative_url }}) instead;
 several steps below are the same, and are given here in full.
@@ -511,9 +506,12 @@ The same as the recipe's steps
    (it lists kind `collection` as an exhibition) and open a PR on
    `museumwithnofrontiers.github.io`.
 4. **Global search:** nothing by hand. `shared/sites.mjs` reads the instance
-   files (kind `collection`: the objects and monuments placed in the tree),
-   so the next `search-data` release indexes the site's items once its pin
-   in `scripts/search` is propagated and merged.
+   files (kind `collection`: the objects and monuments placed in the tree).
+   The merge of the instance file is a push to `main` under
+   `scripts/exporters/instances/`, so it runs "Deploy search to OVH": the
+   export on the server indexes the site's items, and the workflow's data
+   pull requests add the site to `sites.json` in the search site and My
+   Collection ([Global Search]({{ '/deployment/global-search' | relative_url }})).
 
 **Proof:** the site appears on <https://museumwithnofrontiers.github.io>, and
 its items are found by the global search.

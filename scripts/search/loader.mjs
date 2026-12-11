@@ -1,36 +1,35 @@
 #!/usr/bin/env node
 // @ts-check
 /**
- * The search loader (M15 B3, ADR 005): loads one version of
- * @museumwnf/search-data into Meilisearch, and nothing else ever writes to it.
+ * The search loader (M15 B3, ADR 005, ADR 008): loads one search export into
+ * Meilisearch, and nothing else ever writes to it. A load is skipped when that
+ * export is live with the same settings.json.
  *
- *   node loader.mjs                 load the pinned package (node_modules), unless it is
- *                                   live with the same settings.json
- *   node loader.mjs --from-dir <d>  load a local export instead (local Docker only)
+ *   node loader.mjs --export <d>    load an export the server wrote
+ *   node loader.mjs --latest        load the newest export in SEARCH_EXPORTS_DIR
+ *                                   (default /opt/search/exports)
+ *   node loader.mjs --from-dir <d>  load a local export (local Docker only)
  *   node loader.mjs --force         load even when that version is live
  *   node loader.mjs --rollback      swap back to the previous version
+ *   --allow-shrink                  load even when the documents drop by more than 5%
+ *   --result <file>                 also write the JSON result there (ADR 010)
  *
  * Environment: MEILI_URL (default http://127.0.0.1:7700), and the loader's key
  * in MEILI_KEY or in the file MEILI_KEY_FILE. The key is restricted to the
  * `items*` and `search_state` indexes; the master key is never used here.
  *
  * Steps (a failure at any step leaves the live index untouched):
- *   1. the package is checked against mwnf.search/2, shard SHA-256 included;
+ *   1. the export is checked against mwnf.search/3, shard SHA-256 included;
  *   2. `items_build` is created with settings.json, expanded to the package's languages,
  *      each with its search locale (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
  *   4. the count is checked against the manifest and probes.json is run, its
  *      reference probes on a record the package itself holds;
  *   5. `items_build` is swapped with `items`, and what was live becomes `items_previous`.
- *
- * Integrity and provenance of the npm tarball are checked before this runs,
- * by `npm ci` (the lockfile's integrity) and `npm audit signatures` (see
- * deploy-search-ovh.yml and the README).
  */
 
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -261,17 +260,46 @@ export class Meili {
   }
 }
 
-/** The version of a package folder: its package.json's, or a local export's hash. */
+/** The folder name and manifest `export_id` of a server export (ADR 008). */
+export const EXPORT_ID = /^\d{8}T\d{4}Z$/
+
+/** The most a load may drop the document count by without --allow-shrink. */
+export const SHRINK_LIMIT = 0.05
+
+/**
+ * The version of a package folder: a server export's `export_id`, a
+ * package's package.json version, or a local export's hash.
+ */
 export function versionOf(dir) {
+  const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
+  if (typeof manifest.export_id === 'string' && EXPORT_ID.test(manifest.export_id)) return manifest.export_id
   const pkg = join(dir, 'package.json')
   if (existsSync(pkg)) return JSON.parse(readFileSync(pkg, 'utf-8')).version
   return `local-${createHash('sha256').update(readFileSync(join(dir, 'manifest.json'))).digest('hex').slice(0, 12)}`
 }
 
-/** The pinned package's folder in this directory's node_modules. */
-export function pinnedDir() {
-  const require = createRequire(join(HERE, 'package.json'))
-  return dirname(require.resolve('@museumwnf/search-data/package.json'))
+/**
+ * The newest export in `root`: the last folder named by an export id.
+ *
+ * @param {string} root
+ */
+export function latestExport(root) {
+  const ids = existsSync(root) ? readdirSync(root).filter(name => EXPORT_ID.test(name)).sort() : []
+  if (ids.length === 0) throw new Error(`there is no export in ${root}`)
+  return join(root, ids[ids.length - 1])
+}
+
+/**
+ * Why a load would drop too many documents, or null. The live count is the
+ * one the state records.
+ *
+ * @param {number} documents
+ * @param {number | undefined} live
+ */
+export function shrinkError(documents, live) {
+  if (!live || documents >= live * (1 - SHRINK_LIMIT)) return null
+  const drop = ((live - documents) / live) * 100
+  return `the export holds ${documents} documents, ${drop.toFixed(1)}% fewer than the ${live} live: pass --allow-shrink if that is expected`
 }
 
 /**
@@ -306,14 +334,51 @@ export async function runProbes(meili, uid, probes, locales) {
 }
 
 /**
+ * The record whose card text a load checks (mwnf.search/3, ADR 008): the
+ * first, by id, that has a summary in one of its languages. My Collection
+ * asks the index for exactly this: a record by id, with its name and summary.
+ *
+ * @param {any[]} docs
+ * @returns {{ id: string, lang: string, summary: string } | null}
+ */
+export function cardProbe(docs) {
+  for (const doc of [...docs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    for (const lang of doc.languages ?? []) {
+      const summary = doc.texts?.[lang]?.summary
+      if (typeof summary === 'string' && summary !== '') return { id: doc.id, lang, summary }
+    }
+  }
+  return null
+}
+
+/**
+ * Asks an index for a record by id, as My Collection does, and checks it
+ * returns the record's summary. Returns the failure, or null.
+ *
+ * @param {Meili} meili
+ * @param {string} uid
+ * @param {{ id: string, lang: string, summary: string }} card
+ */
+export async function checkCard(meili, uid, card) {
+  const result = await meili.request('POST', `/indexes/${uid}/search`, {
+    filter: `id IN ["${card.id}"]`,
+    attributesToRetrieve: ['id', `texts.${card.lang}.name`, `texts.${card.lang}.summary`],
+    limit: 1,
+  })
+  const hit = (result?.hits ?? [])[0]
+  if (hit?.id === card.id && hit.texts?.[card.lang]?.summary === card.summary) return null
+  return `card text: ${card.id} (${card.lang}) did not come back with its summary`
+}
+
+/**
  * Loads a package folder into Meilisearch.
  *
- * @param {{ meili: Meili, dir: string, settings: any, probes: any[], force?: boolean, log?: (m: string) => void }} options
- * @returns {Promise<{ changed: boolean, version: string, documents: number }>}
+ * @param {{ meili: Meili, dir: string, settings: any, probes: any[], force?: boolean, allowShrink?: boolean, log?: (m: string) => void }} options
+ * @returns {Promise<{ changed: boolean, version: string, documents: number, previous: number | null }>}
  */
-export async function load({ meili, dir, settings, probes, force = false, log = console.log }) {
+export async function load({ meili, dir, settings, probes, force = false, allowShrink = false, log = console.log }) {
   const { errors, documents } = validatePackage(dir)
-  if (errors.length > 0) throw new Error(`the package is not mwnf.search/2:\n  ${errors.slice(0, 20).join('\n  ')}`)
+  if (errors.length > 0) throw new Error(`the package is not mwnf.search/3:\n  ${errors.slice(0, 20).join('\n  ')}`)
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
   const version = versionOf(dir)
 
@@ -325,14 +390,18 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
     const stats = await meili.request('GET', `/indexes/${LIVE}/stats`)
     if (stats.numberOfDocuments === documents) {
       log(`${version} is already live (${documents} documents): nothing to load`)
-      return { changed: false, version, documents }
+      return { changed: false, version, documents, previous: state.live?.documents ?? null }
     }
   }
 
   const why = sameVersion && !sameSettings ? ' again, with changed settings' : ''
   log(`loading ${version}${why}: ${documents} documents in ${manifest.languages.length} languages`)
   const shards = manifest.shards.filter((/** @type {any} */ s) => s.documents > 0).map((/** @type {any} */ s) => readFileSync(join(dir, s.file), 'utf-8'))
-  const checks = packageProbes(probes, shards.flatMap(raw => raw.split('\n').filter(Boolean).map(line => JSON.parse(line))))
+  const docs = shards.flatMap(raw => raw.split('\n').filter(Boolean).map(line => JSON.parse(line)))
+  const checks = packageProbes(probes, docs)
+  const card = cardProbe(docs)
+  const shrink = allowShrink ? null : shrinkError(documents, state.live?.documents)
+  if (shrink) throw new Error(`${shrink}; the live index is unchanged`)
   await meili.drop(BUILD)
   await meili.create(BUILD)
   const locales = localesOf(manifest)
@@ -348,6 +417,10 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
     throw new Error(`${BUILD} holds ${stats.numberOfDocuments} documents, the manifest says ${documents}`)
   }
   const failures = await runProbes(meili, BUILD, checks, locales)
+  if (card) {
+    const failure = await checkCard(meili, BUILD, card)
+    if (failure) failures.push(failure)
+  }
   if (failures.length > 0) {
     await meili.drop(BUILD)
     throw new Error(`probes failed, the live index is unchanged:\n  ${failures.join('\n  ')}`)
@@ -365,7 +438,7 @@ export async function load({ meili, dir, settings, probes, force = false, log = 
     previous: state.live,
   })
   log(`${version} is live${state.live ? `; ${state.live.version} kept as the previous version` : ''}`)
-  return { changed: true, version, documents }
+  return { changed: true, version, documents, previous: state.live?.documents ?? null }
 }
 
 /**
@@ -388,22 +461,45 @@ function readKey() {
   throw new Error('set MEILI_KEY or MEILI_KEY_FILE to the loader key')
 }
 
+/**
+ * Writes the result of a run (ADR 010) to stdout as one JSON line, and to
+ * `file` when one is given.
+ *
+ * @param {Record<string, unknown>} result
+ * @param {string | null} file
+ */
+function report(result, file) {
+  const line = JSON.stringify(result)
+  console.log(line)
+  if (file) writeFileSync(file, `${line}\n`, 'utf-8')
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const args = process.argv.slice(2)
   const has = (/** @type {string} */ flag) => args.includes(flag)
-  const fromDir = args.includes('--from-dir') ? args[args.indexOf('--from-dir') + 1] : null
+  const value = (/** @type {string} */ flag) => (args.includes(flag) ? (args[args.indexOf(flag) + 1] ?? null) : null)
+  const resultFile = value('--result')
+  const operation = has('--rollback') ? 'search-rollback' : 'search-load'
   try {
     const meili = new Meili(process.env['MEILI_URL'] ?? 'http://127.0.0.1:7700', readKey())
     if (has('--rollback')) {
       await rollback({ meili })
+      report({ operation, outcome: 'ok' }, resultFile)
     } else {
       const settings = JSON.parse(readFileSync(join(HERE, 'settings.json'), 'utf-8'))
       const probes = JSON.parse(readFileSync(join(HERE, 'probes.json'), 'utf-8')).probes
-      const dir = fromDir ? resolve(fromDir) : pinnedDir()
-      await load({ meili, dir, settings, probes, force: has('--force') })
+      const exportDir = value('--export') ?? value('--from-dir')
+      if (!exportDir && !has('--latest')) throw new Error('name the export to load: --export <dir>, --latest or --from-dir <dir>')
+      const dir = exportDir
+        ? resolve(exportDir)
+        : latestExport(process.env['SEARCH_EXPORTS_DIR'] ?? '/opt/search/exports')
+      const done = await load({ meili, dir, settings, probes, force: has('--force'), allowShrink: has('--allow-shrink') })
+      report({ operation, outcome: done.changed ? 'ok' : 'unchanged', ...done }, resultFile)
     }
   } catch (err) {
-    console.error(`error: ${err instanceof Error ? err.message : String(err)}`)
+    const message = err instanceof Error ? err.message : String(err)
+    console.error(`error: ${message}`)
+    report({ operation, outcome: 'failed', error: message }, resultFile)
     process.exit(1)
   }
 }

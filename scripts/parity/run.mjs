@@ -15,6 +15,10 @@
 //   static      the static pages' texts and footer links
 //   links       every link of the new pages; the gate fails on one that still goes to the
 //               legacy address of a site that has a new one
+//   addresses   a crawl of every new site (a few pages of each route shape) and its links to
+//               the others, and a list of old addresses: gated on a link that lands on the
+//               not-found page, an address with a full UUID or without its language, and an
+//               old address that does not redirect as ADR 009 says (M19 R3, #3063)
 //
 // Exit code: 0 when every step ran and the gate passed, 1 when the gate failed, 2 when a step
 // failed to run.
@@ -24,7 +28,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const MODES = ['curatorial', 'packages', 'style', 'layout', 'assets', 'static', 'links'];
+const MODES = ['curatorial', 'packages', 'style', 'layout', 'assets', 'static', 'links', 'addresses'];
 const USAGE = `usage: node run.mjs [${MODES.join('|')}…] [--only slug,slug] [--packages latest|local|local:<dir>] [--baseline <path>] [--no-gate] [--refresh] [--warm] [--concurrency N] [--new-url slug=url]…`;
 
 const argv = process.argv.slice(2);
@@ -105,7 +109,8 @@ if (!step('sitemap.mjs', [...(opts.refresh ? ['--refresh'] : []), ...onlyArgs]))
   console.error('sitemap: some sites have no package; they are skipped');
 }
 if (opts.only) {
-  const known = new Set(sites().map((s) => s.slug));
+  const { SITES_WITHOUT_INSTANCE } = await import('./tools/lib/addresses.mjs');
+  const known = new Set([...sites().map((s) => s.slug), ...(opts.modes.includes('addresses') ? SITES_WITHOUT_INSTANCE.map((s) => s.slug) : [])]);
   const wrong = opts.only.filter((s) => !known.has(s));
   if (wrong.length) fail(`unknown site: ${wrong.join(', ')}`);
 }
@@ -179,7 +184,15 @@ if (opts.modes.includes('links')) {
   }
 }
 
+// The address crawl reads the new sites only; jobs-addresses applies --only itself.
+if (opts.modes.includes('addresses')) {
+  if (step('jobs-addresses.mjs', onlyArgs)) {
+    step('addresses.mjs', [`${OUT}/jobs-addresses.json`]);
+    step('compare-addresses.mjs', [`${OUT}/jobs-addresses.json`], { gate: true });
+  }
+}
+
 appendFileSync(LOG, `DONE ${new Date().toISOString()}${broken.length ? ` — failed: ${broken.join('; ')}` : ''}${gateFailed ? ' — GATE FAILED' : ''}\n`);
 if (broken.length) console.error(`steps that failed: ${broken.join('; ')}`);
-if (gateFailed && opts.gate) console.error(`GATE FAILED: see ${OUT}/diff-runs.md, ${OUT}/packages.md, ${OUT}/layout.md and ${OUT}/links.md`);
+if (gateFailed && opts.gate) console.error(`GATE FAILED: see ${OUT}/diff-runs.md, ${OUT}/packages.md, ${OUT}/layout.md, ${OUT}/links.md and ${OUT}/addresses.md`);
 process.exit(broken.length ? 2 : gateFailed && opts.gate ? 1 : 0);

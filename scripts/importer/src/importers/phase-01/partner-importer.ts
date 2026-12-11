@@ -10,6 +10,7 @@
  */
 
 import { BaseImporter } from '../../core/base-importer.js';
+import { namesOrBaseName } from '../../domain/transformers/partner-name-fallback.js';
 import type { ImportResult } from '../../core/types.js';
 import {
   transformMuseum,
@@ -193,7 +194,13 @@ export class PartnerImporter extends BaseImporter {
         }
 
         // Create translations
-        for (const translation of group.translations) {
+        const museumNames = namesOrBaseName(group.translations, group.museum.name, (lang, name) => ({
+          museum_id: group.museum.museum_id,
+          country: group.museum.country,
+          lang,
+          name,
+        }));
+        for (const translation of museumNames) {
           try {
             const translationData = transformMuseumTranslation(
               group.museum,
@@ -357,7 +364,17 @@ export class PartnerImporter extends BaseImporter {
         this.registerEntity(partnerId, transformed.backwardCompatibility, 'partner');
 
         // Create translations
-        for (const translation of group.translations) {
+        const institutionNames = namesOrBaseName(
+          group.translations,
+          group.institution.name,
+          (lang, name) => ({
+            institution_id: group.institution.institution_id,
+            country: group.institution.country,
+            lang,
+            name,
+          })
+        );
+        for (const translation of institutionNames) {
           try {
             const translationData = transformInstitutionTranslation(
               group.institution,
