@@ -4,10 +4,6 @@
 //   new roster    : scripts/exporters/instances/*.json, joined with the live sites.json
 //   checks        : package on npm (version, date), gallery.json's legacy key, both URLs answer
 // Writes out/sitemap.json and out/sitemap.md.
-//
-// --no-legacy leaves the legacy roster out: no dump, no legacy checkout, no legacy request. The
-// packages mode needs only the new roster, so the export workflow runs it on the inventory
-// server, where the legacy sources are not (inventory-app M20 Story 2).
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { get, getJson, mapAll } from './lib/http.mjs';
 import { readTable } from './lib/sqldump.mjs';
@@ -17,62 +13,56 @@ import { LEGACY_CODE, OUT } from './lib/paths.mjs';
 import { SOURCE, instances, isLocal, localRoot } from './lib/pkg.mjs';
 mkdirSync(OUT, { recursive: true });
 const refresh = process.argv.includes('--refresh');
-const noLegacy = process.argv.includes('--no-legacy');
-
-const { legacy, standaloneLegacy } = noLegacy ? { legacy: [], standaloneLegacy: {} } : legacyRoster();
 
 // ---- legacy roster
-function legacyRoster() {
-  const db = 'mwnf3_thematic_gallery';
-  const galleries = readTable(db, 'thg_gallery');
-  const urls = new Map(readTable(db, 'thg_gallery_url').map((r) => [r.gallery_id, r.link]));
-  const langs = new Map();
-  for (const r of readTable(db, 'thg_gallery_lang')) (langs.get(r.gallery_id) ?? langs.set(r.gallery_id, []).get(r.gallery_id)).push(r.lang_id ?? r.lang);
-  const exhibitionLinks = thematicGalleryLinks();
-  const thgProjects = new Map(readTable(db, 'thg_projects').map((r) => [r.project_id, r]));
+const db = 'mwnf3_thematic_gallery';
+const galleries = readTable(db, 'thg_gallery');
+const urls = new Map(readTable(db, 'thg_gallery_url').map((r) => [r.gallery_id, r.link]));
+const langs = new Map();
+for (const r of readTable(db, 'thg_gallery_lang')) (langs.get(r.gallery_id) ?? langs.set(r.gallery_id, []).get(r.gallery_id)).push(r.lang_id ?? r.lang);
+const exhibitionLinks = thematicGalleryLinks();
+const thgProjects = new Map(readTable(db, 'thg_projects').map((r) => [r.project_id, r]));
 
-  // dxa-client per-site .env: legacy client code ↔ mwnf3 project
-  const envDir = `${LEGACY_CODE}/dxa-client/environment`;
-  const clientByProject = new Map();
-  for (const f of readdirSync(envDir).filter((f) => f.startsWith('.env.'))) {
-    const env = Object.fromEntries(readFileSync(`${envDir}/${f}`, 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]));
-    if (env.VUE_APP_DXA) clientByProject.set(env.VUE_APP_DXA, { code: f.slice(5), endpoint: env.VUE_APP_DXA_ENDPOINT, name: env.VUE_APP_DXA_FULL });
-  }
-  const anyEnv = readFileSync(`${envDir}/.env.dca`, 'utf8');
-  const envUrl = (k) => anyEnv.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1].trim();
-
-  const legacy = galleries
-    .filter((g) => g.parent_gallery_id === null)
-    .map((g) => ({
-      legacyKey: `mwnf3_thematic_gallery:thg_gallery:${g.gallery_id}`,
-      galleryId: g.gallery_id,
-      thgProject: g.project_id,
-      thgProjectName: thgProjects.get(g.project_id)?.name ?? null,
-      mwnf3Project: g.mwnf3_project_id,
-      name: g.name,
-      link: g.link,
-      status: g.status,
-      // Exhibitions live where the inventory links to them (config/legacy.php), else under
-      // their link on the dump's host (see the validation notes).
-      legacyUrl: g.project_id === 'EXH' && (exhibitionLinks.get(g.gallery_id) ?? urls.get(g.gallery_id))
-        ? exhibitionLinks.get(g.gallery_id) ?? `${urls.get(g.gallery_id)}/${encodeURIComponent(g.link)}/en/`
-        : urls.get(g.gallery_id) ?? null,
-      languages: langs.get(g.gallery_id) ?? [],
-      client: clientByProject.get(g.mwnf3_project_id)?.code ?? null,
-    }));
-  const standaloneLegacy = {
-    islamicart: envUrl('VUE_APP_ISLAMIC_ART_URL'),
-    baroqueart: envUrl('VUE_APP_BAROQUE_ART_URL'),
-    sharinghistory: envUrl('VUE_APP_SHARING_HISTORY_URL'),
-    galleries: envUrl('VUE_APP_GALLERIES_URL'),
-    explore: 'https://explore.museumwnf.org',
-    // Legacy book-client, and the Exhibition Trails of legacy travels.museumwnf.org, whose own
-    // home is the Travel portal's (inventory-app#2544).
-    publications: 'https://books.museumwnf.org',
-    travels: 'https://travels.museumwnf.org/travel_et_home.php',
-  };
-  return { legacy, standaloneLegacy };
+// dxa-client per-site .env: legacy client code ↔ mwnf3 project
+const envDir = `${LEGACY_CODE}/dxa-client/environment`;
+const clientByProject = new Map();
+for (const f of readdirSync(envDir).filter((f) => f.startsWith('.env.'))) {
+  const env = Object.fromEntries(readFileSync(`${envDir}/${f}`, 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1).replace(/^"|"$/g, '')]));
+  if (env.VUE_APP_DXA) clientByProject.set(env.VUE_APP_DXA, { code: f.slice(5), endpoint: env.VUE_APP_DXA_ENDPOINT, name: env.VUE_APP_DXA_FULL });
 }
+const anyEnv = readFileSync(`${envDir}/.env.dca`, 'utf8');
+const envUrl = (k) => anyEnv.match(new RegExp(`^${k}=(.*)$`, 'm'))?.[1].trim();
+
+const legacy = galleries
+  .filter((g) => g.parent_gallery_id === null)
+  .map((g) => ({
+    legacyKey: `mwnf3_thematic_gallery:thg_gallery:${g.gallery_id}`,
+    galleryId: g.gallery_id,
+    thgProject: g.project_id,
+    thgProjectName: thgProjects.get(g.project_id)?.name ?? null,
+    mwnf3Project: g.mwnf3_project_id,
+    name: g.name,
+    link: g.link,
+    status: g.status,
+    // Exhibitions live where the inventory links to them (config/legacy.php), else under
+    // their link on the dump's host (see the validation notes).
+    legacyUrl: g.project_id === 'EXH' && (exhibitionLinks.get(g.gallery_id) ?? urls.get(g.gallery_id))
+      ? exhibitionLinks.get(g.gallery_id) ?? `${urls.get(g.gallery_id)}/${encodeURIComponent(g.link)}/en/`
+      : urls.get(g.gallery_id) ?? null,
+    languages: langs.get(g.gallery_id) ?? [],
+    client: clientByProject.get(g.mwnf3_project_id)?.code ?? null,
+  }));
+const standaloneLegacy = {
+  islamicart: envUrl('VUE_APP_ISLAMIC_ART_URL'),
+  baroqueart: envUrl('VUE_APP_BAROQUE_ART_URL'),
+  sharinghistory: envUrl('VUE_APP_SHARING_HISTORY_URL'),
+  galleries: envUrl('VUE_APP_GALLERIES_URL'),
+  explore: 'https://explore.museumwnf.org',
+  // Legacy book-client, and the Exhibition Trails of legacy travels.museumwnf.org, whose own
+  // home is the Travel portal's (inventory-app#2544).
+  publications: 'https://books.museumwnf.org',
+  travels: 'https://travels.museumwnf.org/travel_et_home.php',
+};
 
 // ---- new roster
 // npm is always asked afresh: a cached registry answer once made a whole run compare the
@@ -131,9 +121,7 @@ writeFileSync(`${OUT}/sitemap.json`, JSON.stringify({ generatedAt: new Date().to
 const md = [
   `# Site map — ${new Date().toISOString().slice(0, 10)}`,
   '',
-  noLegacy
-    ? `${rows.length} new sites (exporter instances); the legacy roster is left out (--no-legacy).`
-    : `${rows.length} new sites (exporter instances); ${legacy.length} top-level legacy THG galleries/exhibitions in the dump; ${unmatchedLegacy.length} of them with no new site.`,
+  `${rows.length} new sites (exporter instances); ${legacy.length} top-level legacy THG galleries/exhibitions in the dump; ${unmatchedLegacy.length} of them with no new site.`,
   '',
   '| Site | Kind | Legacy | Legacy key | mwnf3 project | Legacy HTTP | New HTTP | On org site | Package | Published |',
   '|---|---|---|---|---|---|---|---|---|---|',

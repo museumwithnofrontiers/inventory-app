@@ -83,7 +83,7 @@ The packages the inventory's export \`${EXPORT_ID}\` changed, each with its next
 
 ${list}
 
-The export read the live inventory database and passed the parity gate (packages mode, against the stored baselines)${RUN_URL:+: [the run](${RUN_URL}), with the report as the artifact \`parity-report\`}.
+The export read the live inventory database${RUN_URL:+: [the run](${RUN_URL})}.
 
 Opened by inventory-app's [Export data packages](https://github.com/${OWNER}/inventory-app/blob/main/.github/workflows/export-data-packages-ovh.yml). Review the diff, then merge: \`release.yml\` publishes the new versions to npm and starts the propagation to the websites.
 

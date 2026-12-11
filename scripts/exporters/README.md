@@ -143,7 +143,7 @@ for development against `staging-mysql`.
 
 | File | What it is |
 |---|---|
-| `run-export.sh` | Runs the batch (`all --force --publish`) on the server as `deploy`, with the read-only account `data_export`, into `/opt/exports/<export id>/` (the UTC time of the run, `YYYYMMDDTHHMMZ`). Each changed package is staged into the copy of data-packages' main that came with the bundle. Then the parity gate runs (`scripts/parity`, `packages --no-legacy`, against the stored baselines). It prints one JSON line: the export id, the outcome (`ok`, `gate-failed`, `failed`), the instance count, the gate and the changed packages. |
+| `run-export.sh` | Runs the batch (`all --force --publish`) on the server as `deploy`, with the read-only account `data_export`, into `/opt/exports/<export id>/` (the UTC time of the run, `YYYYMMDDTHHMMZ`). Each changed package is staged into the copy of data-packages' main that came with the bundle. It prints one JSON line: the export id, the outcome (`ok`, `failed`), the instance count and the changed packages. |
 | `open-data-pr.sh` | On the GitHub runner: opens the data-packages pull request on `chore/data-<export id>` with the changed packages, from the commit the export compared with. A run whose packages match an open data pull request opens nothing; one with other content closes the open one it supersedes. |
 | `provision-export.sh` | Root, once per server: the account `data_export` (`SELECT` on `inventory` only), `/home/deploy/.data-export.env` and `/opt/exports`. |
 

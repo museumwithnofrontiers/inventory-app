@@ -37,7 +37,7 @@ staging database (local Docker)               viewer-core, viewer-layout, viewer
       ▼                                            │  Release workflow (Run workflow, version)
 inventory-app on the VPS (OVH)                     │  → tag vX.Y.Z → package-release.yml → npmjs
       │  Export data packages (Run workflow):      │
-      │  export on the server, parity gate         │
+      │  export on the server                      │
       ▼                                            │
 data-packages: pull request, review, merge         │
       │  release.yml → npmjs                       │
@@ -162,8 +162,8 @@ no `package_name`, the batch's plan shows `-` for it, and `exporter all
 
 A release of the data packages starts with "Run workflow" on "Export data
 packages" (`export-data-packages-ovh.yml`). Inputs: `only` (instance slugs,
-comma-separated; empty for every instance) and `dry_run` (export and gate, open
-no pull request).
+comma-separated; empty for every instance) and `dry_run` (export, open no pull
+request).
 
 ```bash
 gh workflow run export-data-packages-ovh.yml -R museumwithnofrontiers/inventory-app
@@ -174,14 +174,11 @@ gh workflow run export-data-packages-ovh.yml -R museumwithnofrontiers/inventory-
    live database, with the read-only account `data_export`. It stages each
    changed package, with its next patch version, into a copy of
    data-packages' `main`.
-2. It runs the parity gate on every staged package, against the stored
-   baselines. A failed gate stops the run before any pull request; the report
-   is the artifact `parity-report`, and the run summary shows it.
-3. The job `data-pr` opens one pull request on data-packages, on
+2. The job `data-pr` opens one pull request on data-packages, on
    `chore/data-<export id>`, with the token of the data-packages GitHub App.
    Nothing changed, no pull request; the same content as an open pull
    request, no second one.
-4. A person reviews the pull request and merges it. data-packages'
+3. A person reviews the pull request and merges it. data-packages'
    `release.yml` publishes the new versions and propagates them
    ([§5.2](#52-propagate)).
 
@@ -223,22 +220,21 @@ database on a full rebuild. After pulling a change that adds a migration, run
 before exporting, or the export can fail with an `Unknown column` error.
 Columns the importer fills stay NULL until the next full `stage`.
 
-#### Gate the export
+#### Compare with legacy (optional)
 
-Export without `--publish`, then compare the export on disk with the live
-legacy sites:
+The parity tool is a local tool for assessing the import: it compares an
+export with the live legacy sites. It is not a condition of a release, and the
+export workflow does not run it. To look at an export on disk:
 
 ```powershell
 docker compose --profile jobs run --rm --no-deps exporter all --force --base-url https://inventory.metanull.eu
-docker compose run --rm parity packages --packages local
-docker compose run --rm parity --packages local --only <slug>[,<slug>…]
+docker compose run --rm parity --packages local --no-gate --only <slug>[,<slug>…]
 ```
 
-Release only when the parity run exits 0. It fails when a field or a record
-set compares worse with legacy than in the stored baseline, when an image URL
-is not `https://inventory.metanull.eu/pub/<uuid>.<ext>`, or when a text holds
-raw HTML. The runbook, its verdicts and its baselines are in
-[`scripts/parity/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/parity/README.md#before-a-publish-the-gate).
+The reports list, per site, the records and fields that differ from legacy,
+the image URLs that are not `https://inventory.metanull.eu/pub/<uuid>.<ext>`
+and the texts that hold raw HTML. See
+[`scripts/parity/README.md`](https://github.com/museumwithnofrontiers/inventory-app/blob/main/scripts/parity/README.md).
 
 #### Stage the packages
 
@@ -297,8 +293,7 @@ package's folder in data-packages at the merge commit.
 
 The merge is the decision that the websites move: the propagation it starts
 opens their pull requests, which merge on green and deploy the sites
-([§5.2](#52-propagate)). After that, run `docker compose run --rm parity`
-again, on what the sites now install.
+([§5.2](#52-propagate)).
 
 ## 4. Reusable workflows (viewer-workflows)
 
@@ -552,8 +547,7 @@ The order, end to end, when the content changes:
 1. `stage`, then `staging-glossary-sync`, then review locally (stage 2).
 2. `backup-permissions`, then `ship` to the VPS (stage 2).
 3. "Run workflow" on "Export data packages" (stage 3). It exports from the
-   VPS, runs the parity gate and opens the data-packages pull request. Review
-   it and merge it.
+   VPS and opens the data-packages pull request. Review it and merge it.
 4. The merge publishes the new versions and propagates them (stage 5.2). The
    website PRs merge on green and deploy the websites.
 5. Run "Deploy search to OVH" with `export` on, to export and load the global
@@ -563,7 +557,6 @@ The order, end to end, when the content changes:
    content (stage 8).
 7. Record the new site commits: `git submodule update --remote .new-architecture`,
    then commit the gitlinks through a pull request on inventory-app.
-8. Take a new parity baseline, as `scripts/parity/README.md` describes.
 
 When the platform changes instead (a shared package), the sequence is stage
 5.1 then 5.2 for that package only.
@@ -600,7 +593,7 @@ When the platform changes instead (a shared package), the sequence is stage
 | Content import | `scripts/import-tool/README.md` (walkthrough and copy-paste version) |
 | Data export on the server | [Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}), `scripts/exporters/README.md` |
 | Data package publishing | `scripts/exporters/docs/publishing.md`, each exporter's `NPM_PUBLISH.md`, and data-packages' `README.md` |
-| Parity gate | `scripts/parity/README.md` |
+| Comparison with legacy (local) | `scripts/parity/README.md` |
 | Reusable workflows | `README.md` and `MAINTENANCE.md` in museumwithnofrontiers/viewer-workflows |
 | Shared package release and propagation | `MAINTENANCE.md` in museumwithnofrontiers/viewer-workflows ("The flow"); `tools/propagate.mjs` in the same repository |
 | Creating a website | [New Website Recipe]({{ '/deployment/new-website' | relative_url }}) |

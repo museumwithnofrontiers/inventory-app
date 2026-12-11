@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640" width="960" height="640" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13">
   <title>Data packages: from the database to the websites</title>
-  <desc>The workflow "Export data packages" runs the export batch on the inventory server. The batch reads the database with a read-only account, compares with a copy of data-packages' main and stages the changed packages in an export folder, which the parity gate checks. The job data-pr opens a pull request on data-packages with the data-packages App. A person merges it; data-packages' release workflow publishes the new versions to npm and calls viewer-workflows' propagate workflow, which the shared packages' Release workflow also calls after its publish. The propagation opens one pull request per website with the propagation App; each merges on green, per family, and its merge deploys the site to GitHub Pages.</desc>
+  <desc>The workflow "Export data packages" runs the export batch on the inventory server. The batch reads the database with a read-only account, compares with a copy of data-packages' main and stages the changed packages in an export folder. The job data-pr opens a pull request on data-packages with the data-packages App. A person merges it; data-packages' release workflow publishes the new versions to npm and calls viewer-workflows' propagate workflow, which the shared packages' Release workflow also calls after its publish. The propagation opens one pull request per website with the propagation App; each merges on green, per family, and its merge deploys the site to GitHub Pages.</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M0 0L10 5L0 10z" fill="#44475a"/>
@@ -49,10 +49,7 @@
   <text class="t b" x="105" y="287">data-packages copy</text>
   <text class="s" x="105" y="306">main, in the bundle</text>
 
-  <!-- Server, row 3 -->
-  <rect class="srv" x="30" y="372" width="180" height="58" rx="8"/>
-  <text class="t b" x="120" y="397">Parity gate</text>
-  <text class="s" x="120" y="416">packages, stored baselines</text>
+  <!-- Server, row 3: the export folder -->
 
   <rect class="box" x="240" y="372" width="180" height="58" rx="8"/>
   <text class="t b" x="330" y="397">Export</text>
@@ -117,8 +114,6 @@
   <path class="ar" d="M370 208V370"/>
   <text class="l" x="377" y="300">staged</text>
   <text class="l" x="377" y="314">packages</text>
-  <path class="ar" d="M240 401H212"/>
-  <text class="l" x="215" y="447">a failed gate stops the run</text>
 
   <path class="ar" d="M420 401H452V82H483"/>
   <text class="l" x="448" y="240" text-anchor="middle" transform="rotate(-90 448 240)">changed packages</text>

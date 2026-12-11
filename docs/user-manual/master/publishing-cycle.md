@@ -23,7 +23,7 @@ panel (you)  ──save──▶  inventory
                         websites              rebuilt and deployed
 ```
 
-1. **Export.** The team starts the export on the inventory server. One exporter per site family reads the inventory and writes the site's data package: its items, collections, partners, texts and image addresses. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) explain what each exporter reads. An automatic check compares the packages with the previous ones and stops the export when something got worse.
+1. **Export.** The team starts the export on the inventory server. One exporter per site family reads the inventory and writes the site's data package: its items, collections, partners, texts and image addresses. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) explain what each exporter reads.
 2. **Publish.** The changed packages arrive as one pull request. The team reviews the differences and merges it, which publishes the new package versions.
 3. **Propagate.** This follows by itself: each website receives a pull request that moves it to the new version. When its checks pass, it is merged, and the site is rebuilt and deployed.
 
