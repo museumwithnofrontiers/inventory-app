@@ -51,9 +51,11 @@ specification doc. It is prose for humans, read by nothing at export time.
   (`shared/sites.mjs`) shows on it the objects and monuments placed in its
   tree, and the org site lists it as an exhibition.
 
-  `"search"` is the global search site (`search.json`, M15, ADR 005): like a
-  standalone file it names its `exporter` (`search`, which writes
-  `@museumwnf/search-data` from every other site's items). It shows no item
+  `"search"` is the global search site (`search.json`, M15, ADR 005, ADR 008):
+  like a standalone file it names its `exporter` (`search`, which writes the
+  search export from every other site's items), but it names no
+  `package_name`: its export is not published, and the plan shows `-` for its
+  package. `scripts/search/run-export.sh` runs it on the inventory server. It shows no item
   itself, and the org site lists it alone, in a group of its own.
 
   `"standalone"` is a third kind, read only by `docker-entrypoint.sh all`
@@ -171,7 +173,7 @@ specification doc. It is prose for humans, read by nothing at export time.
 [`../shared/sites.mjs`](../shared/sites.mjs) (M14 D1, #2535) reads these files
 to say which sites show an item, and at which address, for the packages that
 reference another site's item instead of copying it (Publications, Travels)
-and the coming search exporter. Each kind has its rule: a standalone site's
+and for the search exporter. Each kind has its rule: a standalone site's
 `project_ids` (its projects' objects and monuments, the item's home, listed
 first) or `item_scope`; a gallery's or an exhibition's collection members; a
 mini-site's subtree placements. A site with neither (the galleries hub,

@@ -2,7 +2,7 @@
 /* global process, console */
 /**
  * Checks a @museumwnf/search-data folder against mwnf.search/3
- * (mwnf.search-3.schema.json, ADR 005), the card lookup included, with no dependency, so that the
+ * (mwnf.search-3.schema.json, ADR 005, ADR 008), with no dependency, so that the
  * exporter's tests, the loader (scripts/search) and data-packages' CI can
  * all run it. data-packages keeps a copy in scripts/search-data.mjs: change
  * both together.
@@ -37,7 +37,6 @@ const TEXT_LISTS = [
   'provenance', 'methods', 'dynasty', 'artist', 'patron', 'history', 'keywords', 'materials', 'tags', 'partner',
 ]
 const SHARDS = '0123456789abcdef'.split('').map(h => `documents/${h}.ndjson`)
-const LOOKUPS = Array.from({ length: 256 }, (_, i) => `lookup/${i.toString(16).padStart(2, '0')}.json`)
 /** The longest card description, in characters (code points). */
 const DESCRIPTION_MAX = 300
 
@@ -130,41 +129,6 @@ export function documentErrors(doc, slugs, origins = new Map()) {
       if (!nullableString(v['country'])) errors.push(`texts.${lang}.country is not a string or null`)
       for (const key of TEXT_LISTS) if (!isStrings(v[key])) errors.push(`texts.${lang}.${key} is not a list of strings`)
       for (const key of Object.keys(v)) if (key !== 'name' && key !== 'summary' && key !== 'country' && !TEXT_LISTS.includes(key)) errors.push(`texts.${lang}: unknown "${key}"`)
-    }
-  }
-  return errors
-}
-
-/**
- * The errors of one card of the lookup; empty when it is valid.
- *
- * @param {unknown} entry
- * @param {Set<string>} slugs
- * @returns {string[]}
- */
-export function lookupEntryErrors(entry, slugs) {
-  if (!isObject(entry)) return ['not an object']
-  const e = /** @type {Record<string, unknown>} */ (entry)
-  const errors = []
-  if (Object.keys(e).sort().join() !== 'picture,sites,texts') errors.push('is not {picture, sites, texts}')
-  if (e['picture'] !== null && (typeof e['picture'] !== 'string' || !e['picture'].startsWith('https://'))) errors.push('"picture" is not an https address or null')
-  const sites = e['sites']
-  if (!Array.isArray(sites) || sites.length === 0) errors.push('"sites" is empty')
-  else for (const link of sites) {
-    const l = /** @type {Record<string, unknown>} */ (isObject(link) ? link : {})
-    if (Object.keys(l).sort().join() !== 'path,site') { errors.push('a site link is not {site, path}'); continue }
-    if (typeof l['site'] !== 'string' || !slugs.has(l['site'])) errors.push(`site ${JSON.stringify(l['site'])} is not in sites.json`)
-    if (typeof l['path'] !== 'string' || !l['path'].startsWith('/') || l['path'].startsWith('//')) errors.push(`path ${JSON.stringify(l['path'])} is not a route`)
-  }
-  const texts = e['texts']
-  if (!isObject(texts)) errors.push('"texts" is not an object')
-  else for (const [lang, value] of Object.entries(/** @type {Record<string, unknown>} */ (texts))) {
-    const v = /** @type {Record<string, unknown>} */ (isObject(value) ? value : {})
-    if (!LANG.test(lang) || Object.keys(v).sort().join() !== 'description,name') { errors.push(`texts.${lang} is not {name, description}`); continue }
-    if (typeof v['name'] !== 'string' || v['name'] === '') errors.push(`texts.${lang}.name is not a name`)
-    const d = v['description']
-    if (typeof d !== 'string' || /[\n\r\t]/.test(d) || d !== d.trim() || Array.from(d).length > DESCRIPTION_MAX) {
-      errors.push(`texts.${lang}.description is not one trimmed line of at most ${DESCRIPTION_MAX} characters`)
     }
   }
   return errors
@@ -293,32 +257,8 @@ export function validatePackage(dir) {
       errors.push(`${file}: tags is not a list of {id, label, count}`)
     }
   }
-  // The card lookup (#2427), from search-data 2.1.0: when the package has
-  // one, it holds the 256 files and exactly the documents' items.
-  if (existsSync(join(dir, 'lookup'))) {
-    const names = new Set(readdirSync(join(dir, 'lookup')).map(name => `lookup/${name}`))
-    for (const name of names) if (!LOOKUPS.includes(name)) errors.push(`${name}: not lookup/<00-ff>.json`)
-    const expected = new Set(ids)
-    const seen = new Set()
-    for (const file of LOOKUPS) {
-      if (!names.has(file)) { errors.push(`${file}: missing`); continue }
-      const lookup = readJson(file)
-      if (!lookup) continue
-      if (lookup.schema !== SCHEMA || !isObject(lookup.items) || Object.keys(lookup).sort().join() !== 'items,schema') { errors.push(`${file}: not {schema, items}`); continue }
-      let previous = ''
-      for (const [id, entry] of Object.entries(lookup.items)) {
-        if (!UUID.test(id)) { errors.push(`${file}: ${JSON.stringify(id)} is not a UUID`); continue }
-        if (`lookup/${id.slice(0, 2)}.json` !== file) errors.push(`${file}: ${id} belongs in another file`)
-        if (id <= previous) errors.push(`${file}: ${id} is out of order`)
-        previous = id
-        if (!expected.has(id)) errors.push(`${file}: ${id} is in no document`)
-        seen.add(id)
-        for (const e of lookupEntryErrors(entry, slugs)) errors.push(`${file} (${id}): ${e}`)
-      }
-    }
-    const missing = ids.filter(id => !seen.has(id))
-    if (missing.length > 0) errors.push(`lookup: ${missing.length} documents have no card, the first ${missing[0]}`)
-  }
+  // mwnf.search/3 has no card lookup: My Collection asks the index (ADR 008).
+  if (existsSync(join(dir, 'lookup'))) errors.push('lookup/: not part of mwnf.search/3 (ADR 008)')
   if (manifest?.counts && manifest.counts.documents !== ids.length) {
     errors.push(`manifest.json: counts.documents is ${manifest.counts.documents}, the shards hold ${ids.length}`)
   }

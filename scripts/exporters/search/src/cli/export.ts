@@ -4,8 +4,8 @@
  *
  * Reads the inventory database read-only and writes the payload the global
  * search loads: one document per item a site shows (`mwnf.search/3`), the
- * slug whitelist `sites.json`, `manifest.json` and the card lookup
- * `lookup/`. Items no site shows are left out.
+ * slug whitelist `sites.json`, `manifest.json`, `synonyms.json` and
+ * `filters/`. Items no site shows are left out.
  *
  * On the inventory server, scripts/search/run-export.sh runs it into
  * /opt/search/exports (ADR 008). The payload is not published to npm:
@@ -29,7 +29,6 @@ import { buildDocuments, shardDocuments } from '../core/documents.js'
 import { readInput, readSpellings } from '../core/reader.js'
 import { exportIdOf, manifestFile, searchedSites, sitesFile } from '../core/package-files.js'
 import { entitiesFile, synonymsFile, tagFiles } from '../core/filters.js'
-import { lookupFiles } from '../core/lookup.js'
 import { loadSites } from '../../../shared/sites.mjs'
 import { assertNoDraftItems } from '../../../shared/drafts.mjs'
 
@@ -112,13 +111,6 @@ program
           writeFileSync(resolve(outputDir, `filters/tags-${key}.json`), `${JSON.stringify(file)}\n`, 'utf-8')
         }
 
-        // The card lookup My Collection reads (#2427). Compact, as the filters.
-        mkdirSync(resolve(outputDir, 'lookup'), { recursive: true })
-        const lookup = lookupFiles(documents, input.translations)
-        for (const [file, content] of lookup) writeFileSync(resolve(outputDir, file), `${JSON.stringify(content)}\n`, 'utf-8')
-
-        console.log(chalk.green(`  ✓ ${documents.length} documents, ${excludedNoSite} items on no site left out`))
-        console.log(chalk.green(`  ✓ ${lookup.size} lookup files`))
         console.log(chalk.green(`  ✓ languages: ${manifest.languages.join(', ')}`))
         console.log(chalk.green(`  ✓ ${sitesJson.sites.length} sites in sites.json`))
         console.log(chalk.green(`  ✓ ${Object.keys(synonyms.synonyms).length} glossary spellings as synonyms`))
