@@ -1,6 +1,9 @@
 name: Dependabot Auto-Merge
 
-on: pull_request_target
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repositories by default. A Dependabot pull_request run gets the
+# permissions below on its GITHUB_TOKEN; other authors are skipped.
+on: pull_request
 
 permissions:
   pull-requests: write
@@ -9,7 +12,7 @@ permissions:
 jobs:
   dependabot:
     runs-on: ubuntu-latest
-    if: ${{ github.actor == 'dependabot[bot]' }}
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     steps:
       - name: Dependabot metadata
         id: dependabot-metadata
