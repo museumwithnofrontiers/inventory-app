@@ -15,7 +15,11 @@ if (!isLocal && SOURCE !== 'latest') throw new Error(`PARITY_PACKAGES must be la
 let instanceList;
 export function instances() {
   const dir = `${REPO}/scripts/exporters/instances`;
-  instanceList ??= readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')));
+  // Only the instances that publish a package: the search instance names none (ADR 008).
+  instanceList ??= readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')))
+    .filter((inst) => typeof inst.package_name === 'string');
   return instanceList;
 }
 

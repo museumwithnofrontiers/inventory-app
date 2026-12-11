@@ -134,6 +134,29 @@ on the release pull request. An instance that fails it is marked
 `failed: short ids`, and its staged files have to be reverted before the
 release.
 
+### On the inventory server: "Export data packages" (M20)
+
+The release export runs on the inventory server, against the live database,
+from the workflow `.github/workflows/export-data-packages-ovh.yml` (ADR 010).
+Nobody runs it from a developer machine any more. The docker batch above stays
+for development against `staging-mysql`.
+
+| File | What it is |
+|---|---|
+| `run-export.sh` | Runs the batch (`all --force --publish`) on the server as `deploy`, with the read-only account `data_export`, into `/opt/exports/<export id>/` (the UTC time of the run, `YYYYMMDDTHHMMZ`). Each changed package is staged into the copy of data-packages' main that came with the bundle. Then the parity gate runs (`scripts/parity`, `packages --no-legacy`, against the stored baselines). It prints one JSON line: the export id, the outcome (`ok`, `gate-failed`, `failed`), the instance count, the gate and the changed packages. |
+| `open-data-pr.sh` | On the GitHub runner: opens the data-packages pull request on `chore/data-<export id>` with the changed packages, from the commit the export compared with. A run whose packages match an open data pull request opens nothing; one with other content closes the open one it supersedes. |
+| `provision-export.sh` | Root, once per server: the account `data_export` (`SELECT` on `inventory` only), `/home/deploy/.data-export.env` and `/opt/exports`. |
+
+`docker-entrypoint.sh` runs the same batch there. Two variables adapt it:
+`EXPORTER_PREINSTALLED=1` uses each exporter's `node_modules` as the workflow
+installed it and runs its `tsx` directly (the server has Node but no npm), and
+`EXPORTER_RESULTS_FILE` receives the batch's results, one tab-separated line
+per instance. Without npm, the next version is one patch above the version
+data-packages' main holds; the registry is not asked.
+
+The workflow, its inputs and the GitHub App are described in
+[Data Export and Propagation](../../docs/deployment/data-export-and-propagation.md).
+
 ## Why forked per dataset (deliberate decision)
 
 Exporters are **forked, not shared** (decision from the Baroque Art epic,
