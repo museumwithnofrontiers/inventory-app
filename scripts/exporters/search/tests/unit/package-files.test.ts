@@ -110,7 +110,7 @@ describe('manifestFile', () => {
       { type: 'monument', languages: ['en'] },
     ] as never
     const m = manifestFile(docs, shards, 3, 90, '20261211T0937Z')
-    expect(m.schema).toBe('mwnf.search/2')
+    expect(m.schema).toBe('mwnf.search/3')
     expect(m.export_id).toBe('20261211T0937Z')
     expect(m.counts).toEqual({
       documents: 2,

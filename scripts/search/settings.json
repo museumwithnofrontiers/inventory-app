@@ -37,6 +37,7 @@
     "end_date",
     "date_to",
     "texts.*.name",
+    "texts.*.summary",
     "texts.*.partner",
     "texts.*.dates",
     "texts.*.country"

@@ -1,8 +1,8 @@
 // @ts-check
 /* global process, console */
 /**
- * Checks a @museumwnf/search-data folder against mwnf.search/2
- * (mwnf.search-2.schema.json, ADR 005), the card lookup included, with no dependency, so that the
+ * Checks a @museumwnf/search-data folder against mwnf.search/3
+ * (mwnf.search-3.schema.json, ADR 005), the card lookup included, with no dependency, so that the
  * exporter's tests, the loader (scripts/search) and data-packages' CI can
  * all run it. data-packages keeps a copy in scripts/search-data.mjs: change
  * both together.
@@ -15,7 +15,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export const SCHEMA = 'mwnf.search/2'
+export const SCHEMA = 'mwnf.search/3'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const LANG = /^[a-z]{2}$/
@@ -40,6 +40,15 @@ const SHARDS = '0123456789abcdef'.split('').map(h => `documents/${h}.ndjson`)
 const LOOKUPS = Array.from({ length: 256 }, (_, i) => `lookup/${i.toString(16).padStart(2, '0')}.json`)
 /** The longest card description, in characters (code points). */
 const DESCRIPTION_MAX = 300
+
+/**
+ * A card text: one trimmed line of at most DESCRIPTION_MAX characters, or empty.
+ *
+ * @param {unknown} value
+ */
+function isSummary(value) {
+  return typeof value === 'string' && !/[\n\r\t]/.test(value) && value === value.trim() && Array.from(value).length <= DESCRIPTION_MAX
+}
 
 /** @param {unknown} v */
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -115,9 +124,12 @@ export function documentErrors(doc, slugs, origins = new Map()) {
       if (!isObject(value)) { errors.push(`texts.${lang} is not an object`); continue }
       const v = /** @type {Record<string, unknown>} */ (value)
       if (typeof v['name'] !== 'string') errors.push(`texts.${lang}.name is not a string`)
+      if (!isSummary(v['summary'])) {
+        errors.push(`texts.${lang}.summary is not one trimmed line of plain text of at most ${DESCRIPTION_MAX} characters`)
+      }
       if (!nullableString(v['country'])) errors.push(`texts.${lang}.country is not a string or null`)
       for (const key of TEXT_LISTS) if (!isStrings(v[key])) errors.push(`texts.${lang}.${key} is not a list of strings`)
-      for (const key of Object.keys(v)) if (key !== 'name' && key !== 'country' && !TEXT_LISTS.includes(key)) errors.push(`texts.${lang}: unknown "${key}"`)
+      for (const key of Object.keys(v)) if (key !== 'name' && key !== 'summary' && key !== 'country' && !TEXT_LISTS.includes(key)) errors.push(`texts.${lang}: unknown "${key}"`)
     }
   }
   return errors

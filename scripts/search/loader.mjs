@@ -20,7 +20,7 @@
  * `items*` and `search_state` indexes; the master key is never used here.
  *
  * Steps (a failure at any step leaves the live index untouched):
- *   1. the package is checked against mwnf.search/2, shard SHA-256 included;
+ *   1. the package is checked against mwnf.search/3, shard SHA-256 included;
  *   2. `items_build` is created with settings.json, expanded to the package's languages,
  *      each with its search locale (the manifest's language_details);
  *   3. the documents are added, shard by shard, and every task is awaited;
@@ -346,6 +346,43 @@ export async function runProbes(meili, uid, probes, locales) {
 }
 
 /**
+ * The record whose card text a load checks (mwnf.search/3, ADR 008): the
+ * first, by id, that has a summary in one of its languages. My Collection
+ * asks the index for exactly this: a record by id, with its name and summary.
+ *
+ * @param {any[]} docs
+ * @returns {{ id: string, lang: string, summary: string } | null}
+ */
+export function cardProbe(docs) {
+  for (const doc of [...docs].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
+    for (const lang of doc.languages ?? []) {
+      const summary = doc.texts?.[lang]?.summary
+      if (typeof summary === 'string' && summary !== '') return { id: doc.id, lang, summary }
+    }
+  }
+  return null
+}
+
+/**
+ * Asks an index for a record by id, as My Collection does, and checks it
+ * returns the record's summary. Returns the failure, or null.
+ *
+ * @param {Meili} meili
+ * @param {string} uid
+ * @param {{ id: string, lang: string, summary: string }} card
+ */
+export async function checkCard(meili, uid, card) {
+  const result = await meili.request('POST', `/indexes/${uid}/search`, {
+    filter: `id IN ["${card.id}"]`,
+    attributesToRetrieve: ['id', `texts.${card.lang}.name`, `texts.${card.lang}.summary`],
+    limit: 1,
+  })
+  const hit = (result?.hits ?? [])[0]
+  if (hit?.id === card.id && hit.texts?.[card.lang]?.summary === card.summary) return null
+  return `card text: ${card.id} (${card.lang}) did not come back with its summary`
+}
+
+/**
  * Loads a package folder into Meilisearch.
  *
  * @param {{ meili: Meili, dir: string, settings: any, probes: any[], force?: boolean, allowShrink?: boolean, log?: (m: string) => void }} options
@@ -353,7 +390,7 @@ export async function runProbes(meili, uid, probes, locales) {
  */
 export async function load({ meili, dir, settings, probes, force = false, allowShrink = false, log = console.log }) {
   const { errors, documents } = validatePackage(dir)
-  if (errors.length > 0) throw new Error(`the package is not mwnf.search/2:\n  ${errors.slice(0, 20).join('\n  ')}`)
+  if (errors.length > 0) throw new Error(`the package is not mwnf.search/3:\n  ${errors.slice(0, 20).join('\n  ')}`)
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf-8'))
   const version = versionOf(dir)
 
@@ -372,7 +409,9 @@ export async function load({ meili, dir, settings, probes, force = false, allowS
   const why = sameVersion && !sameSettings ? ' again, with changed settings' : ''
   log(`loading ${version}${why}: ${documents} documents in ${manifest.languages.length} languages`)
   const shards = manifest.shards.filter((/** @type {any} */ s) => s.documents > 0).map((/** @type {any} */ s) => readFileSync(join(dir, s.file), 'utf-8'))
-  const checks = packageProbes(probes, shards.flatMap(raw => raw.split('\n').filter(Boolean).map(line => JSON.parse(line))))
+  const docs = shards.flatMap(raw => raw.split('\n').filter(Boolean).map(line => JSON.parse(line)))
+  const checks = packageProbes(probes, docs)
+  const card = cardProbe(docs)
   const shrink = allowShrink ? null : shrinkError(documents, state.live?.documents)
   if (shrink) throw new Error(`${shrink}; the live index is unchanged`)
   await meili.drop(BUILD)
@@ -390,6 +429,10 @@ export async function load({ meili, dir, settings, probes, force = false, allowS
     throw new Error(`${BUILD} holds ${stats.numberOfDocuments} documents, the manifest says ${documents}`)
   }
   const failures = await runProbes(meili, BUILD, checks, locales)
+  if (card) {
+    const failure = await checkCard(meili, BUILD, card)
+    if (failure) failures.push(failure)
+  }
   if (failures.length > 0) {
     await meili.drop(BUILD)
     throw new Error(`probes failed, the live index is unchanged:\n  ${failures.join('\n  ')}`)
