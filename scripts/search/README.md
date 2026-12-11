@@ -33,6 +33,7 @@ search site (GitHub Pages) → https://search.metanull.eu (edge) → Meilisearch
 1. **Run:** "Run workflow" on `deploy-search-ovh.yml` (inputs `export`, default on, and `allow_shrink`, default off). It uploads the bundle and runs `run-export.sh` on the server.
 2. **Load:** the loader loads that export. It checks the schema, every shard's SHA-256 against `manifest.json`, the document count, the shrink limit and the probes, then swaps the index. A failed check leaves the live index as it was, and the run fails.
 3. **Site files:** the run copies back `sites.json`, `manifest.json` and `filters/` of the loaded export as the artifact `search-site-files`. The documents stay on the server.
+   Then the job `data-prs` runs `open-data-prs.sh`: with a token of the GitHub App (secrets `SEARCH_DATA_APP_ID` and `SEARCH_DATA_APP_KEY` of the environment `inventory.metanull.eu`, valid for `search` and `my-collection` only), it opens a pull request in `search` (`data/`) and one in `my-collection` (`public/data/sites.json`) on the branch `chore/search-data-<export id>`, with auto-merge. A repository whose files are unchanged gets none. Until the secrets exist, the job only prints a notice.
 4. **Push to main:** a change to the search service or its exporter runs the same export and load with the new code. Run workflow with `export` off loads the latest export again.
 5. **Roll back:** `node loader.mjs --rollback` on the server swaps `items_previous` back at once.
 

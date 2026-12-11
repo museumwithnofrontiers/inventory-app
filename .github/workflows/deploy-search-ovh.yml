@@ -184,3 +184,61 @@ jobs:
           curl -fsS https://search.metanull.eu/health
           code=$(curl -s -o /dev/null -w '%{http_code}' https://search.metanull.eu/keys)
           [[ "$code" == "404" ]] || { echo "::error::/keys answered ${code}, expected 404"; exit 1; }
+
+  # The export's site files go to the sites that serve them, as pull requests
+  # that merge on green (ADR 008, M18 B2): search (data/) and my-collection
+  # (public/data/sites.json). The token is the GitHub App's, minted for these
+  # two repositories only. Until the App's secrets exist, the job only says so.
+  data-prs:
+    name: Open the site data pull requests
+    needs: run
+    if: needs.run.outputs.export_id != ''
+    runs-on: ubuntu-24.04
+    environment: inventory.metanull.eu
+    steps:
+      - name: Check the App is configured
+        id: app
+        env:
+          APP_ID: ${{ secrets.SEARCH_DATA_APP_ID }}
+        run: |
+          if [[ -z "$APP_ID" ]]; then
+            echo "::notice::SEARCH_DATA_APP_ID is not set: no data pull request is opened."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.app.outputs.ready == 'true'
+        with:
+          sparse-checkout: scripts/search/open-data-prs.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        if: steps.app.outputs.ready == 'true'
+        with:
+          name: search-site-files
+          path: site-files
+
+      - uses: actions/create-github-app-token@v3
+        id: token
+        if: steps.app.outputs.ready == 'true'
+        with:
+          app-id: ${{ secrets.SEARCH_DATA_APP_ID }}
+          private-key: ${{ secrets.SEARCH_DATA_APP_KEY }}
+          owner: museumwithnofrontiers
+          repositories: search,my-collection
+
+      - name: Open the pull requests
+        if: steps.app.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          EXPORT_ID: ${{ needs.run.outputs.export_id }}
+          SITE_FILES: site-files
+        run: |
+          set -o pipefail
+          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          export GIT_NAME="${APP_SLUG}[bot]" GIT_EMAIL="${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          bash scripts/search/open-data-prs.sh | tee prs.out
+          { echo '### Data pull requests'; echo '```json'; cat prs.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
