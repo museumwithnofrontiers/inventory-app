@@ -27,7 +27,7 @@ panel (you)  ──save──▶  inventory
 2. **Publish.** The team reviews the differences and publishes the new package versions.
 3. **Propagate.** Each website receives a pull request that moves it to the new version. When it is merged, the site is rebuilt and deployed.
 
-The global search follows the same path, with one more step: its index is reloaded from the published search package.
+The global search does not take this path. The team runs its export on the inventory server, which reads the inventory directly and reloads the search index; the search site and My Collection then receive their site list by pull request.
 
 You don't run these steps. Tell the team when your edits are ready to go out, and which sites they concern. The details of each step are in [Release and Propagation]({{ '/deployment/release-and-propagation' | relative_url }}).
 
