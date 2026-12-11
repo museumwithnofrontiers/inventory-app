@@ -95,9 +95,14 @@ jobs:
           ONLY: ${{ inputs.only }}
         run: node scripts/exporters/instances/plan.mjs scripts/exporters/instances "$ONLY" > /dev/null
 
+      # --no-wildcards-match-slash: each `*` below is one folder (an
+      # exporter). Without it, GNU tar lets `*` match `/` too, and
+      # `scripts/exporters/*/dist` also drops node_modules/tsx/dist, which
+      # leaves node_modules/.bin/tsx pointing at nothing on the server.
       - name: Bundle
         run: |
           tar -czf export-release.tar.gz \
+            --no-wildcards-match-slash \
             --exclude='scripts/exporters/*/output' \
             --exclude='scripts/exporters/*/dist' \
             --exclude='scripts/exporters/*/tests' \
@@ -111,6 +116,13 @@ jobs:
             scripts/parity \
             data-packages
           echo "Bundle size: $(du -h export-release.tar.gz | cut -f1)"
+          # Every installed exporter must reach the server with tsx whole.
+          tar -tzf export-release.tar.gz > bundle.list
+          for dir in scripts/exporters/*/node_modules/; do
+            name="$(basename "$(dirname "$dir")")"
+            grep -qxF "scripts/exporters/${name}/node_modules/tsx/dist/cli.mjs" bundle.list \
+              || { echo "::error::the bundle lacks ${name}'s tsx (node_modules/tsx/dist/cli.mjs)"; exit 1; }
+          done
 
       - name: Setup SSH
         run: |
