@@ -62,7 +62,15 @@ jobs:
               [ -f package.json ] && echo "."
               find scripts -name node_modules -prune -o -name package.json -print 2>/dev/null \
                 | sed 's|/package\.json$||'
-            } | sort -u | jq -R -s -c '
+            } | sort -u | while read -r dir; do
+              # A project with no dependency and no lockfile (scripts/search
+              # since ADR 008) has nothing to install or audit; npm ci would
+              # fail on it. Any project with a dependency stays in.
+              if [ ! -f "$dir/package-lock.json" ] && jq -e '((.dependencies // {}) + (.devDependencies // {}) + (.optionalDependencies // {})) | length == 0' "$dir/package.json" >/dev/null; then
+                continue
+              fi
+              echo "$dir"
+            done | jq -R -s -c '
               split("\n") | map(select(length > 0)) | map({
                 name: (
                   if   . == "."                        then "Root"
