@@ -474,8 +474,7 @@ the text.
 3. **Release the package:** the Inventory developer runs "Export data
    packages" with `only` set to `<slug>`
    ([Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }})).
-   It exports from the VPS, runs the parity gate and opens the data-packages
-   PR. Its diff is the review of the data; its merge publishes the new version
+   It exports from the VPS and opens the data-packages PR. Its diff is the review of the data; its merge publishes the new version
    through `release.yml`.
 4. **Propagate:** the release propagates by itself: viewer-workflows'
    "Propagate" opens a PR on the site with auto-merge armed. It merges when

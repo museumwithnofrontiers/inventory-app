@@ -115,7 +115,6 @@ What `curatorial` compares, per family:
 | `--warm` | read the PHP sites' pages in parallel before comparing them (only worth it with a cold cache) |
 | `--concurrency N` | parallel requests, 1 to 5 (default 3) |
 | `--new-url slug=url` | measure the new site at `url` instead of its published address, e.g. a local preview build. Repeatable, one site each |
-| `--no-legacy` | with the `packages` mode only: the sitemap reads no legacy dump and no legacy checkout, so the run needs neither. The export workflow runs the gate this way on the inventory server (see below) |
 
 Exit code: `0` when everything ran and the gate passed, `1` when the gate failed, `2` when a step
 failed to run (`out/run.log` names it).
@@ -151,8 +150,6 @@ publishing, compare the export, and publish only when the gate passes:
    [Release and Propagation §3](../../docs/deployment/release-and-propagation.md#3-data-packages-exporters)
    describes. Exit 1 lists every regression. Fix the export, or, when the change is deliberate,
    say so in the PR that ships it and take a new baseline after the publish.
-
-**On the inventory server.** The workflow "Export data packages" (`.github/workflows/export-data-packages-ovh.yml`, M20) runs the package gates on every staged package, after the export: `node run.mjs packages --no-legacy --packages local:<export>/data-packages/packages`, against the newest baseline here. A failed gate stops the run before any data-packages pull request; the reports are the run's artifact `parity-report`. The comparison with legacy (steps 3 and 4) still runs here, by hand, before a change that touches what a site shows.
 
 A local run writes `packageVersion: "local"` in `out/sitemap.json`. The reports name the export
 directory and its date.

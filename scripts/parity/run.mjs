@@ -2,14 +2,12 @@
 //
 //   node run.mjs [mode…] [--only slug,slug] [--packages latest|local|local:<dir>]
 //                [--baseline <path>] [--no-gate] [--refresh] [--warm] [--concurrency N]
-//                [--new-url slug=url]… [--no-legacy]
+//                [--new-url slug=url]…
 //
 // Modes (default: curatorial):
 //   curatorial  sitemap, every site's records and fields vs live legacy, the package gates,
 //               the overview, and the gate against the baseline
-//   packages    sitemap and the package gates only (no legacy request): the quick pre-publish check.
-//               With --no-legacy, the sitemap reads no legacy dump or checkout either, so it runs
-//               where they are not: the export workflow runs it on the inventory server (M20)
+//   packages    sitemap and the package gates only (no legacy request): the quick pre-publish check
 //   style       screenshots and style signatures of legacy and new pages, and the review page
 //   layout      every page type of the exhibitions at 1920, 1366 and 390px against the layout
 //               rules (narrow text, low contrast, sideways scroll), gated
@@ -31,14 +29,14 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const MODES = ['curatorial', 'packages', 'style', 'layout', 'assets', 'static', 'links', 'addresses'];
-const USAGE = `usage: node run.mjs [${MODES.join('|')}…] [--only slug,slug] [--packages latest|local|local:<dir>] [--baseline <path>] [--no-gate] [--refresh] [--warm] [--concurrency N] [--new-url slug=url]… [--no-legacy]`;
+const USAGE = `usage: node run.mjs [${MODES.join('|')}…] [--only slug,slug] [--packages latest|local|local:<dir>] [--baseline <path>] [--no-gate] [--refresh] [--warm] [--concurrency N] [--new-url slug=url]…`;
 
 const argv = process.argv.slice(2);
 if (argv.includes('--help') || argv.includes('-h')) {
   console.log(USAGE);
   process.exit(0);
 }
-const opts = { modes: [], only: null, packages: 'latest', baseline: null, gate: true, refresh: false, warm: false, concurrency: null, newUrls: {}, noLegacy: false };
+const opts = { modes: [], only: null, packages: 'latest', baseline: null, gate: true, refresh: false, warm: false, concurrency: null, newUrls: {} };
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
   const next = () => {
@@ -52,7 +50,6 @@ for (let i = 0; i < argv.length; i++) {
   else if (a === '--no-gate') opts.gate = false;
   else if (a === '--refresh') opts.refresh = true;
   else if (a === '--warm') opts.warm = true;
-  else if (a === '--no-legacy') opts.noLegacy = true;
   else if (a === '--new-url') {
     const value = next();
     const at = value.indexOf('=');
@@ -66,7 +63,6 @@ for (let i = 0; i < argv.length; i++) {
 }
 if (!opts.modes.length) opts.modes.push('curatorial');
 if (!/^(latest|local|local:.+)$/.test(opts.packages)) fail(`--packages must be latest, local or local:<dir>`);
-if (opts.noLegacy && opts.modes.some((m) => m !== 'packages')) fail('--no-legacy goes with the packages mode only: every other mode reads legacy');
 if (opts.concurrency && !/^[1-5]$/.test(opts.concurrency)) fail('--concurrency is 1 to 5: the legacy servers are shared');
 
 function fail(message) {
@@ -108,7 +104,7 @@ appendFileSync(LOG, `START ${new Date().toISOString()} ${argv.join(' ')}\n`);
 // The sitemap comes first, every time: it resolves the package versions on npm afresh. The
 // previous one goes first, so that a sitemap that crashes cannot leave stale versions behind.
 rmSync(sitemapFile, { force: true });
-if (!step('sitemap.mjs', [...(opts.refresh ? ['--refresh'] : []), ...(opts.noLegacy ? ['--no-legacy'] : []), ...onlyArgs])) {
+if (!step('sitemap.mjs', [...(opts.refresh ? ['--refresh'] : []), ...onlyArgs])) {
   if (!existsSync(sitemapFile)) process.exit(2);
   console.error('sitemap: some sites have no package; they are skipped');
 }
