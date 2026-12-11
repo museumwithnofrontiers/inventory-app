@@ -11,7 +11,7 @@ This monorepo contains the backend and frontend for the Museum With No Frontiers
 - Laravel 13 backend + API
 - Filament 5 admin panel (/admin, on Livewire 4), the application's only UI
 - Read-only inventory MCP server (app/Mcp/, routes/ai.php): see docs/mcp.md
-- Global search service (scripts/search/) and its exporter (scripts/exporters/search/): see docs/adr/005-global-search.md
+- Global search service (scripts/search/) and its exporter (scripts/exporters/search/): see docs/adr/005-global-search.md and docs/adr/008-search-data-on-the-server.md
 - Data importer scripts (scripts/importer/)
 - Documentation site (docs/, Jekyll)
 
@@ -55,13 +55,15 @@ The policies (App\Policies\*) are the only authorization mechanism, on the panel
 - Tools act as the signed-in user (OAuth over HTTP, `MCP_LOCAL_USER` over Artisan) and authorize through the existing policies and permissions.
 - Images: only burned renditions through `PublicRenditions`, never originals.
    
-## Global Search (Meilisearch, ADR 005)
+## Global Search (Meilisearch, ADR 005, ADR 008)
 
-- Meilisearch never reads the database. The only feed is the pinned `@museumwnf/search-data` (scripts/search/package.json and its lockfile), which the search exporter writes in the export batch and data-packages releases.
+- Meilisearch never reads the database. The only feed is the search export: `deploy-search-ovh.yml` runs `scripts/search/run-export.sh` on the inventory server, which runs the search exporter as `deploy` with the read-only MySQL account `search_export` into `/opt/search/exports/<export id>/`. The export is not published to npm.
+- The loader loads only a checked export: schema `mwnf.search/3`, every shard's SHA-256, the count, the 5% shrink limit (`--allow-shrink`), the probes and the card check. A failed check leaves the live index as it is.
+- Only `sites.json`, `manifest.json` and `filters/` leave the server, through the pull requests the workflow opens in `search` and `my-collection` with the GitHub App's token. The server holds no GitHub credential; the documents stay on it.
 - Only the loader (scripts/search/loader.mjs) writes to Meilisearch, with its restricted key. The master key never leaves the host.
 - Only `POST /indexes/items/search` and `GET /health` are public, through the edge (scripts/search/edge/), which adds the search key itself. No inventory route serves search.
 - The search site takes site slugs from `sites.json`, never addresses.
-- Items no site shows are left out of the payload.
+- Items no site shows are left out of the export.
 
 ## Image Upload Pipeline (Extremely Strict)
 
