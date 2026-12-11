@@ -19,6 +19,8 @@
  *
  *   slug\texporterDir\targs (comma-joined, empty string if none)\tpackageName\tkind
  *
+ * packageName is `-` for the search instance, which is never published (ADR 008).
+ *
  * `only-csv`, if non-empty, is a comma-separated list of slugs: the plan is
  * filtered to just those, in the order given, and a name that matches
  * nothing is a hard failure — a typo in `--only` must not silently shrink
@@ -77,7 +79,13 @@ for (const file of files) {
     errors.push(`${path}: "slug" must be a non-empty string`)
     continue
   }
-  if (typeof packageName !== 'string' || packageName.trim() === '') {
+  // The search export is no package (ADR 008): it stays on the inventory server.
+  if (kind === 'search') {
+    if (packageName !== undefined) {
+      errors.push(`${path}: kind "search" names no "package_name": its export is not published (ADR 008)`)
+      continue
+    }
+  } else if (typeof packageName !== 'string' || packageName.trim() === '') {
     errors.push(`${path}: "package_name" must be a non-empty string`)
     continue
   }
@@ -99,8 +107,8 @@ for (const file of files) {
     exporterDir = exporterField
     args = []
   } else if (kind === 'search') {
-    // The global search site (M15): its exporter writes @museumwnf/search-data,
-    // the payload every search host loads, from every other site's items.
+    // The global search (M15, ADR 008): its exporter writes the search payload
+    // from every other site's items; the batch runs it but never publishes it.
     const exporterField = data.exporter
     if (typeof exporterField !== 'string' || exporterField.trim() === '') {
       errors.push(`${path}: kind "search" requires a non-empty "exporter" field naming the exporter directory`)
@@ -160,5 +168,5 @@ for (const r of selected) {
   // genuinely empty field between two tabs silently swallows the next
   // column instead of parsing as empty — every field must have content.
   const argsField = r.args.length > 0 ? r.args.join(',') : '-'
-  console.log([r.slug, r.exporterDir, argsField, r.packageName, r.kind].join('\t'))
+  console.log([r.slug, r.exporterDir, argsField, r.packageName ?? '-', r.kind].join('\t'))
 }
