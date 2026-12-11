@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="13">
+  <title>Global search: from the database to the search site and My Collection</title>
+  <desc>The workflow "Deploy search to OVH" runs the export and the load on the inventory server. The exporter reads the database into an export folder; the loader loads it into Meilisearch, which the edge serves. The job data-prs opens pull requests with the site files in the search and my-collection repositories; their merge deploys the sites, which query the edge.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#44475a"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#5c5962;stroke-width:1.3}
+      .gh{fill:#eef4ff;stroke:#2f6fd6;stroke-width:1.3}
+      .srv{fill:#f1faf4;stroke:#2e8b57;stroke-width:1.3}
+      .grp{fill:none;stroke:#2e8b57;stroke-width:1.2;stroke-dasharray:6 4}
+      .grpg{fill:none;stroke:#2f6fd6;stroke-width:1.2;stroke-dasharray:6 4}
+      .t{fill:#1f1f24;text-anchor:middle}
+      .b{font-weight:600}
+      .s{fill:#55545c;font-size:11.5;text-anchor:middle}
+      .g{fill:#2e8b57;font-size:12;font-weight:600}
+      .gg{fill:#2f6fd6;font-size:12;font-weight:600}
+      .l{fill:#44475a;font-size:11.5}
+      .ar{fill:none;stroke:#44475a;stroke-width:1.4;marker-end:url(#a)}
+      .ctl{fill:none;stroke:#2f6fd6;stroke-width:1.3;stroke-dasharray:5 4;marker-end:url(#a)}
+    </style>
+  </defs>
+
+  <!-- GitHub side -->
+  <rect class="grpg" x="590" y="10" width="300" height="450" rx="10"/>
+  <text class="gg" x="602" y="30">GitHub</text>
+
+  <!-- Inventory server -->
+  <rect class="grp" x="10" y="110" width="560" height="350" rx="10"/>
+  <text class="g" x="22" y="130">Inventory server (OVH)</text>
+
+  <!-- Workflow -->
+  <rect class="gh" x="170" y="20" width="400" height="58" rx="8"/>
+  <text class="t b" x="370" y="44">Workflow "Deploy search to OVH"</text>
+  <text class="s" x="370" y="63">Run workflow, or a push to main on the search paths</text>
+
+  <!-- Row 1 -->
+  <rect class="box" x="30" y="150" width="130" height="58" rx="8"/>
+  <text class="t b" x="95" y="175">Database</text>
+  <text class="s" x="95" y="194">MySQL inventory</text>
+
+  <rect class="srv" x="210" y="150" width="150" height="58" rx="8"/>
+  <text class="t b" x="285" y="175">Exporter</text>
+  <text class="s" x="285" y="194">run-export.sh</text>
+
+  <rect class="box" x="410" y="150" width="145" height="58" rx="8"/>
+  <text class="t b" x="482" y="175">Export</text>
+  <text class="s" x="482" y="194">/opt/search/exports/&lt;id&gt;</text>
+
+  <!-- Row 2 -->
+  <rect class="srv" x="410" y="262" width="145" height="58" rx="8"/>
+  <text class="t b" x="482" y="287">Loader</text>
+  <text class="s" x="482" y="306">loader.mjs, checks</text>
+
+  <rect class="box" x="210" y="262" width="150" height="58" rx="8"/>
+  <text class="t b" x="285" y="287">Meilisearch</text>
+  <text class="s" x="285" y="306">items, items_previous</text>
+
+  <!-- Row 3 -->
+  <rect class="srv" x="210" y="372" width="150" height="58" rx="8"/>
+  <text class="t b" x="285" y="397">Edge (nginx)</text>
+  <text class="s" x="285" y="416">search.metanull.eu</text>
+
+  <!-- GitHub column -->
+  <rect class="gh" x="615" y="70" width="250" height="58" rx="8"/>
+  <text class="t b" x="740" y="94">Job data-prs</text>
+  <text class="s" x="740" y="113">GitHub App token, open-data-prs.sh</text>
+
+  <rect class="box" x="615" y="175" width="118" height="58" rx="8"/>
+  <text class="t b" x="674" y="199">search</text>
+  <text class="s" x="674" y="218">data/</text>
+
+  <rect class="box" x="747" y="175" width="118" height="58" rx="8"/>
+  <text class="t b" x="806" y="199">my-collection</text>
+  <text class="s" x="806" y="218">public/data/</text>
+
+  <rect class="gh" x="615" y="372" width="250" height="58" rx="8"/>
+  <text class="t b" x="740" y="396">Search site, My Collection</text>
+  <text class="s" x="740" y="415">GitHub Pages, in the browser</text>
+
+  <!-- Workflow control (dashed) -->
+  <path class="ctl" d="M285 78V148"/>
+  <path class="ctl" d="M520 78V128H570V291H557"/>
+  <text class="l" x="292" y="118">over SSH</text>
+  <path class="ctl" d="M570 49H740V68"/>
+
+  <!-- Data flow -->
+  <path class="ar" d="M160 179H208"/>
+  <text class="l" x="164" y="172">SELECT</text>
+  <path class="ar" d="M360 179H408"/>
+  <path class="ar" d="M482 208V260"/>
+  <path class="ar" d="M410 291H362"/>
+  <text class="l" x="368" y="284">swap</text>
+  <path class="ar" d="M285 370V322"/>
+
+  <path class="ar" d="M555 165H580V99H613"/>
+  <text class="l" x="598" y="147">site files</text>
+
+  <path class="ar" d="M690 128V173"/>
+  <path class="ar" d="M790 128V173"/>
+  <text class="l" x="700" y="156">pull requests, auto-merge</text>
+
+  <path class="ar" d="M674 233V370"/>
+  <path class="ar" d="M806 233V370"/>
+  <text class="l" x="681" y="305">merge deploys</text>
+
+  <path class="ar" d="M615 401H362"/>
+  <text class="l" x="372" y="393">POST /indexes/items/search</text>
+</svg>
