@@ -23,9 +23,9 @@ panel (you)  ──save──▶  inventory
                         websites              rebuilt and deployed
 ```
 
-1. **Export.** One exporter per site family reads the inventory and writes the site's data package: its items, collections, partners, texts and image addresses. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) explain what each exporter reads.
-2. **Publish.** The team reviews the differences and publishes the new package versions.
-3. **Propagate.** Each website receives a pull request that moves it to the new version. When it is merged, the site is rebuilt and deployed.
+1. **Export.** The team starts the export on the inventory server. One exporter per site family reads the inventory and writes the site's data package: its items, collections, partners, texts and image addresses. The [site family manuals]({{ '/user-manual/sites/' | relative_url }}) explain what each exporter reads. An automatic check compares the packages with the previous ones and stops the export when something got worse.
+2. **Publish.** The changed packages arrive as one pull request. The team reviews the differences and merges it, which publishes the new package versions.
+3. **Propagate.** This follows by itself: each website receives a pull request that moves it to the new version. When its checks pass, it is merged, and the site is rebuilt and deployed.
 
 The global search does not take this path. The team runs its export on the inventory server, which reads the inventory directly and reloads the search index; the search site and My Collection then receive their site list by pull request.
 
@@ -42,4 +42,4 @@ The team can re-import the content from the legacy databases. A re-import **rebu
 ## Checking your change
 
 - In the panel, open the record again: the view page shows what was saved.
-- After the team has propagated, open the page on the website. If the change is missing, tell the team which record you changed (its UUID or legacy code) and on which page you expected it.
+- After the website has been redeployed, open the page on it. If the change is missing, tell the team which record you changed (its UUID or legacy code) and on which page you expected it.

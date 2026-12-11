@@ -108,13 +108,14 @@ What `curatorial` compares, per family:
 | `--only a,b` | only these sites, by slug (`scripts/exporters/instances/<slug>.json`). The gate then judges only them |
 | `--packages latest` | default: the version npm calls `latest`, which the sitemap asks for afresh on every run |
 | `--packages local` | the exporters' output on disk: `scripts/exporters/<exporter>/output/<slug>/` |
-| `--packages local:<dir>` | the same layout under `<dir>` (or `<dir>/<slug>/`), as the container sees it, e.g. `/var/www/app/…` or `/parity/…` |
+| `--packages local:<dir>` | the same layout under `<dir>` (or `<dir>/<slug>/`, or `<dir>/<slug>-data/` as in data-packages' `packages/`), as the container sees it, e.g. `/var/www/app/…` or `/parity/…` |
 | `--baseline <path>` | a baseline other than the newest under `baselines/` |
 | `--no-gate` | report, but exit 0 whatever the numbers |
 | `--refresh` | read the legacy home pages again, not just npm |
 | `--warm` | read the PHP sites' pages in parallel before comparing them (only worth it with a cold cache) |
 | `--concurrency N` | parallel requests, 1 to 5 (default 3) |
 | `--new-url slug=url` | measure the new site at `url` instead of its published address, e.g. a local preview build. Repeatable, one site each |
+| `--no-legacy` | with the `packages` mode only: the sitemap reads no legacy dump and no legacy checkout, so the run needs neither. The export workflow runs the gate this way on the inventory server (see below) |
 
 Exit code: `0` when everything ran and the gate passed, `1` when the gate failed, `2` when a step
 failed to run (`out/run.log` names it).
@@ -150,6 +151,8 @@ publishing, compare the export, and publish only when the gate passes:
    [Release and Propagation §3](../../docs/deployment/release-and-propagation.md#3-data-packages-exporters)
    describes. Exit 1 lists every regression. Fix the export, or, when the change is deliberate,
    say so in the PR that ships it and take a new baseline after the publish.
+
+**On the inventory server.** The workflow "Export data packages" (`.github/workflows/export-data-packages-ovh.yml`, M20) runs the package gates on every staged package, after the export: `node run.mjs packages --no-legacy --packages local:<export>/data-packages/packages`, against the newest baseline here. A failed gate stops the run before any data-packages pull request; the reports are the run's artifact `parity-report`. The comparison with legacy (steps 3 and 4) still runs here, by hand, before a change that touches what a site shows.
 
 A local run writes `packageVersion: "local"` in `out/sitemap.json`. The reports name the export
 directory and its date.

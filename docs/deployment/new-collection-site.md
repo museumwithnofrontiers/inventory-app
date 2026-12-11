@@ -471,21 +471,19 @@ the text.
    export (step 2).
 2. **Sign-off:** the Reviewer checks the pages in each language. Use the
    readiness report as the checklist of known lacks.
-3. **Release the package:** the Inventory developer runs the export with
-   `--publish` on a data-packages branch (step 3), commits
-   `packages/<slug>-data/` and opens the data-packages PR. Its diff is the
-   review of the data; its merge publishes the new version through
-   `release.yml`.
-4. **Propagate:** from a viewer-workflows checkout, in the `node:lts-alpine`
-   container with `-e GH_TOKEN=$(gh auth token)`, as for every propagation
-   ([Release and Propagation]({{ '/deployment/release-and-propagation#52-propagate' | relative_url }})):
-
-   ```bash
-   node tools/propagate.mjs --expect <slug>-data@<version> --repo museumwithnofrontiers/<slug>
-   ```
-
-   This opens a PR on the site with auto-merge armed. It merges when the
-   site's CI is green, and the merge deploys.
+3. **Release the package:** the Inventory developer runs "Export data
+   packages" with `only` set to `<slug>`
+   ([Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }})).
+   It exports from the VPS, runs the parity gate and opens the data-packages
+   PR. Its diff is the review of the data; its merge publishes the new version
+   through `release.yml`.
+4. **Propagate:** the release propagates by itself: viewer-workflows'
+   "Propagate" opens a PR on the site with auto-merge armed. It merges when
+   the site's CI is green, and the merge deploys. If the site did not get its
+   PR (it was created after the release, or the propagation failed), run
+   "Propagate" by hand with `expect` set to `<slug>-data@<version>` and `repo`
+   to `museumwithnofrontiers/<slug>`
+   ([Release and Propagation]({{ '/deployment/release-and-propagation#52-propagate' | relative_url }})).
 
 **Proof:** the site's `package-lock.json` on `main` pins the new
 `@museumwnf/<slug>-data` version, its `deploy.yml` run is green, and the live
@@ -520,8 +518,8 @@ its items are found by the global search.
 
 | Change | Who | Path |
 |---|---|---|
-| Curatorial data (a text, a new item, a reordered theme) | Curator | Panel → export → data-packages PR → `release.yml` → `propagate.mjs` → site redeploys |
+| Curatorial data (a text, a new item, a reordered theme) | Curator | Panel → "Export data packages" → data-packages PR → `release.yml` → `propagate.yml` → site redeploys |
 | Site texts | Translator | `locales/*.json` PR, merges and deploys itself |
 | Look, logos, runtime switches | Frontend developer | Site PR |
-| Shared features | Platform maintainer | `viewer-*` release → `propagate.mjs` raises every site's range |
+| Shared features | Platform maintainer | `viewer-*` Release workflow → `propagate.yml` raises every site's range |
 | A feature only this site needs | Frontend developer | In the site (`src/views/`, config), not in `viewer-*`. It moves to `viewer-*` only when a second site needs the same thing. |

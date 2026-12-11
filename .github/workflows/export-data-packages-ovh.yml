@@ -1,0 +1,278 @@
+# The data-package export on the inventory server (M20, ADR 010).
+#
+# Run workflow (workflow_dispatch) uploads a bundle (the exporters with their
+# production dependencies, the parity tool, and a copy of data-packages' main)
+# and runs scripts/exporters/run-export.sh on the server. The script runs the
+# export batch against the live inventory database, with a read-only account,
+# stages each changed package with its next version into the data-packages
+# copy, and runs the parity gate (packages mode, stored baselines) on every
+# staged package. It prints a JSON result, shown in the run summary.
+#
+# The parity reports are kept as the artifact `parity-report`. When the gate
+# passes, the changed packages are copied back and the job data-pr opens one
+# pull request on data-packages, on chore/data-<export id>, with the token of
+# a GitHub App limited to data-packages. A person reviews and merges it; its
+# release.yml publishes the new versions to npm and starts the propagation to
+# the websites.
+#
+# No credential passes through here: the export reads its database account on
+# the server (~/.data-export.env, written by provision-export.sh), and the
+# server holds no GitHub credential.
+name: Export data packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Instance slugs, comma-separated (empty: every instance)'
+        type: string
+        default: ''
+      dry_run:
+        description: 'Export and run the gate, but open no pull request'
+        type: boolean
+        default: false
+
+concurrency:
+  group: export-data-packages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    name: Export and gate on the server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    environment: inventory.metanull.eu
+    outputs:
+      export_id: ${{ steps.export.outputs.export_id }}
+      outcome: ${{ steps.export.outputs.outcome }}
+      changed: ${{ steps.export.outputs.changed }}
+      base_sha: ${{ steps.base.outputs.sha }}
+
+    steps:
+      - name: Check the inputs
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          [[ -z "$ONLY" || "$ONLY" =~ ^[a-z0-9-]+(,[a-z0-9-]+)*$ ]] || { echo "::error::'only' takes instance slugs, comma-separated"; exit 1; }
+
+      - uses: actions/checkout@v7
+
+      # The packages as data-packages' main holds them: the export compares
+      # with them and stages the changed ones, with their next version, into a
+      # copy of this folder on the server. data-packages is public.
+      - uses: actions/checkout@v7
+        with:
+          repository: museumwithnofrontiers/data-packages
+          ref: main
+          path: data-packages
+          persist-credentials: false
+
+      - name: Record the data-packages commit
+        id: base
+        run: echo "sha=$(git -C data-packages rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # The server has Node but no npm: each exporter goes with its production
+      # dependencies (tsx runs its TypeScript), installed here for Linux.
+      - name: Install the exporters' dependencies
+        run: |
+          for dir in scripts/exporters/*/; do
+            name="$(basename "$dir")"
+            [[ -f "$dir/package-lock.json" && "$name" != search ]] || continue
+            echo "::group::$name"
+            (cd "$dir" && npm ci --omit=dev --no-fund --no-audit)
+            echo "::endgroup::"
+          done
+
+      - name: Check the batch plan
+        env:
+          ONLY: ${{ inputs.only }}
+        run: node scripts/exporters/instances/plan.mjs scripts/exporters/instances "$ONLY" > /dev/null
+
+      - name: Bundle
+        run: |
+          tar -czf export-release.tar.gz \
+            --exclude='scripts/exporters/*/output' \
+            --exclude='scripts/exporters/*/dist' \
+            --exclude='scripts/exporters/*/tests' \
+            --exclude='scripts/exporters/*/.env' \
+            --exclude='scripts/exporters/docs/validation' \
+            --exclude='scripts/parity/node_modules' \
+            --exclude='scripts/parity/tests' \
+            --exclude='scripts/parity/notes' \
+            --exclude='data-packages/.git' \
+            scripts/exporters \
+            scripts/parity \
+            data-packages
+          echo "Bundle size: $(du -h export-release.tar.gz | cut -f1)"
+
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+          cat >> ~/.ssh/config <<CONFIG
+          Host vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_SSH_USER }}
+            IdentityFile ~/.ssh/deploy_key
+            ConnectTimeout 30
+            ServerAliveInterval 60
+            BatchMode yes
+          CONFIG
+
+      # One folder per run: the bundle carries this run's data-packages copy.
+      - name: Upload the bundle
+        env:
+          RELEASE: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          scp export-release.tar.gz "vps:/tmp/export-release-${RELEASE}.tar.gz"
+          ssh vps "RELEASE=${RELEASE} bash -s" <<'REMOTE'
+          set -euo pipefail
+          [[ -d /opt/exports/releases ]] || { echo "/opt/exports/releases is missing: run scripts/exporters/provision-export.sh as root first" >&2; exit 1; }
+          dir="/opt/exports/releases/${RELEASE}"
+          rm -rf "$dir"
+          mkdir -p "$dir"
+          tar -xzf "/tmp/export-release-${RELEASE}.tar.gz" -C "$dir"
+          rm -f "/tmp/export-release-${RELEASE}.tar.gz"
+          # Keep the three newest bundles.
+          ls -1dt /opt/exports/releases/*/ | tail -n +4 | xargs -r rm -rf
+          REMOTE
+
+      - name: Export and gate
+        id: export
+        env:
+          RELEASE: ${{ github.run_id }}-${{ github.run_attempt }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          set -o pipefail
+          args=""
+          [[ -n "$ONLY" ]] && args="--only $ONLY"
+          status=0
+          ssh vps "bash /opt/exports/releases/${RELEASE}/scripts/exporters/run-export.sh ${args}" | tee export.out || status=$?
+          result="$(tail -n 1 export.out)"
+          node -e 'JSON.parse(process.argv[1])' "$result" 2>/dev/null || { echo "::error::the server printed no result (exit ${status})"; exit 1; }
+          { echo '### Export'; echo '```json'; echo "$result"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "export_id=$(node -p 'JSON.parse(process.argv[1]).export_id' "$result")"
+            echo "outcome=$(node -p 'JSON.parse(process.argv[1]).outcome' "$result")"
+            echo "changed=$(node -p 'JSON.stringify(JSON.parse(process.argv[1]).changed ?? [])' "$result")"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Copy back the parity report
+        id: report
+        if: steps.export.outputs.outcome == 'ok' || steps.export.outputs.outcome == 'gate-failed'
+        env:
+          EXPORT_ID: ${{ steps.export.outputs.export_id }}
+        run: |
+          [[ "$EXPORT_ID" =~ ^[0-9]{8}T[0-9]{4}Z$ ]] || { echo "::error::${EXPORT_ID} is not an export id"; exit 1; }
+          mkdir -p parity-report
+          scp -r "vps:/opt/exports/${EXPORT_ID}/parity/out/." parity-report/
+          if [[ -f parity-report/diff-runs.md ]]; then
+            { echo '### Parity gate'; echo; cat parity-report/diff-runs.md; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: steps.report.outcome == 'success'
+        with:
+          name: parity-report
+          path: parity-report/
+          if-no-files-found: error
+
+      - name: Copy back the changed packages
+        if: steps.export.outputs.outcome == 'ok' && steps.export.outputs.changed != '[]'
+        env:
+          EXPORT_ID: ${{ steps.export.outputs.export_id }}
+          CHANGED: ${{ steps.export.outputs.changed }}
+        run: |
+          mkdir -p data-changes/packages
+          for folder in $(node -p 'JSON.parse(process.argv[1]).map((c) => c.folder).join(" ")' "$CHANGED"); do
+            [[ "$folder" =~ ^[a-z0-9-]+-data$ ]] || { echo "::error::${folder} is not a package folder"; exit 1; }
+            scp -r "vps:/opt/exports/${EXPORT_ID}/data-packages/packages/${folder}" data-changes/packages/
+            test -f "data-changes/packages/${folder}/package.json"
+          done
+          echo "$CHANGED" > data-changes/changed.json
+
+      - uses: actions/upload-artifact@v7
+        if: steps.export.outputs.outcome == 'ok' && steps.export.outputs.changed != '[]'
+        with:
+          name: data-changes
+          path: data-changes/
+          if-no-files-found: error
+
+      - name: Stop on a failed export or gate
+        env:
+          OUTCOME: ${{ steps.export.outputs.outcome }}
+        run: |
+          case "$OUTCOME" in
+            ok) echo "The export passed its gate." ;;
+            gate-failed) echo "::error::The parity gate failed: no pull request is opened. The report is the artifact parity-report."; exit 1 ;;
+            *) echo "::error::The export failed (${OUTCOME}): see the step 'Export and gate'."; exit 1 ;;
+          esac
+
+  # The changed packages go to data-packages as one pull request, which a
+  # person reviews and merges (M20 Story 3). The token is the GitHub App's,
+  # minted for data-packages only. Until the App's secrets exist, the job only
+  # says so.
+  data-pr:
+    name: Open the data-packages pull request
+    needs: export
+    if: needs.export.outputs.outcome == 'ok' && needs.export.outputs.changed != '[]' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    environment: inventory.metanull.eu
+    steps:
+      - name: Check the App is configured
+        id: app
+        env:
+          APP_ID: ${{ secrets.DATA_PACKAGES_APP_ID }}
+        run: |
+          if [[ -z "$APP_ID" ]]; then
+            echo "::notice::DATA_PACKAGES_APP_ID is not set: no pull request is opened. The packages are the artifact data-changes."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.app.outputs.ready == 'true'
+        with:
+          sparse-checkout: scripts/exporters/open-data-pr.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        if: steps.app.outputs.ready == 'true'
+        with:
+          name: data-changes
+          path: data-changes
+
+      - uses: actions/create-github-app-token@v3
+        id: token
+        if: steps.app.outputs.ready == 'true'
+        with:
+          app-id: ${{ secrets.DATA_PACKAGES_APP_ID }}
+          private-key: ${{ secrets.DATA_PACKAGES_APP_KEY }}
+          owner: museumwithnofrontiers
+          repositories: data-packages
+
+      - name: Open the pull request
+        if: steps.app.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+          EXPORT_ID: ${{ needs.export.outputs.export_id }}
+          BASE_SHA: ${{ needs.export.outputs.base_sha }}
+          CHANGES: data-changes
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -o pipefail
+          user_id="$(gh api "/users/${APP_SLUG}%5Bbot%5D" --jq .id)"
+          export GIT_NAME="${APP_SLUG}[bot]" GIT_EMAIL="${user_id}+${APP_SLUG}[bot]@users.noreply.github.com"
+          bash scripts/exporters/open-data-pr.sh | tee pr.out
+          { echo '### Data-packages pull request'; echo '```json'; cat pr.out; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

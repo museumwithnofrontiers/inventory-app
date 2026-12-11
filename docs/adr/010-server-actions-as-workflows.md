@@ -32,6 +32,8 @@ When such an operation needs someone to log in to the server and type commands, 
 - **Logs and history:** every run, its inputs and its result are kept in GitHub Actions, whoever started it.
 - **Current state:**
   - `deploy-ovh.yml` follows this rule: it runs `scripts/deploy.sh` on the server.
-  - The viewer deploy workflows (`deploy-viewer-*-ovh.yml`) copy built files with `scp` and run nothing on the server.
-  - `deploy-search-ovh.yml` runs its steps inline over SSH. M18 moves them into a script (Stories A2 and A4).
-  - The data-package export batch and the import tool's `ship` are started by hand from a developer's machine. They are not workflows yet.
+  - `deploy-search-ovh.yml` follows this rule since M18: it runs `scripts/search/run-export.sh` and the loader on the server, and its job `data-prs` opens the site pull requests with the search data App's token.
+  - `export-data-packages-ovh.yml` ("Export data packages") follows this rule since M20: it runs `scripts/exporters/run-export.sh` on the server, which exports with the read-only account `data_export` and runs the parity gate, and its job `data-pr` opens the data-packages pull request with the data-packages App's token. Its provisioning is `scripts/exporters/provision-export.sh`. See [Data Export and Propagation]({{ '/deployment/data-export-and-propagation' | relative_url }}).
+  - The steps after that pull request run on GitHub, not on the server, and are workflows too (M20): data-packages' `release.yml` publishes and calls viewer-workflows' `propagate.yml`; viewer-core, viewer-layout and viewer-i18n release with "Run workflow" on their `release.yml`, which publishes and calls the same propagation. The propagation's repository writes use the propagation App's token.
+  - The viewer deploy workflows (`deploy-viewer-*-ovh.yml`) still copy built files with `scp` and run nothing on the server; their removal is proposed in inventory-app#3104.
+  - The import tool's `ship` is still started by hand from a developer's machine: it sends the local staged database, which only that machine holds.

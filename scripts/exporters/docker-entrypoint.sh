@@ -16,6 +16,15 @@
 #   docker compose --profile jobs run --rm exporter all --dry-run
 #   docker compose --profile jobs run --rm exporter all --force
 #   docker compose --profile jobs run --rm exporter all --force --publish
+#
+# Outside Docker (scripts/exporters/run-export.sh, on the inventory server):
+#   EXPORTER_PREINSTALLED=1   each exporter's node_modules is already in place
+#                             (the workflow installs it): nothing is installed,
+#                             and the exporter runs through its own tsx, with no
+#                             npm (the server has none).
+#   EXPORTER_RESULTS_FILE     where `all` copies its results, one line per
+#                             instance: slug, exporter, result, staged version,
+#                             package (tab-separated).
 set -e
 
 EXPORTERS_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -30,6 +39,10 @@ INSTANCES_DIR="${EXPORTERS_DIR}/instances"
 # The volume's mount point cannot be removed, so it is emptied first: npm ci
 # then installs into an empty node_modules, as on the first run.
 ensure_dependencies() {
+    if [ "${EXPORTER_PREINSTALLED:-0}" = "1" ]; then
+        [ -x node_modules/.bin/tsx ] || { echo "error: $1 has no node_modules/.bin/tsx (EXPORTER_PREINSTALLED)" >&2; return 1; }
+        return 0
+    fi
     want="$(sha256sum package-lock.json | cut -d' ' -f1)"
     have="$(cat node_modules/.lock-checksum 2>/dev/null || true)"
     if [ ! -x node_modules/.bin/tsx ] || [ "$want" != "$have" ]; then
@@ -39,6 +52,16 @@ ensure_dependencies() {
         fi
         npm ci --no-fund --no-audit
         echo "$want" > node_modules/.lock-checksum
+    fi
+}
+
+# The exporter's `export` script (every package.json: "tsx src/cli/export.ts"),
+# through npm in Docker, or through its own tsx where there is no npm.
+run_export() {
+    if [ "${EXPORTER_PREINSTALLED:-0}" = "1" ]; then
+        node_modules/.bin/tsx src/cli/export.ts "$@"
+    else
+        npm run export -- "$@"
     fi
 }
 
@@ -206,7 +229,8 @@ if [ "$MODE" = "all" ]; then
             # Same as the single-dataset path below.
             ensure_dependencies "${exporterDir}"
             echo "==> exporting ${slug} via ${exporterDir} from ${DB_HOST:-localhost}/${DB_DATABASE:-inventory}"
-            npm run export -- $RUN_ARGS
+            # shellcheck disable=SC2086 # RUN_ARGS is a word list
+            run_export $RUN_ARGS
         ); then
             echo "!!! ${slug} FAILED" >&2
             printf '%s\t%s\t%s\t%s\t%s\n' "$slug" "$exporterDir" "failed" "-" "$packageName" >> "$RESULTS_FILE"
@@ -248,6 +272,7 @@ if [ "$MODE" = "all" ]; then
         printf '%-28s %-16s %-24s %s\n' "$slug" "$exporterDir" "$result" "$version"
     done < "$RESULTS_FILE"
     echo "=================================================================="
+    [ -n "${EXPORTER_RESULTS_FILE:-}" ] && cp "$RESULTS_FILE" "$EXPORTER_RESULTS_FILE"
 
     if [ "$ALL_PUBLISH" = "1" ]; then
         EXPECT_ARGS=""
@@ -296,4 +321,7 @@ cd "$TARGET"
 ensure_dependencies "${DATASET}"
 
 echo "==> exporting ${DATASET} from ${DB_HOST:-localhost}/${DB_DATABASE:-inventory}"
+if [ "${EXPORTER_PREINSTALLED:-0}" = "1" ]; then
+    exec node_modules/.bin/tsx src/cli/export.ts "$@"
+fi
 exec npm run export -- "$@"
