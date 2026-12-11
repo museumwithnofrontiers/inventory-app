@@ -231,23 +231,3 @@ describe('lookupShardOf', () => {
   })
 })
 
-describe('the package publishes the lookup', () => {
-  it('lists lookup/ in its exports and files', async () => {
-    const { PublishManager } = await import('../../src/core/publish-manager.js')
-    const { Logger } = await import('../../src/core/logger.js')
-    const manager = new PublishManager({
-      outputDir: '/nowhere',
-      dataPackagesDir: '/nowhere',
-      packageName: '@museumwnf/search-data',
-      projectKeys: ['search'],
-      logger: new Logger('test'),
-    })
-    const pkg = manager.generatePackageJson('2.1.0') as {
-      exports: Record<string, string>
-      files: string[]
-    }
-    expect(pkg.exports['./lookup/*']).toBe('./lookup/*')
-    expect(pkg.files).toContain('lookup/*.json')
-    expect(manager.generateReadme('@museumwnf/search-data')).toMatch(/lookup\/<00-ff>\.json/)
-  })
-})

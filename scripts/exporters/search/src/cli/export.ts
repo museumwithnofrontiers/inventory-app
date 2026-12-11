@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * Search payload exporter — @museumwnf/search-data (M15, ADR 005).
+ * Search payload exporter (M15, ADR 005; ADR 008).
  *
  * Reads the inventory database read-only and writes the payload the global
  * search loads: one document per item a site shows (`mwnf.search/2`), the
  * slug whitelist `sites.json`, `manifest.json` and the card lookup
  * `lookup/`. Items no site shows are left out.
  *
+ * On the inventory server, scripts/search/run-export.sh runs it into
+ * /opt/search/exports (ADR 008). The payload is not published to npm:
+ * `--publish` is refused.
+ *
  * Usage:
  *   npm run export -- --force
- *   npm run export -- --force --publish --base-url https://inventory.metanull.eu
+ *   npm run export -- --force --output-dir /tmp/x --export-id 20261211T0930Z
  */
 
 import dotenv from 'dotenv'
@@ -20,10 +24,10 @@ import chalk from 'chalk'
 
 import { Database } from '../core/database.js'
 import { Logger } from '../core/logger.js'
-import { PublishManager, assertPublishableBaseUrl, prettyJson } from '../core/publish-manager.js'
+import { prettyJson } from '../core/json.js'
 import { buildDocuments, shardDocuments } from '../core/documents.js'
 import { readInput, readSpellings } from '../core/reader.js'
-import { PACKAGE_NAME, manifestFile, searchedSites, sitesFile } from '../core/package-files.js'
+import { exportIdOf, manifestFile, searchedSites, sitesFile } from '../core/package-files.js'
 import { entitiesFile, synonymsFile, tagFiles } from '../core/filters.js'
 import { lookupFiles } from '../core/lookup.js'
 import { loadSites } from '../../../shared/sites.mjs'
@@ -43,20 +47,26 @@ program
   .option('--force', 'Overwrite output directory if it already exists', false)
   .option('--output-dir <path>', 'Base output directory (relative to cwd or absolute)', 'output')
   .option('--base-url <url>', 'Base URL of the /pub picture renditions', process.env['BASE_URL'] ?? 'https://inventory.metanull.eu')
-  .option('--publish', 'Stage the package, with a new version, into the data-packages checkout', false)
-  .option('--data-packages <path>', 'Checkout of museumwithnofrontiers/data-packages', process.env['DATA_PACKAGES_DIR'] ?? '')
-  .option('--package-version <semver>', 'Set an explicit version instead of auto-incrementing')
-  .option('--npm-registry <url>', 'npm registry asked for the latest published version')
+  .option('--export-id <id>', 'The export id recorded in manifest.json (YYYYMMDDTHHMMZ, UTC); default: now')
+  .option('--publish', 'Refused: the search payload is not published to npm (ADR 008)', false)
   .action(
-    async (options: {
-      force: boolean
-      outputDir: string
-      baseUrl: string
-      publish: boolean
-      dataPackages: string
-      packageVersion?: string
-      npmRegistry?: string
-    }) => {
+    async (options: { force: boolean; outputDir: string; baseUrl: string; exportId?: string; publish: boolean }) => {
+      if (options.publish) {
+        console.error(
+          chalk.red(
+            '\nThe search payload is not published (ADR 008): it is exported and loaded on the inventory server ' +
+              'by scripts/search/run-export.sh.\n'
+          )
+        )
+        process.exit(1)
+      }
+      let exportId: string
+      try {
+        exportId = exportIdOf(options.exportId, new Date())
+      } catch (err) {
+        console.error(chalk.red(`\n${err instanceof Error ? err.message : String(err)}\n`))
+        process.exit(1)
+      }
       const logger = new Logger('Exporter')
       const baseUrl = options.baseUrl.replace(/\/+$/, '')
       console.log(chalk.bold('='.repeat(70)))
@@ -73,27 +83,6 @@ program
       }
       mkdirSync(resolve(outputDir, 'documents'), { recursive: true })
 
-      const registry = options.npmRegistry || process.env['NPM_REGISTRY'] || 'https://registry.npmjs.org'
-      const publishManager = new PublishManager({
-        outputDir,
-        dataPackagesDir: resolve(process.cwd(), options.dataPackages),
-        packageName: PACKAGE_NAME,
-        projectKeys: ['search'],
-        logger,
-        author: process.env['PACKAGE_AUTHOR'],
-        license: process.env['PACKAGE_LICENSE'],
-        registry,
-      })
-      if (options.publish) {
-        try {
-          assertPublishableBaseUrl(baseUrl)
-          publishManager.assertDataPackagesCheckout()
-        } catch (err) {
-          console.error(chalk.red(`\n${err instanceof Error ? err.message : String(err)}\n`))
-          process.exit(1)
-        }
-      }
-
       const db = new Database()
       try {
         await db.connect()
@@ -106,7 +95,7 @@ program
         for (const [file, content] of shards) writeFileSync(resolve(outputDir, file), content, 'utf-8')
         const sitesJson = sitesFile(sites, documents)
         writeFileSync(resolve(outputDir, 'sites.json'), prettyJson(sitesJson), 'utf-8')
-        const manifest = manifestFile(documents, shards, excludedNoSite, sitesJson.sites.length)
+        const manifest = manifestFile(documents, shards, excludedNoSite, sitesJson.sites.length, exportId)
         writeFileSync(resolve(outputDir, 'manifest.json'), prettyJson(manifest), 'utf-8')
         const synonyms = synonymsFile(await readSpellings(query))
         writeFileSync(resolve(outputDir, 'synonyms.json'), prettyJson(synonyms), 'utf-8')
@@ -143,14 +132,7 @@ program
         // M17 B3: the export fails if a draft item's id appears in any file it wrote.
         await assertNoDraftItems((sql, params) => db.query(sql, params), outputDir)
 
-        if (options.publish) {
-          const staged = publishManager.stage(options.packageVersion)
-          console.log(
-            staged.changed
-              ? chalk.green(`  ✓ Staged: ${PACKAGE_NAME}@${staged.version} in ${staged.packageDir}`)
-              : chalk.green(`  ✓ Unchanged: ${PACKAGE_NAME}@${staged.version} — nothing to publish`)
-          )
-        }
+        console.log(chalk.green(`  ✓ export id ${exportId}`))
         console.log(chalk.bold.green('EXPORT COMPLETED'))
         process.exitCode = 0
       } catch (err) {

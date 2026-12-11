@@ -36,7 +36,7 @@ function writePackage(dir: string, over: Partial<BuildInput> = {}, lookup = fals
     schema: 'mwnf.search/2',
     sites: [{ slug: 'islamicart', name: 'Discover Islamic Art', kind: 'standalone', parent: null, origin: 'https://x.test/islamicart', item_path: '/item/:id' }],
   }))
-  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifestFile(documents, shards, excludedNoSite, 1)))
+  writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifestFile(documents, shards, excludedNoSite, 1, '20261211T0937Z')))
   writeFileSync(join(dir, 'synonyms.json'), JSON.stringify({ schema: 'mwnf.search/2', synonyms: {} }))
   mkdirSync(join(dir, 'filters'), { recursive: true })
   writeFileSync(join(dir, 'filters/entities.json'), JSON.stringify({ schema: 'mwnf.search/2', countries: [], partners: [], dynasties: [] }))
@@ -62,6 +62,14 @@ describe('validatePackage', () => {
     const file = join(dir, 'documents/a.ndjson')
     writeFileSync(file, readFileSync(file, 'utf-8').replace('محراب', 'xxx'))
     expect(validatePackage(dir).errors.join('\n')).toMatch(/SHA-256/)
+  })
+
+  it('refuses an export id that is not YYYYMMDDTHHMMZ', () => {
+    dir = mkdtempSync(join(tmpdir(), 'search-data-'))
+    writePackage(dir)
+    const file = join(dir, 'manifest.json')
+    writeFileSync(file, readFileSync(file, 'utf-8').replace('20261211T0937Z', '../etc'))
+    expect(validatePackage(dir).errors.join('\n')).toMatch(/export_id "\.\.\/etc" is not YYYYMMDDTHHMMZ/)
   })
 
   it('refuses a document whose site is not in sites.json', () => {

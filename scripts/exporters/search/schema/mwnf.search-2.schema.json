@@ -377,6 +377,11 @@
         "generatedAt": {
           "type": "string"
         },
+        "export_id": {
+          "type": "string",
+          "pattern": "^\\d{8}T\\d{4}Z$",
+          "description": "The run that wrote the export: its UTC time, YYYYMMDDTHHMMZ (ADR 008). The export folder on the server is named after it."
+        },
         "languages": {
           "type": "array",
           "items": {

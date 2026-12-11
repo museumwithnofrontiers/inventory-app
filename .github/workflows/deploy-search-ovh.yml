@@ -1,11 +1,24 @@
-# Loads the pinned @museumwnf/search-data into the server's Meilisearch
-# (M15 B7, ADR 005). The pin is scripts/search/package.json and its lockfile:
-# propagate bumps it after a publish, and merging that PR runs this. A failed
-# load leaves the live index as it was; reverting the PR loads the previous
-# version again.
+# The global search on the inventory server (ADR 008, ADR 010).
 #
-# No Meilisearch key passes through here: the loader reads its own key on the
-# server (/home/deploy/.search-loader-key, written by provision-search.sh).
+# Run workflow (workflow_dispatch): uploads the bundle, runs
+# scripts/search/run-export.sh on the server (a new export from the database,
+# with the read-only account), then loads it with the loader, which checks the
+# schema, every shard's SHA-256, the document count, the 5% shrink limit and
+# the probes before it swaps the index. A failed check leaves the live index
+# as it was.
+#
+# A push to main that changes the search service or its exporter uploads the
+# new bundle and loads the latest export again, with the new settings or
+# loader, without a new export. When the server has no export yet, it only
+# uploads.
+#
+# After a load, the export's sites.json, manifest.json and filters/ are copied
+# back and kept as the artifact `search-site-files`. The documents stay on the
+# server. Each server step prints a JSON result, shown in the run summary.
+#
+# No credential passes through here: the loader reads its Meilisearch key on
+# the server (~/.search-loader-key) and the export its database account
+# (~/.search-export.env), both written by provision-search.sh.
 name: Deploy search to OVH
 
 on:
@@ -13,8 +26,20 @@ on:
     branches: [main]
     paths:
       - 'scripts/search/**'
-      - 'scripts/exporters/search/schema/**'
+      - 'scripts/exporters/search/**'
+      - 'scripts/exporters/shared/**'
+      - 'scripts/exporters/instances/**'
+      - '.github/workflows/deploy-search-ovh.yml'
   workflow_dispatch:
+    inputs:
+      export:
+        description: 'Export from the database first (off: load the latest export again)'
+        type: boolean
+        default: true
+      allow_shrink:
+        description: 'Load even when the documents drop by more than 5%'
+        type: boolean
+        default: false
 
 concurrency:
   group: deploy-search-ovh
@@ -24,12 +49,14 @@ permissions:
   contents: read
 
 jobs:
-  load:
-    name: Load the pinned search payload
+  run:
+    name: Export and load on the server
     runs-on: ubuntu-24.04
     environment:
       name: inventory.metanull.eu
       url: https://search.metanull.eu
+    outputs:
+      export_id: ${{ steps.load.outputs.export_id }}
 
     steps:
       - uses: actions/checkout@v7
@@ -38,68 +65,121 @@ jobs:
         with:
           node-version: 24
 
-      - name: Read the pin
-        id: pin
-        working-directory: scripts/search
-        run: |
-          version=$(node -p "require('./package.json').dependencies?.['@museumwnf/search-data'] ?? ''")
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
-          if [[ -z "$version" ]]; then
-            echo "::notice::No @museumwnf/search-data is pinned yet: nothing to load."
-          else
-            echo "Pinned: @museumwnf/search-data@${version}"
-          fi
+      # The server has Node but no npm: the exporter goes with its production
+      # dependencies (tsx runs its TypeScript), installed here.
+      - name: Install the exporter's dependencies
+        working-directory: scripts/exporters/search
+        run: npm ci --omit=dev --no-fund --no-audit
 
-      # npm ci refuses a tarball whose integrity differs from the lockfile;
-      # audit signatures checks the registry signature and the provenance
-      # attestation (data-packages' release.yml) of what was installed.
-      - name: Install and check the pinned package
-        if: steps.pin.outputs.version != ''
+      - name: Test the loader
         working-directory: scripts/search
-        run: |
-          npm ci --no-fund --no-audit
-          npm audit signatures
-          npm test
+        run: node --test tests/*.test.mjs
 
-      - name: Bundle the loader with its package
-        if: steps.pin.outputs.version != ''
+      - name: Bundle
         run: |
-          tar -czf search-release.tar.gz scripts/search scripts/exporters/search/schema
+          tar -czf search-release.tar.gz \
+            --exclude='scripts/search/node_modules' \
+            scripts/search \
+            scripts/exporters/search/package.json \
+            scripts/exporters/search/src \
+            scripts/exporters/search/schema \
+            scripts/exporters/search/node_modules \
+            scripts/exporters/shared \
+            scripts/exporters/instances
           echo "Bundle size: $(du -h search-release.tar.gz | cut -f1)"
 
       - name: Setup SSH
-        if: steps.pin.outputs.version != ''
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+          cat >> ~/.ssh/config <<CONFIG
+          Host vps
+            HostName ${{ secrets.VPS_HOST }}
+            User ${{ secrets.VPS_SSH_USER }}
+            IdentityFile ~/.ssh/deploy_key
+            ConnectTimeout 30
+            BatchMode yes
+          CONFIG
 
-      - name: Upload and load on the server
-        if: steps.pin.outputs.version != ''
+      - name: Upload the bundle
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_SSH_USER }}
           RELEASE: ${{ github.sha }}
         run: |
-          scp -i ~/.ssh/deploy_key -o ConnectTimeout=30 search-release.tar.gz "${VPS_USER}@${VPS_HOST}:/tmp/search-release-${RELEASE}.tar.gz"
-          ssh -i ~/.ssh/deploy_key -o ConnectTimeout=30 -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" \
-            "RELEASE=${RELEASE} bash -s" <<'REMOTE'
+          scp search-release.tar.gz "vps:/tmp/search-release-${RELEASE}.tar.gz"
+          ssh vps "RELEASE=${RELEASE} bash -s" <<'REMOTE'
           set -euo pipefail
           dir="/opt/search/releases/${RELEASE}"
           rm -rf "$dir"
           mkdir -p "$dir"
           tar -xzf "/tmp/search-release-${RELEASE}.tar.gz" -C "$dir"
           rm -f "/tmp/search-release-${RELEASE}.tar.gz"
-          cd "$dir/scripts/search"
-          MEILI_URL=http://127.0.0.1:7700 MEILI_KEY_FILE="$HOME/.search-loader-key" node loader.mjs
           ln -sfn "$dir" /opt/search/current
           # Keep the three newest releases.
           ls -1dt /opt/search/releases/*/ | tail -n +4 | xargs -r rm -rf
           REMOTE
 
+      - name: Export
+        id: export
+        if: github.event_name == 'workflow_dispatch' && inputs.export
+        run: |
+          set -o pipefail
+          ssh vps 'bash /opt/search/current/scripts/search/run-export.sh' | tee export.out
+          result="$(tail -n 1 export.out)"
+          { echo '### Export'; echo '```json'; echo "$result"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "export_id=$(node -p 'JSON.parse(process.argv[1]).export_id' "$result")" >> "$GITHUB_OUTPUT"
+
+      - name: Find the export to load
+        id: which
+        env:
+          EXPORT_ID: ${{ steps.export.outputs.export_id }}
+        run: |
+          if [[ -n "$EXPORT_ID" ]]; then
+            echo "args=--export /opt/search/exports/${EXPORT_ID}" >> "$GITHUB_OUTPUT"
+          elif ssh vps "ls -1 /opt/search/exports 2>/dev/null | grep -Eq '^[0-9]{8}T[0-9]{4}Z\$'"; then
+            echo "args=--latest" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The server has no export yet: nothing to load. Run this workflow with 'export' on."
+            echo "args=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Load
+        id: load
+        if: steps.which.outputs.args != ''
+        env:
+          ARGS: ${{ steps.which.outputs.args }}
+          ALLOW_SHRINK: ${{ github.event_name == 'workflow_dispatch' && inputs.allow_shrink }}
+        run: |
+          set -o pipefail
+          flags=""
+          [[ "$ALLOW_SHRINK" == "true" ]] && flags="--allow-shrink"
+          ssh vps \
+            "cd /opt/search/current/scripts/search && MEILI_URL=http://127.0.0.1:7700 MEILI_KEY_FILE=\$HOME/.search-loader-key node loader.mjs ${ARGS} ${flags}" | tee load.out
+          result="$(tail -n 1 load.out)"
+          { echo '### Load'; echo '```json'; echo "$result"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "export_id=$(node -p 'JSON.parse(process.argv[1]).version' "$result")" >> "$GITHUB_OUTPUT"
+
+      # The files the search site and My Collection serve (ADR 008): never the documents.
+      - name: Copy back the site files
+        if: steps.load.outcome == 'success'
+        env:
+          EXPORT_ID: ${{ steps.load.outputs.export_id }}
+        run: |
+          [[ "$EXPORT_ID" =~ ^[0-9]{8}T[0-9]{4}Z$ ]] || { echo "::error::the live version ${EXPORT_ID} is not a server export"; exit 1; }
+          src="/opt/search/exports/${EXPORT_ID}"
+          mkdir -p site-files
+          scp -r "vps:${src}/sites.json" "vps:${src}/manifest.json" "vps:${src}/filters" site-files/
+          test -f site-files/sites.json && test -f site-files/manifest.json && test -d site-files/filters
+
+      - uses: actions/upload-artifact@v7
+        if: steps.load.outcome == 'success'
+        with:
+          name: search-site-files
+          path: site-files/
+          if-no-files-found: error
+
       - name: Check the public edge
-        if: steps.pin.outputs.version != ''
         run: |
           curl -fsS https://search.metanull.eu/health
           code=$(curl -s -o /dev/null -w '%{http_code}' https://search.metanull.eu/keys)
