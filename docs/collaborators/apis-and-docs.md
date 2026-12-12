@@ -30,7 +30,7 @@ The read-only MCP server lets an AI assistant browse the inventory as the signed
 
 ## Public websites
 
-The public websites don't use the API. Each exporter under `scripts/exporters/` reads the inventory database and writes a static data package, published as `@museumwnf/<dataset>-data` on npm; the matching viewer under `scripts/viewers/` installs it at build time. Pictures in those packages link to the stable `/pub/{filename}` URL.
+The public websites don't use the API. Each exporter under `scripts/exporters/` reads the inventory database and writes a static data package, published as `@museumwnf/<dataset>-data` on npm; the website, in its own repository, installs it at build time. Pictures in those packages link to the stable `/pub/{filename}` URL.
 
 ## Jekyll documentation
 

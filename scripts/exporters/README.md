@@ -6,9 +6,8 @@ inventory-app MySQL database (read-only) and produces, per site, a static
 JSON **data-package**, published as a public npm package on npmjs
 (`registry.npmjs.org`), under the `@museumwnf` scope, from
 [data-packages](https://github.com/museumwithnofrontiers/data-packages). The
-website (its own repository, on the shared viewers; a few older viewers are
-in [`../viewers/`](../viewers/README.md)) consumes that package at build
-time — the public websites never talk to the database or the Laravel API.
+website (its own repository, on the shared viewers) consumes that package at
+build time — the public websites never talk to the database or the Laravel API.
 
 An exporter shapes the content to what its product needs: it may reorganize,
 group and denormalize it, so a website needs no knowledge of the inventory's
@@ -29,15 +28,15 @@ legacy DBs ──(importer, development tool)──▶ inventory-app DB ──(e
 
 | Directory | Legacy scope | Package | Consumed by |
 |---|---|---|---|
-| [`islamicart/`](islamicart/README.md) | project `ISL` + `EPM` (one dataset) | `@museumwnf/islamicart-data` | `scripts/viewers/islamicart` |
-| [`baroqueart/`](baroqueart/README.md) | project `BAR` | `@museumwnf/baroqueart-data` | `scripts/viewers/baroqueart` |
-| [`sharinghistory/`](sharinghistory/README.md) | project `awe` (SH keyspace, lowercase) | `@museumwnf/sharinghistory-data` | `scripts/viewers/sharinghistory` |
+| [`islamicart/`](islamicart/README.md) | project `ISL` + `EPM` (one dataset) | `@museumwnf/islamicart-data` | the islamicart website ([`islamicart`](https://github.com/museumwithnofrontiers/islamicart)) |
+| [`baroqueart/`](baroqueart/README.md) | project `BAR` | `@museumwnf/baroqueart-data` | the baroqueart website ([`baroqueart`](https://github.com/museumwithnofrontiers/baroqueart)) |
+| [`sharinghistory/`](sharinghistory/README.md) | project `awe` (SH keyspace, lowercase) | `@museumwnf/sharinghistory-data` | the sharinghistory website ([`sharinghistory`](https://github.com/museumwithnofrontiers/sharinghistory)) |
 | [`dxa-gallery/`](dxa-gallery/README.md) | any THG gallery, scoped per run by `--instance`: [`carpets`](instances/carpets.md) (gallery 9, membership union, DCA-native + borrowed), [`amulets`](instances/amulets.md) (gallery 4, membership union) | `@museumwnf/<slug>-data`, per instance | the gallery sites (shared viewers, own repositories) |
 | [`galleries/`](galleries/README.md) | the galleries hub: every gallery under the galleries root, and the museums of project `GALLERIES` ([`galleries`](instances/galleries.md)) | `@museumwnf/galleries-data` | the galleries hub website |
 | [`explore/`](explore/README.md) | Explore: the collection tree under the Explore root and the records it holds, whatever their project ([`explore`](instances/explore.md)) | `@museumwnf/explore-data` | the Explore website |
 | [`publications/`](publications/README.md) | every publication (legacy `bookbase`), its editions and the trails it accompanies; the items it cites as references only ([`publications`](instances/publications.md)) | `@museumwnf/publications-data` | the Publications website (books.museumwnf.org) |
 | [`travels/`](travels/README.md) | the Exhibition Trails: the collection tree under the Travels root and its monuments; the trails' entries as references only ([`travels`](instances/travels.md)) | `@museumwnf/travels-data` | the Travels website (travels.museumwnf.org) |
-| [`dxa-exhibition/`](dxa-exhibition/README.md) | any THG exhibition, scoped per run by `--instance`: [`the-use-of-colours-in-art`](instances/the-use-of-colours-in-art.md) (exhibition 47), [`water-in-islam`](instances/water-in-islam.md) (exhibition 56) — both membership union + curated theme tree | `@museumwnf/<slug>-data`, per instance | `scripts/viewers/the-use-of-colours-in-art` *(water viewer not built yet)* |
+| [`dxa-exhibition/`](dxa-exhibition/README.md) | any THG exhibition, scoped per run by `--instance`: [`the-use-of-colours-in-art`](instances/the-use-of-colours-in-art.md) (exhibition 47), [`water-in-islam`](instances/water-in-islam.md) (exhibition 56) — both membership union + curated theme tree | `@museumwnf/<slug>-data`, per instance | the exhibition sites (shared viewers, own repositories) |
 
 Each directory is a **self-contained Node/TypeScript project** (own
 `package.json`, `tsconfig.json`, `vitest.config.ts`, `.env`). See the README
@@ -402,8 +401,8 @@ scoped by a `collections` UUID: one instance file, no directory copy.
 4. Validate counts against the legacy site/database before first publish
    (see `baroqueart/tools/legacy-validation.sql` for a worked example, and
    `.legacy-database/` for offline legacy dumps).
-5. Publish, then create the matching viewer (see
-   [`../viewers/README.md`](../viewers/README.md)).
+5. Publish, then create the website from a site template (see
+   [New Collection Site](https://museumwithnofrontiers.github.io/inventory-app/deployment/new-collection-site)).
 
 **No CI edit is needed anywhere.** The `Exporter Validation` job, the
 `Dependency Audit` matrix and [`.github/dependabot.yml`](../../.github/dependabot.yml)

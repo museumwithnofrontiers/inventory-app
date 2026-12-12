@@ -43,10 +43,10 @@ data-packages: pull request, review, merge         │
       │  release.yml → npmjs                       │
       ▼                                            ▼
 @museumwnf/<site>-data ──────────────► propagate.yml (called by both releases):
-      │                                     one PR per website, merge on green
-      │  deploy-viewer-<site>-ovh (by hand)        │  merge → deploy.yml
-      ▼                                            ▼
-demo viewers on the VPS (OVH)                 GitHub Pages
+                                            one PR per website, merge on green
+                                                   │  merge → deploy.yml
+                                                   ▼
+                                              GitHub Pages
 ```
 
 The workflows of the data chain, from the export to the websites, are
@@ -55,9 +55,8 @@ described with a diagram in
 
 Two hosting targets exist, each for its own purpose:
 
-- **OVH (the VPS)** hosts inventory-app itself, the image serving, the global
-  search service and the demo viewers kept in this repository under
-  `scripts/viewers/`.
+- **OVH (the VPS)** hosts inventory-app itself, the image serving and the
+  global search service.
 - **GitHub Pages** hosts the public websites, one repository each, created from
   one of the six site templates.
 
@@ -95,7 +94,7 @@ Every merge to `main` deploys the application to the VPS.
 - `continuous-deployment_github-pages` publishes `docs/` on every push to `main`.
 - `deploy-search-ovh` exports the global search on the VPS and loads it, on
   "Run workflow" or when a push to `main` changes the search service or its
-  exporter ([§9](#9-the-global-search)).
+  exporter ([§8](#8-the-global-search)).
 - `export-data-packages-ovh` ("Export data packages") exports the data
   packages on the VPS and opens the data-packages pull request, on "Run
   workflow" only ([§3](#3-data-packages-exporters)).
@@ -156,7 +155,7 @@ package, so its first version is published by hand
 The global search's export is no data package: `instances/search.json` names
 no `package_name`, the batch's plan shows `-` for it, and `exporter all
 --publish` skips it. It is exported and loaded on the VPS
-([§9](#9-the-global-search)).
+([§8](#8-the-global-search)).
 
 ### Export on the server
 
@@ -511,22 +510,7 @@ GitHub Pages must be enabled with the source "GitHub Actions" on the
 repository; the deploy checks it first and fails with a readable message when
 it is not.
 
-## 8. Demo viewers on the VPS
-
-The viewers under `scripts/viewers/<site>/` are demos hosted on OVH, not the
-public websites. Each has a workflow `deploy-viewer-<site>-ovh.yml` that
-installs `@museumwnf/<site>-data@latest`, builds, and copies the result to the
-VPS over SSH. It runs on a push to `main` that touches
-`scripts/viewers/<site>/**`.
-
-A newly published data package does **not** redeploy a demo viewer. Start the
-workflow by hand when the content should be refreshed:
-
-```bash
-gh workflow run deploy-viewer-<site>-ovh.yml -R museumwithnofrontiers/inventory-app
-```
-
-## 9. The global search
+## 8. The global search
 
 The global search takes no part in the data-packages release or in
 propagation. `deploy-search-ovh.yml` ("Deploy search to OVH") runs on "Run
@@ -551,11 +535,9 @@ The order, end to end, when the content changes:
 4. The merge publishes the new versions and propagates them (stage 5.2). The
    website PRs merge on green and deploy the websites.
 5. Run "Deploy search to OVH" with `export` on, to export and load the global
-   search (stage 9). Its data PRs in the search site and My Collection merge
+   search (stage 8). Its data PRs in the search site and My Collection merge
    on green.
-6. Start the demo viewer workflows by hand if the demos should show the new
-   content (stage 8).
-7. Record the new site commits: `git submodule update --remote .new-architecture`,
+6. Record the new site commits: `git submodule update --remote .new-architecture`,
    then commit the gitlinks through a pull request on inventory-app.
 
 When the platform changes instead (a shared package), the sequence is stage

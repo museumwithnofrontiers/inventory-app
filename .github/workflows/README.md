@@ -15,7 +15,6 @@ The `/.github/workflows` directory contains GitHub Actions workflows for continu
     - [Deploy to OVH](#deploy-to-ovh)
     - [Export data packages](#export-data-packages)
     - [Deploy Documentation to GitHub Pages](#deploy-documentation-to-github-pages)
-    - [Deploy Dataset Viewers to OVH](#deploy-dataset-viewers-to-ovh)
   - [Automation Workflows](#automation-workflows)
     - [Dependabot Configuration](#dependabot-configuration)
     - [Merge Dependabot PR](#merge-dependabot-pr)
@@ -62,7 +61,6 @@ Runs the pull request validation pipeline: an unconditional dependency review, p
 | `scripts/parity/**` | `parity` | `parity-validation` |
 | `scripts/data-packages-mcp/**` | `data-packages-mcp` | `data-packages-mcp-validation` |
 | `scripts/exporters/**` | `exporters` | `exporter-validation` |
-| `scripts/viewers/**` | `viewers` | `viewer-validation` |
 
 `dependency-review` and `php-version-drift` have no path gate: they run on every pull request.
 
@@ -70,8 +68,8 @@ Runs the pull request validation pipeline: an unconditional dependency review, p
 
 1. **detect-changes** (*Detect Changed Paths*) - Classifies changed files using `git diff` against the PR base SHA
    - Checks out the repository with full Git history (`fetch-depth: 0`)
-   - Emits outputs: `backend`, `openapi`, `root-frontend`, `importer`, `import-tool-image`, `site-i18n`, `parity`, `data-packages-mcp`, `exporters`, `viewers` (true/false)
-   - Also emits `exporter-datasets` and `viewer-datasets`, JSON arrays of every directory under `scripts/exporters/` and `scripts/viewers/` holding a `package.json`, used as the `exporter-validation` and `viewer-validation` matrices
+   - Emits outputs: `backend`, `openapi`, `root-frontend`, `importer`, `import-tool-image`, `site-i18n`, `parity`, `data-packages-mcp`, `exporters` (true/false)
+   - Also emits `exporter-datasets`, a JSON array of every directory under `scripts/exporters/` holding a `package.json`, used as the `exporter-validation` matrix
 
 2. **dependency-review** (*Dependency Review (PR)*) - Reviews dependency changes introduced by the pull request
    - Runs `actions/dependency-review-action` with `fail-on-severity: high`
@@ -135,14 +133,7 @@ Runs the pull request validation pipeline: an unconditional dependency review, p
    - Runs `npm run type-check`, `npm run lint:check` and `npm test` (Vitest unit tests)
    - Every test in these suites is a pure function over legacy row shapes, so no database, VPN or credentials are involved
 
-14. **viewer-validation** *(when `viewers=true`)* (*Viewer Validation (`<viewer>`)*) - Dataset viewer build
-   - Matrix comes from `detect-changes`'s `viewer-datasets` output, not a hardcoded list
-   - `fail-fast: false` — every viewer is reported, even when one fails
-   - Uses the `setup-node-project` composite action with `working-directory: scripts/viewers/<viewer>`
-   - Runs `npm run build -- --base=/<viewer>/`, the base path the deploy workflow uses
-   - Installs the viewer's public `@museumwnf/<site>-data` package from npmjs, so a viewer whose package is not published fails here, as it could not be deployed either
-
-15. **ci-success** (*CI Success*) - Aggregates all check results
+14. **ci-success** (*CI Success*) - Aggregates all check results
    - `needs` every other job and runs with `if: always()`
    - Always requires `dependency-review` and `php-version-drift` to have succeeded
    - For each path group that changed, requires the matching job(s) to have succeeded
@@ -189,7 +180,7 @@ Audits the full dependency tree of every PHP and npm project in the repository o
 
 2. **enumerate-npm-projects** (*Enumerate npm Projects*) - Builds the `audit-npm` matrix from the checkout
    - Finds every `package.json` in the tree (excluding `node_modules`) and emits `projects`: a JSON array of `{name, directory}` objects. Every project resolves from the public npm registry, so no `registry` field is needed
-   - No project or directory is named in this workflow — a new tool under `scripts/`, or a forked exporter or viewer, is audited from the day it lands with no edit here. `.github/dependabot.yml` covers the same directories by glob, so the two agree by construction
+   - No project or directory is named in this workflow — a new tool under `scripts/`, or a forked exporter, is audited from the day it lands with no edit here. `.github/dependabot.yml` covers the same directories by glob, so the two agree by construction
 
    | Contributes |
    | --- |
@@ -198,7 +189,6 @@ Audits the full dependency tree of every PHP and npm project in the repository o
    | `Site i18n` (`scripts/site-i18n`) |
    | `Data packages MCP` (`scripts/data-packages-mcp`) |
    | `Exporter (<dataset>)`, per `package.json` under `scripts/exporters/*/` |
-   | `Viewer (<dataset>)`, per `package.json` under `scripts/viewers/*/` |
    | any other `package.json` under `scripts/` |
 
    > **Both sides read the tree.** This matrix finds every `package.json`; [`.github/dependabot.yml`](#dependabot-configuration) covers the same directories with `directories:` globs. "Gets a weekly audit" and "gets dependency updates" are therefore the same set by construction — not because a check compares two hand-written lists, but because neither list is hand-written.
@@ -419,59 +409,13 @@ This workflow runs automatically on push to `main`. For manual deployment:
 
 ---
 
-### Deploy Dataset Viewers to OVH
-
-One workflow per dataset viewer. Each builds its Vite viewer against the **latest published** `@museumwnf/<dataset>-data` package and copies the build output to the OVH VPS over SSH.
-
-**Workflows**
-
-| Dataset | Workflow | Path filter | Vite base | Target directory | URL |
-| --- | --- | --- | --- | --- | --- |
-| `baroqueart` | `deploy-viewer-baroqueart-ovh.yml` | `scripts/viewers/baroqueart/**` | `/baroqueart/` | `/opt/baroqueart/` | https://inventory.metanull.eu/baroqueart/ |
-| `islamicart` | `deploy-viewer-islamicart-ovh.yml` | `scripts/viewers/islamicart/**` | `/islamicart/` | `/opt/islamicart/` | https://inventory.metanull.eu/islamicart/ |
-| `sharinghistory` | `deploy-viewer-sharinghistory-ovh.yml` | `scripts/viewers/sharinghistory/**` | `/sharinghistory/` | `/opt/sharinghistory/` | https://inventory.metanull.eu/sharinghistory/ |
-
-**Workflow properties** (identical apart from the dataset name)
-
-| Property | Value |
-| --- | --- |
-| **Trigger** | Push to `main` limited to the viewer's own path filter |
-| **Manual trigger** | Yes (`workflow_dispatch`) |
-| **Runner** | `ubuntu-latest` (GitHub-hosted) |
-| **Environment** | `inventory.metanull.eu` |
-| **Concurrency** | Group: `deploy-viewer-<dataset>-ovh`, cancel-in-progress: `false` |
-
-**Job: build-and-deploy** (*Build and Deploy `<dataset>` Viewer*)
-
-1. Sets up Node.js `lts/Krypton` (no registry scoping needed — the data package is public on npmjs)
-2. Installs viewer dependencies with `npm ci`
-3. Runs `npm install @museumwnf/<dataset>-data@latest` — the newest data package is always pulled, regardless of what `package-lock.json` pins, so the viewer reflects current data
-4. Builds with `npm run build -- --base=/<dataset>/`
-5. Sets up SSH, checks VPS connectivity and verifies SSH authentication
-6. Copies `dist/` to the target directory on the VPS with `scp`
-7. Removes the SSH key (`if: always()`)
-
-**Permissions**
-
-- `contents: read` - For reading repository contents. `@museumwnf/<dataset>-data` is public on npmjs, so no `packages: read` permission is needed here.
-
-**Secrets**
-
-| Secret | Description |
-| --- | --- |
-| `VPS_HOST` | Hostname or IP of the OVH VPS |
-| `VPS_SSH_USER` | SSH user used for deployment |
-| `VPS_SSH_KEY` | Private SSH key for that user |
-
----
-
 ## Automation Workflows
 
 ### Dependabot Configuration
 
 Dependabot is configured in `.github/dependabot.yml` to keep dependencies up to date across the repository.
 
-> **Node projects under `scripts/` are covered by glob.** Adding a forked exporter, a new viewer or a new tool needs **no change** to `.github/dependabot.yml` — it lands inside one of the `directories:` patterns and is picked up on the next run.
+> **Node projects under `scripts/` are covered by glob.** Adding a forked exporter or a new tool needs **no change** to `.github/dependabot.yml` — it lands inside one of the `directories:` patterns and is picked up on the next run.
 
 **Ecosystems monitored**
 
@@ -481,12 +425,11 @@ Dependabot is configured in `.github/dependabot.yml` to keep dependencies up to 
 | `npm` | `/` | Weekly | registry.npmjs.org (public) |
 | `npm` | `/scripts/*` | Weekly | registry.npmjs.org (public) |
 | `npm` | `/scripts/exporters/*` | Weekly | registry.npmjs.org (public) |
-| `npm` | `/scripts/viewers/*` | Weekly | registry.npmjs.org (public) |
 | `github-actions` | `/` | Weekly | github.com (public) |
 
-`/scripts/*` is one level deep on purpose: `scripts/exporters` and `scripts/viewers` hold no manifest of their own, and their children are matched by the two patterns below it.
+`/scripts/*` is one level deep on purpose: `scripts/exporters` holds no manifest of its own, and its children are matched by the pattern below it.
 
-**No entry carries a `registries:` key.** Every npm project resolves from the public registry — the viewers install `@museumwnf/<dataset>-data` from npmjs like everything else — so no entry needs a credential, and a new project inherits the right answer from where its directory lives rather than from a reviewer noticing.
+**No entry carries a `registries:` key.** Every npm project resolves from the public registry, so no entry needs a credential, and a new project inherits the right answer from where its directory lives rather than from a reviewer noticing.
 
 **One pull request per directory.** A glob does not couple the projects it matches: Dependabot's default for a multi-directory entry is a separate PR per directory, so a failing bump in one exporter does not block the others. Setting `group-by: dependency-name` on a group would collapse them into a single cross-directory PR — avoid that unless PR volume ever becomes the problem.
 
@@ -569,7 +512,6 @@ Several workflows interact with scripts, composite actions and other workflows:
 | `deploy-ovh.yml` | `build.yml` artifact, `scripts/deploy.sh` | - |
 | `export-data-packages-ovh.yml` | `scripts/exporters/run-export.sh`, `scripts/exporters/open-data-pr.sh` | data-packages' `release.yml`, through the merge of its pull request |
 | `continuous-deployment_github-pages.yml` | [/scripts/README.md](../../scripts/README.md) scripts | - |
-| `deploy-viewer-*-ovh.yml` | `@museumwnf/<dataset>-data` on npmjs (public) | - |
 | `merge-dependabot-pr.yml` | - | - |
 
 **Scripts used by workflows:**
