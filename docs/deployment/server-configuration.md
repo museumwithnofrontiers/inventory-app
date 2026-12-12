@@ -43,7 +43,6 @@ The site is `/etc/nginx/sites-available/inventory`, linked into `sites-enabled`.
 - Every request that is not a file goes to `index.php`; PHP goes to the PHP-FPM socket.
 - Headers: `Strict-Transport-Security` (one year, subdomains), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`. `server_tokens off` hides the version. A `location` that sets its own `add_header` drops these, so none does.
 - Dotfiles are denied, except `.well-known`.
-- `/islamicart` serves the islamicart viewer, a static single-page app in `/opt/islamicart`, written there by its own deploy workflow.
 
 Two snippets in `/etc/nginx/snippets/` hold the locations shared by the HTTPS and HTTP-only variants: `inventory-shared-locations.conf` and `inventory-php-handler.conf`.
 

@@ -69,7 +69,7 @@ the site's database or files.
 ## Components that matter less, or are out of scope
 
 - `scripts/importer`. Run only by operators against the legacy MWNF databases, it is in scope but lower priority. Treat its input (legacy database rows, images) as semi-trusted.
-- `docs/` (the Jekyll site), `scripts/exporters`, `scripts/viewers`, `scripts/site-i18n` and the deployment workflows are out of scope. Only the GitHub Pages documentation is built from them.
+- `docs/` (the Jekyll site), `scripts/exporters`, `scripts/site-i18n` and the deployment workflows are out of scope. Only the GitHub Pages documentation is built from them.
 - `.legacy-*` and `.new-architecture/*` are git submodules of other projects. They are not cloned and are out of scope.
 - `.env.local.example`, `.env.testing` and `.env.ci` carry fixed example keys and the `password` test accounts. They are development fixtures, never used in production, and not findings in themselves.
 

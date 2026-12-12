@@ -39,7 +39,6 @@ docs
 # at run time, so nothing else under docs/ is needed here.
 !docs/Gemfile
 scripts/exporters
-scripts/viewers
 scripts/site-i18n
 scripts/importer/logs
 .legacy-code

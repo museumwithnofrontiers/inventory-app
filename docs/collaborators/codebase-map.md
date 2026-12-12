@@ -39,10 +39,9 @@ Use this map to find the part of the repository that owns a task.
 | `scripts/importer/` | The Node.js (TypeScript) legacy data importer. |
 | `scripts/import-tool/` | The Docker pipeline that runs the importer against a staging copy, then ships the result. |
 | `scripts/exporters/` | One exporter per public website, writing its `@museumwnf/*-data` package. |
-| `scripts/viewers/` | One static Vue viewer per public website, built from its data package. |
 | `scripts/search/` | The global search: Meilisearch settings, its loader and its public edge. |
 | `scripts/data-packages-mcp/` | Read-only MCP server over the published `@museumwnf/*-data` packages, for import-quality assessment. |
-| `scripts/parity/` | Compares each new website with the legacy site it replaces, and gates a data-package publish on it. |
+| `scripts/parity/` | Compares each new website with the legacy site it replaces; a local tool, run by hand. |
 | `scripts/*.ps1`, `scripts/deploy.sh` | Development checks, deployment and maintenance scripts, described in `scripts/README.md`. |
 
 ## Infrastructure and documentation

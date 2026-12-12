@@ -4,15 +4,14 @@
 # https://docs.github.com/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
 #
 # ┌──────────────────────────────────────────────────────────────────────────┐
-# │ Exporters and viewers are covered by GLOB, not by hand. Adding a forked  │
-# │ exporter or a new viewer needs NO change here: it lands inside one of    │
-# │ the `directories:` patterns below and is picked up on the next run. A    │
-# │ new tool directly under scripts/ is the exception — see the entry that   │
-# │ lists them, and why it cannot glob.                                      │
+# │ Exporters are covered by GLOB, not by hand. Adding a forked exporter     │
+# │ needs NO change here: it lands inside the `directories:` pattern below   │
+# │ and is picked up on the next run. A new tool directly under scripts/ is  │
+# │ the exception — see the entry that lists them, and why it cannot glob.   │
 # │                                                                          │
 # │ No entry here carries a `registries:` key: every npm project resolves    │
-# │ from the public registry. The viewers install @museumwnf/<dataset>-data  │
-# │ from npmjs, and nothing else consumes a package from GitHub Packages.    │
+# │ from the public registry, and nothing consumes a package from GitHub     │
+# │ Packages.                                                                │
 # │                                                                          │
 # │ Dependabot opens ONE PULL REQUEST PER DIRECTORY by default, so a glob    │
 # │ does not couple the projects it matches: a failing bump in one exporter  │
@@ -57,16 +56,16 @@ updates:
   # not reach. `/scripts/*` here made the WHOLE FILE invalid: Dependabot
   # rejected it with "cannot determine if 'npm' has overlapping directories",
   # because it cannot prove `/scripts/*` disjoint from `/scripts/exporters/*`
-  # and `/scripts/viewers/*` below — true though that is, since
-  # scripts/exporters and scripts/viewers hold no manifest of their own.
+  # below — true though that is, since scripts/exporters holds no manifest of
+  # its own.
   #
   # An invalid file is not a degraded file: nothing runs at all, composer,
   # bundler, docker and github-actions included. Between #1633 (2026-08-31) and
   # this, no Dependabot pull request of any kind was opened.
   #
-  # So a NEW TOOL DIRECTLY UNDER scripts/ needs a line here. Exporters and
-  # viewers — the ones that actually multiply, and the reason #1633 introduced
-  # globs — keep theirs.
+  # So a NEW TOOL DIRECTLY UNDER scripts/ needs a line here. Exporters — the
+  # ones that actually multiply, and the reason #1633 introduced globs — keep
+  # theirs.
   - package-ecosystem: "npm"
     directories:
       - "/scripts/importer"
@@ -115,24 +114,6 @@ updates:
     ignore:
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-
-  # Dataset viewers. Public npm registry only: @museumwnf/<dataset>-data is a
-  # public package on npmjs, not GitHub Packages, so — like the exporters
-  # entry above — this carries no `registries:` key and hands the update job
-  # no credential.
-  - package-ecosystem: "npm"
-    directories:
-      - "/scripts/viewers/*"
-    schedule:
-      interval: "weekly"
-    labels:
-      - "npm"
-      - "dependencies"
-    groups:
-      viewer-dev-dependencies:
-        dependency-type: "development"
-      viewer-prod-dependencies:
-        dependency-type: "production"
 
   # The docs site. No Gemfile.lock is committed (it is gitignored), which
   # Dependabot handles: it bumps the requirements in the Gemfile itself.

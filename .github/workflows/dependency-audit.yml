@@ -46,7 +46,7 @@ jobs:
 
       # The matrix is derived from the tree: every package.json that is not
       # inside node_modules. .github/dependabot.yml covers the same projects by
-      # glob (`/scripts/*`, `/scripts/exporters/*`, `/scripts/viewers/*`), so
+      # list and glob (the tools under `/scripts/`, `/scripts/exporters/*`), so
       # the two agree because they read the same directories — not because a
       # check compares two hand-written lists. Nothing to keep in sync.
       #
@@ -79,7 +79,6 @@ jobs:
                   elif . == "scripts/parity"           then "Parity"
                   elif . == "scripts/data-packages-mcp" then "Data packages MCP"
                   elif startswith("scripts/exporters/") then "Exporter (\(split("/") | last))"
-                  elif startswith("scripts/viewers/")   then "Viewer (\(split("/") | last))"
                   else (split("/") | last) end
                 ),
                 directory: .
