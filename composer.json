@@ -20,7 +20,7 @@
         "propaganistas/laravel-phone": "^6.0",
         "spatie/laravel-csp": "^3.30",
         "spatie/laravel-permission": "^8.3",
-        "symfony/process": "^7.4.0"
+        "symfony/process": "^8.2.1"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
