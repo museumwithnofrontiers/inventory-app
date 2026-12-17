@@ -141,9 +141,16 @@ x-import: &import
 services:
   # ---------------------------------------------------------------------------
   # Infrastructure
+  #
+  # Every long-running service of the development and staging stacks has
+  # `restart: unless-stopped`, not only the workers. When Docker restarts, what
+  # was running comes back together, and what you stopped stays stopped. With
+  # the policy on the workers alone, they came back without valkey and MySQL
+  # and restarted in a loop.
   # ---------------------------------------------------------------------------
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: rootsecret
       MYSQL_DATABASE: inventory
@@ -163,6 +170,7 @@ services:
 
   valkey:
     image: valkey/valkey:8-alpine
+    restart: unless-stopped
     volumes:
       - dev-valkey-data:/data
     healthcheck:
@@ -173,6 +181,7 @@ services:
 
   mailpit:
     image: axllent/mailpit:v1.27
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8026:8025"   # web UI
       - "127.0.0.1:1026:1025"   # SMTP
@@ -203,6 +212,7 @@ services:
   app:
     <<: *php
     environment: *app-env
+    restart: unless-stopped
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -221,6 +231,7 @@ services:
 
   web:
     image: nginx:1.26-alpine
+    restart: unless-stopped
     volumes:
       - .:/var/www/app:ro
       - ./.docker/nginx.dev.conf:/etc/nginx/conf.d/default.conf:ro
@@ -333,6 +344,7 @@ services:
   # ---------------------------------------------------------------------------
   staging-mysql:
     image: mysql:8.4
+    restart: unless-stopped
     # MySQL 8.4 disables mysql_native_password server-side by default. The
     # Alpine/MariaDB client that `ship` uses for mysqldump cannot authenticate
     # without it — see scripts/import-tool/mysql/init.sql.
@@ -429,6 +441,7 @@ services:
     image: inventory-app:staging
     profiles: [staging]
     environment: *staging-app-env
+    restart: unless-stopped
     volumes:
       # The one mount that makes the whole thing work. `stage` writes a flat
       # <uuid>.jpg tree into this volume, every *_images.path row stores exactly
